@@ -61,6 +61,11 @@ export default{
         "active": true
       },
       {
+        "code": "trp",
+        "label": "Kokborok",
+        "active": true
+      },
+      {
         "code": "doi",
         "label": "Dogri",
         "active": true

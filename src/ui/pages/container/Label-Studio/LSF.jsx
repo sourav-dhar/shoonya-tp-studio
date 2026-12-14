@@ -1620,6 +1620,7 @@ useEffect(() => {
                 <option value="Malayalam">Malayalam</option>
                 <option value="Assamese">Assamese</option>
                 <option value="Bodo">Bodo</option>
+                <option value="Kokborok">Kokborok</option>
                 <option value="Dogri">Dogri</option>
                 <option value="Kashmiri">Kashmiri</option>
                 <option value="Maithili">Maithili</option>
