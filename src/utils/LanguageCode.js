@@ -66,6 +66,71 @@ export default{
         "active": true
       },
       {
+        "code": "ccp",
+        "label": "Chakma",
+        "active": true
+      },
+      {
+        "code": "rmz",
+        "label": "Mog",
+        "active": true
+      },
+      {
+        "code": "lus",
+        "label": "Mizo",
+        "active": true
+      },
+      {
+        "code": "grt",
+        "label": "Garo",
+        "active": true
+      },
+      {
+        "code": "bpy",
+        "label": "Bishnupriya",
+        "active": true
+      },
+      {
+        "code": "x-halam",
+        "label": "Halam",
+        "active": true
+      },
+      {
+        "code": "x-reang",
+        "label": "Reang",
+        "active": true
+      },
+      {
+        "code": "x-jamatia",
+        "label": "Jamatia",
+        "active": true
+      },
+      {
+        "code": "x-noatia",
+        "label": "Noatia",
+        "active": true
+      },
+      {
+        "code": "x-darlong",
+        "label": "Darlong",
+        "active": true
+      },
+      {
+        "code": "x-kuki",
+        "label": "Kuki",
+        "active": true
+      },
+      {
+        "code": "x-orang",
+        "label": "Orang",
+        "active": true
+      },
+      {
+        "code": "x-uchai",
+        "label": "Uchai",
+        "active": true
+      },
+      {
         "code": "doi",
         "label": "Dogri",
         "active": true
