@@ -1,6 +1,6 @@
-# Twipra Studio (fork notes)
+# Shoonya TP Studio (fork notes)
 
-Twipra Studio is a fork of [AI4Bharat/Shoonya-Frontend](https://github.com/AI4Bharat/Shoonya-Frontend) (MIT licence, original copyright retained), customised for the
+Shoonya TP Studio is a fork of [AI4Bharat/Shoonya-Frontend](https://github.com/AI4Bharat/Shoonya-Frontend) (MIT licence, original copyright retained), customised for the
 languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it periodically.
 
 ## Changes vs upstream
