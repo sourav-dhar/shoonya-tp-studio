@@ -1,6 +1,6 @@
-# Fork notes: Shoonya for Tripura languages
+# Twipra Studio (fork notes)
 
-Fork of [AI4Bharat/Shoonya-Frontend](https://github.com/AI4Bharat/Shoonya-Frontend), customised for the
+Twipra Studio is a fork of [AI4Bharat/Shoonya-Frontend](https://github.com/AI4Bharat/Shoonya-Frontend) (MIT licence, original copyright retained), customised for the
 languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it periodically.
 
 ## Changes vs upstream
