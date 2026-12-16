@@ -5,3 +5,6 @@ dist/
 
 # local overrides
 .env.local
+
+playwright-report/
+test-results/

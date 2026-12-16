@@ -15,6 +15,7 @@ env:
 
 jobs:
   cicd:
+    if: github.repository == 'AI4Bharat/Shoonya-Frontend'
     name: CICD_STAGE
     runs-on: ubuntu-latest
     

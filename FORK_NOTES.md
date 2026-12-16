@@ -17,3 +17,11 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 
 ## Run
 `npm i --force && REACT_APP_BASE_URL=http://localhost:8001 PORT=3100 npm start`
+
+## Tests and CI
+- `npm run test:ci` runs the Jest suites; `npm run build:e2e && npm run e2e` builds against a mock API host
+  (`http://api.test`) and runs the Playwright suite in `e2e/` with no backend.
+- `.github/workflows/ci.yml` runs both on every pull request and push to `master`. The e2e job builds with
+  `CI: false` for that step only: CRA treats ESLint warnings as errors when `CI=true`, and the inherited code base
+  has many warnings.
+- The three Azure deploy workflows only run on `AI4Bharat/Shoonya-Frontend`, so they stay inert on this fork.
