@@ -5,8 +5,8 @@ import { isFilled, totalItems } from "./landingData";
 import { formatCount, languageTag } from "./LanguagePlot";
 
 /**
- * Detail sheet for one language. Escape or Close calls `onClose` and returns
- * focus to that language's plot. `autoFocus` (default true) moves focus into
+ * Detail sheet for one language. Escape (with focus inside the sheet) or Close
+ * calls `onClose` and returns focus to that language's plot. `autoFocus` (default true) moves focus into
  * the sheet when it mounts; pass false for a sheet that is shown on page load.
  */
 export default function LanguageDetail({ language, onClose, autoFocus = true }) {
@@ -27,14 +27,6 @@ export default function LanguageDetail({ language, onClose, autoFocus = true }) 
     if (plot) plot.focus();
   };
 
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key === "Escape" && !event.defaultPrevented) close();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  });
-
   return (
     <Box
       ref={panelRef}
@@ -42,6 +34,10 @@ export default function LanguageDetail({ language, onClose, autoFocus = true }) 
       role="region"
       aria-label={language.name}
       tabIndex={-1}
+      onKeyDown={(event) => {
+        // Only keys pressed inside the sheet; nothing listens on the document.
+        if (event.key === "Escape") close();
+      }}
       sx={{
         background: tokens.color.paper,
         color: tokens.color.ink,

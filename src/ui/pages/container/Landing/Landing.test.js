@@ -223,6 +223,73 @@ describe("Landing", () => {
     ).toHaveAttribute("href", "https://github.com/AI4Bharat/Shoonya");
   });
 
+  it("has one banner, one main and one contentinfo landmark, in the right places", () => {
+    renderLanding();
+
+    const banner = screen.getByRole("banner");
+    const main = screen.getByRole("main");
+    const footer = screen.getByRole("contentinfo");
+    expect(within(banner).getByRole("button", { name: "Log in" })).toBeInTheDocument();
+    expect(
+      within(footer).getByRole("link", { name: "Built on Shoonya by AI4Bharat" })
+    ).toBeInTheDocument();
+    expect(main).not.toContainElement(banner);
+    expect(main).not.toContainElement(footer);
+    expect(main).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(main).toContainElement(screen.getByRole("list", { name: "Steps to take part" }));
+  });
+
+  it("closing the detail leaves a hint in its place", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+
+    await user.click(screen.getByRole("button", { name: /Kokborok, 6,724 items/ }));
+
+    expect(screen.queryByRole("region", { name: "Kokborok" })).not.toBeInTheDocument();
+    expect(screen.getByText("Press a language to see its data.")).toBeInTheDocument();
+  });
+
+  it("Escape with focus on Log in leaves the detail open and focus on Log in", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    const login = screen.getByRole("button", { name: "Log in" });
+    login.focus();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
+    expect(login).toHaveFocus();
+  });
+
+  it("Escape with focus inside the detail closes it and returns focus to the plot", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    // Close the default detail, then press Chakma: opening moves focus into it.
+    await user.click(screen.getByRole("button", { name: /Kokborok, 6,724 items/ }));
+    await user.click(screen.getByRole("button", { name: /Chakma, no data yet/ }));
+    const detail = screen.getByRole("region", { name: "Chakma" });
+    expect(detail).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("region", { name: "Chakma" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Chakma, no data yet/ })).toHaveFocus();
+  });
+
+  it("Escape on a focused plot closes the detail and keeps focus on that plot", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    const plot = screen.getByRole("button", { name: /Chakma, no data yet/ });
+    await user.click(plot);
+    expect(screen.getByRole("region", { name: "Chakma" })).toBeInTheDocument();
+    expect(plot).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("region", { name: "Chakma" })).not.toBeInTheDocument();
+    expect(plot).toHaveFocus();
+  });
+
   it("redirects to /projects when already logged in", async () => {
     localStorage.setItem("shoonya_access_token", "a");
     localStorage.setItem("shoonya_refresh_token", "r");

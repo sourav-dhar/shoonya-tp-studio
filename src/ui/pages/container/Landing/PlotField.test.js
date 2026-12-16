@@ -33,7 +33,12 @@ function Harness() {
   const language = LANGUAGES.find((l) => l.code === code);
   return (
     <>
-      <PlotField languages={LANGUAGES} selectedCode={code} onSelect={setCode} />
+      <PlotField
+        languages={LANGUAGES}
+        selectedCode={code}
+        onSelect={setCode}
+        onEscape={() => setCode(null)}
+      />
       {language && <LanguageDetail language={language} onClose={() => setCode(null)} />}
     </>
   );
