@@ -38,6 +38,7 @@ const pairs = [
   { fg: color.contour, bg: color.forestDeep, min: 3, name: "Contour lines on deep forest (graphic)" },
   { fg: color.vermilion, bg: color.paper, min: 3, name: "Vermilion mark on paper (graphic)" },
   { fg: color.vermilion, bg: color.forestDeep, min: 3, name: "Vermilion mark on deep forest (graphic)" },
+  { fg: color.water, bg: color.forestDeep, min: 3, name: "Empty plot (water tint) on deep forest (graphic)" },
   { fg: color.ink, bg: color.paper, min: 3, name: "Focus ring (ink) on paper" },
   { fg: color.ochre, bg: color.forestDeep, min: 3, name: "Focus ring (ochre) on deep forest" },
 ];
