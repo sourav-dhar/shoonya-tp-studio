@@ -1,4 +1,21 @@
+:root {
+  --color-forest: #0F4C3A;
+  --color-forest-deep: #0A3629;
+  --color-contour: #2FA37A;
+  --color-ochre: #E6A532;
+  --color-vermilion: #E4572E;
+  --color-water: #BFE3E0;
+  --color-paper: #F6F3EA;
+  --color-ink: #0B1F1A;
+  --color-white: #FFFFFF;
+  --font-display: "Bricolage Grotesque Variable", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif;
+  --font-body: "Roboto", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif;
+  --font-label: "Bricolage Grotesque Variable", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif;
+}
+
 body {
+  font-family: var(--font-body);
+  background: var(--color-paper);
   /* margin: 0; */
   /* font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
     "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
@@ -12,6 +29,14 @@ body {
 html,
 body {
   height: 100%;
+}
+
+/* Two-ring focus indicator: the ink inner ring is 15:1 on paper and the ochre
+   outer ring is 6:1 on deep forest, so one of them reads on any ground. */
+:focus-visible {
+  outline: 2px solid var(--color-ochre);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-ink);
 }
 
 code {

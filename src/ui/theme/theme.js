@@ -1,13 +1,14 @@
 import { createTheme } from "@mui/material/styles";
 import Card from "../../assets/Card.svg";
+import { tokens } from "./tokens";
 
 const themeDefault = createTheme({
   palette: {
     primary: {
-      light: "#60568d",
-      main: "#2C2799",
-      dark: "#271e4f",
-      contrastText: "#FFFFFF",
+      light: tokens.color.contour,
+      main: tokens.color.forest,
+      dark: tokens.color.forestDeep,
+      contrastText: tokens.color.white,
     },
     secondary: {
       light: "#FFFFFF",
@@ -16,15 +17,15 @@ const themeDefault = createTheme({
       contrastText: "#000000",
     },
     background: {
-      default: "#2C2799",
+      default: tokens.color.paper,
     },
   },
   typography: {
-    fontFamily: '"Roboto"',
+    fontFamily: tokens.font.body,
     fontWeight: "400",
     h1: {
       fontSize: "3.125rem",
-      fontFamily: '"Rowdies", cursive,"Roboto" ,sans-serif',
+      fontFamily: tokens.font.display,
       fontWeight: "300",
       "@media (max-width:550px)": {
         fontSize: "2rem",
@@ -32,7 +33,7 @@ const themeDefault = createTheme({
     },
     h2: {
       fontSize: "2.5rem",
-      fontFamily: '"Rowdies", cursive,"Roboto" ,sans-serif',
+      fontFamily: tokens.font.display,
       fontWeight: "300",
       "@media (max-width:550px)": {
         fontSize: "1.5rem",
@@ -40,7 +41,7 @@ const themeDefault = createTheme({
     },
     h3: {
       fontSize: "1.6875rem",
-      fontFamily: '"Rowdies", cursive,"Roboto" ,sans-serif',
+      fontFamily: tokens.font.display,
       fontWeight: "300",
       letterSpacing: "0px",
       "@media (max-width:550px)": {
@@ -49,7 +50,7 @@ const themeDefault = createTheme({
     },
     h4: {
       fontSize: "1.5rem",
-      fontFamily: '"Rowdies", cursive,"Roboto" ,sans-serif',
+      fontFamily: tokens.font.display,
       fontWeight: "300",
       "@media (max-width:550px)": {
         fontSize: "0.9rem",
@@ -57,7 +58,7 @@ const themeDefault = createTheme({
     },
     h5: {
       fontSize: "1.3125rem",
-      fontFamily: '"Rowdies", cursive,"Roboto" ,sans-serif',
+      fontFamily: tokens.font.display,
       fontWeight: "300",
       "@media (max-width:550px)": {
         fontSize: "1rem",
@@ -65,7 +66,7 @@ const themeDefault = createTheme({
     },
     h6: {
       fontSize: "1.125rem",
-      fontFamily: '"Rowdies", cursive,"Roboto" ,sans-serif',
+      fontFamily: tokens.font.display,
       fontWeight: "300",
       paddingTop: "4px",
       "@media (max-width:550px)": {
@@ -74,25 +75,25 @@ const themeDefault = createTheme({
     },
     body1: {
       fontSize: "1.25rem",
-      fontFamily: '"Roboto", sans-serif ,sans-serif',
+      fontFamily: tokens.font.body,
       fontWeight: "400",
     },
     body2: {
       fontSize: "0.875rem",
-      fontFamily: '"Roboto", sans-serif',
+      fontFamily: tokens.font.body,
       fontWeight: "400",
       color: "#0C0F0F",
       lineHeight: "22px",
     },
     caption: {
       fontSize: "0.75rem",
-      fontFamily: "'Roboto', sans-serif",
+      fontFamily: tokens.font.body,
       fontWeight: "400",
       color: "#3A3A3A"
     },
     subtitle1: {
       fontSize: "1.125rem",
-      fontFamily: "'Roboto', sans-serif",
+      fontFamily: tokens.font.body,
       fontWeight: "400",
       "@media (max-width:550px)": {
         fontSize: ".9rem",
@@ -100,7 +101,7 @@ const themeDefault = createTheme({
     },
     subtitle2: {
       fontSize: "1rem",
-      fontFamily: '"Rowdies", cursive,"Roboto" ,sans-serif',
+      fontFamily: tokens.font.display,
       fontWeight: "300",
       "@media (max-width:550px)": {
         fontSize: ".7rem",
@@ -162,7 +163,7 @@ const themeDefault = createTheme({
         root: {
           backgroundColor: "white",
           width: "80%",
-          fontFamily: '"Roboto" ,sans-serif',
+          fontFamily: tokens.font.body,
         },
         checkboxFormControl: {
           minWidth: "200px",
@@ -182,7 +183,7 @@ const themeDefault = createTheme({
     MuiList: {
       styleOverrides: {
         root: {
-          fontFamily: '"Roboto" ,sans-serif',
+          fontFamily: tokens.font.body,
         },
         padding: {
           "@media (max-width:670px)": {
@@ -266,7 +267,7 @@ const themeDefault = createTheme({
     MuiAvatar: {
       styleOverrides: {
         root: {
-          backgroundColor: "#271e4f",
+          backgroundColor: tokens.color.forestDeep,
           color: "#FFFFFF"
         }
       }
@@ -301,7 +302,7 @@ const themeDefault = createTheme({
           height: "36px",
         },
         label: {
-          fontFamily: '"Roboto" ,sans-serif',
+          fontFamily: tokens.font.body,
           fontSize: "0.875rem",
           "@media (max-width:640px)": {
             fontSize: "10px",
@@ -318,7 +319,7 @@ const themeDefault = createTheme({
         },
         label: {
           textTransform: "none",
-          fontFamily: '"Roboto", "Segoe UI"',
+          fontFamily: tokens.font.body,
           fontSize: "16px",
           letterSpacing: "0.16px",
           textAlign: "center",
@@ -357,7 +358,7 @@ const themeDefault = createTheme({
           fontSize: "18px",
           fontWeight: "600",
           letterSpacing: "0px",
-          fontFamily: "Roboto",
+          fontFamily: tokens.font.body,
           padding: "0",
           textTransform: "none",
           marginRight: "28px",
@@ -434,7 +435,7 @@ const themeDefault = createTheme({
       root: {
         backgroundColor: "white",
         width: "80%",
-        fontFamily: '"Roboto" ,sans-serif',
+        fontFamily: tokens.font.body,
       },
       checkboxFormControl: {
         minWidth: "200px",
@@ -489,7 +490,7 @@ themeDefault.container = {
 
 themeDefault.typography.lightText = {
   fontSize: "0.75rem",
-  fontFamily: "'Roboto', sans-serif",
+  fontFamily: tokens.font.body,
   fontWeight: "400",
   color: "rgb(255 255 255 / 82%)",
 };

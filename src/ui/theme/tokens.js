@@ -1,0 +1,54 @@
+// Language Atlas design tokens. Single source of truth for colour, type,
+// radius, spacing and motion. index.css mirrors the colour and font values as
+// CSS custom properties; tokens.test.js fails if the two drift apart.
+
+const color = {
+  forest: "#0F4C3A",
+  forestDeep: "#0A3629",
+  contour: "#2FA37A",
+  ochre: "#E6A532",
+  vermilion: "#E4572E",
+  water: "#BFE3E0",
+  paper: "#F6F3EA",
+  ink: "#0B1F1A",
+  white: "#FFFFFF",
+};
+
+const font = {
+  display:
+    '"Bricolage Grotesque Variable", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif',
+  body: '"Roboto", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif',
+  label:
+    '"Bricolage Grotesque Variable", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif',
+};
+
+// Every foreground/background combination the landing and auth pages use.
+// min is 4.5 for body text, 3 for large text, graphics and UI components.
+const pairs = [
+  { fg: color.white, bg: color.forest, min: 4.5, name: "White text on forest" },
+  { fg: color.white, bg: color.forestDeep, min: 4.5, name: "White text on deep forest" },
+  { fg: color.ochre, bg: color.forest, min: 4.5, name: "Ochre text on forest" },
+  { fg: color.ochre, bg: color.forestDeep, min: 4.5, name: "Ochre text on deep forest" },
+  { fg: color.ink, bg: color.water, min: 4.5, name: "Ink text on water tint" },
+  { fg: color.ink, bg: color.paper, min: 4.5, name: "Ink text on paper" },
+  { fg: color.forest, bg: color.paper, min: 4.5, name: "Forest text on paper" },
+  { fg: color.forest, bg: color.water, min: 4.5, name: "Forest text on water tint" },
+  { fg: color.ink, bg: color.ochre, min: 4.5, name: "Ink text on ochre button" },
+  { fg: color.ink, bg: color.vermilion, min: 4.5, name: "Ink text on vermilion" },
+  { fg: color.contour, bg: color.forestDeep, min: 3, name: "Contour lines on deep forest (graphic)" },
+  { fg: color.vermilion, bg: color.paper, min: 3, name: "Vermilion mark on paper (graphic)" },
+  { fg: color.vermilion, bg: color.forestDeep, min: 3, name: "Vermilion mark on deep forest (graphic)" },
+  { fg: color.ink, bg: color.paper, min: 3, name: "Focus ring (ink) on paper" },
+  { fg: color.ochre, bg: color.forestDeep, min: 3, name: "Focus ring (ochre) on deep forest" },
+];
+
+export const tokens = {
+  color,
+  font,
+  radius: { sm: "4px", md: "12px" },
+  space: (n) => `${n * 8}px`,
+  motion: { fast: "120ms", base: "240ms" },
+  pairs,
+};
+
+export default tokens;
