@@ -44,14 +44,40 @@ describe("focus ring", () => {
     expect(focus.boxShadow).toContain(tokens.color.ink);
   });
 
-  test("the global rule keeps the ink shadow off text inputs", () => {
+  describe("global :focus-visible ink ring", () => {
     const css = require("fs").readFileSync(
       require("path").resolve(__dirname, "../../index.css"),
       "utf8"
     );
-    expect(css).toMatch(
-      /:focus-visible:not\(input\):not\(textarea\):not\(select\)\s*\{[^}]*box-shadow/
-    );
+    const inkRule = css.match(/(:focus-visible[^{,]*)\{[^}]*box-shadow[^}]*\}/);
+
+    // jsdom does not implement :focus-visible, so swap it for a class.
+    const matches = (el) => el.matches(inkRule[1].trim().replace(":focus-visible", ".fv"));
+    const make = (html) => {
+      document.body.innerHTML = html;
+      return document.body.firstElementChild;
+    };
+
+    test("exists and does not exclude native form controls", () => {
+      expect(inkRule).not.toBeNull();
+      expect(inkRule[1]).not.toMatch(/not\((input|textarea|select)\)/);
+    });
+
+    test.each([
+      ["input", '<input class="fv" />'],
+      ["checkbox", '<input class="fv" type="checkbox" />'],
+      ["textarea", '<textarea class="fv"></textarea>'],
+      ["select", '<select class="fv"></select>'],
+      ["button", '<button class="fv"></button>'],
+    ])("still applies to a native %s", (_n, html) => {
+      expect(matches(make(html))).toBe(true);
+    });
+
+    test("is skipped for MUI text fields", () => {
+      expect(
+        matches(make('<input class="fv MuiInputBase-input MuiOutlinedInput-input" />'))
+      ).toBe(false);
+    });
   });
 });
 
