@@ -3,7 +3,7 @@ import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Button from "../../component/common/Button";
 import OutlinedTextField from "../../component/common/OutlinedTextField";
-import AuthShell from "./AuthShell";
+import AuthShell, { alertWhen } from "./AuthShell";
 import ForgotPasswordAPI from "../../../../redux/actions/api/UserManagement/ForgotPassword";
 import { useDispatch } from "react-redux";
 import CustomizedSnackbars from "../../component/common/Snackbar";
@@ -105,6 +105,7 @@ const ForgotPassword = () => {
           error={error.email ? true : false}
           value={values.email}
           helperText={error.email ? "Please enter an email ID" : ""}
+          FormHelperTextProps={alertWhen(error.email)}
         />
         <Box sx={{ textAlign: "right" }}>
           <Link href="/" underline="always" sx={{ fontSize: "0.875rem" }}>

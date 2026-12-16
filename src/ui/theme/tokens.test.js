@@ -33,6 +33,11 @@ describe("design tokens", () => {
     ).toEqual({ color: tokens.field.placeholder, opacity: 1 });
   });
 
+  test("both themes draw the error colour from the field token", () => {
+    expect(theme.palette.error.main).toBe(tokens.field.error);
+    expect(createLegacyTheme().palette.error.main).toBe(tokens.field.error);
+  });
+
   test("the legacy theme uses the same primary", () => {
     expect(createLegacyTheme().palette.primary.main).toBe(tokens.color.forest);
   });

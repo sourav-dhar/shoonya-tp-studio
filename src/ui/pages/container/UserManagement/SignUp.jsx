@@ -1,10 +1,10 @@
 import { useState, useEffect, useContext } from "react";
-import { Box, Typography, Link, InputAdornment, FormHelperText, } from "@mui/material";
+import { Box, Typography, Link, InputAdornment } from "@mui/material";
 import Button from "../../component/common/Button";
 import OutlinedTextField from "../../component/common/OutlinedTextField";
 import { translate } from "../../../../config/localisation";
 import { useNavigate, useParams } from "react-router-dom";
-import AuthShell from "./AuthShell";
+import AuthShell, { alertWhen } from "./AuthShell";
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined';
@@ -15,6 +15,9 @@ import tokens from "../../../theme/tokens";
 import CustomizedSnackbars from "../../component/common/Snackbar";
 import SignUpAPI from '../../../../redux/actions/api/UserManagement/SignUp';
 
+
+const PASSWORD_RULE =
+    "Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character";
 
 const SignUp = () => {
     let navigate = useNavigate();
@@ -168,6 +171,7 @@ const SignUp = () => {
                     error={error.email ? true : false}
                     value={values.email}
                     helperText={error.email ? "Invalid email" : ""}
+                    FormHelperTextProps={alertWhen(error.email)}
                     InputProps={{ startAdornment: fieldIcon(MailOutlineIcon) }}
                 />
                 <OutlinedTextField
@@ -180,10 +184,10 @@ const SignUp = () => {
                     error={error.UserName ? true : false}
                     value={values.UserName}
                     helperText={error.UserName ? "UserName is not proper" : ""}
+                    FormHelperTextProps={alertWhen(error.UserName)}
                     InputProps={{ startAdornment: fieldIcon(PersonOutlinedIcon) }}
                 />
-                <Box>
-                    <OutlinedTextField
+                <OutlinedTextField
                         fullWidth
                         name="password"
                         label="Password"
@@ -193,6 +197,8 @@ const SignUp = () => {
                         value={values.password}
                         onChange={handleChange("password")}
                         error={error.password ? true : false}
+                        helperText={error.password ? PASSWORD_RULE : ""}
+                        FormHelperTextProps={alertWhen(error.password)}
                         InputProps={{
                             startAdornment: fieldIcon(VpnKeyOutlinedIcon, { transform: "rotate(-225deg)" }),
                             endAdornment: (
@@ -209,11 +215,7 @@ const SignUp = () => {
                             ),
                         }}
                     />
-                    {error.password && <FormHelperText error={true}>
-                        Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character</FormHelperText>}
-                </Box>
-                <Box>
-                    <OutlinedTextField
+                <OutlinedTextField
                         fullWidth
                         name="confirmPassword"
                         label="Confirm password"
@@ -222,12 +224,12 @@ const SignUp = () => {
                         error={error.confirmPassword ? true : false}
                         value={values.confirmPassword}
                         onChange={handleChange("confirmPassword")}
+                        helperText={error.confirmPassword ? "Both password must match." : ""}
+                        FormHelperTextProps={alertWhen(error.confirmPassword)}
                         InputProps={{
                             startAdornment: fieldIcon(VpnKeyOutlinedIcon, { transform: "rotate(-225deg)" }),
                         }}
                     />
-                    {error.confirmPassword && <FormHelperText error={true}>Both password must match.</FormHelperText>}
-                </Box>
                 <Button fullWidth size="large" label={"Submit"} onClick={() => {
                     HandleSubmitValidate();
                 }} />

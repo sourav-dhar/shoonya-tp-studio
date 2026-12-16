@@ -13,6 +13,19 @@ import SignUp from "./SignUp";
 const okResponse = (body = { message: "done" }) =>
   Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
 
+// After an invalid submit the field is aria-invalid, its aria-describedby points
+// at the message, and the message is a live region so it is announced.
+const expectAnnounced = (input, message) => {
+  expect(input).toHaveAttribute("aria-invalid", "true");
+  const ids = input.getAttribute("aria-describedby");
+  expect(ids).toBeTruthy();
+  const described = ids.split(" ").map((id) => document.getElementById(id));
+  const element = described.find((el) => el && el.textContent === message);
+  expect(element).toBeTruthy();
+  expect(element).toHaveAttribute("role", "alert");
+  expect(screen.getByRole("alert")).toBe(element);
+};
+
 describe("auth pages", () => {
   beforeEach(() => {
     global.fetch = jest.fn(() => okResponse());
@@ -55,6 +68,93 @@ describe("auth pages", () => {
 
       expect(await screen.findByText("Please enter an email ID")).toBeInTheDocument();
       expect(global.fetch).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("error announcements", () => {
+    const type = (user, placeholder, text) =>
+      user.type(screen.getByPlaceholderText(placeholder), text);
+
+    it("ForgotPassword links and announces the invalid email message", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(<ForgotPassword />);
+      await type(user, "Enter your Email ID.", "not-an-email");
+      await user.click(screen.getByRole("button", { name: "Send link" }));
+
+      await screen.findByText("Please enter an email ID");
+      expectAnnounced(screen.getByPlaceholderText("Enter your Email ID."), "Please enter an email ID");
+    });
+
+    it("SignUp links and announces the invalid email message", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <Routes><Route path="/invite/:inviteCode" element={<SignUp />} /></Routes>,
+        { route: "/invite/abc" }
+      );
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await screen.findByText("Invalid email");
+      expectAnnounced(screen.getByPlaceholderText("Enter your Email ID."), "Invalid email");
+    });
+
+    it("SignUp links and announces the short password message", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <Routes><Route path="/invite/:inviteCode" element={<SignUp />} /></Routes>,
+        { route: "/invite/abc" }
+      );
+      await type(user, "Enter your Email ID.", "a@b.co");
+      await type(user, "Enter your Username.", "Name");
+      await type(user, "Enter your Password.", "short");
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      const message =
+        "Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character";
+      await screen.findByText(message);
+      expectAnnounced(screen.getByPlaceholderText("Enter your Password."), message);
+    });
+
+    it("SignUp links and announces the password mismatch message", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <Routes><Route path="/invite/:inviteCode" element={<SignUp />} /></Routes>,
+        { route: "/invite/abc" }
+      );
+      await type(user, "Enter your Email ID.", "a@b.co");
+      await type(user, "Enter your Username.", "Name");
+      await type(user, "Enter your Password.", "Str0ng!pass");
+      await type(user, "Re-enter your Password.", "different");
+      await user.click(screen.getByRole("button", { name: "Submit" }));
+
+      await screen.findByText("Both password must match.");
+      expectAnnounced(screen.getByPlaceholderText("Re-enter your Password."), "Both password must match.");
+    });
+
+    it("ConfirmForgetPassword links and announces the short password and mismatch messages", async () => {
+      const user = userEvent.setup();
+      renderWithProviders(
+        <Routes>
+          <Route path="/forget-password/confirm/:key/:token" element={<ConfirmForgetPassword />} />
+        </Routes>,
+        { route: "/forget-password/confirm/uid1/tok1" }
+      );
+      await type(user, "Enter your Password.", "short");
+      await user.click(screen.getByRole("button", { name: "Change Password" }));
+      const rule =
+        "Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character";
+      await screen.findByText(rule);
+      expectAnnounced(screen.getByPlaceholderText("Enter your Password."), rule);
+
+      await user.clear(screen.getByPlaceholderText("Enter your Password."));
+      await type(user, "Enter your Password.", "Str0ng!pass");
+      await type(user, "Re-enter your Password", "different");
+      await user.click(screen.getByRole("button", { name: "Change Password" }));
+      await screen.findByText("Both password must match.");
+      expect(screen.getByPlaceholderText("Re-enter your Password")).toHaveAttribute("aria-invalid", "true");
+      expect(screen.getByText("Both password must match.")).toHaveAttribute("role", "alert");
+      expect(screen.getByPlaceholderText("Re-enter your Password").getAttribute("aria-describedby")).toBe(
+        screen.getByText("Both password must match.").id
+      );
     });
   });
 

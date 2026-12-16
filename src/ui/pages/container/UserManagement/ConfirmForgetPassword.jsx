@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Box, InputAdornment, FormHelperText } from "@mui/material";
+import { Box, InputAdornment } from "@mui/material";
 import Button from "../../component/common/Button";
 import OutlinedTextField from "../../component/common/OutlinedTextField";
 import { useParams } from "react-router-dom";
-import AuthShell from "./AuthShell";
+import AuthShell, { alertWhen } from "./AuthShell";
 import ConfirmForgetPasswordAPI from "../../../../redux/actions/api/UserManagement/ConfirmForgetPassword";
 import APITransport from "../../../../redux/actions/apitransport/apitransport";
 import { useDispatch } from "react-redux";
@@ -14,6 +14,9 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import tokens from "../../../theme/tokens";
 import { useNavigate } from "react-router-dom";
+
+const PASSWORD_RULE =
+    "Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character";
 
 const ConfirmForgetPassword = () => {
     const { key, token } = useParams();
@@ -121,8 +124,7 @@ const ConfirmForgetPassword = () => {
         return (
             <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                 {renderSnackBar()}
-                <Box>
-                    <OutlinedTextField
+                <OutlinedTextField
                         fullWidth
                         name="password"
                         label="New password"
@@ -132,6 +134,8 @@ const ConfirmForgetPassword = () => {
                         value={values.password}
                         onChange={handleChange("password")}
                         error={error.password ? true : false}
+                        helperText={error.password ? PASSWORD_RULE : ""}
+                        FormHelperTextProps={alertWhen(error.password)}
                         InputProps={{
                             startAdornment: keyIcon,
                             endAdornment: (
@@ -148,11 +152,7 @@ const ConfirmForgetPassword = () => {
                             ),
                         }}
                     />
-                    {error.password && <FormHelperText error={true}>
-                        Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character</FormHelperText>}
-                </Box>
-                <Box>
-                    <OutlinedTextField
+                <OutlinedTextField
                         fullWidth
                         name="confirmPassword"
                         label="Confirm new password"
@@ -161,11 +161,10 @@ const ConfirmForgetPassword = () => {
                         error={error.confirmPassword ? true : false}
                         value={values.confirmPassword}
                         onChange={handleChange("confirmPassword")}
-                        helperText={error.email ? "this fiels is requird" : ""}
+                        helperText={error.confirmPassword ? "Both password must match." : ""}
+                        FormHelperTextProps={alertWhen(error.confirmPassword)}
                         InputProps={{ startAdornment: keyIcon }}
                     />
-                    {error.confirmPassword && <FormHelperText error={true}>Both password must match.</FormHelperText>}
-                </Box>
                 <Button fullWidth size="large" label={"Change Password"} onClick={handleConfirmForgetPassword} />
             </Box>
         );

@@ -11,6 +11,7 @@ export function createLegacyTheme() {
         dark: tokens.color.forestDeep,
         contrastText: tokens.color.white,
       },
+      error: { main: tokens.field.error },
       background: { default: tokens.color.paper },
     },
     overrides: {

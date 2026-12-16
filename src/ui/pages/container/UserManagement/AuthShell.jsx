@@ -4,6 +4,13 @@ import tokens from "../../../theme/tokens";
 import ContourField from "../Landing/ContourField";
 
 /**
+ * Props for a field's helper text: while the field is in error the message is a
+ * live region (role="alert"), so it is announced when it appears. MUI already
+ * links the helper text to the input through aria-describedby.
+ */
+export const alertWhen = (isError) => (isError ? { role: "alert" } : undefined);
+
+/**
  * Shared frame for the auth pages (forgot password, confirm password, sign up):
  * the landing page's forest sheet with contour rings, the product name linking
  * back to the landing page, and a paper card (the page's `main`) holding the
@@ -14,10 +21,10 @@ export default function AuthShell({ title, subtitle, children }) {
     <ThemeProvider theme={themeDefault}>
       <Box
         sx={{
+          // Positioned so ContourField (absolutely positioned) has a parent to fill.
+          // Not clipped: the contour wrapper below clips the rings, and real
+          // overflow from the content must stay measurable.
           position: "relative",
-          // Positioned and clipped so ContourField (absolutely positioned) has a
-          // parent to fill and its oversized rings never cause a sideways scroll.
-          overflow: "hidden",
           minHeight: "100vh",
           display: "flex",
           flexDirection: "column",
@@ -91,8 +98,6 @@ export default function AuthShell({ title, subtitle, children }) {
               color: tokens.color.ink,
               borderRadius: tokens.radius.md,
               boxShadow: `0 6px 0 ${tokens.color.forestDeep}`,
-              // Validation messages: MUI's default error red is just under 4.5:1 on paper.
-              "& .MuiFormHelperText-root.Mui-error": { color: tokens.field.error },
               // Same button as the landing page's login sheet, with a 48px touch target.
               "& .MuiButton-root": {
                 minHeight: 48,

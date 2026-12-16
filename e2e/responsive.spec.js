@@ -15,14 +15,28 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
+const WIDTH = 360;
+
+// Chromium on a mobile device widens the layout viewport to fit overflowing
+// content (innerWidth and scrollWidth both grow), so the widths are compared with
+// the fixed device width, and with the visual viewport, never with innerWidth alone.
 const overflow = (page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  page.evaluate(
+    (width) =>
+      Math.max(
+        document.documentElement.scrollWidth,
+        window.innerWidth,
+        window.visualViewport.width,
+        document.body.scrollWidth
+      ) - width,
+    WIDTH
+  );
 
 for (const [name, route] of ROUTES) {
   test(`${name} does not scroll sideways at 360px`, async ({ page }) => {
     await page.goto(route);
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    expect(page.viewportSize().width).toBe(360);
+    expect(page.viewportSize().width).toBe(WIDTH);
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 }
@@ -37,7 +51,7 @@ test("the landing page shows Log in and a plot inside the 360px width", async ({
     await expect(target).toBeVisible();
     const box = await target.boundingBox();
     expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(360);
+    expect(box.x + box.width).toBeLessThanOrEqual(WIDTH);
   }
 });
 
@@ -47,3 +61,19 @@ test("the landing page with the login sheet open does not scroll sideways", asyn
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
+
+// Proof that the check above can fail: a 400px-wide element pushes the measured
+// width past 360 on every route, so a real overflow would turn those tests red.
+for (const [name, route] of ROUTES) {
+  test(`the overflow check detects a 400px element on ${name}`, async ({ page }) => {
+    await page.goto(route);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await overflow(page)).toBeLessThanOrEqual(0);
+    await page.evaluate(() => {
+      const wide = document.createElement("div");
+      wide.style.cssText = "width:400px;height:10px";
+      document.getElementById("root").appendChild(wide);
+    });
+    expect(await overflow(page)).toBeGreaterThan(0);
+  });
+}
