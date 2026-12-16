@@ -109,6 +109,21 @@ const themeDefault = createTheme({
     },
   },
   components: {
+    // Form-field contrast: MUI's default 23% black border and 42% black
+    // placeholder fail WCAG 1.4.11 and 1.4.3. Colours only; hover, focused and
+    // error borders come from MUI's more specific state rules and still win.
+    MuiOutlinedInput: {
+      styleOverrides: {
+        notchedOutline: { borderColor: tokens.field.border },
+      },
+    },
+    MuiInputBase: {
+      styleOverrides: {
+        input: {
+          "&::placeholder": { color: tokens.field.placeholder, opacity: 1 },
+        },
+      },
+    },
     // MUI's ButtonBase resets outline to 0 and Button sets its own focus
     // shadow, both injected after index.css, so the keyboard focus ring is
     // restored here for every button-like control. The class is doubled to

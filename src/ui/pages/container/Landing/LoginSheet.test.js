@@ -158,6 +158,41 @@ describe("LoginSheet", () => {
     expect(await screen.findByText(FALLBACK_MESSAGE)).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      "an unreadable body",
+      {
+        ok: true,
+        json: async () => {
+          throw new SyntaxError("x");
+        },
+      },
+    ],
+    ["no tokens", { ok: true, json: async () => ({}) }],
+    [
+      "no refresh token",
+      { ok: true, json: async () => ({ access: "a" }) },
+    ],
+  ])(
+    "treats a 2xx with %s as a failed sign-in and stores nothing",
+    async (_name, response) => {
+      global.fetch.mockResolvedValue(response);
+      const user = userEvent.setup();
+      renderSheet();
+
+      await fillAndSubmit(user, "test@example.com", "pw");
+
+      expect(await screen.findByText(FALLBACK_MESSAGE)).toBeInTheDocument();
+      [
+        "shoonya_access_token",
+        "shoonya_refresh_token",
+        "email_id",
+        "userCustomTranscriptionSettings",
+      ].forEach((key) => expect(localStorage.getItem(key)).toBeNull());
+      expect(axios.get).not.toHaveBeenCalled();
+    }
+  );
+
   it("shows a connection message when fetch rejects", async () => {
     global.fetch.mockRejectedValue(new Error("x"));
     const user = userEvent.setup();

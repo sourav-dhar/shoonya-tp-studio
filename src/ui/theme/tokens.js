@@ -22,6 +22,15 @@ const font = {
     '"Bricolage Grotesque Variable", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif',
 };
 
+// Form-field colours. The input border is a UI component (3:1) and the
+// placeholder is text (4.5:1); MUI's defaults (23% black border, 42% black
+// placeholder) reach about 1.7:1 and 2.5:1 on paper. Both clear their minimum on
+// paper and on white. Kept out of `color` because index.css mirrors every entry there.
+const field = {
+  border: "#667770",
+  placeholder: "#5B6B65",
+};
+
 // Every foreground/background combination the landing and auth pages use.
 // min is 4.5 for body text, 3 for large text, graphics and UI components.
 const pairs = [
@@ -41,6 +50,10 @@ const pairs = [
   { fg: color.water, bg: color.forestDeep, min: 3, name: "Empty plot (water tint) on deep forest (graphic)" },
   { fg: color.ink, bg: color.paper, min: 3, name: "Focus ring (ink) on paper" },
   { fg: color.ochre, bg: color.forestDeep, min: 3, name: "Focus ring (ochre) on deep forest" },
+  { fg: field.border, bg: color.paper, min: 3, name: "Input border on paper (UI component)" },
+  { fg: field.border, bg: color.white, min: 3, name: "Input border on white (UI component)" },
+  { fg: field.placeholder, bg: color.paper, min: 4.5, name: "Input placeholder on paper" },
+  { fg: field.placeholder, bg: color.white, min: 4.5, name: "Input placeholder on white" },
 ];
 
 // Two-ring keyboard focus indicator: no single colour reaches 3:1 on both light
@@ -54,6 +67,7 @@ const focusRing = {
 
 export const tokens = {
   color,
+  field,
   focusRing,
   font,
   radius: { sm: "4px", md: "12px" },

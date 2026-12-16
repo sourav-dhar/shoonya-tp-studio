@@ -78,7 +78,9 @@ const useLogin = () => {
         headers: apiObj.getHeaders().headers,
       });
       const body = await readBody(res);
-      if (res.ok) {
+      // A 2xx without both tokens (unreadable or incomplete body) is a failed
+      // sign-in: nothing is written, so no "undefined" token can be stored.
+      if (res.ok && body?.access && body?.refresh) {
         localStorage.setItem("shoonya_access_token", body.access);
         localStorage.setItem("shoonya_refresh_token", body.refresh);
         localStorage.setItem("email_id", email);

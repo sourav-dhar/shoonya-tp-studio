@@ -24,6 +24,15 @@ describe("design tokens", () => {
     expect(theme.palette.primary.main).toBe(tokens.color.forest);
   });
 
+  test("the MUI theme draws the input border and placeholder from the field tokens", () => {
+    expect(theme.components.MuiOutlinedInput.styleOverrides.notchedOutline.borderColor).toBe(
+      tokens.field.border
+    );
+    expect(
+      theme.components.MuiInputBase.styleOverrides.input["&::placeholder"]
+    ).toEqual({ color: tokens.field.placeholder, opacity: 1 });
+  });
+
   test("the legacy theme uses the same primary", () => {
     expect(createLegacyTheme().palette.primary.main).toBe(tokens.color.forest);
   });
