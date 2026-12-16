@@ -2,32 +2,28 @@ import { useEffect, useId, useRef } from "react";
 import { Box, Button, Typography } from "@mui/material";
 import tokens from "../../../theme/tokens";
 import { isFilled, totalItems } from "./landingData";
-import { LANG_TAG, formatCount } from "./LanguagePlot";
-
+import { formatCount, languageTag } from "./LanguagePlot";
 
 /**
  * Detail sheet for one language. Escape or Close calls `onClose` and returns
- * focus to the plot that was focused when the sheet opened.
+ * focus to that language's plot.
  */
 export default function LanguageDetail({ language, onClose }) {
   const panelRef = useRef(null);
-  const openerRef = useRef(null);
   const headingId = useId();
   const filled = isFilled(language);
 
-  // Remember the control that opened the sheet, then move focus into it.
+  // Move focus into the sheet when it opens. Switching language keeps focus where it is.
   useEffect(() => {
-    const active = document.activeElement;
-    if (active && active !== document.body && !panelRef.current.contains(active)) {
-      openerRef.current = active;
-    }
     panelRef.current.focus({ preventScroll: true });
-  }, [language.code]);
+  }, []);
 
+  // Focus goes back to the plot of the language being shown now, looked up by
+  // code, so it is right however the sheet was opened or switched (no stale opener).
   const close = () => {
-    const opener = openerRef.current;
     onClose();
-    if (opener && opener.isConnected) opener.focus();
+    const plot = document.querySelector(`[data-plot-code="${language.code}"]`);
+    if (plot) plot.focus();
   };
 
   useEffect(() => {
@@ -60,7 +56,7 @@ export default function LanguageDetail({ language, onClose }) {
       >
         {language.nativeName ? (
           <>
-            <span lang={LANG_TAG[language.nativeScript]}>{language.nativeName}</span>
+            <span lang={languageTag(language)}>{language.nativeName}</span>
             {" "}
             <Box component="span" lang="en" sx={{ fontSize: "1rem", fontWeight: 400 }}>
               {language.name}

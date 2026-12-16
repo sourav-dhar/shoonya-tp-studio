@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
 import { LANGUAGES } from "./landingData";
 import PlotField from "./PlotField";
 import LanguageDetail from "./LanguageDetail";
+import ContourField from "./ContourField";
+import { SHAPES } from "./plotShapes";
 
 const kokborok = LANGUAGES[0];
 const chakma = LANGUAGES[1];
@@ -49,12 +51,14 @@ describe("PlotField", () => {
     expect(screen.getByRole("button", { name: /Chakma, no data yet/ })).toBeInTheDocument();
   });
 
-  it("sets each label in its own script with the right lang", () => {
+  it("tags each label by language and script, never as Bengali", () => {
     renderWithProviders(
       <PlotField languages={LANGUAGES} selectedCode={null} onSelect={() => {}} />
     );
-    expect(screen.getByText(kokborok.nativeName)).toHaveAttribute("lang", "bn");
-    expect(screen.getByText(chakma.nativeName)).toHaveAttribute("lang", "ccp");
+    expect(screen.getByText(kokborok.nativeName)).toHaveAttribute("lang", "trp-Beng");
+    expect(screen.getByText("ককবরক")).not.toHaveAttribute("lang", "bn");
+    expect(screen.getByText("বিষ্ণুপ্রিয়া")).toHaveAttribute("lang", "bpy-Beng");
+    expect(screen.getByText(chakma.nativeName)).toHaveAttribute("lang", "ccp-Cakm");
     expect(screen.getByText("Mizo")).toHaveAttribute("lang", "en");
   });
 
@@ -158,5 +162,95 @@ describe("LanguageDetail", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("region")).not.toBeInTheDocument();
     expect(plot).toHaveFocus();
+  });
+
+  it("tags the detail heading by language, never as Bengali", () => {
+    renderWithProviders(<LanguageDetail language={kokborok} onClose={() => {}} />);
+    expect(screen.getByText(kokborok.nativeName)).toHaveAttribute("lang", "trp-Beng");
+    expect(screen.getByText(kokborok.nativeName)).not.toHaveAttribute("lang", "bn");
+  });
+
+  it("returns focus to the plot even when a click does not focus it (Safari)", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+    const plot = screen.getByRole("button", { name: /Kokborok/ });
+    // fireEvent.click does not move focus, like a button click in Safari.
+    fireEvent.click(plot);
+    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(plot).toHaveFocus();
+  });
+
+  it("returns focus to the second plot after switching while the panel is open", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+    const first = screen.getByRole("button", { name: /Kokborok/ });
+    const second = screen.getByRole("button", { name: /Chakma/ });
+    await user.tab();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
+    fireEvent.click(second);
+    expect(screen.getByRole("region", { name: "Chakma" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+    expect(second).toHaveFocus();
+    expect(first).not.toHaveFocus();
+  });
+});
+
+const parseShape = (d) => {
+  const subpaths = d.split(/(?=M)/).filter(Boolean);
+  const points = (sub) =>
+    (sub.match(/-?\d+(\.\d+)?/g) || []).map(Number).reduce((acc, n, i, all) => {
+      if (i % 2 === 0) acc.push([n, all[i + 1]]);
+      return acc;
+    }, []);
+  const all = subpaths.flatMap(points);
+  const xs = all.map((p) => p[0]);
+  const ys = all.map((p) => p[1]);
+  const vertices = (sub) => (sub.match(/[MLQ]/g) || []).length;
+  return {
+    subpaths,
+    mainVertices: vertices(subpaths[0]),
+    aspect: (Math.max(...xs) - Math.min(...xs)) / (Math.max(...ys) - Math.min(...ys)),
+  };
+};
+
+describe("plot shapes", () => {
+  it("has 14 distinct, closed shapes with 9 to 14 vertices", () => {
+    expect(SHAPES).toHaveLength(14);
+    expect(new Set(SHAPES).size).toBe(14);
+    SHAPES.forEach((d) => {
+      const { subpaths, mainVertices } = parseShape(d);
+      expect(subpaths.every((sub) => sub.trim().endsWith("Z"))).toBe(true);
+      expect(mainVertices).toBeGreaterThanOrEqual(9);
+      expect(mainVertices).toBeLessThanOrEqual(14);
+    });
+  });
+
+  it("no two shapes share a bounding-box aspect ratio (to 0.05), so bubbles cannot return", () => {
+    const rounded = SHAPES.map((d) => Math.round(parseShape(d).aspect / 0.05));
+    expect(new Set(rounded).size).toBe(14);
+  });
+
+  it("includes tall, wide and roughly square silhouettes", () => {
+    const aspects = SHAPES.map((d) => parseShape(d).aspect);
+    expect(Math.min(...aspects)).toBeLessThan(0.65);
+    expect(Math.max(...aspects)).toBeGreaterThan(1.7);
+  });
+});
+
+// The rings are aria-hidden SVG with no role, so Testing Library cannot query them.
+/* eslint-disable testing-library/no-container, testing-library/no-node-access */
+describe("ContourField", () => {
+  it("is decorative and made of irregular rings, not one ring scaled", () => {
+    const { container } = renderWithProviders(<ContourField />);
+    const svg = container.querySelector("svg");
+    expect(svg).toHaveAttribute("aria-hidden", "true");
+    const paths = [...svg.querySelectorAll("path")];
+    expect(paths.length).toBeGreaterThanOrEqual(8);
+    expect(new Set(paths.map((p) => p.getAttribute("d"))).size).toBe(paths.length);
+    expect(paths.some((p) => p.hasAttribute("transform"))).toBe(false);
   });
 });
