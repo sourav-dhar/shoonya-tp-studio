@@ -34,7 +34,7 @@ test("self-hosted fonts are shipped and load", async ({ page }) => {
 test("buttons show the ochre focus ring on keyboard focus", async ({ page }) => {
   await mockApi(page, { login: "ok" });
   await page.goto("/#/");
-  const login = page.getByRole("button", { name: "Login" });
+  const login = page.getByRole("button", { name: "Log in" });
   await page.keyboard.press("Tab");
   for (let i = 0; i < 6 && !(await login.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press("Tab");

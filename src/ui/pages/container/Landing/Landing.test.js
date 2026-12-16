@@ -1,0 +1,241 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router-dom";
+import axios from "axios";
+import renderWithProviders from "../../../../test-utils/renderWithProviders";
+import store from "../../../../redux/store/store";
+import constants from "../../../../redux/constants";
+import Landing from "./Landing";
+
+// After login the sheet dispatches the logged-in-user fetch through axios. Keep
+// it pending so the tests never touch the network.
+jest.mock("axios", () => ({ get: jest.fn() }));
+
+const HEADLINE = "Every language of Tripura, on one sheet.";
+
+const renderLanding = () =>
+  renderWithProviders(
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/projects" element={<p>Projects probe</p>} />
+    </Routes>
+  );
+
+const resetLoggedInUser = () => {
+  store.dispatch({ type: constants.GET_LOGGED_IN_USER_DATA, payload: [] });
+};
+
+describe("Landing", () => {
+  const originalJoinEmail = process.env.REACT_APP_JOIN_EMAIL;
+
+  beforeEach(() => {
+    localStorage.clear();
+    global.fetch = jest.fn();
+    axios.get.mockReturnValue(new Promise(() => {}));
+    resetLoggedInUser();
+    jest.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    if (originalJoinEmail === undefined) {
+      delete process.env.REACT_APP_JOIN_EMAIL;
+    } else {
+      process.env.REACT_APP_JOIN_EMAIL = originalJoinEmail;
+    }
+  });
+
+  it("shows the headline and the 14 language plots", () => {
+    renderLanding();
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: HEADLINE })
+    ).toBeInTheDocument();
+    const group = screen.getByRole("group", { name: "Languages" });
+    expect(within(group).getAllByRole("button")).toHaveLength(14);
+  });
+
+  it("renders exactly one plot field", () => {
+    renderLanding();
+
+    expect(document.querySelectorAll('[role="group"][aria-label="Languages"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-plot-code="trp"]')).toHaveLength(1);
+  });
+
+  it("selects Kokborok by default and shows its real counts without taking focus", () => {
+    renderLanding();
+
+    const detail = screen.getByRole("region", { name: "Kokborok" });
+    expect(within(detail).getByText("2,514")).toBeInTheDocument();
+    expect(within(detail).getByText("4,210")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Kokborok, 6,724 items/ })
+    ).toHaveAttribute("aria-pressed", "true");
+    // The default panel must not pull focus on page load.
+    expect(document.body).toHaveFocus();
+  });
+
+  it("keeps a sensible heading outline: h1, then sections, then the detail", () => {
+    renderLanding();
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    const languages = screen.getByRole("heading", { level: 2, name: "The languages" });
+    expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThanOrEqual(2);
+    const section = languages.closest("section");
+    const detailHeading = screen.getByRole("heading", { level: 3 });
+    expect(section).toContainElement(detailHeading);
+    expect(section).toContainElement(screen.getByRole("group", { name: "Languages" }));
+  });
+
+  it("Log in opens the login sheet", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("heading", { name: "Log in" })
+    ).toBeInTheDocument();
+    expect(within(dialog).getByLabelText("Email")).toBeInTheDocument();
+  });
+
+  it("login still works from the landing page", async () => {
+    global.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ access: "a", refresh: "r" }),
+    });
+    const user = userEvent.setup();
+    renderLanding();
+
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.type(within(dialog).getByLabelText("Email"), "Test@Example.com");
+    await user.type(within(dialog).getByLabelText("Password"), "pw");
+    await user.click(within(dialog).getByRole("button", { name: "Log in" }));
+
+    await waitFor(() =>
+      expect(localStorage.getItem("shoonya_access_token")).toBe("a")
+    );
+    expect(localStorage.getItem("shoonya_refresh_token")).toBe("r");
+    expect(localStorage.getItem("email_id")).toBe("test@example.com");
+  });
+
+  it("Join a language shows the invitation-only text and no mailto link when no address is configured", async () => {
+    delete process.env.REACT_APP_JOIN_EMAIL;
+    const user = userEvent.setup();
+    renderLanding();
+
+    await user.click(screen.getByRole("button", { name: "Join a language" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByText(/by invitation only/i)).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole("link", { name: "Email us to join" })
+    ).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
+  });
+
+  it("Join a language links to the configured address", async () => {
+    process.env.REACT_APP_JOIN_EMAIL = "team@example.org";
+    const user = userEvent.setup();
+    renderLanding();
+
+    await user.click(screen.getByRole("button", { name: "Join a language" }));
+
+    const dialog = await screen.findByRole("dialog");
+    expect(
+      within(dialog).getByRole("link", { name: "Email us to join" })
+    ).toHaveAttribute("href", "mailto:team@example.org");
+  });
+
+  it("onboarding lists three ordered steps", () => {
+    renderLanding();
+
+    const list = screen.getByRole("list", { name: "Steps to take part" });
+    expect(list.tagName).toBe("OL");
+    const items = within(list).getAllByRole("listitem");
+    expect(items).toHaveLength(3);
+    expect(items[0]).toHaveTextContent("Get invited");
+    expect(items[1]).toHaveTextContent("Pick a language");
+    expect(items[2]).toHaveTextContent("Do your first task");
+  });
+
+  it("selecting Chakma shows its empty state", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+
+    await user.click(screen.getByRole("button", { name: /Chakma, no data yet/ }));
+
+    const detail = screen.getByRole("region", { name: "Chakma" });
+    expect(within(detail).getByText(/No data yet/)).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Kokborok" })).not.toBeInTheDocument();
+  });
+
+  it("a second press on the selected plot closes the detail panel", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    const plot = screen.getByRole("button", { name: /Kokborok, 6,724 items/ });
+
+    await user.click(plot);
+
+    expect(screen.queryByRole("region", { name: "Kokborok" })).not.toBeInTheDocument();
+    expect(plot).toHaveAttribute("aria-pressed", "false");
+
+    // Pressing it again opens it once more and moves focus into the panel.
+    await user.click(plot);
+    expect(screen.getByRole("region", { name: "Kokborok" })).toHaveFocus();
+  });
+
+  it("Escape in the open login sheet closes the sheet and leaves the detail open", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    await user.click(screen.getByRole("button", { name: "Log in" }));
+    await screen.findByRole("dialog");
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
+  });
+
+  it("Escape in the join panel closes the panel and leaves the detail open", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    await user.click(screen.getByRole("button", { name: "Join a language" }));
+    await screen.findByRole("dialog");
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
+  });
+
+  it("credits upstream with a link to the Shoonya repository", () => {
+    renderLanding();
+
+    expect(
+      screen.getByRole("link", { name: "Built on Shoonya by AI4Bharat" })
+    ).toHaveAttribute("href", "https://github.com/AI4Bharat/Shoonya");
+  });
+
+  it("redirects to /projects when already logged in", async () => {
+    localStorage.setItem("shoonya_access_token", "a");
+    localStorage.setItem("shoonya_refresh_token", "r");
+    act(() => {
+      store.dispatch({
+        type: constants.GET_LOGGED_IN_USER_DATA,
+        payload: { id: 1, role: 1 },
+      });
+    });
+
+    renderLanding();
+
+    expect(await screen.findByText("Projects probe")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+  });
+});

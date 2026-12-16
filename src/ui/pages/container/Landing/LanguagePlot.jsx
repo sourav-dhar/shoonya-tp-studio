@@ -95,7 +95,7 @@ export default function LanguagePlot({ language, selected, onSelect, index = 0 }
           strokeLinejoin="round"
         />
         <path
-          d={SHAPES[index % SHAPES.length]}
+          d={SHAPES[index % SHAPES.length].split(/(?=M)/)[0]}
           transform="translate(50 50) scale(0.62) translate(-50 -50)"
           fill="none"
           stroke={filled ? tokens.color.paper : tokens.color.contour}

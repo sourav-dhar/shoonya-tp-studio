@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
@@ -9,8 +9,15 @@ import Login from "./Login";
 // pending so the tests never touch the network and never trigger a redirect.
 jest.mock("axios", () => ({ get: jest.fn() }));
 
-// These tests characterise the current login behaviour; they were written
-// against the unmodified Login component.
+// These tests characterise the login behaviour. They were written against the
+// original login page; the form now lives in the landing page's login sheet, so
+// each test first presses "Log in" to open it (a deliberate change), then
+// asserts the same behaviour.
+const openSheet = async (user) => {
+  await user.click(screen.getByRole("button", { name: "Log in" }));
+  return screen.findByRole("dialog");
+};
+
 describe("Login", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -23,14 +30,16 @@ describe("Login", () => {
     jest.restoreAllMocks();
   });
 
-  it("renders the email and password fields", () => {
+  it("renders the email and password fields", async () => {
+    const user = userEvent.setup();
     renderWithProviders(<Login />);
+    const dialog = await openSheet(user);
 
     expect(
-      screen.getByPlaceholderText(translate("enterEmailId"))
+      within(dialog).getByPlaceholderText(translate("enterEmailId"))
     ).toBeInTheDocument();
     expect(
-      screen.getByPlaceholderText(translate("enterPassword"))
+      within(dialog).getByPlaceholderText(translate("enterPassword"))
     ).toBeInTheDocument();
   });
 
@@ -41,13 +50,17 @@ describe("Login", () => {
     });
     const user = userEvent.setup();
     renderWithProviders(<Login />);
+    const dialog = await openSheet(user);
 
     await user.type(
-      screen.getByPlaceholderText(translate("enterEmailId")),
+      within(dialog).getByPlaceholderText(translate("enterEmailId")),
       "Test@Example.com"
     );
-    await user.type(screen.getByPlaceholderText(translate("enterPassword")), "pw");
-    await user.click(screen.getByRole("button", { name: "Login" }));
+    await user.type(
+      within(dialog).getByPlaceholderText(translate("enterPassword")),
+      "pw"
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Log in" }));
 
     await waitFor(() =>
       expect(localStorage.getItem("shoonya_access_token")).toBe("a")
@@ -72,13 +85,17 @@ describe("Login", () => {
     });
     const user = userEvent.setup();
     renderWithProviders(<Login />);
+    const dialog = await openSheet(user);
 
     await user.type(
-      screen.getByPlaceholderText(translate("enterEmailId")),
+      within(dialog).getByPlaceholderText(translate("enterEmailId")),
       "test@example.com"
     );
-    await user.type(screen.getByPlaceholderText(translate("enterPassword")), "bad");
-    await user.click(screen.getByRole("button", { name: "Login" }));
+    await user.type(
+      within(dialog).getByPlaceholderText(translate("enterPassword")),
+      "bad"
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Log in" }));
 
     expect(await screen.findByText("Invalid credentials")).toBeInTheDocument();
   });

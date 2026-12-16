@@ -1,23 +1,6 @@
 import { makeStyles } from "@mui/styles";
 
 const LoginStyle = makeStyles({
-  pageWrpr: {
-    width: "100%",
-    height: "100%",
-    display: "flex",
-    flexDirection: "column",
-    "@media (max-width: 767px)": {
-      flexDirection: "row",
-    },
-  },
-  appInfoWrpr: {
-    background: "rgba(44, 39, 153, 1)",
-    height: "100%",
-    width: "40%",
-    "@media (max-width: 767px)": {
-      width: "100%",
-    },
-  },
   appInfo: {
     height: "100%",
     width: "100%",
@@ -67,16 +50,6 @@ const LoginStyle = makeStyles({
       letterSpacing: "1px",
     },
     "@media (min-width:1790px)": {},
-  },
-  formWrpr: {
-    width: "60%",
-    height: "100%",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    "@media (max-width: 767px)": {
-      width: "100%",
-    },
   },
   containerForgotPassword: {
     marginTop: "2px",
