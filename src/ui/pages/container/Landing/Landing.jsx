@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Box, Button, Link, ThemeProvider, Typography } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import ArrowForward from "@mui/icons-material/ArrowForward";
@@ -17,10 +17,15 @@ import useReducedMotion from "./useReducedMotion";
 // The masthead is drawn over the top of the sheet (so it can sit before <main>
 // and still share the sheet's ground); the sheet's content starts below it.
 const MASTHEAD_CLEARANCE = { xs: 108, md: 92 };
-// Tall enough for the fullest detail (Kokborok, two datasets: 130px from 360px
-// wide; it wraps to about 187px on a 320px screen).
-const DETAIL_SLOT_HEIGHT = 132;
-const DETAIL_SLOT_HEIGHT_NARROW = 196;
+// The plate sits beside the headline only from this width. It is where the
+// plot field's 4 columns fit in the 5-column track: 4 x 104px plots + 3 x 12px
+// gaps + paddings need a 502px plate, which the grid gives from a 1335px
+// viewport; 15px more allows for a classic scrollbar. Below it the plate stacks
+// under the headline and Join (and spreads across the full width).
+const SIDE_BY_SIDE = "@media (min-width: 1350px)";
+// Space kept clear above a focused plot: the sticky detail slot's top offset,
+// its measured height (set as a CSS variable by Landing) and some air.
+const SLOT_HEIGHT_VAR = "--detail-slot-height";
 
 const UPSTREAM_URL = "https://github.com/AI4Bharat/Shoonya";
 
@@ -121,6 +126,24 @@ export default function Landing() {
   const [loginOpen, setLoginOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
 
+  const plateRef = useRef(null);
+  const slotRef = useRef(null);
+
+  // Publish the slot's measured height so focused plots can be scrolled clear of
+  // it. The variable follows the slot as text size or width change its height.
+  useEffect(() => {
+    const plate = plateRef.current;
+    const slot = slotRef.current;
+    if (!plate || !slot || typeof ResizeObserver === "undefined")
+      return undefined;
+    const publish = () =>
+      plate.style.setProperty(SLOT_HEIGHT_VAR, `${slot.offsetHeight}px`);
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(slot);
+    return () => observer.disconnect();
+  }, []);
+
   const selected = LANGUAGES.find((language) => language.code === selectedCode);
 
   // Pressing the selected plot again closes its detail, as aria-pressed implies.
@@ -183,11 +206,11 @@ export default function Landing() {
               <Box
                 sx={{
                   display: "grid",
-                  // Side by side only from 1200px, where the plate fits beside the
-                  // headline; below that the plate stacks under the headline and Join.
-                  gridTemplateColumns: {
-                    xs: "minmax(0, 1fr)",
-                    lg: "repeat(12, minmax(0, 1fr))",
+                  // Side by side only where the plate fits beside the headline (see
+                  // SIDE_BY_SIDE); below that it stacks under the headline and Join.
+                  gridTemplateColumns: "minmax(0, 1fr)",
+                  [SIDE_BY_SIDE]: {
+                    gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
                   },
                   columnGap: tokens.space(3),
                   rowGap: tokens.space(5),
@@ -197,10 +220,12 @@ export default function Landing() {
               >
                 <Box
                   sx={{
-                    gridColumn: { lg: "1 / span 7" },
-                    // Top-aligned with a viewport-relative offset, so the headline and
-                    // Join stay inside the first viewport however tall the plate grows.
-                    paddingTop: { lg: "14vh" },
+                    [SIDE_BY_SIDE]: {
+                      gridColumn: "1 / span 7",
+                      // Top-aligned with a viewport-relative offset, so the headline and
+                      // Join stay inside the first viewport however tall the plate is.
+                      paddingTop: "14vh",
+                    },
                   }}
                 >
                   <Typography
@@ -273,11 +298,12 @@ export default function Landing() {
                 </Box>
 
                 <Box
+                  ref={plateRef}
                   component="section"
                   aria-labelledby="languages-heading"
                   sx={{
                     ...enter(animated, 2),
-                    gridColumn: { lg: "8 / span 5" },
+                    [SIDE_BY_SIDE]: { gridColumn: "8 / span 5" },
                     background: tokens.color.forestDeep,
                     border: `1px solid ${tokens.color.contour}`,
                     borderRadius: tokens.radius.sm,
@@ -335,22 +361,38 @@ export default function Landing() {
                       No data yet
                     </Typography>
                   </Box>
-                  {/* A fixed-height slot, always rendered, so opening, switching or
-                    closing the detail never moves anything below it. It stays pinned
-                    in view while the visitor presses plots further down. */}
+                  {/* One slot for the detail, always rendered. Every language's detail is
+                    also laid out, invisibly, in the same grid cell, so the slot is as
+                    tall as the tallest one at any text size: opening, switching or
+                    closing never moves anything below it and no text spills out. It
+                    stays pinned in view while plots further down are pressed. */}
                   <Box
+                    ref={slotRef}
+                    data-detail-slot=""
                     sx={{
                       position: "sticky",
                       top: tokens.space(1),
                       zIndex: 2,
                       margin: tokens.space(1),
-                      height: DETAIL_SLOT_HEIGHT,
-                    "@media (max-width: 359px)": { height: DETAIL_SLOT_HEIGHT_NARROW },
+                      display: "grid",
                       borderRadius: tokens.radius.sm,
                       boxShadow: "0 6px 16px rgba(0, 0, 0, 0.35)",
-                      "& > *": { height: "100%", boxSizing: "border-box" },
+                      "& > *": { gridArea: "1 / 1", boxSizing: "border-box" },
                     }}
                   >
+                    {LANGUAGES.map((language) => (
+                      <Box
+                        key={language.code}
+                        aria-hidden="true"
+                        sx={{ visibility: "hidden", pointerEvents: "none" }}
+                      >
+                        <LanguageDetail
+                          language={language}
+                          onClose={() => {}}
+                          autoFocus={false}
+                        />
+                      </Box>
+                    ))}
                     {selected ? (
                       <LanguageDetail
                         language={selected}
@@ -382,6 +424,10 @@ export default function Landing() {
                       "& .plot-sheet": {
                         width: "72% !important",
                         marginInline: "auto",
+                      },
+                      // A focused plot is scrolled clear of the sticky detail slot.
+                      "& [data-plot-code]": {
+                        scrollMarginTop: `calc(var(${SLOT_HEIGHT_VAR}, 140px) + ${tokens.space(3)})`,
                       },
                     }}
                   >

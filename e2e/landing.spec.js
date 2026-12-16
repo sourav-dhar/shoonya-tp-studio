@@ -168,3 +168,111 @@ test("Escape outside the plot field does not close the detail or move focus", as
   const scrollY = await page.evaluate(() => window.scrollY);
   expect(scrollY).toBe(0);
 });
+
+// The plate sits beside the headline only from 1350px, where the plot field has
+// 4 columns; below that it stacks under the headline and Join.
+for (const width of [1200, 1280, 1333, 1334, 1349, 1350, 1366, 1440]) {
+  test(`layout at ${width}px is ${width >= 1350 ? "side by side with 4 plot columns" : "stacked"}`, async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
+    await page.setViewportSize({ width, height: 900 });
+    const join = await page.getByRole("button", { name: "Join a language" }).boundingBox();
+    const plate = await page.getByRole("region", { name: "The languages" }).boundingBox();
+    const sideBySide = plate.y < join.y + join.height;
+    expect(sideBySide).toBe(width >= 1350);
+
+    const plots = await page
+      .getByRole("group", { name: "Languages" })
+      .getByRole("button")
+      .evaluateAll((buttons) =>
+        buttons.map((b) => {
+          const r = b.getBoundingClientRect();
+          return { left: Math.round(r.left), top: Math.round(r.top) };
+        })
+      );
+    const firstRow = plots.filter((p) => Math.abs(p.top - plots[0].top) <= 2);
+    const columns = new Set(firstRow.map((p) => p.left)).size;
+    if (sideBySide) {
+      expect(columns).toBe(4);
+    } else {
+      // Stacked, the plate is full width and holds more columns, never fewer.
+      expect(columns).toBeGreaterThanOrEqual(4);
+    }
+  });
+}
+
+// A focused plot must never sit under the sticky detail slot.
+for (const [width, height] of [
+  [1280, 800],
+  [360, 740],
+  [740, 360],
+]) {
+  test(`Shift+Tab through the plots keeps focus clear of the detail slot at ${width}x${height}`, async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
+    await page.setViewportSize({ width, height });
+    const plots = page.getByRole("group", { name: "Languages" }).getByRole("button");
+    await plots.last().focus();
+    for (let i = 0; i < 14; i++) {
+      const { plot, slot, name } = await page.evaluate(() => {
+        const el = document.activeElement;
+        const r = el.getBoundingClientRect();
+        const s = document.querySelector("[data-detail-slot]").getBoundingClientRect();
+        return {
+          name: el.getAttribute("data-plot-code"),
+          plot: { top: r.top, bottom: r.bottom },
+          slot: { top: s.top, bottom: s.bottom },
+        };
+      });
+      expect(name, `step ${i} focus is on a plot`).not.toBeNull();
+      expect(plot.bottom, `${name} inside viewport`).toBeLessThanOrEqual(height);
+      expect(plot.top, `${name} inside viewport`).toBeGreaterThanOrEqual(0);
+      const clear = plot.top >= slot.bottom - 0.5 || plot.bottom <= slot.top + 0.5;
+      expect(clear, `${name} not under the slot (plot ${plot.top}-${plot.bottom}, slot ${slot.top}-${slot.bottom})`).toBe(true);
+      if (i < 13) await page.keyboard.press("Shift+Tab");
+    }
+  });
+}
+
+// With a larger browser text size the detail grows; it must still hold all its
+// text, and growing must not push anything down.
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  test(`detail text stays inside its panel with 20px root text at ${width}x${height}`, async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
+    await page.setViewportSize({ width, height });
+    await page.addStyleTag({ content: "html{font-size:20px}" });
+    const top = (locator) => locator.evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    const grid = page.getByRole("group", { name: "Languages" });
+    const before = await top(grid);
+
+    const insidePanel = (region) =>
+      region.evaluate((panel) => {
+        const p = panel.getBoundingClientRect();
+        return [...panel.querySelectorAll("*")].every((el) => {
+          const r = el.getBoundingClientRect();
+          return r.top >= p.top - 1 && r.bottom <= p.bottom + 1 && r.left >= p.left - 1 && r.right <= p.right + 1;
+        });
+      });
+
+    // Default Kokborok (two datasets) is the fullest detail.
+    const kokborok = page.getByRole("region", { name: "Kokborok" });
+    await expect(kokborok).toBeVisible();
+    expect(await insidePanel(kokborok)).toBe(true);
+
+    await page.getByRole("button", { name: /Chakma/ }).click();
+    const chakma = page.getByRole("region", { name: "Chakma" });
+    await expect(chakma).toBeVisible();
+    expect(await insidePanel(chakma)).toBe(true);
+    expect(await top(grid)).toBe(before);
+
+    await page.getByRole("button", { name: /Kokborok/ }).click();
+    await expect(kokborok).toBeVisible();
+    expect(await insidePanel(kokborok)).toBe(true);
+    expect(await top(grid)).toBe(before);
+
+    await kokborok.getByRole("button", { name: "Close" }).click();
+    await expect(page.getByText("Press a language to see its data.")).toBeVisible();
+    expect(await top(grid)).toBe(before);
+  });
+}
