@@ -1,7 +1,10 @@
 {
   "homepage": "https://beta.shoonya.ai4bharat.org/",
   "name": "shoonya-new-frontend",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css",
+    "./src/ui/theme/fonts.js"
+  ],
   "version": "0.1.0",
   "private": true,
   "dependencies": {

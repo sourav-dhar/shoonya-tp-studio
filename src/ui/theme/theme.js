@@ -109,15 +109,17 @@ const themeDefault = createTheme({
     },
   },
   components: {
-    // MuiButtonBase:{
-    //   styleOverrides:{
-    //     root:{
-    //       backgroundColor: "#2C2799",
-    //       borderRadius: "20px",
-    //       color: "#FFFFFF" 
-    //     },
-    //   }
-    // },
+    // MUI's ButtonBase resets outline to 0 and Button sets its own focus
+    // shadow, both injected after index.css, so the keyboard focus ring is
+    // restored here for every button-like control. The class is doubled to
+    // out-rank Button's own .Mui-focusVisible shadow whatever the injection order.
+    MuiButtonBase: {
+      styleOverrides: {
+        root: {
+          "&.Mui-focusVisible.Mui-focusVisible": { ...tokens.focusRing },
+        },
+      },
+    },
     MuiTableRow: {
       styleOverrides: {
         root: {

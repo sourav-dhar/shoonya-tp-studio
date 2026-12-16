@@ -29,6 +29,32 @@ describe("design tokens", () => {
   });
 });
 
+describe("focus ring", () => {
+  test("the MUI theme restores the two-ring focus indicator on ButtonBase", () => {
+    const focus =
+      theme.components.MuiButtonBase.styleOverrides.root["&.Mui-focusVisible.Mui-focusVisible"];
+    expect(focus.outline).toContain(tokens.color.ochre);
+    expect(focus.boxShadow).toContain(tokens.color.ink);
+  });
+
+  test("the legacy theme restores it too", () => {
+    const focus =
+      createLegacyTheme().overrides.MuiButtonBase.root["&.Mui-focusVisible.Mui-focusVisible"];
+    expect(focus.outline).toContain(tokens.color.ochre);
+    expect(focus.boxShadow).toContain(tokens.color.ink);
+  });
+
+  test("the global rule keeps the ink shadow off text inputs", () => {
+    const css = require("fs").readFileSync(
+      require("path").resolve(__dirname, "../../index.css"),
+      "utf8"
+    );
+    expect(css).toMatch(
+      /:focus-visible:not\(input\):not\(textarea\):not\(select\)\s*\{[^}]*box-shadow/
+    );
+  });
+});
+
 describe("index.css custom properties", () => {
   // eslint-disable-next-line global-require
   const css = require("fs").readFileSync(

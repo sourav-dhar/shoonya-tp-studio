@@ -31,11 +31,16 @@ body {
   height: 100%;
 }
 
-/* Two-ring focus indicator: the ink inner ring is 15:1 on paper and the ochre
-   outer ring is 6:1 on deep forest, so one of them reads on any ground. */
+/* Two-ring focus indicator: an ochre outer ring (6:1 on deep forest) around an
+   ink inner ring (15:1 on paper), so one of them reads on any ground. MUI
+   buttons get the same rings from the theme (MuiButtonBase). Text fields keep
+   only the outline because MUI already shows a focused border on them. */
 :focus-visible {
   outline: 2px solid var(--color-ochre);
   outline-offset: 2px;
+}
+
+:focus-visible:not(input):not(textarea):not(select) {
   box-shadow: 0 0 0 2px var(--color-ink);
 }
 

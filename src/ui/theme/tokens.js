@@ -42,8 +42,18 @@ const pairs = [
   { fg: color.ochre, bg: color.forestDeep, min: 3, name: "Focus ring (ochre) on deep forest" },
 ];
 
+// Two-ring keyboard focus indicator: no single colour reaches 3:1 on both light
+// and dark grounds, so an ochre outer ring (reads on forest) sits outside an
+// ink inner ring (reads on paper). Shared by index.css, theme and legacyTheme.
+const focusRing = {
+  outline: `2px solid ${color.ochre}`,
+  outlineOffset: "2px",
+  boxShadow: `0 0 0 2px ${color.ink}`,
+};
+
 export const tokens = {
   color,
+  focusRing,
   font,
   radius: { sm: "4px", md: "12px" },
   space: (n) => `${n * 8}px`,

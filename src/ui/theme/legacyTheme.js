@@ -13,6 +13,14 @@ export function createLegacyTheme() {
       },
       background: { default: tokens.color.paper },
     },
+    overrides: {
+      // Legacy ButtonBase also resets the outline; restore the focus ring.
+      MuiButtonBase: {
+        root: {
+          "&.Mui-focusVisible.Mui-focusVisible": { ...tokens.focusRing },
+        },
+      },
+    },
     typography: {
       fontFamily: tokens.font.body,
       h1: { fontFamily: tokens.font.display },
