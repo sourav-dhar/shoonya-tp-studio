@@ -276,3 +276,38 @@ for (const [width, height] of [
     expect(await top(grid)).toBe(before);
   });
 }
+
+// At a 32px root font (200% text) every plot label's text must stay inside its
+// chip (WCAG 1.4.4): the chips grow or the words wrap, the text never spills.
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  test(`plot label text stays inside its chip with 32px root text at ${width}x${height}`, async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
+    await page.setViewportSize({ width, height });
+    await page.addStyleTag({ content: "html{font-size:32px}" });
+    const plots = page.getByRole("group", { name: "Languages" }).getByRole("button");
+    await expect(plots).toHaveCount(14);
+
+    const spills = await plots.evaluateAll((buttons) => {
+      const out = [];
+      for (const button of buttons) {
+        const chip = button.querySelector(":scope > span[aria-hidden]");
+        const c = chip.getBoundingClientRect();
+        for (const line of chip.querySelectorAll(":scope > span")) {
+          const range = document.createRange();
+          range.selectNodeContents(line);
+          for (const r of range.getClientRects()) {
+            const over = Math.max(c.left - r.left, r.right - c.right, c.top - r.top, r.bottom - c.bottom);
+            if (over > 0.5) {
+              out.push(`${button.dataset.plotCode} "${line.textContent}" spills ${over.toFixed(1)}px`);
+            }
+          }
+        }
+      }
+      return out;
+    });
+    expect(spills).toEqual([]);
+  });
+}

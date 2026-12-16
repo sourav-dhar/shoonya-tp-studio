@@ -26,9 +26,12 @@ const font = {
 // placeholder is text (4.5:1); MUI's defaults (23% black border, 42% black
 // placeholder) reach about 1.7:1 and 2.5:1 on paper. Both clear their minimum on
 // paper and on white. Kept out of `color` because index.css mirrors every entry there.
+// `error` is the validation-message text colour: MUI's default error red is 4.49:1
+// on paper, just under the 4.5 minimum.
 const field = {
   border: "#667770",
   placeholder: "#5B6B65",
+  error: "#C62828",
 };
 
 // Every foreground/background combination the landing and auth pages use.
@@ -36,6 +39,8 @@ const field = {
 const pairs = [
   { fg: color.white, bg: color.forest, min: 4.5, name: "White text on forest" },
   { fg: color.white, bg: color.forestDeep, min: 4.5, name: "White text on deep forest" },
+  { fg: color.paper, bg: color.forest, min: 4.5, name: "Paper text on forest" },
+  { fg: color.paper, bg: color.forestDeep, min: 4.5, name: "Paper text on deep forest" },
   { fg: color.ochre, bg: color.forest, min: 4.5, name: "Ochre text on forest" },
   { fg: color.ochre, bg: color.forestDeep, min: 4.5, name: "Ochre text on deep forest" },
   { fg: color.ink, bg: color.water, min: 4.5, name: "Ink text on water tint" },
@@ -54,6 +59,8 @@ const pairs = [
   { fg: field.border, bg: color.white, min: 3, name: "Input border on white (UI component)" },
   { fg: field.placeholder, bg: color.paper, min: 4.5, name: "Input placeholder on paper" },
   { fg: field.placeholder, bg: color.white, min: 4.5, name: "Input placeholder on white" },
+  { fg: field.error, bg: color.paper, min: 4.5, name: "Validation message on paper" },
+  { fg: field.error, bg: color.white, min: 4.5, name: "Validation message on white" },
 ];
 
 // Two-ring keyboard focus indicator: no single colour reaches 3:1 on both light

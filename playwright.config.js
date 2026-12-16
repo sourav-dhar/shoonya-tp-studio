@@ -17,17 +17,17 @@ module.exports = defineConfig({
     {
       name: "desktop",
       use: { ...devices["Desktop Chrome"] },
+      testIgnore: /responsive\.spec\.js/,
     },
     {
+      // A real phone descriptor (mobile user agent, touch, device scale
+      // factor, isMobile) narrowed to 360 x 740.
       name: "mobile",
       use: {
-        ...devices["Desktop Chrome"],
+        ...devices["Pixel 7"],
         viewport: { width: 360, height: 740 },
-        hasTouch: true,
-        isMobile: true,
       },
-      // Enabled in Task 7 once the landing page is responsive.
-      testIgnore: /login\.spec\.js/,
+      testIgnore: /a11y\.spec\.js/,
     },
   ],
 });

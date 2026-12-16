@@ -1,19 +1,14 @@
 import React, {  useState } from "react";
-import {  ThemeProvider } from "@mui/material";
-import Grid from "@mui/material/Grid";
-import Typography from "@mui/material/Typography";
+import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import Button from "../../component/common/Button";
 import OutlinedTextField from "../../component/common/OutlinedTextField";
-import LoginStyle from "../../../styles/loginStyle";
-import themeDefault from "../../../theme/theme";
-import AppInfo from "./AppInfo";
+import AuthShell from "./AuthShell";
 import ForgotPasswordAPI from "../../../../redux/actions/api/UserManagement/ForgotPassword";
 import { useDispatch } from "react-redux";
 import CustomizedSnackbars from "../../component/common/Snackbar";
 
 const ForgotPassword = () => {
-  const classes = LoginStyle();
   const dispatch = useDispatch();
   const [loading, setLoading] = useState(false);
   const [values, setValues] = useState({
@@ -98,66 +93,42 @@ const ForgotPassword = () => {
 
   const TextFields = () => {
     return (
-      <Grid container spacing={2} style={{ marginTop: "2px", width: "40%" }}>
-        <Grid>{renderSnackBar()}</Grid>
-        <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
-          <Typography variant="h3">Forgot password?</Typography>
-        </Grid>
-        <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
-          <Typography variant="body2" className={classes.subTypo}>
-            Enter you email address and we will send a link to reset your
-            password.
-          </Typography>
-        </Grid>
-        <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
-          <OutlinedTextField
-            fullWidth
-            name="email"
-            placeholder="Enter your Email ID."
-            onChange={handleChange("email")}
-            error={error.email ? true : false}
-            value={values.email}
-            helperText={error.email ? "Please enter an email ID" : ""}
-          />
-        </Grid>
-        <Grid item xs={12} sm={12} md={12} lg={12} xl={12} textAlign={"right"}>
-          <Typography>
-            <Link href="/" style={{ fontSize: "14px" }}>
-              {" "}
-              Back to Login
-            </Link>
-          </Typography>
-        </Grid>
-        <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
-          <Button
-            fullWidth
-            label={"Send link"}
-            onClick={handleforgotPassword}
-          />
-        </Grid>
-      </Grid>
+      <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+        {renderSnackBar()}
+        <OutlinedTextField
+          fullWidth
+          name="email"
+          label="Email"
+          placeholder="Enter your Email ID."
+          autoComplete="email"
+          onChange={handleChange("email")}
+          error={error.email ? true : false}
+          value={values.email}
+          helperText={error.email ? "Please enter an email ID" : ""}
+        />
+        <Box sx={{ textAlign: "right" }}>
+          <Link href="/" underline="always" sx={{ fontSize: "0.875rem" }}>
+            {" "}
+            Back to Login
+          </Link>
+        </Box>
+        <Button
+          fullWidth
+          size="large"
+          label={"Send link"}
+          onClick={handleforgotPassword}
+        />
+      </Box>
     );
   };
 
   return (
-    <ThemeProvider theme={themeDefault}>
-      <Grid container className={classes.loginGrid}>
-        <Grid
-          item
-          xs={12}
-          sm={3}
-          md={3}
-          lg={3}
-          color={"primary"}
-          className={classes.appInfo}
-        >
-          <AppInfo />
-        </Grid>
-        <Grid item xs={12} sm={9} md={9} lg={9} className={classes.parent}>
-          {TextFields()}
-        </Grid>
-      </Grid>
-    </ThemeProvider>
+    <AuthShell
+      title="Forgot password?"
+      subtitle="Enter your email address and we will send a link to reset your password."
+    >
+      {TextFields()}
+    </AuthShell>
   );
 };
 

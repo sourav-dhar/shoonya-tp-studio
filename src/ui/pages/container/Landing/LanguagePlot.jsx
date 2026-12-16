@@ -54,6 +54,8 @@ export default function LanguagePlot({ language, selected, onSelect, index = 0 }
         display: "flex",
         flexDirection: "column",
         alignItems: "stretch",
+        // Let the button shrink to its grid track so long words wrap inside the chip.
+        minWidth: 0,
         gap: tokens.space(0.5),
         padding: tokens.space(0.5),
         borderRadius: tokens.radius.sm,
@@ -114,6 +116,10 @@ export default function LanguagePlot({ language, selected, onSelect, index = 0 }
           padding: `${tokens.space(0.5)} ${tokens.space(1)}`,
           lineHeight: 1.25,
           fontFamily: tokens.font.label,
+          // At large text sizes a long name (Bishnupriya) must wrap inside its
+          // chip rather than run past it: no effect at the default size.
+          minWidth: 0,
+          overflowWrap: "anywhere",
         }}
       >
         <span

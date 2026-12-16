@@ -2,7 +2,7 @@ const { test, expect } = require("@playwright/test");
 const { mockApi } = require("./support/mockApi");
 
 // The login form lives in the landing page's login sheet, so each test opens it
-// first. Desktop only for now; the mobile project enables this file in Task 7.
+// first. Runs on both the desktop and the mobile (360 px) projects.
 async function openSheet(page) {
   await page.goto("/#/");
   await page.getByRole("button", { name: "Log in" }).click();

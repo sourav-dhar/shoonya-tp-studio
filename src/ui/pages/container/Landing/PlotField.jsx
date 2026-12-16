@@ -17,7 +17,9 @@ export default function PlotField({ languages, selectedCode, onSelect, onEscape 
       }}
       sx={{
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))",
+        // 6.5rem is 104px at the default text size. It is in rem so the columns
+        // widen with larger text and the labels keep room (fewer, wider columns).
+        gridTemplateColumns: "repeat(auto-fill, minmax(6.5rem, 1fr))",
         gap: tokens.space(1.5),
         padding: tokens.space(1),
       }}
