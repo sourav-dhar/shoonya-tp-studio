@@ -47,7 +47,7 @@ The owner picked the Language Atlas direction from a seven-way decision page (al
 ## Decisions
 
 - Working surfaces light and calm; deep green for the landing sheet and (later) navigation chrome; ochre and vermilion for status and territory fill. Exact hex values are resolved in the build and recorded in `DESIGN.md` at the end.
-- Language labels set in their own script (Bengali script for Kokborok-in-Bengali and Bangla; Latin where that is the written form). Where a language's script has no usable web font (Chakma, Meetei Mayek), the label falls back to the Latin name; the builder checks which fonts exist before promising scripts.
+- Language labels set in their own script (Bengali script for Kokborok-in-Bengali and Bangla; Latin where that is the written form). Fontsource ships Noto Sans Chakma and Noto Sans Meetei Mayek, so Chakma can be shown in its own script; native names are used only where the owner can verify them (Kokborok, Bishnupriya, Chakma) and every other language shows its Latin name.
 - Landing content is static data in one module (`landingData`), not fetched. Kokborok's counts come from the current dataset and are labelled as such. The other 13 languages show as empty plots.
 - "Join a language" opens an email link. The address is configured through `REACT_APP_JOIN_EMAIL`; when unset, the button opens a panel explaining that sign-up is by invitation and shows the contact line as unconfigured. (Owner to supply the address; default to env-driven so no address is hard-coded.)
 - Pressing a plot lifts a detail panel for that language and fills the territory (keyboard: Enter or Space).
