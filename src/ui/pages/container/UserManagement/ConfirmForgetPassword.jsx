@@ -4,6 +4,7 @@ import Button from "../../component/common/Button";
 import OutlinedTextField from "../../component/common/OutlinedTextField";
 import { useParams } from "react-router-dom";
 import AuthShell, { alertWhen } from "./AuthShell";
+import { PASSWORD_RULE } from "./authCopy";
 import ConfirmForgetPasswordAPI from "../../../../redux/actions/api/UserManagement/ConfirmForgetPassword";
 import APITransport from "../../../../redux/actions/apitransport/apitransport";
 import { useDispatch } from "react-redux";
@@ -14,9 +15,6 @@ import Visibility from "@mui/icons-material/Visibility";
 import VisibilityOff from "@mui/icons-material/VisibilityOff";
 import tokens from "../../../theme/tokens";
 import { useNavigate } from "react-router-dom";
-
-const PASSWORD_RULE =
-    "Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character";
 
 const ConfirmForgetPassword = () => {
     const { key, token } = useParams();
@@ -146,7 +144,7 @@ const ConfirmForgetPassword = () => {
                                         onClick={handleClickShowPassword}
                                         onMouseDown={handleMouseDownPassword}
                                     >
-                                        {values.showPassword ? <Visibility /> : <VisibilityOff />}
+                                        {values.showPassword ? <VisibilityOff /> : <Visibility />}
                                     </IconButton>
                                 </InputAdornment>
                             ),
@@ -158,6 +156,7 @@ const ConfirmForgetPassword = () => {
                         label="Confirm new password"
                         placeholder="Re-enter your Password"
                         autoComplete="new-password"
+                        type={values.showPassword ? "text" : "password"}
                         error={error.confirmPassword ? true : false}
                         value={values.confirmPassword}
                         onChange={handleChange("confirmPassword")}

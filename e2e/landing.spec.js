@@ -8,6 +8,9 @@ test.beforeEach(async ({ page }) => {
   // Settle the entrance animation so geometry checks are stable.
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/#/");
+  // Geometry checks need the web fonts settled and the headline rendered.
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
 test("landing renders the atlas", async ({ page }) => {
@@ -74,6 +77,9 @@ test("join shows the invitation text", async ({ page }) => {
   await page.getByRole("button", { name: "Join a language" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText(/by invitation only/i)).toBeVisible();
+  // The e2e build has no REACT_APP_JOIN_EMAIL: no link, but no dead end either.
+  await expect(dialog.getByText(/ask the person who invited you/i)).toBeVisible();
+  await expect(dialog.getByText(/not set up yet/i)).toBeVisible();
   await expect(dialog.getByRole("link", { name: "Email us to join" })).toHaveCount(0);
 });
 

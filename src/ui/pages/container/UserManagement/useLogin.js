@@ -58,7 +58,9 @@ const useLogin = () => {
   }, []);
 
   const closeSnackbar = useCallback(() => {
-    setSnackbar(CLOSED_SNACKBAR);
+    // Only `open` changes, so the alert keeps its text and colour while the
+    // snackbar's exit transition plays instead of flashing an empty green box.
+    setSnackbar((prev) => ({ ...prev, open: false }));
   }, []);
 
   const showError = (message) =>

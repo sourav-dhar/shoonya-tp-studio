@@ -95,6 +95,7 @@ export default function LoginSheet({ open, onClose }) {
           name="email"
           label="Email"
           type="text"
+          autoFocus
           value={credentials.email}
           onChange={handleChange}
           placeholder={translate("enterEmailId")}

@@ -13,7 +13,7 @@ Three audiences reach the first page:
 - **Contributors and community**: native speakers and volunteers who may be asked to join. They need to understand the mission and how to take part.
 - **Researchers, funders and partners**: people judging the project. They need to see what the platform does and what data it produces.
 
-The project owner (Sourav) also administers the platform: creates projects, imports datasets, manages annotators.
+The project owner also administers the platform: creates projects, imports datasets, manages annotators.
 
 ## Product Purpose
 
@@ -25,7 +25,7 @@ An annotation platform built for the languages of Tripura: Kokborok and 13 other
 
 ## Operating Context
 
-Runs on the owner's own server (a Linode VM is planned), not AI4Bharat's. Annotators open it in a browser, often for hours. Content mixes Bengali script, Latin script and other scripts, so type must render these well. The annotation screen itself is Label Studio's own interface, embedded inside the app.
+Runs on the owner's own server, not AI4Bharat's. Annotators open it in a browser, often for hours. Content mixes Bengali script, Latin script and other scripts, so type must render these well. The annotation screen itself is Label Studio's own interface, embedded inside the app.
 
 ## Capabilities and Constraints
 

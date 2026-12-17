@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Branch `feat/atlas-landing`; one commit per task; every commit message ends with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
-- Stack is fixed (React 18 CRA, MUI 5 + legacy MUI 4, Redux, HashRouter). `package-lock.json` is gitignored, so CI installs with `npm install --legacy-peer-deps`.
+- Stack is fixed (React 18 CRA, MUI 5 + legacy MUI 4, Redux, HashRouter). `package-lock.json` is tracked in git (an earlier version of this plan wrongly said it was gitignored); CI installs with `npm ci --legacy-peer-deps` on Node 22.
 - No backend changes and no new API calls. Language counts are static data.
 - Real figures only: Kokborok has 2,514 question-answer items and 4,210 word pairs; no other counts, testimonials or partners are shown.
 - Product name stays "Shoonya".
@@ -56,7 +56,7 @@
 - [ ] **Step 6: Write `e2e/login.spec.js`** against the current page: `logs in and lands on projects` (mock `ok`; goto `/#/`; fill placeholders `Enter your Email ID*` and `Enter your Password*`; click `Login`; `await expect(page).toHaveURL(/#\/projects/)`), and `shows an error for bad credentials` (mock `fail`; text `Invalid credentials` visible). Run `npm run build:e2e && npm run e2e` → PASS on the desktop project (the `mobile` project may skip this file for now via `testIgnore`; it is enabled in Task 7).
 - [ ] **Step 7: Write `.github/workflows/ci.yml`.** Triggers: `pull_request` and `push` to `master`. Job `unit` (ubuntu, Node 20): checkout, setup-node, `npm install --legacy-peer-deps`, `npm run test:ci`. Job `e2e` (needs nothing, runs in parallel): same install, `npm run build:e2e`, `npx playwright install --with-deps chromium`, `npm run e2e`, upload `playwright-report` on failure. Set `NODE_OPTIONS: --max_old_space_size=4096` and `CI: true` for the build job (CRA treats warnings as errors when `CI=true`; if existing warnings fail the build, set `CI: false` for the build step only and note it in `FORK_NOTES.md`).
 - [ ] **Step 8: Guard the three Azure deploy workflows.** Add `if: github.repository == '<upstream slug from `git remote get-url upstream`>'` to each job so they run only on the upstream repo.
-- [ ] **Step 9: Commit.** `git add package.json .gitignore src/test-utils src/ui/pages/container/UserManagement/Login.test.js playwright.config.js e2e .github && git commit -m "Add unit, integration and e2e test infrastructure and CI workflow"`. (`package-lock.json` is ignored.)
+- [ ] **Step 9: Commit.** `git add package.json .gitignore src/test-utils src/ui/pages/container/UserManagement/Login.test.js playwright.config.js e2e .github && git commit -m "Add unit, integration and e2e test infrastructure and CI workflow"`. (`package-lock.json` is tracked: commit it whenever dependencies change.)
 
 ---
 

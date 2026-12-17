@@ -62,6 +62,25 @@ test("the landing page with the login sheet open does not scroll sideways", asyn
   expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
+// The Join panel must sit fully inside the viewport (a global Dialog min-width
+// of 360px once pushed it to x = -25..385 at 360px).
+for (const width of [360, 320]) {
+  test(`the Join panel stays inside the viewport at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await page.goto("/#/");
+    await page.getByRole("button", { name: "Join a language" }).click();
+    // MUI gives the dialog role to the paper itself.
+    const paper = page.getByRole("dialog");
+    await expect(paper).toBeVisible();
+    const { left, right } = await paper.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { left: r.left, right: r.right };
+    });
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(right).toBeLessThanOrEqual(width);
+  });
+}
+
 // Proof that the check above can fail: a 400px-wide element pushes the measured
 // width past 360 on every route, so a real overflow would turn those tests red.
 for (const [name, route] of ROUTES) {

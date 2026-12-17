@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-node-access -- structural assertions (DOM attributes and shared markup) have no accessible-role equivalent */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
@@ -130,6 +131,13 @@ describe("Landing", () => {
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/by invitation only/i)).toBeInTheDocument();
+    // No dead end: it names who to ask and says the contact line is unconfigured.
+    expect(
+      within(dialog).getByText(/ask the person who invited you, or the project owner/i)
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/contact address .* is not set up yet/i)
+    ).toBeInTheDocument();
     expect(
       within(dialog).queryByRole("link", { name: "Email us to join" })
     ).not.toBeInTheDocument();
@@ -147,6 +155,8 @@ describe("Landing", () => {
     expect(
       within(dialog).getByRole("link", { name: "Email us to join" })
     ).toHaveAttribute("href", "mailto:team@example.org");
+    expect(within(dialog).getByText(/tell the project team/i)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/not set up yet/i)).not.toBeInTheDocument();
   });
 
   it("onboarding lists three ordered steps", () => {

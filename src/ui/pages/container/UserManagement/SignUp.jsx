@@ -5,6 +5,7 @@ import OutlinedTextField from "../../component/common/OutlinedTextField";
 import { translate } from "../../../../config/localisation";
 import { useNavigate, useParams } from "react-router-dom";
 import AuthShell, { alertWhen } from "./AuthShell";
+import { PASSWORD_RULE } from "./authCopy";
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined';
@@ -15,9 +16,6 @@ import tokens from "../../../theme/tokens";
 import CustomizedSnackbars from "../../component/common/Snackbar";
 import SignUpAPI from '../../../../redux/actions/api/UserManagement/SignUp';
 
-
-const PASSWORD_RULE =
-    "Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character";
 
 const SignUp = () => {
     let navigate = useNavigate();
@@ -209,7 +207,7 @@ const SignUp = () => {
                                         onClick={handleClickShowPassword}
                                         onMouseDown={handleMouseDownPassword}
                                     >
-                                        {values.showPassword ? <Visibility /> : <VisibilityOff />}
+                                        {values.showPassword ? <VisibilityOff /> : <Visibility />}
                                     </IconButton>
                                 </InputAdornment>
                             ),
@@ -221,6 +219,7 @@ const SignUp = () => {
                         label="Confirm password"
                         placeholder="Re-enter your Password."
                         autoComplete="new-password"
+                        type={values.showPassword ? "text" : "password"}
                         error={error.confirmPassword ? true : false}
                         value={values.confirmPassword}
                         onChange={handleChange("confirmPassword")}

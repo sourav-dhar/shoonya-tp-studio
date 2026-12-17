@@ -1,4 +1,5 @@
-import { screen, waitFor, within } from "@testing-library/react";
+/* eslint-disable testing-library/no-node-access -- structural assertions (DOM attributes and shared markup) have no accessible-role equivalent */
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
@@ -174,8 +175,24 @@ describe("auth pages", () => {
         screen.getByRole("heading", { name: "Confirm Forgot Password" })
       ).toBeInTheDocument();
       expect(screen.getByPlaceholderText("Enter your Password.")).toHaveAttribute("type", "password");
-      expect(screen.getByPlaceholderText("Re-enter your Password")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Re-enter your Password")).toHaveAttribute("type", "password");
+      expect(screen.getByPlaceholderText("Re-enter your Password")).toHaveAttribute("autocomplete", "new-password");
       expect(screen.getByRole("button", { name: "Change Password" })).toBeInTheDocument();
+    });
+
+    it("one toggle shows or hides both password fields", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const first = screen.getByPlaceholderText("Enter your Password.");
+      const second = screen.getByPlaceholderText("Re-enter your Password");
+
+      await user.click(screen.getByRole("button", { name: "Show password" }));
+      expect(first).toHaveAttribute("type", "text");
+      expect(second).toHaveAttribute("type", "text");
+
+      await user.click(screen.getByRole("button", { name: "Hide password" }));
+      expect(first).toHaveAttribute("type", "password");
+      expect(second).toHaveAttribute("type", "password");
     });
 
     it("submits the new password with the key and token from the URL", async () => {
@@ -228,10 +245,26 @@ describe("auth pages", () => {
       expect(screen.getByPlaceholderText("Enter your Email ID.")).toBeInTheDocument();
       expect(screen.getByPlaceholderText("Enter your Username.")).toBeInTheDocument();
       expect(screen.getByPlaceholderText("Enter your Password.")).toHaveAttribute("type", "password");
-      expect(screen.getByPlaceholderText("Re-enter your Password.")).toBeInTheDocument();
+      expect(screen.getByPlaceholderText("Re-enter your Password.")).toHaveAttribute("type", "password");
+      expect(screen.getByPlaceholderText("Re-enter your Password.")).toHaveAttribute("autocomplete", "new-password");
       expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
       expect(screen.getByText("Already have an account ?")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: /Sign in/ })).toHaveAttribute("href", "/");
+    });
+
+    it("one toggle shows or hides both password fields", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const first = screen.getByPlaceholderText("Enter your Password.");
+      const second = screen.getByPlaceholderText("Re-enter your Password.");
+
+      await user.click(screen.getByRole("button", { name: "Show password" }));
+      expect(first).toHaveAttribute("type", "text");
+      expect(second).toHaveAttribute("type", "text");
+
+      await user.click(screen.getByRole("button", { name: "Hide password" }));
+      expect(first).toHaveAttribute("type", "password");
+      expect(second).toHaveAttribute("type", "password");
     });
 
     it("submits the sign-up to the invite endpoint", async () => {

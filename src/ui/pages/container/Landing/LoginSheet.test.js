@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-node-access -- structural assertions (DOM attributes and shared markup) have no accessible-role equivalent */
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
@@ -73,6 +74,14 @@ describe("LoginSheet", () => {
     expect(document.querySelector(".MuiDrawer-paperAnchorRight")).not.toBeNull();
   });
 
+  it("puts focus in the Email field when the sheet opens", () => {
+    renderSheet();
+
+    expect(
+      within(screen.getByRole("dialog")).getByLabelText("Email")
+    ).toHaveFocus();
+  });
+
   it("renders nothing while closed", () => {
     renderSheet({ open: false });
 
@@ -146,6 +155,27 @@ describe("LoginSheet", () => {
 
     expect(await screen.findByText("Invalid credentials")).toBeInTheDocument();
     expect(localStorage.getItem("shoonya_access_token")).toBeNull();
+  });
+
+  it("keeps the message and colour of the alert while the snackbar closes", async () => {
+    global.fetch.mockResolvedValue({
+      ok: false,
+      json: async () => ({ message: "Invalid credentials" }),
+    });
+    const user = userEvent.setup();
+    renderSheet();
+    await fillAndSubmit(user, "test@example.com", "bad");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Invalid credentials");
+
+    await user.click(within(alert).getByRole("button", { name: "Close" }));
+
+    // During the exit transition the alert still shows the same error, not an
+    // empty green box.
+    const closing = screen.getByRole("alert");
+    expect(closing).toHaveTextContent("Invalid credentials");
+    expect(closing.className).toMatch(/filledError/);
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
   });
 
   it("shows a fallback when the response has no message", async () => {

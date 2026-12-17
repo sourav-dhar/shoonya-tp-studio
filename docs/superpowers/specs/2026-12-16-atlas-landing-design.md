@@ -31,7 +31,7 @@ Shoonya TP Studio is a self-hosted annotation platform for Kokborok and the othe
 ## Constraints
 
 - Stack fixed: React 18 (create-react-app), MUI 5 plus legacy `@material-ui/core`, `@mui/styles`, Redux, HashRouter. Node 26 locally.
-- `package-lock.json` is gitignored, so CI installs with `npm install --legacy-peer-deps`.
+- `package-lock.json` is tracked in git (the earlier note that it was gitignored was wrong). It is regenerated with `npm install --legacy-peer-deps`, and CI installs with `npm ci --legacy-peer-deps` on Node 22 so it matches what was validated.
 - The app is a hash-router SPA; the landing page is the `/` route inside the hash.
 - Accessibility: WCAG AA contrast, visible focus, keyboard-operable plots, `prefers-reduced-motion` respected, usable at 360 px wide.
 - Existing deploy workflows target AI4Bharat's Azure and cannot run on the fork.
