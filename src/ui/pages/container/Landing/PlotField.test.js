@@ -53,7 +53,7 @@ describe("PlotField", () => {
     expect(group).toBeInTheDocument();
     expect(screen.getAllByRole("button")).toHaveLength(14);
     expect(screen.getByRole("button", { name: /Kokborok, 6,?724 items/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Chakma, no data yet/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Chakma, open for the first annotators/ })).toBeInTheDocument();
   });
 
   it("tags each label by language and script, never as Bengali", () => {
@@ -125,6 +125,40 @@ describe("PlotField", () => {
   });
 });
 
+describe("signature interaction: pressing a plot lifts its sheet and fills the territory", () => {
+  const plot = (name) => screen.getByRole("button", { name });
+
+  it("only the pressed plot is lifted, and an empty one fills into its invitation state", () => {
+    renderWithProviders(
+      <PlotField languages={LANGUAGES} selectedCode="ccp" onSelect={() => {}} />
+    );
+    expect(plot(/Chakma/)).toHaveAttribute("data-lifted", "true");
+    expect(plot(/Chakma/)).toHaveAttribute("data-territory", "invited");
+    expect(plot(/Mizo/)).toHaveAttribute("data-lifted", "false");
+    expect(plot(/Mizo/)).toHaveAttribute("data-territory", "open");
+    // Kokborok keeps its vermilion whether pressed or not.
+    expect(plot(/Kokborok/)).toHaveAttribute("data-territory", "data");
+  });
+
+  it("an unpressed empty plot stays open water", () => {
+    renderWithProviders(
+      <PlotField languages={LANGUAGES} selectedCode={null} onSelect={() => {}} />
+    );
+    expect(plot(/Chakma/)).toHaveAttribute("data-territory", "open");
+    expect(plot(/Chakma/)).toHaveAttribute("data-lifted", "false");
+  });
+
+  it("is an instant state change under reduced motion", () => {
+    mockReducedMotion(true);
+    renderWithProviders(
+      <PlotField languages={LANGUAGES} selectedCode="ccp" onSelect={() => {}} />
+    );
+    // The state is set, and no transition or animation is attached to it.
+    expect(plot(/Chakma/)).toHaveAttribute("data-lifted", "true");
+    expect(plot(/Chakma/)).toHaveAttribute("data-animated", "false");
+  });
+});
+
 describe("LanguageDetail", () => {
   it("shows the real Kokborok counts", () => {
     renderWithProviders(<LanguageDetail language={kokborok} onClose={() => {}} />);
@@ -136,7 +170,9 @@ describe("LanguageDetail", () => {
   it("shows the empty line for an unfilled language", () => {
     renderWithProviders(<LanguageDetail language={chakma} onClose={() => {}} />);
     expect(
-      screen.getByText("No data yet. Be the first to annotate this language.")
+      screen.getByText(
+        "Waiting for its first annotators. Nothing is annotated in this language yet, so you could be the first."
+      )
     ).toBeInTheDocument();
   });
 

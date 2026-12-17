@@ -4,7 +4,7 @@ import Button from "../../component/common/Button";
 import OutlinedTextField from "../../component/common/OutlinedTextField";
 import { useParams } from "react-router-dom";
 import AuthShell, { alertWhen } from "./AuthShell";
-import { PASSWORD_RULE } from "./authCopy";
+import { PASSWORD_MISMATCH, PASSWORD_RULE } from "./authCopy";
 import ConfirmForgetPasswordAPI from "../../../../redux/actions/api/UserManagement/ConfirmForgetPassword";
 import APITransport from "../../../../redux/actions/apitransport/apitransport";
 import { useDispatch } from "react-redux";
@@ -160,18 +160,18 @@ const ConfirmForgetPassword = () => {
                         error={error.confirmPassword ? true : false}
                         value={values.confirmPassword}
                         onChange={handleChange("confirmPassword")}
-                        helperText={error.confirmPassword ? "Both password must match." : ""}
+                        helperText={error.confirmPassword ? PASSWORD_MISMATCH : ""}
                         FormHelperTextProps={alertWhen(error.confirmPassword)}
                         InputProps={{ startAdornment: keyIcon }}
                     />
-                <Button fullWidth size="large" label={"Change Password"} onClick={handleConfirmForgetPassword} />
+                <Button fullWidth size="large" label={"Change password"} onClick={handleConfirmForgetPassword} />
             </Box>
         );
     };
 
 
     return (
-        <AuthShell title="Confirm Forgot Password">
+        <AuthShell title="Choose a new password">
             {TextFields()}
         </AuthShell>
     );

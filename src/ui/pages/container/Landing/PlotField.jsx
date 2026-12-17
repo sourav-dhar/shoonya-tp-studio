@@ -20,8 +20,11 @@ export default function PlotField({ languages, selectedCode, onSelect, onEscape 
         // 6.5rem is 104px at the default text size. It is in rem so the columns
         // widen with larger text and the labels keep room (fewer, wider columns).
         gridTemplateColumns: "repeat(auto-fill, minmax(6.5rem, 1fr))",
-        gap: tokens.space(1.5),
-        padding: tokens.space(1),
+        // Territories sit on the sheet with generous air; the rows are separated
+        // more than the columns because each cell carries its lettering below.
+        columnGap: tokens.space(1),
+        rowGap: tokens.space(2.5),
+        padding: 0,
       }}
     >
       {languages.map((language, index) => (

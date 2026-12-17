@@ -4,6 +4,7 @@ import Link from "@mui/material/Link";
 import Button from "../../component/common/Button";
 import OutlinedTextField from "../../component/common/OutlinedTextField";
 import AuthShell, { alertWhen } from "./AuthShell";
+import { EMAIL_ERROR } from "./authCopy";
 import ForgotPasswordAPI from "../../../../redux/actions/api/UserManagement/ForgotPassword";
 import { useDispatch } from "react-redux";
 import CustomizedSnackbars from "../../component/common/Snackbar";
@@ -104,13 +105,13 @@ const ForgotPassword = () => {
           onChange={handleChange("email")}
           error={error.email ? true : false}
           value={values.email}
-          helperText={error.email ? "Please enter an email ID" : ""}
+          helperText={error.email ? EMAIL_ERROR : ""}
           FormHelperTextProps={alertWhen(error.email)}
         />
         <Box sx={{ textAlign: "right" }}>
           <Link href="/" underline="always" sx={{ fontSize: "0.875rem" }}>
             {" "}
-            Back to Login
+            Back to log in
           </Link>
         </Box>
         <Button

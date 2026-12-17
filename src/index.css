@@ -5,7 +5,7 @@
   --color-ochre: #E6A532;
   --color-vermilion: #E4572E;
   --color-water: #BFE3E0;
-  --color-paper: #F6F3EA;
+  --color-paper: #E9F4F2;
   --color-ink: #0B1F1A;
   --color-white: #FFFFFF;
   --font-display: "Bricolage Grotesque Variable", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif;
@@ -29,6 +29,44 @@ body {
 html,
 body {
   height: 100%;
+}
+
+/* Browser surfaces themed from the palette. Text selection is ochre with ink
+   text (8:1); the caret in fields follows the forest brand colour; counts line
+   up in tabular figures. */
+::selection {
+  background: var(--color-ochre);
+  color: var(--color-ink);
+}
+
+input,
+textarea {
+  caret-color: var(--color-forest);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The page scrollbar on the forest sheet (the landing and auth pages add
+   .atlas-sheet to <html> while they are mounted, so the not-yet-restyled app
+   interior keeps its default scrollbar). */
+html.atlas-sheet {
+  scrollbar-color: var(--color-contour) var(--color-forest-deep);
+}
+
+@supports not (scrollbar-color: auto) {
+  html.atlas-sheet::-webkit-scrollbar {
+    width: 12px;
+  }
+  html.atlas-sheet::-webkit-scrollbar-track {
+    background: var(--color-forest-deep);
+  }
+  html.atlas-sheet::-webkit-scrollbar-thumb {
+    background: var(--color-contour);
+    border: 2px solid var(--color-forest-deep);
+    border-radius: 6px;
+  }
 }
 
 /* Two-ring focus indicator: an ochre outer ring (6:1 on deep forest) around an

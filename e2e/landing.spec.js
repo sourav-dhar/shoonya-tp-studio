@@ -32,7 +32,7 @@ test("landing renders the atlas", async ({ page }) => {
 test("plot press shows details", async ({ page }) => {
   await page.getByRole("button", { name: /Chakma/ }).click();
   await expect(
-    page.getByRole("region", { name: "Chakma" }).getByText(/No data yet/)
+    page.getByRole("region", { name: "Chakma" }).getByText(/Waiting for its first annotators/)
   ).toBeVisible();
 
   await page.getByRole("button", { name: /Kokborok/ }).click();
@@ -175,16 +175,35 @@ test("Escape outside the plot field does not close the detail or move focus", as
   expect(scrollY).toBe(0);
 });
 
-// The plate sits beside the headline only from 1350px, where the plot field has
-// 4 columns; below that it stacks under the headline and Join.
-for (const width of [1200, 1280, 1333, 1334, 1349, 1350, 1366, 1440]) {
-  test(`layout at ${width}px is ${width >= 1350 ? "side by side with 4 plot columns" : "stacked"}`, async ({ page }) => {
+// The plate sits beside the headline from 1024px (3 plot columns, smaller plots,
+// a headline sized with the viewport); below that it stacks under the headline
+// and Join. A filled territory (the Kokborok plot) is in the first viewport at
+// every desktop size, where it used to need about 1335px.
+for (const [width, height] of [
+  [1024, 768],
+  [1280, 800],
+  [1366, 768],
+  [1440, 900],
+]) {
+  test(`the Kokborok plot is fully inside the first viewport at ${width}x${height}`, async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
+    await page.setViewportSize({ width, height });
+    const box = await page.getByRole("button", { name: /Kokborok, 6,724 items/ }).boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+  });
+}
+
+for (const width of [768, 900, 1023, 1024, 1100, 1280, 1349, 1366, 1440]) {
+  test(`layout at ${width}px is ${width >= 1024 ? "side by side" : "stacked"}`, async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
     await page.setViewportSize({ width, height: 900 });
     const join = await page.getByRole("button", { name: "Join a language" }).boundingBox();
     const plate = await page.getByRole("region", { name: "The languages" }).boundingBox();
     const sideBySide = plate.y < join.y + join.height;
-    expect(sideBySide).toBe(width >= 1350);
+    expect(sideBySide).toBe(width >= 1024);
 
     const plots = await page
       .getByRole("group", { name: "Languages" })
@@ -197,14 +216,63 @@ for (const width of [1200, 1280, 1333, 1334, 1349, 1350, 1366, 1440]) {
       );
     const firstRow = plots.filter((p) => Math.abs(p.top - plots[0].top) <= 2);
     const columns = new Set(firstRow.map((p) => p.left)).size;
-    if (sideBySide) {
-      expect(columns).toBe(4);
-    } else {
-      // Stacked, the plate is full width and holds more columns, never fewer.
-      expect(columns).toBeGreaterThanOrEqual(4);
-    }
+    // Beside the headline the plate has 3 columns (4 from about 1350px); stacked
+    // it is full width and holds at least as many.
+    expect(columns).toBeGreaterThanOrEqual(3);
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+// Pressing a plot lifts its sheet (raised, a little larger, a shadow with offset
+// and blur) and fills the territory; the other plots stay flat.
+test("pressing a plot lifts its sheet and fills the territory", async ({ page }) => {
+  test.skip(test.info().project.name !== "desktop", "one project is enough");
+  const sheet = (name) =>
+    page.getByRole("button", { name }).locator(".plot-sheet").first();
+  const style = (locator) =>
+    locator.evaluate((el) => {
+      const cs = getComputedStyle(el);
+      const path = el.querySelector(".plot-fill");
+      return {
+        transform: cs.transform,
+        filter: cs.filter,
+        fill: getComputedStyle(path).fill,
+        territory: el.closest("button").dataset.territory,
+      };
+    });
+
+  const chakma = /Chakma, open for the first annotators/;
+  const before = await style(sheet(chakma));
+  expect(before.transform).toBe("none");
+  expect(before.territory).toBe("open");
+
+  await page.getByRole("button", { name: chakma }).click();
+  await page.mouse.move(2, 2);
+  // Reduced motion is on in this suite, so the change is instant.
+  const pressed = await style(sheet(chakma));
+  expect(pressed.transform).not.toBe("none");
+  const [a, , , d, , ty] = pressed.transform.match(/-?\d*\.?\d+/g).map(Number);
+  expect(a).toBeGreaterThan(1);
+  expect(d).toBeGreaterThan(1);
+  expect(ty).toBeLessThan(0);
+  // drop-shadow(colour offset-x offset-y blur): a vertical offset and a blur.
+  const shadow = pressed.filter.match(/drop-shadow\(.*?\s(-?[\d.]+)px\s(-?[\d.]+)px\s([\d.]+)px/)
+    || pressed.filter.match(/drop-shadow\((-?[\d.]+)px\s(-?[\d.]+)px\s([\d.]+)px/);
+  expect(shadow, pressed.filter).not.toBeNull();
+  expect(Number(shadow[2])).toBeGreaterThan(5);
+  expect(Number(shadow[3])).toBeGreaterThan(5);
+  expect(pressed.territory).toBe("invited");
+  expect(pressed.fill).not.toBe(before.fill);
+
+  // Another plot is untouched, and Kokborok (default-selected until now) lets go.
+  expect((await style(sheet(/Mizo/))).transform).toBe("none");
+  const kokborok = await style(sheet(/Kokborok/));
+  expect(kokborok.transform).toBe("none");
+  expect(kokborok.territory).toBe("data");
+});
 
 // A focused plot must never sit under the sticky detail slot.
 for (const [width, height] of [
@@ -284,12 +352,12 @@ for (const [width, height] of [
 }
 
 // At a 32px root font (200% text) every plot label's text must stay inside its
-// chip (WCAG 1.4.4): the chips grow or the words wrap, the text never spills.
+// cell (WCAG 1.4.4): the chips grow or the words wrap, the text never spills.
 for (const [width, height] of [
   [1440, 900],
   [390, 844],
 ]) {
-  test(`plot label text stays inside its chip with 32px root text at ${width}x${height}`, async ({ page }) => {
+  test(`plot label text stays inside its cell with 32px root text at ${width}x${height}`, async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
     await page.setViewportSize({ width, height });
     await page.addStyleTag({ content: "html{font-size:32px}" });
@@ -300,7 +368,8 @@ for (const [width, height] of [
       const out = [];
       for (const button of buttons) {
         const chip = button.querySelector(":scope > span[aria-hidden]");
-        const c = chip.getBoundingClientRect();
+        // The lettering sits on the sheet, so it is measured against its own cell.
+        const c = button.getBoundingClientRect();
         for (const line of chip.querySelectorAll(":scope > span")) {
           const range = document.createRange();
           range.selectNodeContents(line);

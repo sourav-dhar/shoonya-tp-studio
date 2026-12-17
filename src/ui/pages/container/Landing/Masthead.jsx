@@ -1,5 +1,6 @@
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import tokens from "../../../theme/tokens";
+import KeyButton from "./KeyButton";
 
 /** Top bar of the sheet: product name on the left, the map-key Log in button on the right. */
 export default function Masthead({ onLogin, sx }) {
@@ -63,24 +64,13 @@ export default function Masthead({ onLogin, sx }) {
             Tripura language sheet
           </Typography>
         </Box>
-        <Button
-          type="button"
+        <KeyButton
           onClick={onLogin}
-          sx={{
-            minHeight: 44,
-            paddingX: tokens.space(3),
-            background: tokens.color.paper,
-            color: tokens.color.ink,
-            borderRadius: tokens.radius.md,
-            fontFamily: tokens.font.label,
-            fontWeight: 700,
-            fontSize: "1rem",
-            textTransform: "none",
-            "&:hover": { background: tokens.color.white },
-          }}
+          swatch={tokens.color.vermilion}
+          swatchOutline={tokens.color.ochre}
         >
           Log in
-        </Button>
+        </KeyButton>
       </Box>
     </Box>
   );

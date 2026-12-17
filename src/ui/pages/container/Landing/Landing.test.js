@@ -88,6 +88,33 @@ describe("Landing", () => {
     expect(section).toContainElement(screen.getByRole("group", { name: "Languages" }));
   });
 
+  it("has a researcher and funder section with only the confirmed facts", () => {
+    renderLanding();
+
+    const heading = screen.getByRole("heading", { level: 2, name: "What the platform does" });
+    const section = heading.closest("section");
+    expect(within(section).getByText(/Question-answer pairs/)).toBeInTheDocument();
+    expect(within(section).getByText(/Summaries/)).toBeInTheDocument();
+    expect(within(section).getByText(/Translation pairs/)).toBeInTheDocument();
+    expect(within(section).getByText(/mixed scripts, digits and junk glyphs/)).toBeInTheDocument();
+    // The real Kokborok counts, read from the same data as the detail panel.
+    expect(within(section).getByText("2,514")).toBeInTheDocument();
+    expect(within(section).getByText("4,210")).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "The languages",
+      "How to take part",
+      "What the platform does",
+    ]);
+  });
+
+  it("describes empty languages as an invitation, never as a gap", () => {
+    renderLanding();
+
+    expect(screen.queryByText(/no data yet/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText("Be the first")).toHaveLength(13);
+    expect(screen.getByText("Waiting for its first annotators")).toBeInTheDocument();
+  });
+
   it("Log in opens the login sheet", async () => {
     const user = userEvent.setup();
     renderLanding();
@@ -175,10 +202,10 @@ describe("Landing", () => {
     const user = userEvent.setup();
     renderLanding();
 
-    await user.click(screen.getByRole("button", { name: /Chakma, no data yet/ }));
+    await user.click(screen.getByRole("button", { name: /Chakma, open for the first annotators/ }));
 
     const detail = screen.getByRole("region", { name: "Chakma" });
-    expect(within(detail).getByText(/No data yet/)).toBeInTheDocument();
+    expect(within(detail).getByText(/Waiting for its first annotators/)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Kokborok" })).not.toBeInTheDocument();
   });
 
@@ -276,20 +303,20 @@ describe("Landing", () => {
     renderLanding();
     // Close the default detail, then press Chakma: opening moves focus into it.
     await user.click(screen.getByRole("button", { name: /Kokborok, 6,724 items/ }));
-    await user.click(screen.getByRole("button", { name: /Chakma, no data yet/ }));
+    await user.click(screen.getByRole("button", { name: /Chakma, open for the first annotators/ }));
     const detail = screen.getByRole("region", { name: "Chakma" });
     expect(detail).toHaveFocus();
 
     await user.keyboard("{Escape}");
 
     expect(screen.queryByRole("region", { name: "Chakma" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Chakma, no data yet/ })).toHaveFocus();
+    expect(screen.getByRole("button", { name: /Chakma, open for the first annotators/ })).toHaveFocus();
   });
 
   it("Escape on a focused plot closes the detail and keeps focus on that plot", async () => {
     const user = userEvent.setup();
     renderLanding();
-    const plot = screen.getByRole("button", { name: /Chakma, no data yet/ });
+    const plot = screen.getByRole("button", { name: /Chakma, open for the first annotators/ });
     await user.click(plot);
     expect(screen.getByRole("region", { name: "Chakma" })).toBeInTheDocument();
     expect(plot).toHaveFocus();

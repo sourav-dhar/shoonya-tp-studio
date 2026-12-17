@@ -2,7 +2,7 @@ const localisation = {
   landlingPageLabel: "Shoonya by AI4Bharat",
   enterEmailId: "Enter your Email ID*",
   enterPassword: "Enter your Password*",
-  forgotPassword: "Forgot Password?",
+  forgotPassword: "Forgot password?",
   newPassword:"Enter your New Password*",
   currentPassword:"Enter your Current Password*",
     "button.clearAll" : "Clear All",

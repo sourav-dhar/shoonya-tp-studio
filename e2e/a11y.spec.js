@@ -45,7 +45,7 @@ test("sign-up page has no axe violations", async ({ page }) => {
 
 test("confirm-password page has no axe violations", async ({ page }) => {
   await page.goto("/#/forget-password/confirm/uid1/tok1");
-  await expect(page.getByRole("heading", { level: 1, name: "Confirm Forgot Password" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Choose a new password" })).toBeVisible();
   const { violations } = await analyze(page);
   expect(violations).toEqual([]);
 });
@@ -68,8 +68,8 @@ async function expectErrorLabel(page, name) {
 test("sign-up with an empty submit has no axe violations", async ({ page }) => {
   await page.goto("/#/invite/abc");
   await noTransitions(page);
-  await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page.getByText("Invalid email")).toBeVisible();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("Enter a valid email address, like name@example.com.")).toBeVisible();
   await expectErrorLabel(page, "Email");
   const { violations } = await analyze(page);
   expect(violations).toEqual([]);
@@ -81,8 +81,8 @@ test("sign-up with a short password has no axe violations", async ({ page }) => 
   await page.getByLabel("Email").fill("a@b.co");
   await page.getByLabel("Username").fill("Name");
   await page.getByLabel("Password", { exact: true }).fill("short");
-  await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page.getByText(/Minimum length is 8 characters/)).toBeVisible();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(/Use at least 8 characters/)).toBeVisible();
   await expectErrorLabel(page, "Password");
   const { violations } = await analyze(page);
   expect(violations).toEqual([]);
@@ -95,8 +95,8 @@ test("sign-up with mismatched passwords has no axe violations", async ({ page })
   await page.getByLabel("Username").fill("Name");
   await page.getByLabel("Password", { exact: true }).fill("Str0ng!pass");
   await page.getByLabel("Confirm password").fill("different");
-  await page.getByRole("button", { name: "Submit" }).click();
-  await expect(page.getByText("Both password must match.")).toBeVisible();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText("The passwords do not match. Enter the same password in both fields.")).toBeVisible();
   await expectErrorLabel(page, "Confirm password");
   const { violations } = await analyze(page);
   expect(violations).toEqual([]);
@@ -107,7 +107,7 @@ test("forgot-password with an invalid email has no axe violations", async ({ pag
   await noTransitions(page);
   await page.getByLabel("Email").fill("not-an-email");
   await page.getByRole("button", { name: "Send link" }).click();
-  await expect(page.getByText("Please enter an email ID")).toBeVisible();
+  await expect(page.getByText("Enter a valid email address, like name@example.com.")).toBeVisible();
   await expectErrorLabel(page, "Email");
   const { violations } = await analyze(page);
   expect(violations).toEqual([]);
@@ -118,8 +118,8 @@ test("confirm-password with mismatched passwords has no axe violations", async (
   await noTransitions(page);
   await page.getByLabel("New password", { exact: true }).fill("Str0ng!pass");
   await page.getByLabel("Confirm new password").fill("different");
-  await page.getByRole("button", { name: "Change Password" }).click();
-  await expect(page.getByText("Both password must match.")).toBeVisible();
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("The passwords do not match. Enter the same password in both fields.")).toBeVisible();
   await expectErrorLabel(page, "Confirm new password");
   const { violations } = await analyze(page);
   expect(violations).toEqual([]);

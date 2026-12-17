@@ -41,7 +41,7 @@ describe("auth pages", () => {
       ).toBeInTheDocument();
       expect(screen.getByPlaceholderText("Enter your Email ID.")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Send link" })).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: /Back to Login/ })).toHaveAttribute("href", "/");
+      expect(screen.getByRole("link", { name: /Back to log in/ })).toHaveAttribute("href", "/");
     });
 
     it("submits the email to the existing endpoint", async () => {
@@ -67,7 +67,7 @@ describe("auth pages", () => {
       await user.type(screen.getByPlaceholderText("Enter your Email ID."), "not-an-email");
       await user.click(screen.getByRole("button", { name: "Send link" }));
 
-      expect(await screen.findByText("Please enter an email ID")).toBeInTheDocument();
+      expect(await screen.findByText("Enter a valid email address, like name@example.com.")).toBeInTheDocument();
       expect(global.fetch).not.toHaveBeenCalled();
     });
   });
@@ -82,8 +82,8 @@ describe("auth pages", () => {
       await type(user, "Enter your Email ID.", "not-an-email");
       await user.click(screen.getByRole("button", { name: "Send link" }));
 
-      await screen.findByText("Please enter an email ID");
-      expectAnnounced(screen.getByPlaceholderText("Enter your Email ID."), "Please enter an email ID");
+      await screen.findByText("Enter a valid email address, like name@example.com.");
+      expectAnnounced(screen.getByPlaceholderText("Enter your Email ID."), "Enter a valid email address, like name@example.com.");
     });
 
     it("SignUp links and announces the invalid email message", async () => {
@@ -92,10 +92,10 @@ describe("auth pages", () => {
         <Routes><Route path="/invite/:inviteCode" element={<SignUp />} /></Routes>,
         { route: "/invite/abc" }
       );
-      await user.click(screen.getByRole("button", { name: "Submit" }));
+      await user.click(screen.getByRole("button", { name: "Create account" }));
 
-      await screen.findByText("Invalid email");
-      expectAnnounced(screen.getByPlaceholderText("Enter your Email ID."), "Invalid email");
+      await screen.findByText("Enter a valid email address, like name@example.com.");
+      expectAnnounced(screen.getByPlaceholderText("Enter your Email ID."), "Enter a valid email address, like name@example.com.");
     });
 
     it("SignUp links and announces the short password message", async () => {
@@ -107,10 +107,10 @@ describe("auth pages", () => {
       await type(user, "Enter your Email ID.", "a@b.co");
       await type(user, "Enter your Username.", "Name");
       await type(user, "Enter your Password.", "short");
-      await user.click(screen.getByRole("button", { name: "Submit" }));
+      await user.click(screen.getByRole("button", { name: "Create account" }));
 
       const message =
-        "Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character";
+        "Use at least 8 characters, with uppercase and lowercase letters, a number and a special character.";
       await screen.findByText(message);
       expectAnnounced(screen.getByPlaceholderText("Enter your Password."), message);
     });
@@ -125,10 +125,10 @@ describe("auth pages", () => {
       await type(user, "Enter your Username.", "Name");
       await type(user, "Enter your Password.", "Str0ng!pass");
       await type(user, "Re-enter your Password.", "different");
-      await user.click(screen.getByRole("button", { name: "Submit" }));
+      await user.click(screen.getByRole("button", { name: "Create account" }));
 
-      await screen.findByText("Both password must match.");
-      expectAnnounced(screen.getByPlaceholderText("Re-enter your Password."), "Both password must match.");
+      await screen.findByText("The passwords do not match. Enter the same password in both fields.");
+      expectAnnounced(screen.getByPlaceholderText("Re-enter your Password."), "The passwords do not match. Enter the same password in both fields.");
     });
 
     it("ConfirmForgetPassword links and announces the short password and mismatch messages", async () => {
@@ -140,21 +140,21 @@ describe("auth pages", () => {
         { route: "/forget-password/confirm/uid1/tok1" }
       );
       await type(user, "Enter your Password.", "short");
-      await user.click(screen.getByRole("button", { name: "Change Password" }));
+      await user.click(screen.getByRole("button", { name: "Change password" }));
       const rule =
-        "Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character";
+        "Use at least 8 characters, with uppercase and lowercase letters, a number and a special character.";
       await screen.findByText(rule);
       expectAnnounced(screen.getByPlaceholderText("Enter your Password."), rule);
 
       await user.clear(screen.getByPlaceholderText("Enter your Password."));
       await type(user, "Enter your Password.", "Str0ng!pass");
       await type(user, "Re-enter your Password", "different");
-      await user.click(screen.getByRole("button", { name: "Change Password" }));
-      await screen.findByText("Both password must match.");
+      await user.click(screen.getByRole("button", { name: "Change password" }));
+      await screen.findByText("The passwords do not match. Enter the same password in both fields.");
       expect(screen.getByPlaceholderText("Re-enter your Password")).toHaveAttribute("aria-invalid", "true");
-      expect(screen.getByText("Both password must match.")).toHaveAttribute("role", "alert");
+      expect(screen.getByText("The passwords do not match. Enter the same password in both fields.")).toHaveAttribute("role", "alert");
       expect(screen.getByPlaceholderText("Re-enter your Password").getAttribute("aria-describedby")).toBe(
-        screen.getByText("Both password must match.").id
+        screen.getByText("The passwords do not match. Enter the same password in both fields.").id
       );
     });
   });
@@ -172,12 +172,12 @@ describe("auth pages", () => {
       renderPage();
 
       expect(
-        screen.getByRole("heading", { name: "Confirm Forgot Password" })
+        screen.getByRole("heading", { name: "Choose a new password" })
       ).toBeInTheDocument();
       expect(screen.getByPlaceholderText("Enter your Password.")).toHaveAttribute("type", "password");
       expect(screen.getByPlaceholderText("Re-enter your Password")).toHaveAttribute("type", "password");
       expect(screen.getByPlaceholderText("Re-enter your Password")).toHaveAttribute("autocomplete", "new-password");
-      expect(screen.getByRole("button", { name: "Change Password" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Change password" })).toBeInTheDocument();
     });
 
     it("one toggle shows or hides both password fields", async () => {
@@ -201,7 +201,7 @@ describe("auth pages", () => {
 
       await user.type(screen.getByPlaceholderText("Enter your Password."), "Str0ng!pass");
       await user.type(screen.getByPlaceholderText("Re-enter your Password"), "Str0ng!pass");
-      await user.click(screen.getByRole("button", { name: "Change Password" }));
+      await user.click(screen.getByRole("button", { name: "Change password" }));
 
       await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
       const [url, init] = global.fetch.mock.calls[0];
@@ -220,9 +220,9 @@ describe("auth pages", () => {
 
       await user.type(screen.getByPlaceholderText("Enter your Password."), "Str0ng!pass");
       await user.type(screen.getByPlaceholderText("Re-enter your Password"), "different");
-      await user.click(screen.getByRole("button", { name: "Change Password" }));
+      await user.click(screen.getByRole("button", { name: "Change password" }));
 
-      expect(await screen.findByText("Both password must match.")).toBeInTheDocument();
+      expect(await screen.findByText("The passwords do not match. Enter the same password in both fields.")).toBeInTheDocument();
       expect(global.fetch).not.toHaveBeenCalled();
     });
   });
@@ -247,8 +247,8 @@ describe("auth pages", () => {
       expect(screen.getByPlaceholderText("Enter your Password.")).toHaveAttribute("type", "password");
       expect(screen.getByPlaceholderText("Re-enter your Password.")).toHaveAttribute("type", "password");
       expect(screen.getByPlaceholderText("Re-enter your Password.")).toHaveAttribute("autocomplete", "new-password");
-      expect(screen.getByRole("button", { name: "Submit" })).toBeInTheDocument();
-      expect(screen.getByText("Already have an account ?")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
+      expect(screen.getByText("Already have an account?")).toBeInTheDocument();
       expect(screen.getByRole("link", { name: /Sign in/ })).toHaveAttribute("href", "/");
     });
 
@@ -275,7 +275,7 @@ describe("auth pages", () => {
       await user.type(screen.getByPlaceholderText("Enter your Username."), "New User");
       await user.type(screen.getByPlaceholderText("Enter your Password."), "Str0ng!pass");
       await user.type(screen.getByPlaceholderText("Re-enter your Password."), "Str0ng!pass");
-      await user.click(screen.getByRole("button", { name: "Submit" }));
+      await user.click(screen.getByRole("button", { name: "Create account" }));
 
       await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
       const [url, init] = global.fetch.mock.calls[0];
@@ -294,9 +294,9 @@ describe("auth pages", () => {
       renderPage();
 
       await user.type(screen.getByPlaceholderText("Enter your Email ID."), "nope");
-      await user.click(screen.getByRole("button", { name: "Submit" }));
+      await user.click(screen.getByRole("button", { name: "Create account" }));
 
-      expect(await screen.findByText("Invalid email")).toBeInTheDocument();
+      expect(await screen.findByText("Enter a valid email address, like name@example.com.")).toBeInTheDocument();
       expect(global.fetch).not.toHaveBeenCalled();
     });
   });

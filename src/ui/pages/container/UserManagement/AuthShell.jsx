@@ -2,6 +2,7 @@ import { Box, Link, ThemeProvider, Typography } from "@mui/material";
 import themeDefault from "../../../theme/theme";
 import tokens from "../../../theme/tokens";
 import ContourField from "../Landing/ContourField";
+import useSheetScrollbars from "../Landing/useSheetScrollbars";
 
 /**
  * Props for a field's helper text: while the field is in error the message is a
@@ -17,6 +18,7 @@ export const alertWhen = (isError) => (isError ? { role: "alert" } : undefined);
  * `h1` title, an optional subtitle and the form passed as children.
  */
 export default function AuthShell({ title, subtitle, children }) {
+  useSheetScrollbars();
   return (
     <ThemeProvider theme={themeDefault}>
       <Box
@@ -97,7 +99,8 @@ export default function AuthShell({ title, subtitle, children }) {
               background: tokens.color.paper,
               color: tokens.color.ink,
               borderRadius: tokens.radius.md,
-              boxShadow: `0 6px 0 ${tokens.color.forestDeep}`,
+              // Offset and blur, not a hard block shadow.
+              boxShadow: "0 16px 40px rgba(0, 0, 0, 0.3)",
               // Same button as the landing page's login sheet, with a 48px touch target.
               "& .MuiButton-root": {
                 minHeight: 48,

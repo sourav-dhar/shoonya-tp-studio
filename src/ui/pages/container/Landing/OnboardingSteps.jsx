@@ -35,7 +35,7 @@ const Arrow = () => (
     <path
       d="M1 8 H44 M37 2 L45 8 L37 14"
       fill="none"
-      stroke={tokens.color.forest}
+      stroke={tokens.color.ochre}
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -43,16 +43,22 @@ const Arrow = () => (
   </Box>
 );
 
-/** The three ways in, as an ordered list with large survey-sheet numerals. */
+/**
+ * The three ways in, as an ordered list with large survey-sheet numerals. It sits
+ * on the forest sheet (the sheet does not end at the fold): white heading, paper
+ * text, ochre rules, arrows and numerals.
+ */
 export default function OnboardingSteps() {
   return (
     <Box
       component="section"
       aria-labelledby="onboarding-heading"
       sx={{
-        background: tokens.color.paper,
-        color: tokens.color.ink,
-        paddingY: { xs: tokens.space(6), md: tokens.space(10) },
+        position: "relative",
+        zIndex: 1,
+        color: tokens.color.paper,
+        paddingTop: { xs: tokens.space(6), md: tokens.space(10) },
+        paddingBottom: { xs: tokens.space(4), md: tokens.space(6) },
       }}
     >
       <Box
@@ -72,7 +78,7 @@ export default function OnboardingSteps() {
             fontSize: { xs: "1.75rem", md: "2.25rem" },
             letterSpacing: "-0.01em",
             lineHeight: 1.1,
-            color: tokens.color.forest,
+            color: tokens.color.white,
           }}
         >
           How to take part
@@ -99,7 +105,7 @@ export default function OnboardingSteps() {
               key={step.title}
               sx={{
                 position: "relative",
-                borderTop: `2px solid ${tokens.color.forest}`,
+                borderTop: `2px solid ${tokens.color.ochre}`,
                 paddingTop: tokens.space(1),
               }}
             >
@@ -113,7 +119,7 @@ export default function OnboardingSteps() {
                   fontSize: { xs: "3.5rem", md: "5rem" },
                   lineHeight: 1,
                   letterSpacing: "-0.04em",
-                  color: tokens.color.forest,
+                  color: tokens.color.ochre,
                 }}
               >
                 {index + 1}
@@ -126,6 +132,7 @@ export default function OnboardingSteps() {
                   fontWeight: 700,
                   fontSize: "1.375rem",
                   lineHeight: 1.2,
+                  color: tokens.color.white,
                 }}
               >
                 {step.title}

@@ -47,3 +47,8 @@ export const totalItems = (language) =>
 
 export const isFilled = (language) =>
   language.datasets.some((dataset) => dataset.count > 0);
+
+// Wording for a language with no data. It is an invitation and it is honest:
+// nothing has been annotated yet, so the first annotators set the pace.
+export const OPEN_STATUS = "Waiting for its first annotators";
+export const OPEN_CHIP = "Be the first";

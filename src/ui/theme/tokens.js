@@ -9,7 +9,11 @@ const color = {
   ochre: "#E6A532",
   vermilion: "#E4572E",
   water: "#BFE3E0",
-  paper: "#F6F3EA",
+  // A cool, pale-water-tinted light for working surfaces (auth cards, the login
+  // sheet, dialogs, the detail panel) and for light text on the forest sheet. It
+  // is derived from the water tint, not a warm cream: the page itself is always
+  // the forest sheet.
+  paper: "#E9F4F2",
   ink: "#0B1F1A",
   white: "#FFFFFF",
 };
@@ -51,6 +55,16 @@ const pairs = [
   { fg: color.ink, bg: color.vermilion, min: 4.5, name: "Ink text on vermilion" },
   { fg: color.contour, bg: color.forestDeep, min: 3, name: "Contour lines on deep forest (graphic)" },
   { fg: color.vermilion, bg: color.paper, min: 3, name: "Vermilion mark on paper (graphic)" },
+  // The sheet is forest, where vermilion alone is 2.7:1, so a filled territory is
+  // bounded by an ochre (or, once pressed, paper) outline that clears 3:1 itself.
+  { fg: color.paper, bg: color.forest, min: 4.5, name: "Plot names and native-script lettering (paper) on forest" },
+  { fg: color.ochre, bg: color.forest, min: 4.5, name: "Plot status lines and legend (ochre) on forest" },
+  { fg: color.ochre, bg: color.forest, min: 3, name: "Filled territory outline and Join key frame (ochre) on forest (graphic)" },
+  { fg: color.paper, bg: color.forest, min: 3, name: "Pressed territory outline and key frame (paper) on forest (graphic)" },
+  { fg: color.contour, bg: color.forest, min: 3, name: "Empty territory outline (contour) on forest (graphic)" },
+  { fg: color.water, bg: color.forest, min: 3, name: "Empty plot (water tint) on forest (graphic)" },
+  { fg: color.white, bg: color.forestDeep, min: 4.5, name: "Key button label (white) on deep forest" },
+  { fg: color.paper, bg: color.forestDeep, min: 3, name: "Key button frame (paper) on deep forest (UI component)" },
   { fg: color.vermilion, bg: color.forestDeep, min: 3, name: "Vermilion mark on deep forest (graphic)" },
   { fg: color.water, bg: color.forestDeep, min: 3, name: "Empty plot (water tint) on deep forest (graphic)" },
   { fg: color.ink, bg: color.paper, min: 3, name: "Focus ring (ink) on paper" },

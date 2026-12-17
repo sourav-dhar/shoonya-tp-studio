@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Box, Button, Link, ThemeProvider, Typography } from "@mui/material";
+import { Box, Link, ThemeProvider, Typography } from "@mui/material";
 import { keyframes } from "@mui/material/styles";
 import ArrowForward from "@mui/icons-material/ArrowForward";
 import themeDefault from "../../../theme/theme";
@@ -7,22 +7,26 @@ import tokens from "../../../theme/tokens";
 import ContourField from "./ContourField";
 import LanguageDetail from "./LanguageDetail";
 import JoinPanel from "./JoinPanel";
+import KeyButton from "./KeyButton";
 import LoginSheet from "./LoginSheet";
 import Masthead from "./Masthead";
 import OnboardingSteps from "./OnboardingSteps";
+import PlatformSection from "./PlatformSection";
 import PlotField from "./PlotField";
-import { LANGUAGES } from "./landingData";
+import { LANGUAGES, OPEN_STATUS } from "./landingData";
 import useReducedMotion from "./useReducedMotion";
+import useSheetScrollbars from "./useSheetScrollbars";
 
 // The masthead is drawn over the top of the sheet (so it can sit before <main>
 // and still share the sheet's ground); the sheet's content starts below it.
 const MASTHEAD_CLEARANCE = { xs: 108, md: 92 };
-// The plate sits beside the headline only from this width. It is where the
-// plot field's 4 columns fit in the 5-column track: 4 x 104px plots + 3 x 12px
-// gaps + paddings need a 502px plate, which the grid gives from a 1335px
-// viewport; 15px more allows for a classic scrollbar. Below it the plate stacks
-// under the headline and Join (and spreads across the full width).
-const SIDE_BY_SIDE = "@media (min-width: 1350px)";
+// The plate sits beside the headline from this width: its plot field has 3
+// columns of smaller plots at 1024px (4 from about 1350px), so a filled territory
+// (Kokborok, the first plot) is inside the first viewport at 1024x768 and up.
+// The 17px classic scrollbar is allowed for: the plate still gets 3 columns at
+// a 1007px layout width. Below it the plate stacks under the headline and Join
+// (and spreads across the full width).
+const SIDE_BY_SIDE = "@media (min-width: 1024px)";
 // Space kept clear above a focused plot: the sticky detail slot's top offset,
 // its measured height (set as a CSS variable by Landing) and some air.
 const SLOT_HEIGHT_VAR = "--detail-slot-height";
@@ -118,6 +122,7 @@ const keyChip = (fill, outline) => ({
  * so the "already logged in, go to /projects" redirect in useLogin lives here.
  */
 export default function Landing() {
+  useSheetScrollbars();
   const animated = !useReducedMotion();
   const [selectedCode, setSelectedCode] = useState("trp");
   // The default detail is shown on page load without taking focus; once the
@@ -154,17 +159,24 @@ export default function Landing() {
 
   return (
     <ThemeProvider theme={themeDefault}>
-      <Box sx={{ position: "relative" }}>
+      {/* One sheet: the forest ground, the ticked margins and the contour lines
+          run from the masthead to the footer. */}
+      <Box
+        sx={{
+          position: "relative",
+          background: tokens.color.forest,
+          color: tokens.color.white,
+        }}
+      >
+        <GridMargins />
         <Masthead onLogin={() => setLoginOpen(true)} sx={enter(animated, 0)} />
-        <Box component="main">
+        <Box component="main" sx={{ position: "relative" }}>
           <Box
             sx={{
               position: "relative",
               minHeight: "100vh",
               display: "flex",
               flexDirection: "column",
-              background: tokens.color.forest,
-              color: tokens.color.white,
             }}
           >
             <Box
@@ -181,7 +193,6 @@ export default function Landing() {
             >
               <ContourField />
             </Box>
-            <GridMargins />
 
             <Box
               sx={{
@@ -206,8 +217,8 @@ export default function Landing() {
               <Box
                 sx={{
                   display: "grid",
-                  // Side by side only where the plate fits beside the headline (see
-                  // SIDE_BY_SIDE); below that it stacks under the headline and Join.
+                  // Side by side from SIDE_BY_SIDE up; below that the plate stacks
+                  // under the headline and Join.
                   gridTemplateColumns: "minmax(0, 1fr)",
                   [SIDE_BY_SIDE]: {
                     gridTemplateColumns: "repeat(12, minmax(0, 1fr))",
@@ -235,6 +246,11 @@ export default function Landing() {
                       fontFamily: tokens.font.display,
                       fontWeight: 800,
                       fontSize: "clamp(2.75rem, 1rem + 5vw, 5.5rem)",
+                      // From 1024px the headline shrinks with the viewport (56px at
+                      // 1024, 88px, the cap, from 1440) so it fits beside the plate.
+                      [SIDE_BY_SIDE]: {
+                        fontSize: "clamp(3rem, calc(7.69vw - 1.42rem), 5.5rem)",
+                      },
                       lineHeight: 0.98,
                       letterSpacing: "-0.035em",
                       color: tokens.color.white,
@@ -265,26 +281,16 @@ export default function Landing() {
                   <Box
                     sx={{ ...enter(animated, 3), marginTop: tokens.space(5) }}
                   >
-                    <Button
-                      type="button"
+                    <KeyButton
+                      large
                       onClick={() => setJoinOpen(true)}
+                      swatch={tokens.color.water}
+                      swatchOutline={tokens.color.contour}
+                      frame={tokens.color.ochre}
                       endIcon={<ArrowForward aria-hidden="true" />}
-                      sx={{
-                        minHeight: 60,
-                        paddingX: tokens.space(4),
-                        background: tokens.color.ochre,
-                        color: tokens.color.ink,
-                        borderRadius: tokens.radius.md,
-                        fontFamily: tokens.font.label,
-                        fontWeight: 700,
-                        fontSize: "1.1875rem",
-                        textTransform: "none",
-                        boxShadow: `0 4px 0 ${tokens.color.forestDeep}`,
-                        "&:hover": { background: tokens.color.paper },
-                      }}
                     >
                       Join a language
-                    </Button>
+                    </KeyButton>
                     <Typography
                       sx={{
                         marginTop: tokens.space(2),
@@ -304,63 +310,53 @@ export default function Landing() {
                   sx={{
                     ...enter(animated, 2),
                     [SIDE_BY_SIDE]: { gridColumn: "8 / span 5" },
-                    background: tokens.color.forestDeep,
-                    border: `1px solid ${tokens.color.contour}`,
-                    borderRadius: tokens.radius.sm,
-                    padding: { xs: tokens.space(1), md: tokens.space(2) },
                   }}
                 >
-                  <Box
+                  <Typography
+                    id="languages-heading"
+                    component="h2"
                     sx={{
-                      display: "flex",
-                      alignItems: "baseline",
-                      justifyContent: "space-between",
-                      flexWrap: "wrap",
-                      gap: tokens.space(1),
-                      // More room above the heading than below it.
-                      paddingTop: tokens.space(1),
-                      paddingX: tokens.space(1),
-                      marginBottom: tokens.space(1),
+                      fontFamily: tokens.font.display,
+                      fontWeight: 700,
+                      fontSize: "1.75rem",
+                      lineHeight: 1.1,
+                      letterSpacing: "-0.01em",
+                      color: tokens.color.white,
                     }}
                   >
-                    <Typography
-                      id="languages-heading"
-                      component="h2"
-                      sx={{
-                        fontFamily: tokens.font.label,
-                        fontWeight: 700,
-                        fontSize: "0.875rem",
-                        letterSpacing: "0.14em",
-                        textTransform: "uppercase",
-                        color: tokens.color.ochre,
-                      }}
-                    >
-                      The languages
-                    </Typography>
-                    <Typography
-                      component="p"
-                      aria-hidden="true"
-                      sx={{ fontSize: "0.8125rem", color: tokens.color.paper }}
+                    The languages
+                  </Typography>
+                  {/* The legend belongs to the heading: it says what the colours on
+                      the sheet mean. */}
+                  <Typography
+                    component="p"
+                    aria-hidden="true"
+                    sx={{
+                      marginTop: tokens.space(1),
+                      marginBottom: tokens.space(2),
+                      fontSize: "0.8125rem",
+                      lineHeight: 1.6,
+                      color: tokens.color.paper,
+                    }}
+                  >
+                    <Box
+                      component="span"
+                      sx={{ display: "inline-block", marginRight: tokens.space(2) }}
                     >
                       <Box
                         component="span"
-                        sx={keyChip(
-                          tokens.color.vermilion,
-                          tokens.color.vermilion,
-                        )}
+                        sx={keyChip(tokens.color.vermilion, tokens.color.ochre)}
                       />
                       Has data
-                      <Box
-                        component="span"
-                        sx={{ marginLeft: tokens.space(1.5) }}
-                      />
+                    </Box>
+                    <Box component="span" sx={{ display: "inline-block" }}>
                       <Box
                         component="span"
                         sx={keyChip(tokens.color.water, tokens.color.contour)}
                       />
-                      No data yet
-                    </Typography>
-                  </Box>
+                      {OPEN_STATUS}
+                    </Box>
+                  </Typography>
                   {/* One slot for the detail, always rendered. Every language's detail is
                     also laid out, invisibly, in the same grid cell, so the slot is as
                     tall as the tallest one at any text size: opening, switching or
@@ -373,10 +369,13 @@ export default function Landing() {
                       position: "sticky",
                       top: tokens.space(1),
                       zIndex: 2,
-                      margin: tokens.space(1),
+                      marginBottom: tokens.space(3),
                       display: "grid",
                       borderRadius: tokens.radius.sm,
-                      boxShadow: "0 6px 16px rgba(0, 0, 0, 0.35)",
+                      // A single soft shadow, only where the slot pins over plots
+                      // scrolling beneath it (the stacked layout).
+                      boxShadow: "0 8px 20px rgba(0, 0, 0, 0.3)",
+                      [SIDE_BY_SIDE]: { boxShadow: "none" },
                       "& > *": { gridArea: "1 / 1", boxSizing: "border-box" },
                     }}
                   >
@@ -417,15 +416,9 @@ export default function Landing() {
                       </Box>
                     )}
                   </Box>
-                  {/* Plot shapes are drawn smaller than their label chips so the whole
-                    field fits the first viewport. */}
+                  {/* A focused plot is scrolled clear of the sticky detail slot. */}
                   <Box
                     sx={{
-                      "& .plot-sheet": {
-                        width: "72% !important",
-                        marginInline: "auto",
-                      },
-                      // A focused plot is scrolled clear of the sticky detail slot.
                       "& [data-plot-code]": {
                         scrollMarginTop: `calc(var(${SLOT_HEIGHT_VAR}, 140px) + ${tokens.space(3)})`,
                       },
@@ -443,14 +436,34 @@ export default function Landing() {
             </Box>
           </Box>
 
-          <OnboardingSteps />
+          {/* Below the fold the sheet carries on: the contours run on at low
+              contrast under the onboarding and the researcher section. */}
+          <Box sx={{ position: "relative" }}>
+            <Box
+              aria-hidden="true"
+              sx={{
+                position: "absolute",
+                inset: 0,
+                overflow: "hidden",
+                pointerEvents: "none",
+                opacity: 0.5,
+                transform: "scaleX(-1)",
+              }}
+            >
+              <ContourField />
+            </Box>
+            <OnboardingSteps />
+            <PlatformSection />
+          </Box>
         </Box>
 
         <Box
           component="footer"
           sx={{
-            background: tokens.color.forestDeep,
+            position: "relative",
+            zIndex: 1,
             paddingY: tokens.space(4),
+            borderTop: `1px solid ${tokens.color.contour}`,
           }}
         >
           <Box

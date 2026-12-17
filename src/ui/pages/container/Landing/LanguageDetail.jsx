@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { Box, Button, Typography } from "@mui/material";
 import tokens from "../../../theme/tokens";
-import { isFilled, totalItems } from "./landingData";
+import { OPEN_STATUS, isFilled, totalItems } from "./landingData";
 import { formatCount, languageTag } from "./LanguagePlot";
 
 /**
@@ -93,17 +93,22 @@ export default function LanguageDetail({ language, onClose, autoFocus = true }) 
           >
             {language.datasets.map((dataset) => (
               <li key={dataset.label}>
-                {dataset.label}: <strong>{formatCount(dataset.count)}</strong>
+                {dataset.label}:{" "}
+                <strong className="tabular">{formatCount(dataset.count)}</strong>
               </li>
             ))}
           </Box>
-          <Typography sx={{ marginTop: tokens.space(0.5), fontSize: "1rem" }}>
+          <Typography
+            className="tabular"
+            sx={{ marginTop: tokens.space(0.5), fontSize: "1rem" }}
+          >
             {formatCount(totalItems(language))} items in all
           </Typography>
         </>
       ) : (
         <Typography sx={{ marginTop: tokens.space(0.5), fontSize: "1rem" }}>
-          No data yet. Be the first to annotate this language.
+          {OPEN_STATUS}. Nothing is annotated in this language yet, so you could
+          be the first.
         </Typography>
       )}
     </Box>

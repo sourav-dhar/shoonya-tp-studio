@@ -5,7 +5,7 @@ import OutlinedTextField from "../../component/common/OutlinedTextField";
 import { translate } from "../../../../config/localisation";
 import { useNavigate, useParams } from "react-router-dom";
 import AuthShell, { alertWhen } from "./AuthShell";
-import { PASSWORD_RULE } from "./authCopy";
+import { EMAIL_ERROR, PASSWORD_MISMATCH, PASSWORD_RULE } from "./authCopy";
 import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import PersonOutlinedIcon from '@mui/icons-material/PersonOutlined';
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined';
@@ -78,7 +78,7 @@ const SignUp = () => {
                 setSnackbarInfo({
                     ...snackbar,
                     open: true,
-                    message: rsp_data.message ? rsp_data.message : "Invalid email / password",
+                    message: rsp_data.message ? rsp_data.message : "Could not create the account. Check your details and try again.",
                     variant: 'success'
                 })
 
@@ -95,7 +95,7 @@ const SignUp = () => {
             setSnackbarInfo({
                 ...snackbar,
                 open: true,
-                message: rsp_data.message ? rsp_data.message : "Invalid email / password",
+                message: rsp_data.message ? rsp_data.message : "Could not create the account. Check your details and try again.",
                 variant: 'error'
             })
         });
@@ -168,7 +168,7 @@ const SignUp = () => {
                     onChange={handleChange("email")}
                     error={error.email ? true : false}
                     value={values.email}
-                    helperText={error.email ? "Invalid email" : ""}
+                    helperText={error.email ? EMAIL_ERROR : ""}
                     FormHelperTextProps={alertWhen(error.email)}
                     InputProps={{ startAdornment: fieldIcon(MailOutlineIcon) }}
                 />
@@ -181,7 +181,7 @@ const SignUp = () => {
                     onChange={handleChange("UserName")}
                     error={error.UserName ? true : false}
                     value={values.UserName}
-                    helperText={error.UserName ? "UserName is not proper" : ""}
+                    helperText={error.UserName ? "Use letters and spaces only in the username." : ""}
                     FormHelperTextProps={alertWhen(error.UserName)}
                     InputProps={{ startAdornment: fieldIcon(PersonOutlinedIcon) }}
                 />
@@ -223,17 +223,17 @@ const SignUp = () => {
                         error={error.confirmPassword ? true : false}
                         value={values.confirmPassword}
                         onChange={handleChange("confirmPassword")}
-                        helperText={error.confirmPassword ? "Both password must match." : ""}
+                        helperText={error.confirmPassword ? PASSWORD_MISMATCH : ""}
                         FormHelperTextProps={alertWhen(error.confirmPassword)}
                         InputProps={{
                             startAdornment: fieldIcon(VpnKeyOutlinedIcon, { transform: "rotate(-225deg)" }),
                         }}
                     />
-                <Button fullWidth size="large" label={"Submit"} onClick={() => {
+                <Button fullWidth size="large" label={"Create account"} onClick={() => {
                     HandleSubmitValidate();
                 }} />
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, justifyContent: "center" }}>
-                    <Typography variant={"body2"}>Already have an account ?</Typography>
+                    <Typography variant={"body2"}>Already have an account?</Typography>
                     <Typography variant={"body2"}>
                         <Link href="/" underline="always" style={{ fontSize: "14px" }} >
                             {" "}
