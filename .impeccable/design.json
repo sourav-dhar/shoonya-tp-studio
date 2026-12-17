@@ -1,0 +1,464 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-17T14:30:32.402Z",
+  "title": "Design System: Shoonya TP Studio, Language Atlas",
+  "extensions": {
+    "colorMeta": {
+      "forest-sheet": {
+        "role": "primary",
+        "displayName": "Forest Sheet",
+        "canonical": "#0F4C3A",
+        "tonalRamp": [
+          "#031B13",
+          "#0D3629",
+          "#1B5341",
+          "#38705C",
+          "#558E79",
+          "#75AC97",
+          "#9FC9B8",
+          "#D5EFE4"
+        ]
+      },
+      "forest-deep": {
+        "role": "primary",
+        "displayName": "Deep Forest",
+        "canonical": "#0A3629",
+        "tonalRamp": [
+          "#081A14",
+          "#18342A",
+          "#295143",
+          "#446D5E",
+          "#608B7B",
+          "#7FA999",
+          "#A6C6B9",
+          "#D9EDE5"
+        ]
+      },
+      "contour-green": {
+        "role": "secondary",
+        "displayName": "Contour Green",
+        "canonical": "#2FA37A",
+        "tonalRamp": [
+          "#011C11",
+          "#063726",
+          "#00563C",
+          "#187455",
+          "#1B966E",
+          "#4BB58C",
+          "#85D0AF",
+          "#C7F4DF"
+        ]
+      },
+      "ochre": {
+        "role": "secondary",
+        "displayName": "Ochre",
+        "canonical": "#E6A532",
+        "tonalRamp": [
+          "#211300",
+          "#3F2900",
+          "#604102",
+          "#815B17",
+          "#A7751A",
+          "#CF911B",
+          "#E5B56B",
+          "#FFE3BC"
+        ]
+      },
+      "vermilion": {
+        "role": "tertiary",
+        "displayName": "Vermilion",
+        "canonical": "#E4572E",
+        "tonalRamp": [
+          "#2F0500",
+          "#551401",
+          "#7E2406",
+          "#AD3206",
+          "#D74B20",
+          "#F86E47",
+          "#FCA48B",
+          "#FFE0D7"
+        ]
+      },
+      "water-tint": {
+        "role": "tertiary",
+        "displayName": "Water Tint",
+        "canonical": "#BFE3E0",
+        "tonalRamp": [
+          "#0B1918",
+          "#1C3231",
+          "#304E4C",
+          "#4A6A68",
+          "#668885",
+          "#85A6A3",
+          "#AAC4C2",
+          "#DCECEA"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper",
+        "canonical": "#E9F4F2",
+        "tonalRamp": [
+          "#131716",
+          "#292F2E",
+          "#414A48",
+          "#5C6664",
+          "#798381",
+          "#97A19F",
+          "#B8C0BE",
+          "#E4E9E8"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#0B1F1A",
+        "tonalRamp": [
+          "#0F1816",
+          "#23312D",
+          "#384D47",
+          "#536962",
+          "#6F867F",
+          "#8EA49D",
+          "#B1C2BD",
+          "#E0EBE7"
+        ]
+      },
+      "white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#161616",
+          "#2E2E2E",
+          "#484848",
+          "#636363",
+          "#808080",
+          "#9E9E9E",
+          "#BEBEBE",
+          "#E8E8E8"
+        ]
+      },
+      "field-border": {
+        "role": "neutral",
+        "displayName": "Field Border",
+        "canonical": "#667770",
+        "tonalRamp": [
+          "#111815",
+          "#26312C",
+          "#3C4C45",
+          "#576861",
+          "#74857E",
+          "#92A39C",
+          "#B4C1BC",
+          "#E2EAE6"
+        ]
+      },
+      "field-placeholder": {
+        "role": "neutral",
+        "displayName": "Field Placeholder",
+        "canonical": "#5B6B65",
+        "tonalRamp": [
+          "#111815",
+          "#26312D",
+          "#3D4B46",
+          "#586761",
+          "#74857E",
+          "#92A39D",
+          "#B4C1BC",
+          "#E2EAE7"
+        ]
+      },
+      "field-error": {
+        "role": "neutral",
+        "displayName": "Field Error",
+        "canonical": "#C62828",
+        "tonalRamp": [
+          "#320001",
+          "#5B0508",
+          "#871013",
+          "#B8141B",
+          "#DC403B",
+          "#FD665C",
+          "#FAA399",
+          "#FEE0DC"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The landing headline only; 56px at 1024px to the 88px cap."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section titles on the sheet and on paper surfaces."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Onboarding step titles."
+      },
+      "numeral": {
+        "displayName": "Numeral",
+        "purpose": "Onboarding step numbers, in ochre."
+      },
+      "plate-native": {
+        "displayName": "Plate lettering",
+        "purpose": "A language's native-script name below its plot, with its own lang tag."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "The sentence under the headline, in paper."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Reading text, Roboto."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Key-button labels and submit buttons."
+      }
+    },
+    "shadows": [
+      {
+        "name": "plot-rest",
+        "value": "drop-shadow(0 1px 2px rgba(0,0,0,0.3))",
+        "purpose": "Contact shadow under a territory at rest (CSS filter)."
+      },
+      {
+        "name": "plot-hover",
+        "value": "drop-shadow(0 6px 5px rgba(0,0,0,0.35))",
+        "purpose": "Territory raised 3px on hover or keyboard focus."
+      },
+      {
+        "name": "plot-lifted",
+        "value": "drop-shadow(0 14px 10px rgba(0,0,0,0.55))",
+        "purpose": "Pressed territory: rises 6px and scales 1.08."
+      },
+      {
+        "name": "key-button",
+        "value": "0 8px 20px rgba(0,0,0,0.25)",
+        "purpose": "Map-key buttons above the sheet."
+      },
+      {
+        "name": "detail-slot-stacked",
+        "value": "0 8px 20px rgba(0,0,0,0.3)",
+        "purpose": "Pinned detail slot over scrolling plots, stacked layout only."
+      },
+      {
+        "name": "auth-card",
+        "value": "0 16px 40px rgba(0,0,0,0.3)",
+        "purpose": "Paper card on the forest sheet."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid #E6A532; outline-offset: 2px; box-shadow: 0 0 0 2px #0B1F1A",
+        "purpose": "Two-ring keyboard focus: ochre outer, ink inner."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-fast",
+        "value": "120ms",
+        "purpose": "Defined in tokens.motion; unused on the landing page."
+      },
+      {
+        "name": "duration-base",
+        "value": "240ms",
+        "purpose": "Plot lift, shadow and fill."
+      },
+      {
+        "name": "ease-out-plot",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Plot lift and territory fill."
+      },
+      {
+        "name": "ease-enter",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "Entrance rise: 16px over 640ms, 90ms stagger per step."
+      },
+      {
+        "name": "fade-contours",
+        "value": "900ms ease-out",
+        "purpose": "Contour field fade-in."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "600px",
+        "purpose": "MUI default: login sheet 420px wide, auth card 40px padding, masthead tag shows."
+      },
+      {
+        "name": "md",
+        "value": "900px",
+        "purpose": "MUI default: 48px side padding, 20px ticked margins, grid letters, 3-column steps."
+      },
+      {
+        "name": "side-by-side",
+        "value": "1024px",
+        "purpose": "Headline and plate sit in a 7 and 5 column split; below, they stack."
+      },
+      {
+        "name": "plate-4-column",
+        "value": "about 1350px",
+        "purpose": "Plot field reaches 4 columns."
+      },
+      {
+        "name": "phone",
+        "value": "360px",
+        "purpose": "Must not scroll sideways; usable minimum."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Key Button",
+      "kind": "button",
+      "refersTo": "key-button",
+      "description": "Map-key button: swatch and label in a paper frame on deep forest. Log in uses a vermilion swatch.",
+      "html": "<div class=\"ds-ground\"><button class=\"ds-key\"><span class=\"ds-key-sw ds-sw-verm\"></span>Log in</button></div>",
+      "css": ".ds-ground{background:#0F4C3A;padding:24px;}.ds-key{display:inline-flex;align-items:center;gap:12px;min-height:44px;padding:0 16px;background:#0A3629;color:#FFFFFF;border:1.5px solid #E9F4F2;border-radius:4px;font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-weight:700;font-size:1rem;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.25)}.ds-key-sw{width:16px;height:16px;border-radius:3px;flex-shrink:0}.ds-sw-verm{background:#E4572E;border:1.5px solid #E6A532}.ds-key:hover{background:#0F4C3A;border-color:#FFFFFF}.ds-key:focus-visible{outline:2px solid #E6A532;outline-offset:2px;box-shadow:0 0 0 2px #0B1F1A;}"
+    },
+    {
+      "name": "Key Button, Large (Join)",
+      "kind": "button",
+      "refersTo": "key-button-large",
+      "description": "Primary call to action: ochre frame, water swatch, arrow.",
+      "html": "<div class=\"ds-ground\"><button class=\"ds-keyl\"><span class=\"ds-keyl-sw\"></span>Join a language<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z\" fill=\"currentColor\"/></svg></button></div>",
+      "css": ".ds-ground{background:#0F4C3A;padding:24px;}.ds-keyl{display:inline-flex;align-items:center;gap:12px;min-height:60px;padding:0 24px;background:#0A3629;color:#FFFFFF;border:2px solid #E6A532;border-radius:4px;font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-weight:700;font-size:1.1875rem;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,.25)}.ds-keyl-sw{width:20px;height:20px;border-radius:3px;background:#BFE3E0;border:1.5px solid #2FA37A}.ds-keyl:hover{background:#0F4C3A;border-color:#FFFFFF}.ds-keyl:focus-visible{outline:2px solid #E6A532;outline-offset:2px;box-shadow:0 0 0 2px #0B1F1A;}"
+    },
+    {
+      "name": "Language Plot, Data",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "A territory with data: vermilion fill, ochre outline, paper survey line; name lettered in its own script.",
+      "html": "<div class=\"ds-ground\"><button class=\"ds-plot\"><svg viewBox=\"0 0 100 100\" class=\"ds-plot-svg\" aria-hidden=\"true\"><path d=\"M32 6 L54 10 L66 4 L76 20 L70 35 L82 47 L74 63 L80 82 L62 96 L46 88 L22 78 L28 59 L18 43 L26 26Z\" fill=\"#E4572E\" stroke=\"#E6A532\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></svg><span class=\"ds-plot-n\">ককবরক</span><span class=\"ds-plot-l\">Kokborok</span><span class=\"ds-plot-c\">6,724 items</span></button></div>",
+      "css": ".ds-ground{background:#0F4C3A;padding:24px;width:150px}.ds-plot{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:4px;border-radius:4px;color:#FFFFFF;text-align:center;cursor:pointer;font:inherit}.ds-plot-svg{width:72%;display:block;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3));transition:transform 240ms cubic-bezier(.16,1,.3,1),filter 240ms cubic-bezier(.16,1,.3,1)}.ds-plot:hover .ds-plot-svg{transform:translateY(-3px);filter:drop-shadow(0 6px 5px rgba(0,0,0,.35))}.ds-plot-n{margin-top:8px;font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-weight:700;font-size:1.5rem;line-height:1.15;color:#FFFFFF}.ds-plot-l{font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-size:.875rem;color:#E9F4F2}.ds-plot-c{font-family:\"Roboto\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-size:.8125rem;color:#E9F4F2;font-variant-numeric:tabular-nums}.ds-plot:focus-visible{outline:2px solid #E6A532;outline-offset:2px;box-shadow:0 0 0 2px #0B1F1A;}"
+    },
+    {
+      "name": "Language Plot, Open",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "An empty territory: water tint, contour outline, dashed survey line, ochre invitation.",
+      "html": "<div class=\"ds-ground\"><button class=\"ds-plot\"><svg viewBox=\"0 0 100 100\" class=\"ds-plot-svg\" aria-hidden=\"true\"><path d=\"M5 42 L21 30 L39 34 L47 24 L67 26 L83 36 L95 48 L87 64 L69 68 L57 62 L49 74 L29 76 L13 66Z\" fill=\"#BFE3E0\" stroke=\"#2FA37A\" stroke-width=\"2.5\" stroke-linejoin=\"round\"/></svg><span class=\"ds-plot-n ds-lat\">Mizo</span><span class=\"ds-plot-c ds-open\">Be the first</span></button></div>",
+      "css": ".ds-ground{background:#0F4C3A;padding:24px;width:150px}.ds-plot{display:flex;flex-direction:column;align-items:center;background:none;border:0;padding:4px;border-radius:4px;color:#FFFFFF;text-align:center;cursor:pointer;font:inherit}.ds-plot-svg{width:72%;display:block;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3));transition:transform 240ms cubic-bezier(.16,1,.3,1),filter 240ms cubic-bezier(.16,1,.3,1)}.ds-plot:hover .ds-plot-svg{transform:translateY(-3px);filter:drop-shadow(0 6px 5px rgba(0,0,0,.35))}.ds-plot-n{margin-top:8px;font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-weight:700;font-size:1.125rem;line-height:1.25;color:#FFFFFF}.ds-plot-c{font-family:\"Roboto\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-size:.8125rem;font-weight:600;color:#E6A532}.ds-plot:focus-visible{outline:2px solid #E6A532;outline-offset:2px;box-shadow:0 0 0 2px #0B1F1A;}"
+    },
+    {
+      "name": "Detail Panel",
+      "kind": "card",
+      "refersTo": "detail-panel",
+      "description": "Paper panel in the sticky detail slot, with the native-script name and dataset counts.",
+      "html": "<div class=\"ds-ground\"><section class=\"ds-detail\"><div class=\"ds-detail-h\"><h3 class=\"ds-detail-t\">ককবরক <span class=\"ds-detail-s\">Kokborok</span></h3><button class=\"ds-detail-x\">Close</button></div><ul class=\"ds-detail-ul\"><li>Question-answer items: <strong>2,514</strong></li><li>English–Kokborok word pairs: <strong>4,210</strong></li></ul><p class=\"ds-detail-p\">6,724 items in all</p></section></div>",
+      "css": ".ds-ground{background:#0F4C3A;padding:24px;}.ds-detail{background:#E9F4F2;color:#0B1F1A;border-radius:4px;padding:12px;font-family:\"Roboto\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif}.ds-detail-h{display:flex;justify-content:space-between;align-items:center;gap:8px}.ds-detail-t{margin:0;font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-weight:700;font-size:1.5rem}.ds-detail-s{font-size:1rem;font-weight:400}.ds-detail-x{min-height:30px;padding:0 12px;background:none;color:#0F4C3A;border:1px solid #0F4C3A;border-radius:20px;font-size:.875rem;cursor:pointer}.ds-detail-x:hover{background:rgba(15,76,58,.08)}.ds-detail-x:focus-visible{outline:2px solid #E6A532;outline-offset:2px;box-shadow:0 0 0 2px #0B1F1A;}.ds-detail-ul{list-style:none;margin:4px 0 0;padding:0}.ds-detail-p{margin:4px 0 0}"
+    },
+    {
+      "name": "Login Submit",
+      "kind": "button",
+      "refersTo": "login-submit",
+      "description": "Full-width forest submit on paper working surfaces, 12px corner, label font.",
+      "html": "<div class=\"ds-paper\"><button class=\"ds-submit\">Log in</button></div>",
+      "css": ".ds-paper{background:#E9F4F2;padding:24px}.ds-submit{width:100%;min-height:40px;background:#0F4C3A;color:#FFFFFF;border:0;border-radius:12px;font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-weight:700;font-size:1rem;cursor:pointer}.ds-submit:hover{background:#0A3629}.ds-submit:focus-visible{outline:2px solid #E6A532;outline-offset:2px;box-shadow:0 0 0 2px #0B1F1A;}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "",
+      "description": "Outlined field on paper: 3:1 border, 4.5:1 placeholder.",
+      "html": "<div class=\"ds-paper\"><label class=\"ds-lab\" for=\"ds-e\">Email</label><input id=\"ds-e\" class=\"ds-in\" placeholder=\"Enter your email\"/></div>",
+      "css": ".ds-paper{background:#E9F4F2;padding:24px;font-family:\"Roboto\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif}.ds-lab{display:block;margin-bottom:4px;font-size:.875rem;color:#0B1F1A}.ds-in{box-sizing:border-box;width:100%;height:48px;padding:0 14px;background:transparent;color:#0B1F1A;border:1px solid #667770;border-radius:4px;font:inherit;caret-color:#0F4C3A}.ds-in::placeholder{color:#5B6B65;opacity:1}.ds-in:hover{border-color:#0B1F1A}.ds-in:focus{outline:0;border:2px solid #0F4C3A}"
+    },
+    {
+      "name": "Onboarding Step",
+      "kind": "custom",
+      "refersTo": "",
+      "description": "Ochre rule, large ochre numeral, white title, paper text.",
+      "html": "<div class=\"ds-ground\"><div class=\"ds-step\"><span class=\"ds-step-n\">1</span><p class=\"ds-step-t\">Get invited</p><p class=\"ds-step-p\">Sign-up is by invitation, so start by asking to join a language.</p></div></div>",
+      "css": ".ds-ground{background:#0F4C3A;padding:24px;width:280px}.ds-step{border-top:2px solid #E6A532;padding-top:8px;color:#E9F4F2}.ds-step-n{display:block;font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-weight:800;font-size:5rem;line-height:1;letter-spacing:-.04em;color:#E6A532}.ds-step-t{margin:16px 0 0;font-family:\"Bricolage Grotesque Variable\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-weight:700;font-size:1.375rem;line-height:1.2;color:#FFFFFF}.ds-step-p{margin:8px 0 0;font-family:\"Roboto\",\"Anek Bangla Variable\",\"Noto Sans Chakma\",sans-serif;font-size:1rem;line-height:1.5;max-width:32ch}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Survey Sheet",
+    "overview": "The first page is one survey sheet of Tripura's languages. A deep forest-green ground carries lighter-green contour rings, ochre grid-reference ticks, and fourteen plots, one per language, each drawn as an irregular land parcel with its name lettered below it in its own script. A language with real data is a vermilion territory; a language still waiting for its first annotators is pale water. Pressing a plot lifts the sheet and fills the territory. The sheet does not end at the fold: onboarding and the platform description continue on the same forest ground, with the contours running on at lower contrast.\n\nThe system is a map's, not an app's. Colour is spent on meaning (data, openness, the call to action), type is large and confident, and depth is a lifted sheet, never a card stack. Working surfaces (the login sheet, the auth cards, dialogs, the language detail) are the one place the ground changes: they are paper, a cool pale-water light, and carry ink text. The authenticated app interior is not yet restyled and inherits this world through restraint; its legacy theme values are outside this system (see Do's and Don'ts).",
+    "keyCharacteristics": [
+      "One forest-green sheet from masthead to footer; the page is never cream.",
+      "Meaning-bearing colour: vermilion means data, water tint means open, ochre means \"for you\" and the way in.",
+      "Each language lettered in its own script, larger than Latin names, with a correct `lang` tag.",
+      "Depth by blurred lift shadows only; no hard offset shadows, no card borders on the sheet.",
+      "Two-ring keyboard focus that reads on both forest and paper.",
+      "Real data only: counts come from the Kokborok figures in the data file, never typed into copy."
+    ],
+    "rules": [
+      {
+        "name": "The Graphic-Only Vermilion Rule",
+        "body": "Vermilion is a fill or a swatch, never a text colour, and never alone on forest (2.70:1). A vermilion territory is always bounded by an ochre outline (3:1+), and pressed by a paper outline.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ochre-On-Forest Rule",
+        "body": "Ochre is text only on forest or deep forest (4.63 and 6.23). On paper it is 1.91:1, so it is never text, rule or icon there.",
+        "section": "colors"
+      },
+      {
+        "name": "The Cool Paper Rule",
+        "body": "Paper is a pale-water light (#E9F4F2). Cream is retired as a page ground. The page itself is the forest sheet; paper is for working surfaces and for light text on forest.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Placeholder Rule",
+        "body": "The theme sets one global placeholder colour (#5B6B65), valid on paper and white. It is 1.77:1 on forest and 2.38:1 on deep forest. Every shipped field sits on paper; a field placed on a dark ground must override the placeholder (and the field border) for that ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Colour Means Something Rule",
+        "body": "Vermilion = has data, water = open, ochre = invited, contour green = the land itself. Do not recolour a plot for decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Own Script Rule",
+        "body": "A language's native name is lettered larger than Latin text and carries its own `lang` tag. Kokborok is `trp-Beng` (Bengali script), never `bn`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rem Rule",
+        "body": "Type, plot columns and the detail slot are in rem and measured, so text up to a 32px root stays inside its cell (see Layout).",
+        "section": "typography"
+      },
+      {
+        "name": "The Blurred Lift Rule",
+        "body": "Shadows are offset and blurred drops that suggest height. A flat, hard-edged offset block shadow is never used.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Reduced-Motion Rule",
+        "body": "When the visitor prefers reduced motion, every entrance, transition and fill animation is off and a state change is instant: the lifted shadow and transform still apply, with no transition.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Two-Ring Focus Rule",
+        "body": "A keyboard focus indicator is an ochre outer ring (2px outline, 2px offset) outside an ink inner ring (a 2px box-shadow), so one ring reads on any ground: ochre on forest (6.23:1 on deep forest), ink on paper (15.25:1). Defined once in `tokens.focusRing`, applied globally in `index.css` (`:focus-visible`), to MUI ButtonBase through both the MUI 5 theme and the legacy MUI 4 theme, and to native controls.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** keep the page on the forest sheet (#0F4C3A); use paper (#E9F4F2) only for working surfaces and for light text on forest.",
+      "**Do** use vermilion (#E4572E) only as a territory fill or swatch, always with an ochre outline on forest.",
+      "**Do** use ochre (#E6A532) as text only on forest or deep forest.",
+      "**Do** apply the two-ring focus indicator to every interactive element, from the shared `tokens.focusRing`.",
+      "**Do** add every new text-on-ground pairing to `tokens.pairs` so `tokens.test.js` asserts it (4.5:1 text, 3:1 graphics and UI components).",
+      "**Do** letter each language in its own script, larger than Latin, with the right `lang` tag.",
+      "**Do** size type, columns and slots in rem and keep them intact at a 20px and 32px root.",
+      "**Do** show only real data: counts come from `landingData`, and unannotated languages are an invitation (\"Be the first\"), not a gap.",
+      "**Do** keep every shadow a blurred drop, and gate every animation on `prefers-reduced-motion`."
+    ],
+    "donts": [
+      "**Don't** set vermilion as text, or show it on forest without an outline.",
+      "**Don't** set ochre text, rules or icons on paper (1.91:1).",
+      "**Don't** place a field on a dark ground without overriding the global placeholder (#5B6B65) and border.",
+      "**Don't** return cream or a warm off-white as a page ground.",
+      "**Don't** add hard offset block shadows or cards with borders on the sheet.",
+      "**Don't** invent counts, partners or testimonials; none exist.",
+      "**Don't** copy values from `src/ui/theme/theme.js` that are not in `tokens.js` (the legacy interior: #FD7F23 tab indicator, #D6EAF8 and #E9F7EF table stripes, #f1f1f1 app bar gradient, #F8F8FA table head, #3A3A3A tab and caption text, #0C0F0F body2 text, MUI `secondary` white, 20px pill buttons, display weight 300). They belong to the not-yet-restyled app interior, not to this system."
+    ]
+  }
+}

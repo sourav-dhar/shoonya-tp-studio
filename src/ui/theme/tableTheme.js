@@ -1,5 +1,6 @@
 import themeDefault from './theme';
 import { createTheme } from "@mui/material/styles";
+import { tokens } from './tokens';
 
 const tableTheme = createTheme({
   ...themeDefault,
@@ -14,7 +15,7 @@ const tableTheme = createTheme({
         },
         label: {
           textTransform: "none",
-          fontFamily: '"Roboto", "Segoe UI"',
+          fontFamily: tokens.font.body,
           fontSize: "16px",
           letterSpacing: "0.16px",
           textAlign: "center",
@@ -39,7 +40,7 @@ const tableTheme = createTheme({
         root: {
           backgroundColor: "white",
           width: "80%",
-          fontFamily: '"Roboto" ,sans-serif',
+          fontFamily: tokens.font.body,
         },
         checkboxFormControl: {
           minWidth: "120px",

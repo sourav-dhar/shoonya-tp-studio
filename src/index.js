@@ -1,19 +1,26 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './ui/theme/fonts';
 import './index.css';
 import App from './web.route';
 import reportWebVitals from './reportWebVitals';
 import { ThemeProvider } from '@mui/material';
+import { ThemeProvider as LegacyThemeProvider } from '@material-ui/core/styles';
 import themeDefault from './ui/theme/theme';
+import { createLegacyTheme } from './ui/theme/legacyTheme';
 import {Provider} from 'react-redux';
 import store from './redux/store/store';
+
+const legacyTheme = createLegacyTheme();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
   <React.StrictMode>
     <Provider store={store}>
     <ThemeProvider theme={themeDefault}>
-      <App />
+      <LegacyThemeProvider theme={legacyTheme}>
+        <App />
+      </LegacyThemeProvider>
     </ThemeProvider>
     </Provider>
   </React.StrictMode>

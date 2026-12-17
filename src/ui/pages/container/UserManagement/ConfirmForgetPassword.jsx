@@ -1,23 +1,22 @@
 import React, { useEffect, useState } from "react";
-import { Grid, Typography, Link, ThemeProvider, InputAdornment, FormHelperText } from "@mui/material";
+import { Box, InputAdornment } from "@mui/material";
 import Button from "../../component/common/Button";
 import OutlinedTextField from "../../component/common/OutlinedTextField";
-import LoginStyle from "../../../styles/loginStyle";
-import themeDefault from '../../../theme/theme'
 import { useParams } from "react-router-dom";
-import AppInfo from "./AppInfo";
+import AuthShell, { alertWhen } from "./AuthShell";
+import { PASSWORD_MISMATCH, PASSWORD_RULE } from "./authCopy";
 import ConfirmForgetPasswordAPI from "../../../../redux/actions/api/UserManagement/ConfirmForgetPassword";
 import APITransport from "../../../../redux/actions/apitransport/apitransport";
 import { useDispatch } from "react-redux";
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined';
 import CustomizedSnackbars from "../../component/common/Snackbar";
-import IconButton from "@material-ui/core/IconButton";
-import Visibility from "@material-ui/icons/Visibility";
-import VisibilityOff from "@material-ui/icons/VisibilityOff";
+import IconButton from "@mui/material/IconButton";
+import Visibility from "@mui/icons-material/Visibility";
+import VisibilityOff from "@mui/icons-material/VisibilityOff";
+import tokens from "../../../theme/tokens";
 import { useNavigate } from "react-router-dom";
 
 const ConfirmForgetPassword = () => {
-    const classes = LoginStyle();
     const { key, token } = useParams();
     const navigate = useNavigate();
     const dispatch = useDispatch();
@@ -113,119 +112,68 @@ const ConfirmForgetPassword = () => {
         );
     };
 
+    const keyIcon = (
+        <InputAdornment position="start">
+            <VpnKeyOutlinedIcon aria-hidden="true" sx={{ color: tokens.field.border, transform: "rotate(-225deg)" }} />
+        </InputAdornment>
+    );
+
     const TextFields = () => {
         return (
-            <Grid container spacing={4} style={{ marginTop: "2px", width: "40%" }}>
-                <Grid>
-                    {renderSnackBar()}
-                </Grid>
-                <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
-                    <Typography variant="h3" align="center"  >
-                        Confirm Forgot Password
-                    </Typography>
-                </Grid>
-                <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
-                    <OutlinedTextField
+            <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                {renderSnackBar()}
+                <OutlinedTextField
                         fullWidth
                         name="password"
+                        label="New password"
                         placeholder="Enter your Password."
+                        autoComplete="new-password"
                         type={values.showPassword ? "text" : "password"}
                         value={values.password}
                         onChange={handleChange("password")}
                         error={error.password ? true : false}
+                        helperText={error.password ? PASSWORD_RULE : ""}
+                        FormHelperTextProps={alertWhen(error.password)}
                         InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <VpnKeyOutlinedIcon
-                                        sx={{
-                                            color: "#75747A",
-                                            animation: "spin 0.1s linear infinite",
-                                            "@keyframes spin": {
-                                                "0%": {
-                                                    transform: "rotate(-225deg)",
-                                                },
-                                                "100%": {
-                                                    transform: "rotate(-225deg)",
-                                                },
-                                            },
-                                        }}
-                                    />
-
-                                </InputAdornment>
-                            ),
+                            startAdornment: keyIcon,
                             endAdornment: (
                                 <InputAdornment position="end">
                                     <IconButton
+                                        edge="end"
+                                        aria-label={values.showPassword ? "Hide password" : "Show password"}
                                         onClick={handleClickShowPassword}
                                         onMouseDown={handleMouseDownPassword}
                                     >
-                                        {values.showPassword ? <Visibility /> : <VisibilityOff />}
-
+                                        {values.showPassword ? <VisibilityOff /> : <Visibility />}
                                     </IconButton>
                                 </InputAdornment>
                             ),
-
                         }}
                     />
-                    {error.password && <FormHelperText error={true}>
-                        Minimum length is 8 characters with combination of uppercase, lowercase, number and a special character</FormHelperText>}
-                </Grid>
-                <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
-                    <OutlinedTextField
+                <OutlinedTextField
                         fullWidth
+                        name="confirmPassword"
+                        label="Confirm new password"
                         placeholder="Re-enter your Password"
+                        autoComplete="new-password"
+                        type={values.showPassword ? "text" : "password"}
                         error={error.confirmPassword ? true : false}
                         value={values.confirmPassword}
                         onChange={handleChange("confirmPassword")}
-                        helperText={error.email ? "this fiels is requird" : ""}
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start">
-                                    <VpnKeyOutlinedIcon
-                                        sx={{
-                                            color: "#75747A",
-                                            animation: "spin 0.1s linear infinite",
-                                            "@keyframes spin": {
-                                                "0%": {
-                                                    transform: "rotate(-225deg)",
-                                                },
-                                                "100%": {
-                                                    transform: "rotate(-225deg)",
-                                                },
-                                            },
-                                        }}
-                                    />
-
-                                </InputAdornment>
-                            ),
-
-                        }}
+                        helperText={error.confirmPassword ? PASSWORD_MISMATCH : ""}
+                        FormHelperTextProps={alertWhen(error.confirmPassword)}
+                        InputProps={{ startAdornment: keyIcon }}
                     />
-                    {error.confirmPassword && <FormHelperText error={true}>Both password must match.</FormHelperText>}
-                </Grid>
-                <Grid item xs={12} sm={12} md={12} lg={12} xl={12} >
-                    <Button fullWidth label={"Change Password"} onClick={handleConfirmForgetPassword} />
-                </Grid>
-            </Grid>
+                <Button fullWidth size="large" label={"Change password"} onClick={handleConfirmForgetPassword} />
+            </Box>
         );
     };
 
 
     return (
-        <ThemeProvider theme={themeDefault}>
-
-            <Grid container className={classes.loginGrid} >
-
-                <Grid item xs={12} sm={3} md={3} lg={3} color={"primary"} className={classes.appInfo}>
-
-                    <AppInfo />
-                </Grid>
-                <Grid item xs={12} sm={9} md={9} lg={9} className={classes.parent} >
-                    {TextFields()}
-                </Grid>
-            </Grid>
-        </ThemeProvider>
-
+        <AuthShell title="Choose a new password">
+            {TextFields()}
+        </AuthShell>
     );
 };
 

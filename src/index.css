@@ -1,4 +1,21 @@
+:root {
+  --color-forest: #0F4C3A;
+  --color-forest-deep: #0A3629;
+  --color-contour: #2FA37A;
+  --color-ochre: #E6A532;
+  --color-vermilion: #E4572E;
+  --color-water: #BFE3E0;
+  --color-paper: #E9F4F2;
+  --color-ink: #0B1F1A;
+  --color-white: #FFFFFF;
+  --font-display: "Bricolage Grotesque Variable", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif;
+  --font-body: "Roboto", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif;
+  --font-label: "Bricolage Grotesque Variable", "Anek Bangla Variable", "Noto Sans Chakma", sans-serif;
+}
+
 body {
+  font-family: var(--font-body);
+  background: var(--color-paper);
   /* margin: 0; */
   /* font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen",
     "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue",
@@ -12,6 +29,58 @@ body {
 html,
 body {
   height: 100%;
+}
+
+/* Browser surfaces themed from the palette. Text selection is ochre with ink
+   text (8:1); the caret in fields follows the forest brand colour; counts line
+   up in tabular figures. */
+::selection {
+  background: var(--color-ochre);
+  color: var(--color-ink);
+}
+
+input,
+textarea {
+  caret-color: var(--color-forest);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The page scrollbar on the forest sheet (the landing and auth pages add
+   .atlas-sheet to <html> while they are mounted, so the not-yet-restyled app
+   interior keeps its default scrollbar). */
+html.atlas-sheet {
+  scrollbar-color: var(--color-contour) var(--color-forest-deep);
+}
+
+@supports not (scrollbar-color: auto) {
+  html.atlas-sheet::-webkit-scrollbar {
+    width: 12px;
+  }
+  html.atlas-sheet::-webkit-scrollbar-track {
+    background: var(--color-forest-deep);
+  }
+  html.atlas-sheet::-webkit-scrollbar-thumb {
+    background: var(--color-contour);
+    border: 2px solid var(--color-forest-deep);
+    border-radius: 6px;
+  }
+}
+
+/* Two-ring focus indicator: an ochre outer ring (6:1 on deep forest) around an
+   ink inner ring (15:1 on paper), so one of them reads on any ground. MUI
+   buttons get the same rings from the theme (MuiButtonBase). MUI text fields
+   (.MuiInputBase-input) get neither ring: InputBase sets outline: 0 on :focus,
+   and they rely on MUI's focused border. Native controls get both rings. */
+:focus-visible {
+  outline: 2px solid var(--color-ochre);
+  outline-offset: 2px;
+}
+
+:focus-visible:not(.MuiInputBase-input) {
+  box-shadow: 0 0 0 2px var(--color-ink);
 }
 
 code {
