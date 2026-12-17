@@ -15,13 +15,55 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 ## Still pointing at AI4Bharat
 - Glossary features call `https://glossary-api.ai4bharat.org` (`src/redux/actions/api/Glossary/*`).
 
+## Design system: Language Atlas
+- The landing page (`/`) and the three auth pages (forgot password, confirm password, sign up) use the
+  Language Atlas: one deep-forest "survey sheet" with ticked margins, contour lines, ochre labels and vermilion
+  territories. Direction contract: `.impeccable/surfaces/src-ui-pages-container-usermanagement-login-jsx.md`;
+  product context: `PRODUCT.md`.
+- **Tokens** live in `src/ui/theme/tokens.js` (colour, field colours, focus ring, radii, spacing, motion, and
+  `pairs`, every foreground/background combination with its WCAG minimum). `src/index.css` mirrors the colours and
+  fonts as CSS custom properties; `tokens.test.js` fails if the two drift or a pair stops passing. `paper` is a
+  cool pale-water light for working surfaces; the page itself is always the forest sheet.
+- **Fonts** are self-hosted through Fontsource (`src/ui/theme/fonts.js`): Bricolage Grotesque (display and
+  labels), Anek Bangla (Bengali script, used for Kokborok in Bengali), Noto Sans Chakma, and Roboto for body text.
+  Roboto, Poppins and Rowdies stay self-hosted only because legacy files still name them (to be migrated to the tokens in phases 3 to 5).
+- **Native names to verify with native speakers** (`src/ui/pages/container/Landing/landingData.js`): Kokborok
+  (ককবরক), Bishnupriya (বিষ্ণুপ্রিয়া) and Chakma (𑄌𑄋𑄴𑄟𑄳𑄦). Other languages show only their Latin name. The counts
+  on the page are static data in the same file (the real Kokborok figures), not fetched.
+- **`REACT_APP_JOIN_EMAIL` is a deploy prerequisite.** Set it to a BARE address (for example
+  `team@example.org`, never `mailto:team@example.org`); the Join panel builds the `mailto:` link itself. Unset, the
+  panel says the contact address is not set up yet and shows no link.
+
+### Global side effects on the not-yet-restyled interior
+The theme and `index.css` apply app-wide, so the interior changes a little even though its pages are untouched:
+- A global `:focus-visible` two-ring focus indicator (ochre outer ring, ink inner ring) and the MUI `ButtonBase`
+  focus override.
+- `body` background is `paper` (the cool pale light); `::selection` is ochre, and input carets are forest.
+- `palette.primary` is forest (`#0F4C3A`), but 11 interior files (at last count) still hard-code the old `#2C2799`.
+- `palette.error.main` is `#C62828` (the default `#d32f2f` is 4.48:1 on paper); outlined-input borders and
+  placeholder colours come from `tokens.field` (the defaults failed WCAG AA).
+- The page scrollbar is themed only while the landing or an auth page is mounted (`html.atlas-sheet`).
+
+### Google Fonts requests that remain
+The app's own fonts are self-hosted, but two third-party sources still contact Google Fonts at runtime: the vendored
+Label Studio build (`src/ui/pages/container/Label-Studio/lsf-build/index.html`) and
+`@ai4bharat/indic-transliterate`, which injects a `fonts.googleapis.com` link when it loads.
+
+### Phases not done yet
+Phases 3 to 6 of the whole-app redesign are separate designs and are not started: the navigation shell, profile,
+project, workspace, dataset and annotation screens (phases 3 to 5), and the final phase 6 (migrating the remaining
+hard-coded colours and fonts to the tokens, then DESIGN.md).
+
 ## Run
 `npm i --force && REACT_APP_BASE_URL=http://localhost:8001 PORT=3100 npm start`
 
 ## Tests and CI
 - `npm run test:ci` runs the Jest suites; `npm run build:e2e && npm run e2e` builds against a mock API host
-  (`http://api.test`) and runs the Playwright suite in `e2e/` with no backend.
-- `.github/workflows/ci.yml` runs both on every pull request and push to `master`. The e2e job builds with
-  `CI: false` for that step only: CRA treats ESLint warnings as errors when `CI=true`, and the inherited code base
-  has many warnings.
+  (`http://api.test`) and runs the Playwright suite in `e2e/` (functional, responsive and axe accessibility checks)
+  with no backend. First time on a machine: `npx playwright install chromium`.
+- `.github/workflows/ci.yml` runs both on every pull request and push to `master`, on Node 22 (the axe-core
+  Playwright package needs Node >= 22.12), with read-only permissions. It installs with
+  `npm ci --legacy-peer-deps` against the committed `package-lock.json`; regenerate the lock with
+  `npm install --legacy-peer-deps`. The e2e job builds with `CI: false` for that step only: CRA treats ESLint
+  warnings as errors when `CI=true`, and the inherited code base has many warnings.
 - The three Azure deploy workflows only run on `AI4Bharat/Shoonya-Frontend`, so they stay inert on this fork.

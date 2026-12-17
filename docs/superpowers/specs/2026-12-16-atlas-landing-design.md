@@ -48,11 +48,33 @@ The owner picked the Language Atlas direction from a seven-way decision page (al
 
 - Working surfaces light and calm; deep green for the landing sheet and (later) navigation chrome; ochre and vermilion for status and territory fill. Exact hex values are resolved in the build and recorded in `DESIGN.md` at the end.
 - Language labels set in their own script (Bengali script for Kokborok-in-Bengali and Bangla; Latin where that is the written form). Fontsource ships Noto Sans Chakma and Noto Sans Meetei Mayek, so Chakma can be shown in its own script; native names are used only where the owner can verify them (Kokborok, Bishnupriya, Chakma) and every other language shows its Latin name.
-- Landing content is static data in one module (`landingData`), not fetched. Kokborok's counts come from the current dataset and are labelled as such. The other 13 languages show as empty plots.
+- Landing content is static data in one module (`landingData`), not fetched. Kokborok's counts come from the current dataset and are labelled as such. The other 13 languages show as empty plots, worded as open for their first annotators.
 - "Join a language" opens an email link. The address is configured through `REACT_APP_JOIN_EMAIL`; when unset, the button opens a panel explaining that sign-up is by invitation and shows the contact line as unconfigured. (Owner to supply the address; default to env-driven so no address is hard-coded.)
 - Pressing a plot lifts a detail panel for that language and fills the territory (keyboard: Enter or Space).
 - Plot shapes are abstract cartographic forms, not real borders, so no geographic claim is made.
 - Motion: one orchestrated entrance of the sheet and the plot fill; all of it disabled under reduced motion; content visible without animation.
+
+## Changes made after the whole-branch reviews (final fix wave)
+
+Recorded so the spec matches what shipped:
+- Chakma has its own web font (Noto Sans Chakma, self-hosted), so its native name is set in Chakma script.
+- One sheet: the onboarding, a new researcher and funder section ("What the platform does", confirmed task types and
+  the real Kokborok counts only) and the footer stay on the forest sheet; the warm cream is retired and `paper` is a
+  cool pale-water light used for working surfaces only.
+- The plate sits beside the headline from 1024px (3 plot columns, smaller plots), so a filled territory is in the
+  first viewport at 1024x768 and up; stacked below 1024px. The bordered deep-forest panel and the paper tag cards are
+  gone: names are lettering on the sheet, native-script names larger.
+- Pressing a plot lifts its sheet (translate, scale, a shadow with offset and blur) and fills the territory (an
+  empty plot fills ochre); an instant state change under reduced motion.
+- Log in and Join a language are map-key buttons (swatch and label in a key frame); hard block shadows are replaced
+  by offset-and-blur shadows.
+- Empty languages are shown as an invitation ("Be the first"; accessible name "<Language>, open for the first
+  annotators"), not as "No data yet".
+- With no `REACT_APP_JOIN_EMAIL` the Join panel says to ask whoever invited the visitor or the project owner, and that
+  the contact address is not set up yet (no link). The panel no longer inherits the 360px dialog minimum width.
+- Confirm-password fields on the auth pages are real password fields sharing the one show/hide toggle; auth error and
+  label copy is sentence case and names the problem and the fix (logic, API calls and navigation unchanged).
+- CI runs on Node 22 with `npm ci --legacy-peer-deps` and the committed lockfile.
 
 ## Testing and CI (hard requirement from the owner)
 
