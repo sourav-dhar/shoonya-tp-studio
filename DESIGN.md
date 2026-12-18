@@ -186,7 +186,7 @@ White on forest 9.93, on deep forest 13.35. Paper on forest 8.83, on deep 11.88.
 **Body Font:** Roboto (with Anek Bangla Variable, Noto Sans Chakma, sans-serif)
 **Label Font:** same stack as display
 
-**Character:** A heavy, slightly quirky grotesque for everything that is lettering on the sheet, paired with plain Roboto for reading. The Bengali and Chakma faces are in every stack so scripts render correctly and never fall to a system face. All faces are self-hosted from `@fontsource` packages (no Google Fonts requests). Roboto is loaded at 300, 400, 500 and 700.
+**Character:** A heavy, slightly quirky grotesque for everything that is lettering on the sheet, paired with plain Roboto for reading. The Bengali and Chakma faces are in every stack so scripts render correctly and never fall to a system face. All faces are self-hosted from `@fontsource` packages (no Google Fonts requests, and the landing and sign-in pages make no request to any AI4Bharat host; see the privacy notes in `FORK_NOTES.md`). Roboto is loaded at 300, 400, 500 and 700.
 
 ### Hierarchy
 - **Display** (800, clamp(2.75rem, 1rem + 5vw, 5.5rem) stacked; from 1024px clamp(3rem, calc(7.69vw - 1.42rem), 5.5rem), 0.98, -0.035em): The landing headline only, max 8em wide. 56px at 1024px, 88px (the cap) from 1440px.
