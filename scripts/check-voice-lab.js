@@ -9,7 +9,7 @@ const path = require("path");
 
 // Strings that exist only in lab code. (`data-voice-scope`, the inert wrapper around Label Studio that the real
 // voice layer also needs, is deliberately not a marker.)
-const MARKERS = ["__voiceProbe", "Voice spike", "voice-probe"];
+const MARKERS = ["__voiceProbe", "Voice spike", "voice-probe", "voice-lab-test.audio", "Probe start(track)"];
 
 function* files(dir) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
