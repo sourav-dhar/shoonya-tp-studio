@@ -76,7 +76,8 @@
     "test:ci": "CI=true react-scripts test --watchAll=false",
     "build:e2e": "PUBLIC_URL=/ REACT_APP_BASE_URL=http://api.test react-scripts build",
     "e2e": "playwright test",
-    "e2e:csp": "playwright test --project=csp"
+    "e2e:csp": "playwright test --project=csp",
+    "test:scripts": "node --test \"scripts/**/*.test.js\""
   },
   "eslintConfig": {
     "extends": [

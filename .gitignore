@@ -8,3 +8,7 @@ dist/
 
 playwright-report/
 test-results/
+
+# CI and ratchet reports
+reports/
+coverage/
