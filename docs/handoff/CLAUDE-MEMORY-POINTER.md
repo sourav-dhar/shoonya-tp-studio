@@ -21,7 +21,7 @@ design without changing behaviour; annotation screens are phases 4-5. Sessions s
 
 Start every session at /Users/sourav/Workspace/shoonya/frontend-repo/docs/handoff/README.md, then
 PHASE3-STATUS.md (its NEXT: line) and the newest note in docs/handoff/sessions/; run scripts/handoff-check.sh
-(from task 3.0-1 on).
+(from task 3.0-1b on).
 
 Rules:
 - One task = one fresh session = one branch phase3/<task-id>-<slug> = one PR. The task's own plan is written

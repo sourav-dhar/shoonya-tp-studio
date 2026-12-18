@@ -49,7 +49,7 @@ the shared-piece contracts), `stage-3b.md` (13 cards and the rules for every scr
 1. `cd /Users/sourav/Workspace/shoonya/frontend-repo && git checkout master && git pull --ff-only origin master`
 2. Read `PHASE3-STATUS.md`: the `NEXT` line names the task id and its card.
 3. Read the newest session note. If its task is not `merged`, resume that task's branch instead of starting a new one.
-4. Run `scripts/handoff-check.sh` (exists from task 3.0-1; before that run `git status` and `npm run test:ci`).
+4. Run `scripts/handoff-check.sh` (exists from task 3.0-1b; before that run `git status` and `npm run test:ci`).
    Expected last line: `handoff-check: READY`. Any `FAIL` line is fixed before work starts.
 5. Read the task card and the decisions it lists. If the card needs an owner decision that is still open, ask for it
    first (see "Asking the owner").
@@ -140,10 +140,10 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
 | Visual (CI, amd64, authoritative) | CI job `visual`; write baselines with `scripts/visual-update.sh --update '<ids>'`; local debugging only: `--check --platform linux/amd64` | 3.0-6b |
 | Axe on every route, 360 px, 20/32 px root | part of `npm run e2e` | 3.0-6 |
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | 3.0-5 |
-| Bundle budget | `npm run build && npm run bundle:check` | 3.0-1 |
-| Coverage, characterization check | part of the `unit` job (`check-coverage.js`, `check-characterization.js`) | 3.0-1 |
+| Bundle budget | `npm run build:preview && npm run bundle:check` | 3.0-1b |
+| Coverage, characterization check | part of the `unit` job (`check-coverage.js`, `check-characterization.js`) | 3.0-1b |
 | Release smoke (no network) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7 |
-| Repo state | `scripts/handoff-check.sh` | 3.0-1 |
+| Repo state | `scripts/handoff-check.sh` | 3.0-1b |
 
 Details, baselines and how to refresh fixtures: `TESTING.md`.
 
