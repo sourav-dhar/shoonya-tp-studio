@@ -340,9 +340,11 @@ test.describe("spans and numbers", () => {
     expect(utf16).toBe(F.EMOJI_TEXT.indexOf("world"));
     expect(utf16).not.toBe(codePoints); // the emoji make the two indices differ (18 vs 14)
     expect(region).toMatchObject({ type: "labels", value: { text: "world", labels: ["place"] } });
-    // What spec B.4 assumes: offsets are JavaScript string indices (UTF-16 code units).
-    expect(region.value.start).toBe(utf16);
-    expect(region.value.end).toBe(utf16 + "world".length);
+    // FINDING: with the default granularity LS 1.4.0 reports Text offsets in CODE POINTS, not UTF-16 units as the
+    // spec assumed; the normaliser must not convert them again.
+    expect(region.value.start).toBe(codePoints);
+    expect(region.value.end).toBe(codePoints + "world".length);
+    expect([...F.EMOJI_TEXT].slice(region.value.start, region.value.end).join("")).toBe("world");
   });
 
   test("span offsets after a Bengali conjunct and in Latin-script text", async ({ page }) => {
@@ -371,12 +373,16 @@ test.describe("hostile and large task data", () => {
     const hostile = F.hostileDocument(50000);
     const started = Date.now();
     await openScreen(page, { xml: F.KEEP_DROP_XML, data: F.keepDropData(hostile, "javascript:window.__pwned=1") });
-    await expect(lsText(page)).toContainText("<script>window.__pwned=1</script>"); // the card: shown as text
+    await expect(lsText(page)).toContainText("the literal text $f_url must stay literal");
     const firstRender = Date.now() - started;
     await page.waitForTimeout(1500);
     expect(await pwnedAnywhere(page)).toEqual([]);
     await expect(lsText(page)).toContainText("<img src=x onerror=window.__pwned=1>");
-
+    // FINDING: LS (RichText model setRemoteValue) replaces <script ...>...</script> and <iframe> in the value with the
+    // text "<ls-stub></ls-stub>" BEFORE display. It is shown as plain text and is harmless, but the displayed text is
+    // not the stored text, and span offsets are counted in the displayed text.
+    await expect(lsText(page)).toContainText("<ls-stub></ls-stub>");
+    await expect(lsText(page)).not.toContainText("<script>");
     await expect(lsText(page)).toContainText('<a href="javascript:window.__pwned=1">link</a>');
     await expect(lsText(page)).toContainText("the literal text $f_url must stay literal"); // task data is never re-substituted
     expect(await lsText(page).locator("a, img, script, iframe, svg").count()).toBe(0);
