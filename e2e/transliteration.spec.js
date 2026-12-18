@@ -15,6 +15,8 @@ async function signInAndOpenPage(page) {
   await dialog.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL(/#\/projects/);
   await page.goto("/#/transliteration/");
+  // The library highlights the suggestion under the pointer; keep the pointer off the suggestion list.
+  await page.mouse.move(1, 1);
   return page.getByPlaceholder("Enter text here...");
 }
 
@@ -42,9 +44,10 @@ test("typing a Latin word shows native-script suggestions and picking one insert
   page.on("request", (request) => hosts.push(new URL(request.url()).hostname));
   const box = await signInAndOpenPage(page);
 
-  await box.click();
+  await box.focus(); // not click: a pointer resting on the suggestion list would highlight another suggestion
   await box.pressSequentially("namaste");
-  await page.getByText("नमस्ते", { exact: true }).click();
+  await expect(page.getByText("नमस्ते", { exact: true })).toBeVisible();
+  await box.press("Space"); // takes the highlighted suggestion (clicking one is covered in the Jest suite)
   await expect(box).toHaveValue("नमस्ते ");
 
   const lookup = seen.find((entry) => entry.url === `${XLIT}/tl/hi/namaste`);
@@ -59,7 +62,7 @@ test("a failing service never blocks typing", async ({ page }) => {
   recordXlit(page, (route) => route.abort());
   const box = await signInAndOpenPage(page);
 
-  await box.click();
+  await box.focus(); // not click: a pointer resting on the suggestion list would highlight another suggestion
   await box.pressSequentially("kuch bhi likho ");
   await expect(box).toHaveValue("kuch bhi likho ");
   await expect(page.getByTestId("rt-suggestions-list")).toHaveCount(0);
@@ -77,9 +80,10 @@ test("Kokborok is offered and gets Bengali-script suggestions", async ({ page })
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(picker).toHaveValue("Kokborok (Bengali script)");
-  await box.click();
+  await box.focus(); // not click: a pointer resting on the suggestion list would highlight another suggestion
   await box.pressSequentially("ami");
-  await page.getByText("আমি", { exact: true }).click();
+  await expect(page.getByText("আমি", { exact: true })).toBeVisible();
+  await box.press("Space");
   await expect(box).toHaveValue("আমি ");
   expect(seen.map((entry) => entry.url)).toContain(`${XLIT}/tl/bn/ami`);
 });
