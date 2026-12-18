@@ -1,4 +1,20 @@
 const { defineConfig, devices } = require("@playwright/test");
+const { writeFakeWav } = require("./e2e/support/fakeAudio");
+
+// The voice lab specs need a fake microphone, so they run only in the voice-* projects below and are kept out of
+// desktop and mobile. (voice-lsf-contract.spec.js needs no microphone and stays in desktop.)
+const VOICE_MIC_SPECS = /voice-lab\.spec\.js/;
+const VOICE_CSP_SPEC = /voice-lab-enforced\.spec\.js/;
+const FAKE_MIC = {
+  permissions: ["microphone"],
+  launchOptions: {
+    args: [
+      "--use-fake-ui-for-media-stream",
+      "--use-fake-device-for-media-stream",
+      `--use-file-for-fake-audio-capture=${writeFakeWav()}`,
+    ],
+  },
+};
 
 module.exports = defineConfig({
   testDir: "e2e",
@@ -26,7 +42,7 @@ module.exports = defineConfig({
     {
       name: "desktop",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: /responsive\.spec\.js|csp\.spec\.js/,
+      testIgnore: [/responsive\.spec\.js|csp\.spec\.js/, VOICE_MIC_SPECS, VOICE_CSP_SPEC],
     },
     {
       // A real phone descriptor (mobile user agent, touch, device scale
@@ -36,7 +52,29 @@ module.exports = defineConfig({
         ...devices["Pixel 7"],
         viewport: { width: 360, height: 740 },
       },
-      testIgnore: /a11y\.spec\.js|csp\.spec\.js|xss\.spec\.js|audio\.spec\.js|changePassword\.spec\.js/,
+      // voice-lsf-contract runs on the desktop project only: Label Studio's own phone layout is phase 4-5 work.
+      testIgnore: [
+        /a11y\.spec\.js|csp\.spec\.js|xss\.spec\.js|audio\.spec\.js|changePassword\.spec\.js|voice-lsf-contract\.spec\.js/,
+        VOICE_MIC_SPECS,
+        VOICE_CSP_SPEC,
+      ],
+    },
+    {
+      // The voice lab (REACT_APP_VOICE_LAB=1 build) with a fake microphone playing e2e/.generated/voice-fake.wav.
+      name: "voice-desktop",
+      testMatch: VOICE_MIC_SPECS,
+      use: { ...devices["Desktop Chrome"], ...FAKE_MIC },
+    },
+    {
+      name: "voice-mobile",
+      testMatch: VOICE_MIC_SPECS,
+      use: { ...devices["Pixel 7"], viewport: { width: 360, height: 740 }, ...FAKE_MIC },
+    },
+    {
+      // The lab under the enforced Content-Security-Policy: zero violations while recording and playing back.
+      name: "voice-csp",
+      testMatch: VOICE_CSP_SPEC,
+      use: { ...devices["Desktop Chrome"], ...FAKE_MIC, baseURL: "http://localhost:4174" },
     },
     {
       // Every screen of the production build under the enforced Content-Security-Policy: zero violations.

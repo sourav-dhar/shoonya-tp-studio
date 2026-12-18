@@ -45,14 +45,17 @@ jobs:
         run: npm run build:e2e
         env:
           CI: false
+      # The e2e build has the voice lab on (REACT_APP_VOICE_LAB=1): the check must see it, or the check below is blind.
+      - name: Voice lab is in the e2e build
+        run: npm run check:voice-lab -- build --present
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
       - name: Run e2e tests
-        run: npx playwright test --project=desktop --project=mobile
+        run: npx playwright test --project=desktop --project=mobile --project=voice-desktop --project=voice-mobile
       # The production build behind the Content-Security-Policy the host will enforce (script-src 'self',
       # no unsafe-inline, no unsafe-eval): every screen must produce zero violations.
       - name: Run CSP enforcement e2e tests
-        run: npm run e2e:csp
+        run: npm run e2e:csp && npx playwright test --project=voice-csp
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4
@@ -60,3 +63,23 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  production-build:
+    name: Production build has no voice lab
+    runs-on: ubuntu-latest
+    env:
+      NODE_OPTIONS: --max_old_space_size=4096
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install NPM packages
+        run: npm ci --legacy-peer-deps
+      # The normal build (`npm run build`, the one the release workflows run) must not contain any lab or spike code.
+      - name: Build
+        run: npm run build
+        env:
+          CI: false
+      - name: No voice lab code in the production bundle
+        run: npm run check:voice-lab -- build --absent

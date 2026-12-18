@@ -86,6 +86,11 @@ const AllAudioTranscriptionLandingPage = React.lazy(() =>
   )
 );
 
+// The voice lab (V0-2) exists only in builds with REACT_APP_VOICE_LAB=1 (build:e2e, build:lab, npm start with the
+// variable). The literal comparison lets the bundler drop the page and its chunk from every other build.
+const VoiceLab =
+  process.env.REACT_APP_VOICE_LAB === "1" ? React.lazy(() => import("./voice/lab/VoiceLab")) : null;
+
 const App = () => {
   const ProtectedRoute = ({ user, children }) => {
     if (!authenticateUser()) {
@@ -103,6 +108,16 @@ const App = () => {
     <HashRouter>
         <Routes>
           <Route path="/" element={<Login />} />
+          {VoiceLab && (
+            <Route
+              path="/voice-lab"
+              element={
+                <React.Suspense fallback={null}>
+                  <VoiceLab />
+                </React.Suspense>
+              }
+            />
+          )}
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route
             path="/forget-password/confirm/:key/:token"
