@@ -1,0 +1,2374 @@
+{
+  "files": {
+    "src/config/localisation.js": {
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/CL-Transcription/GetNextProject.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/CL-Transcription/SaveTranscript.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/CL-Transcription/SaveTranscriptOCR.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Admin/EditProfile.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Dataset/DatasetEditUpdate.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Dataset/DeleteDataItems.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Dataset/aiModel.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Dataset/intraAutomateDatasetsAPI.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Dataset/removeDuplicatesDatasetInstance.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Glossary/AddGlossary.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Glossary/SuggestAnEdit.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Glossary/UpVoteAndDownVote.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Notification/NotificationPatchApi.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Organization/ResendUserInvite.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Progress/MetaAnalytics.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Progress/PeriodicalTasks.js": {
+      "no-whitespace-before-property": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Progress/TaskAnalytics.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/ProjectDetails/AddProjectSuperChecker.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/ProjectDetails/DeallocationAnnotatorsAndReviewers.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/ProjectDetails/DeleteProjectTasks.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/ProjectDetails/EditUpdate.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/ProjectDetails/GetProjectReport.js": {
+      "no-whitespace-before-property": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/redux/actions/api/ProjectDetails/RemoveFrozenUser.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/ProjectDetails/RemoveProjectReviewer.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/ProjectDetails/SuperCheckSettings.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Tasks/GetAllTasks.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Tasks/GetQueuedTaskDetails.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Tasks/GetTasksByProjectId.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-useless-concat": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/Transliteration/TransliterationAPI.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/WorkspaceDetails/DownloadAllProjects.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/redux/actions/api/WorkspaceDetails/GetMetaAnalytics.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/WorkspaceDetails/GetTaskAnalytics.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/WorkspaceDetails/RemoveWorkspaceFrozenUser.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/WorkspaceDetails/RemoveWorkspaceManager.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/WorkspaceDetails/RemoveWorkspaceMember.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/actions/api/WorkspaceDetails/WorkspaceEditUpdate.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/reducers/Dashboard/GetWorkspaces.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/reducers/Dataset/GetDataitemsById.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/reducers/Glossary/GetDomain.js": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "import/no-anonymous-default-export": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/redux/reducers/Tasks/GetTasksByProjectId.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/redux/reducers/index.js": {
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/Layout.js": {
+      "no-restricted-properties": {
+        "errors": 0,
+        "suppressed": 1,
+        "warnings": 0
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 7
+      }
+    },
+    "src/ui/pages/component/CL-Transcription/PreviewDialog.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/component/CL-Transcription/ReviewStageButtons.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/CL-Transcription/SettingsButtonComponent.jsx": {
+      "no-restricted-properties": {
+        "errors": 0,
+        "suppressed": 2,
+        "warnings": 0
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      }
+    },
+    "src/ui/pages/component/CL-Transcription/SuperCheckerStageButtons.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Organization/OrganizationReports.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "no-mixed-operators": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/component/Organization/prefered_workspace.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/component/Project/AllTaskSearchPopup.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      }
+    },
+    "src/ui/pages/component/Project/AllTaskTable.jsx": {
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/component/Project/AllTasksFilter.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Project/MembersTable.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-mixed-operators": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Project/MembersTable.test.jsx": {
+      "testing-library/no-node-access": {
+        "errors": 2,
+        "suppressed": 0,
+        "warnings": 0
+      }
+    },
+    "src/ui/pages/component/Project/ProjectAnalytics.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Project/ReportsTable.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Project/SuperChecker.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Project/SuperCheckerFilter.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/component/Project/SuperCheckerTasks.jsx": {
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-mixed-operators": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 9
+      }
+    },
+    "src/ui/pages/component/Project/TaskTable.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      }
+    },
+    "src/ui/pages/component/Tabs/AdvancedOperation.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 12
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/component/Tabs/Annotators.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/AnnotatorsTable.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/BasicDatasetSettings.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 7
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/BasicSettings.jsx": {
+      "no-mixed-operators": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/BasicWorkspaceSettings.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/DatasetProjectsTable.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/Invites.jsx": {
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/ManagersTable.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/Members.jsx": {
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/MyProgress.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/OrganizationSettings.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/ProjectTable.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/ReadonlyConfigurations.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/Tabs/RecentTasks.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/component/Tabs/WorkspaceSetting.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      }
+    },
+    "src/ui/pages/component/Workspace/AddWorkspaceDialog.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      }
+    },
+    "src/ui/pages/component/common/AddUsersDialog.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "no-unreachable": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/component/common/Autocomplete.jsx": {
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/Card.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/ColumnList.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      }
+    },
+    "src/ui/pages/component/common/DataitemsTable.jsx": {
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/component/common/DatasetReports.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/component/common/DetailsViewPage.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/ExportProjectDialog.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/Header.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "jsx-a11y/anchor-is-valid": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-restricted-properties": {
+        "errors": 0,
+        "suppressed": 2,
+        "warnings": 0
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 16
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/component/common/MenuItems.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/component/common/MobileNavbar.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/ProjectCard.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 12
+      }
+    },
+    "src/ui/pages/component/common/ProjectFilterList.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/ResponsiveChartContainer.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/SafeJsonTable.jsx": {
+      "no-loop-func": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/SafeJsonTable.test.jsx": {
+      "testing-library/no-container": {
+        "errors": 3,
+        "suppressed": 0,
+        "warnings": 0
+      },
+      "testing-library/no-node-access": {
+        "errors": 12,
+        "suppressed": 0,
+        "warnings": 0
+      }
+    },
+    "src/ui/pages/component/common/Search.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/component/common/TablePaginationActions.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      }
+    },
+    "src/ui/pages/component/common/UserCard.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/component/common/WorkspaceReports.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/component/common/WorkspaceTable.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Admin/AnnotationDetails.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Admin/EditProfile.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Admin/QueuedTasksDetails.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Admin/UserDetail.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Admin/UserInfo.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/AllAudioTranscriptionLandingPage.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/AudioPanel.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/AudioTranscriptionLandingPage.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 9
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/ReviewAudioTranscriptionLandingPage.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/SubtitleBoxes.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/SuperCheckerAudioTranscriptionLandingPage.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 15
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/TimeLine.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/TranscriptionRightPanel.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 20
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/container/CL-Transcription/wavesurfer.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-restricted-properties": {
+        "errors": 0,
+        "suppressed": 2,
+        "warnings": 0
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      }
+    },
+    "src/ui/pages/container/Dataset/AutomateDatasets.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      }
+    },
+    "src/ui/pages/container/Dataset/CreateDatasetAndProject.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Dataset/CreateNewDatasetInstance.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetCard.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetCardList.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetDescription.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetDetails.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetFilterList.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetList.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetLogs.jsx": {
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetSearchPopup.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      }
+    },
+    "src/ui/pages/container/Dataset/DatasetSettings.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      }
+    },
+    "src/ui/pages/container/Dataset/DeduplicateDataItems.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Dataset/DeleteDataItems.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      }
+    },
+    "src/ui/pages/container/Dataset/DownloadDataSetButton.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      }
+    },
+    "src/ui/pages/container/Dataset/DraftDataPopulation.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Dataset/InterAutomateDataset.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Dataset/IntraAutomateDataset.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      }
+    },
+    "src/ui/pages/container/Dataset/PopulateAiModel.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 12
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Glossary/AddGlossary.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Glossary/Glossary.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Glossary/SuggestAnEdit.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Label-Studio/AllTaskLSF.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-restricted-properties": {
+        "errors": 0,
+        "suppressed": 1,
+        "warnings": 0
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      }
+    },
+    "src/ui/pages/container/Label-Studio/LSF.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 7
+      }
+    },
+    "src/ui/pages/container/Label-Studio/ReviewLSF.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      },
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      }
+    },
+    "src/ui/pages/container/Label-Studio/SuperCheckerLSF.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 12
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      }
+    },
+    "src/ui/pages/container/Label-Studio/ocrRtlDirection.test.js": {
+      "no-undef": {
+        "errors": 3,
+        "suppressed": 0,
+        "warnings": 0
+      },
+      "testing-library/no-unnecessary-act": {
+        "errors": 1,
+        "suppressed": 0,
+        "warnings": 0
+      }
+    },
+    "src/ui/pages/container/OCRTable.jsx/DataTable.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 11
+      }
+    },
+    "src/ui/pages/container/OCRTable.jsx/OCRTableAnnotation.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-lone-blocks": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 17
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      }
+    },
+    "src/ui/pages/container/OCRTable.jsx/TableControls.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 9
+      }
+    },
+    "src/ui/pages/container/Progress/MetaAnalytics/AudioDurationMetaAnalyticsChart.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "no-redeclare": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Progress/MetaAnalytics/MetaAnalytics.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/MetaAnalytics/SentanceCountMetaAnalyticsChart.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/MetaAnalytics/SingleSpeakerAudioTranscriptionEditing.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/MetaAnalytics/WordCountMetaAnalyticsChart.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      },
+      "no-redeclare": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Progress/PerformanaceAnalytics/PerformanceAnalytics.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 11
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/ProgressAnalytics.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/container/Progress/ProgressList.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/container/Progress/TaskAnalytics/AudioTaskAnalyticsChart.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 9
+      }
+    },
+    "src/ui/pages/container/Progress/TaskAnalytics/ContextualSentenceVerificationChart.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/TaskAnalytics/SingleSpeakerAudioTranscriptionEditing.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/TaskAnalytics/TaskAnalytics.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/TaskAnalytics/TaskCountAnalyticsChart.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      }
+    },
+    "src/ui/pages/container/Progress/Workspace/MetaAnalytics.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/Workspace/PerformanceAnalytics.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 9
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Progress/Workspace/ProgressAnalytics.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/container/Progress/Workspace/TaskAnalytics.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 11
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Project/AnnotateTask.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Project/DeallocationAnnotatorsAndReviewers.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 7
+      }
+    },
+    "src/ui/pages/container/Project/DeleteProjectTasks.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/container/Project/DownloadProjectButton.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/Project/ProjectCard.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      }
+    },
+    "src/ui/pages/container/Project/ProjectCardList.jsx": {
+      "array-callback-return": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Project/ProjectDescription.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 8
+      }
+    },
+    "src/ui/pages/container/Project/ProjectDetails.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 12
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Project/ProjectList.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Project/ProjectLogs.jsx": {
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Project/ProjectSetting.jsx": {
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Project/SuperCheckSettings.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 12
+      }
+    },
+    "src/ui/pages/container/Transliteration/Transliteration.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 15
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/UserManagement/ChangePassword.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 4
+      }
+    },
+    "src/ui/pages/container/UserManagement/ChangePassword.test.jsx": {
+      "testing-library/prefer-find-by": {
+        "errors": 1,
+        "suppressed": 0,
+        "warnings": 0
+      }
+    },
+    "src/ui/pages/container/UserManagement/ConfirmForgetPassword.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      }
+    },
+    "src/ui/pages/container/UserManagement/EditProfile.jsx": {
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/UserManagement/ForgotPassword.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/UserManagement/ProfileDetails.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 14
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/UserManagement/ProfilePage.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/UserManagement/ProfilePage.test.jsx": {
+      "testing-library/no-container": {
+        "errors": 1,
+        "suppressed": 0,
+        "warnings": 0
+      },
+      "testing-library/no-node-access": {
+        "errors": 1,
+        "suppressed": 0,
+        "warnings": 0
+      }
+    },
+    "src/ui/pages/container/UserManagement/ProgressPage.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/UserManagement/ScheduleMails.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/ui/pages/container/UserManagement/SignUp.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      }
+    },
+    "src/ui/pages/container/Workspace/AnnotationProject.jsx": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 10
+      }
+    },
+    "src/ui/pages/container/Workspace/CollectionProject.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/ui/pages/container/Workspace/WorkSpaceDetails.jsx": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      },
+      "no-whitespace-before-property": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "react-hooks/exhaustive-deps": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/pages/container/Workspace/WorkspaceSettingTabs.jsx": {
+      "no-whitespace-before-property": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/styles/header.js": {
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/ui/theme/theme.js": {
+      "no-dupe-keys": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 5
+      }
+    },
+    "src/utils/LabelConfig/ConversationTranslation.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/utils/LabelConfig/ConversationVerification.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/utils/LanguageCode.js": {
+      "import/no-anonymous-default-export": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/utils/UserMappedByRole/UserMappedByProjectStage.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 3
+      }
+    },
+    "src/utils/UserMappedByRole/UserMappedByRole.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 6
+      }
+    },
+    "src/utils/UserMappedByRole/UserRolesList.js": {
+      "import/no-anonymous-default-export": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/utils/batchNumbers.test.js": {
+      "no-multi-str": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-template-curly-in-string": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/utils/fetchAudioBlobUrl.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/utils/getDatasetModelIcons.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/utils/getTaskAssignedUsers.test.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/utils/regeneratorGlobal.test.js": {
+      "no-undef": {
+        "errors": 5,
+        "suppressed": 0,
+        "warnings": 0
+      },
+      "strict": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/utils/safeUrl.js": {
+      "no-useless-escape": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    },
+    "src/utils/safeUrl.test.js": {
+      "jest/no-conditional-expect": {
+        "errors": 1,
+        "suppressed": 0,
+        "warnings": 0
+      }
+    },
+    "src/utils/utils.js": {
+      "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "no-useless-escape": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 2
+      }
+    },
+    "src/web.route.js": {
+      "no-unused-vars": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      }
+    }
+  },
+  "generatedFrom": "d8d37a05",
+  "totals": {
+    "errors": 30,
+    "files": 204,
+    "suppressedSecurity": 8,
+    "warnings": 1151
+  }
+}

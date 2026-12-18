@@ -77,7 +77,9 @@
     "build:e2e": "PUBLIC_URL=/ REACT_APP_BASE_URL=http://api.test react-scripts build",
     "e2e": "playwright test",
     "e2e:csp": "playwright test --project=csp",
-    "test:scripts": "node --test \"scripts/**/*.test.js\""
+    "test:scripts": "node --test \"scripts/**/*.test.js\"",
+    "lint:check": "node scripts/lint/check-lint-baseline.js",
+    "lint:baseline": "node scripts/lint/check-lint-baseline.js --update"
   },
   "eslintConfig": {
     "extends": [
