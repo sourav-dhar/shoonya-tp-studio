@@ -3,7 +3,7 @@
 How to run each test layer, what each CI job checks, and the rules that keep tests honest. Stage 3.0 builds most of
 this; every row says which task delivers it (`exists` = on `master` today). Stage 3.0 tasks extend this file as they
 land (3.0-1 CI jobs, 3.0-4 fixtures, 3.0-5 real backend, 3.0-6 visual, 3.0-9 final pass). Baseline on `master` at
-`1d7f6acc`: Jest 194 tests in 13 suites; Playwright `desktop` 59, `mobile` 61. Pending owner decisions that shape this
+`ed68ff7b`: Jest 530 tests in 33 suites (0 skipped); Playwright `desktop` 82, `mobile` 61, `csp` 30, of which 31 skip at run time (`desktop` 1, `mobile` 30: conditional `test.skip` in `landing.spec.js`); ESLint over `src/` 204 files with problems, 30 errors, 1,151 warnings, 8 suppressions of a security rule. Pending owner decisions that shape this
 file: D14 (backend pin) and D15 (screenshot and axe roles, default 5 and 1); see `DECISIONS.md`.
 
 ## Layers and commands
@@ -11,9 +11,10 @@ file: D14 (backend pin) and D15 (screenshot and axe roles, default 5 and 1); see
 | Layer | Command | What it proves | Arrives with |
 |---|---|---|---|
 | Unit and integration (Jest + Testing Library) | `npm run test:ci` (CI adds `--coverage`) | components, hooks, request bodies, role matrices | exists; kit 3a-1 |
-| Script tests (Node test runner) | `npm run test:scripts` | CI helpers, fixture tools, ratchets, the Node tests under `e2e/support/` | 3.0-1 |
-| Lint against the baseline | `npm run lint:check` (`npm run lint:baseline` locks in improvements) | no new ESLint problems; new files clean | 3.0-1 |
-| Mocked e2e (Playwright `desktop`, `mobile`) | `npm run build:e2e && npx playwright test --project=desktop --project=mobile` | flows against recorded fixtures, axe and layout ratchets | exists; role fixtures 3.0-4b, ratchets 3.0-6a |
+| Script tests (Node test runner) | `npm run test:scripts` | CI helpers, fixture tools, ratchets, the Node tests under `e2e/support/` | 3.0-1a |
+| Lint against the baseline | `npm run lint:check` (`npm run lint:baseline` locks in improvements) | no new ESLint problem in any file, per rule; no new `eslint-disable` of a security rule; new files clean | 3.0-1a |
+| Test counts | `npm run counts:update` (Jest total and skipped, Playwright totals per project) and, after a Playwright run, `npm run counts:update-skipped` (Playwright skipped per project) | `docs/handoff/test-baseline.json` equals the measurement | 3.0-1a |
+| Mocked e2e (Playwright `desktop`, `mobile`, `csp`) | `npm run build:e2e && npx playwright test --project=desktop --project=mobile --project=csp` | flows against recorded fixtures, axe and layout ratchets | exists; role fixtures 3.0-4b, ratchets 3.0-6a |
 | Visual | the CI job `visual` (authoritative); locally only `scripts/visual-update.sh --check --platform linux/amd64` for debugging | screenshots equal the committed baselines | 3.0-6b |
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | login per role, critical flows, fixture contract | 3.0-5 |
 | Bundle budget | `npm run build && npm run bundle:check` | main and total gzip within `scripts/bundle/budget.json` | 3.0-1 |
@@ -25,31 +26,52 @@ Playwright loads only `*.spec.js` (every project has `testMatch: /.*\.spec\.js$/
 
 ## CI jobs (`.github/workflows/ci.yml`)
 
-| Job | Runs | Required check |
-|---|---|---|
-| `unit` | Jest with coverage, script tests, handoff-check test, test-count and coverage ratchets, the characterization check (PRs), "Playwright's list parses", release script test (3.0-7) | yes |
-| `lint` | lint baseline against `origin/master`; axe and layout ratchet growth (3.0-6a) | yes |
-| `build` | production bundle with `REACT_APP_BASE_URL=http://localhost:8010`, bundle size, artifact `preview-bundle` | yes |
-| `build-e2e` | the mocked-e2e bundle, artifact `e2e-bundle` | no (helper) |
-| `e2e-mocked` | `desktop` and `mobile` projects, flaky report, count ratchet | yes |
+| Job | Runs | Required check | Typical time |
+|---|---|---|---|
+| `unit` | Jest (`--json`), script tests (`npm run test:scripts`), the Jest test-count ratchet, "Playwright's list parses"; later: coverage, handoff-check test, the characterization check (PRs), release script test (3.0-7) | yes | about 1 min |
+| `lint` | `eslint --quiet` (security rules, no errors outside tests), then the lint ratchet against `origin/master`; later: axe and layout ratchet growth (3.0-6a) | yes | about 35 s to 1 min |
+| `build` | production bundle with `REACT_APP_BASE_URL=http://localhost:8010`, artifact `preview-bundle`; later: bundle size | yes | about 1.5 to 2 min |
+| `build-e2e` | the mocked-e2e bundle (`npm run build:e2e`), artifact `e2e-bundle` | no (helper) | about 1.5 to 2 min |
+| `e2e-mocked` | `needs: build-e2e` and fails itself when that job did not succeed; Playwright `desktop`, `mobile` and `csp`, one retry, the flaky report, the Playwright count ratchet | yes | about 4 min |
 | `visual` | `visual-1440` and `visual-390` in the Playwright image on amd64, gallery artifact `visual-gallery`, baseline scope check (PRs) | yes (3.0-6b) |
 | `visual-update` | only on `workflow_dispatch` with `visual_update=<pattern or all>`: writes baselines on amd64, artifact `visual-baselines` | no (tool) |
 | `e2e-real` | backend at the sha in `ops/ci/core-ref` (a dispatch input `core_ref` may override), migrate, seed, `contract` then `real` projects | yes (3.0-5) |
 
-Every job has `timeout-minutes`. `e2e-real` takes about 12 minutes with a warm cache (3.0-5).
+Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned, P-37). Times are from CI on the PR that introduced the jobs (2026-12-18; a range is cold cache to warm cache); local runs are rough (Node 26, shared CPU). `e2e-real` takes about 12 minutes with a warm cache (3.0-5).
 
 ## Rules
 
-- **Test counts only grow.** `docs/handoff/test-baseline.json` holds the counts; CI compares against `origin/master`'s
-  copy **and** checks the branch's copy equals the measured counts, so a PR that adds tests bumps the file.
-- **Coverage may not drop.** Jest's total lines, statements, functions and branches may not fall more than 0.1 point
-  below `docs/handoff/coverage-baseline.json` on `origin/master`.
-- **The lint baseline only shrinks.** New files must be lint-clean. After fixing warnings run `npm run lint:baseline`.
-- **Flaky fails a pull request.** Playwright retries once in CI; a test that passed only on retry fails the job on
-  `pull_request` and is listed in the job summary. Fix it in the same task. Two exceptions (review M17): one manual
-  re-run is allowed for an infrastructure failure (runner, network, image pull), named in the PR; a flaky test that
-  existed before and belongs to another screen is quarantined with `test.fixme`, a `KNOWN-ISSUES.md` row and an
-  owning card, never silently skipped.
+- **Test counts only grow, and skipped tests may not.** `docs/handoff/test-baseline.json` holds Jest's total and
+  skipped counts and, per Playwright project (`desktop`, `mobile`, `csp`), the total and the skipped count. CI
+  compares each with `origin/master`'s copy (a total that falls, or a skipped count that rises, fails) **and** checks
+  that the branch's copy equals the measurement, so a PR that adds, removes or skips a test runs `npm run
+  counts:update` (after a Playwright run also `npm run counts:update-skipped`) and commits the file. Escape hatches
+  are commit trailers in the PR's own commits, visible in the PR: `Test-count-decrease: <reason>` (a total falls),
+  `Test-skip: <reason>` (a skipped count rises); with the trailer the finding becomes a `::warning::`.
+- **The lint baseline only shrinks.** `scripts/lint/eslint-baseline.json` holds, per file under `src/` and per ESLint
+  rule, the errors, the warnings and the `eslint-disable` suppressions of the security rules (`no-eval`,
+  `no-implied-eval`, `no-new-func`, `no-script-url`, `react/no-danger`, `no-restricted-properties`). `npm run
+  lint:check` fails when any file gains a problem of any rule (a file may not lose one rule's warnings and gain
+  another's), when a security suppression is added, and, in CI, when the committed baseline grew against
+  `origin/master` (a renamed file keeps its entry). New files must be lint-clean. After fixing problems run `npm run
+  lint:baseline` and commit. `Lint-baseline-growth: <reason>` in a commit allows an intended baseline growth. The
+  `lint` job also keeps the absolute step `eslint --quiet` (no error-level problem outside tests: the security rules),
+  because the CI builds run without the CRA ESLint plugin. `e2e/` and `scripts/` are not linted by the ratchet:
+  `react-app/jest` rules misfire on Playwright specs.
+- **Flaky tests: owned or foreign.** Playwright retries once in CI (`retries: process.env.CI ? 1 : 0`); a test that
+  passed only on retry is listed in the `e2e-mocked` summary and as an annotation. It fails the job on a
+  `pull_request` only when the PR changed that test's spec file (`scripts/ci/flaky-report.js --fail`); a flaky test in
+  a spec the PR did not touch only warns (never block an unrelated PR). Whoever sees a foreign flake opens a
+  `KNOWN-ISSUES.md` row with an owning card and quarantines the test with `test.fixme` and the row id, never silently.
+  One manual re-run is allowed for an infrastructure failure (runner, network, image pull), named in the PR.
+- **A required job that `needs` another must not pass when it is skipped** (P-39). `e2e-mocked` runs with
+  `if: ${{ !cancelled() }}` and its first step fails when `build-e2e` did not succeed; a job skipped by a failed
+  `needs` would otherwise count as passing under branch protection. `visual` and `e2e-real` copy the guard.
+- **Older PRs after the ratchets land.** A branch cut before 3.0-1a merged has no `scripts/` ratchets: after
+  rebasing run `npm run counts:update` (and `counts:update-skipped` if it skips tests) and `npm run lint:check`, fix
+  any new problem in its new files, and commit the counts file.
+- **Coverage may not drop.** (3.0-1b) Jest's total lines, statements, functions and branches may not fall more than
+  0.1 point below `docs/handoff/coverage-baseline.json` on `origin/master`.
 - **Ratchets only shrink.** `e2e/a11y-baseline.json` and `e2e/layout-baseline.json` hold, per
   `<view>|role<r>[|check]`, a count per rule id. A rule whose count grows fails (a second instance of an existing
   violation counts); a fixed one makes the spec fail until its entry is lowered
