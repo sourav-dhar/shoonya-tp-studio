@@ -9,7 +9,7 @@ const DIALECTS = [
   { code: "oak", label: "Noakhali" },
   { code: "ctg", label: "Chittagonian" },
   { code: "bn-x-cumilla", label: "Cumilla" },
-  { code: "bn-x-mymensingh", label: "Mymensingh" },
+  { code: "bn-x-mymensin", label: "Mymensingh" },
   { code: "bn-x-dhakaiya", label: "Dhakaiya" },
 ];
 
@@ -17,6 +17,12 @@ describe("LanguageCode: Bengali dialects", () => {
   it.each(DIALECTS)("lists $label with code $code as active", ({ code, label }) => {
     const entry = LanguageCode.languages.find((l) => l.label === label);
     expect(entry).toEqual({ code, label, active: true });
+  });
+
+  it.each(DIALECTS)("$code is a well-formed BCP 47 tag", ({ code }) => {
+    // private-use subtags are at most 8 characters, so a longer one throws
+    expect(() => new Intl.Locale(code)).not.toThrow();
+    expect(new Intl.Locale(code).toString()).toBe(code);
   });
 
   it("lists each dialect once", () => {
