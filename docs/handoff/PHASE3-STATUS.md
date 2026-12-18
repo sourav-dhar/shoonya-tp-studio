@@ -1,8 +1,8 @@
 # Phase 3 status
 
-NEXT: merge 3.0-1a (PR #16, `phase3/3.0-1-ci-hardening`, in review), then task 3.0-1b: `docs/superpowers/plans/phase3/tasks/3.0-1.md`, Part B.
+NEXT: task 3.0-1b (bundle budget, coverage floor, characterization and handoff checks): plan `docs/superpowers/plans/phase3/tasks/3.0-1b.md` on branch `phase3/3.0-1b-ci-budgets` (planned, not started).
 
-Updated 2026-12-18 by the 3.0-1a session. One row per task; update a row whenever its state changes and move
+Updated 2026-12-18 by the 3.0-1b planning session. One row per task; update a row whenever its state changes and move
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
 `NEXT:`). States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. "Inv." is the
 inventory's task id (section 5) each card covers; the 33 inventory tasks became 42 cards (splits explained at the top
@@ -19,8 +19,8 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 
 | Task | Title | Depends on | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|---|
-| 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | in-review | `phase3/3.0-1-ci-hardening` | #16 | | | plan: `tasks/3.0-1.md` Part A (committed on the branch); split by P-32 |
-| 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | todo | `phase3/3.0-1b-coverage-bundle-handoff` | | | | plan: `tasks/3.0-1.md` Part B |
+| 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | merged | `phase3/3.0-1-ci-hardening` | #16 | `dd4206c2` | | plan: `tasks/3.0-1.md` Part A; split by P-32; review follow-ups K-53 to K-55 |
+| 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | planning | `phase3/3.0-1b-ci-budgets` | | | | plan: `tasks/3.0-1b.md` (committed on the branch; replaces `tasks/3.0-1.md` Part B); P-41 to P-45 |
 | 3.0-2 | Preview stack on the pinned backend clone | 3.0-1b | todo | `phase3/3.0-2-preview-stack` | | | | D14 before merge; creates `ops/ci/core-ref` |
 | 3.0-3a | Seed: guard, organisations, users, workspaces, datasets | 3.0-2 | todo | `phase3/3.0-3a-seed-entities` | | | | |
 | 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a | todo | `phase3/3.0-3b-seed-work` | | | | |
