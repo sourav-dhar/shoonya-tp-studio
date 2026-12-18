@@ -131,6 +131,41 @@ export default{
         "active": true
       },
       {
+        "code": "bn-x-agartala",
+        "label": "Khas Bangla",
+        "active": true
+      },
+      {
+        "code": "syl",
+        "label": "Sylheti",
+        "active": true
+      },
+      {
+        "code": "oak",
+        "label": "Noakhali",
+        "active": true
+      },
+      {
+        "code": "ctg",
+        "label": "Chittagonian",
+        "active": true
+      },
+      {
+        "code": "bn-x-cumilla",
+        "label": "Cumilla",
+        "active": true
+      },
+      {
+        "code": "bn-x-mymensin",
+        "label": "Mymensingh",
+        "active": true
+      },
+      {
+        "code": "bn-x-dhakaiya",
+        "label": "Dhakaiya",
+        "active": true
+      },
+      {
         "code": "doi",
         "label": "Dogri",
         "active": true
