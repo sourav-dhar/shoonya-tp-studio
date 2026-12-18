@@ -9,7 +9,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const lib = require("./lib");
-const { pinPlan, PIN_SUBJECT, JEST_TEST } = require("./characterization");
+const { pinPlan, pinnedRunOk, rewrittenPins, judgeRewrites, PIN_SUBJECT, JEST_TEST } = require("./characterization");
 
 function parseArgs(argv) {
   const out = {};
@@ -80,7 +80,9 @@ function runPinned(baseSha, plan) {
     if (r.status !== 0) return false;
     if (!fs.existsSync(outFile)) return false;
     const report = JSON.parse(fs.readFileSync(outFile, "utf8"));
-    return report.numTotalTestSuites === plan.jest.length;
+    const verdict = pinnedRunOk(report, plan.jest.length);
+    if (!verdict.ok) console.log(`characterization: ${verdict.reason}`);
+    return verdict.ok;
   } finally {
     if (added) {
       try {
@@ -127,6 +129,21 @@ function main() {
   if (!plan.jest.length) {
     console.log("characterization: OK (pin commits hold no Jest test; e2e pins are checked by the reviewer)");
     return 0;
+  }
+  const rewrites = judgeRewrites(
+    rewrittenPins(plan.copy, showFile),
+    lib.trailerValues(lib.commitBodies(base), "Characterization-change"),
+  );
+  for (const w of rewrites.warnings) console.log(`::warning::${w}`);
+  if (rewrites.failures.length) {
+    for (const f of rewrites.failures) console.log(f);
+    console.log("(a pinned test changed by a later commit needs a Characterization-change: <reason> trailer in a commit of this branch)");
+    console.log(`characterization: FAIL (${rewrites.failures.length} pinned files changed after their pin commit)`);
+    return 1;
+  }
+  if (!fs.existsSync(path.join(lib.ROOT, "node_modules"))) {
+    console.error("node_modules is missing: run npm ci --legacy-peer-deps first");
+    return 2;
   }
   const short = baseSha.slice(0, 7);
   if (!runPinned(baseSha, plan)) {
