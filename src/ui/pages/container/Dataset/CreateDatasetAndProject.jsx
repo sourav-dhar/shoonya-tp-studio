@@ -996,12 +996,11 @@ const CreateDatasetAndProject = () => {
         <Alert severity="info" sx={{ mb: 3 }}>
           This tool is built specifically for the Josh Talks (JT) child-speech
           dataset workflow (e.g. Bodhan) and automates that workflow with a
-          set of fixed settings. A sample input CSV in the expected format is
-          available here:{" "}
-          <a href="/sample-files/bodhan_sample.csv" download>
-            Bodhan Transcription sample CSV
-          </a>
-          .
+          set of fixed settings. The input CSV must follow the Bodhan
+          transcription layout, with these columns: Language, Class, Part A/
+          Part B, User ID, Audio ID, Type, Audio Link, Audio Duration,
+          Reference Transcript, Verbatim Transcription, Metadata, Date of
+          delivery, Others.
           <ul style={{ margin: "4px 0 0 0", paddingLeft: "20px" }}>
             <li>
               <b>Dataset</b>: type <code>SpeechConversation</code>,
