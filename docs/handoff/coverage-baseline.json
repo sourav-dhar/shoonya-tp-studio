@@ -1,0 +1,15 @@
+{
+  "floor": {
+    "branches": 8.42,
+    "functions": 7.83,
+    "lines": 9.02,
+    "statements": 9.15
+  },
+  "margin": 0.2,
+  "measured": {
+    "branches": 8.62,
+    "functions": 8.03,
+    "lines": 9.22,
+    "statements": 9.35
+  }
+}

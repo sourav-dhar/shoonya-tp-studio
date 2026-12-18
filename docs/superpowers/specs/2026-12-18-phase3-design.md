@@ -68,7 +68,7 @@ Every job has a timeout, retries are allowed once in CI and a test that needed a
 3. Jest unit and integration tests for new or changed components; mocked e2e for the screen's flows; axe clean; 360 px and 200% text checks on dense screens; keyboard path checked; `e2e-real` covers the screen's critical flow where a backend flow exists.
 4. Visual job: only the intended baselines changed, and the diffs were looked at.
 5. All CI jobs green; no test skipped or loosened without a written reason; test count up.
-6. Independent review by a fresh reviewer (Opus, extra-high effort) against the task card: fixes applied in a bounded loop.
+6. Independent review by a fresh reviewer (Sonnet, high effort, scoped to the change; owner's rule of 2026-12-19) against the task card: fixes applied in a bounded loop.
 7. Preview checklist walked on the seeded local stack; screenshots in the PR.
 8. Handoff files and the session note updated; Claude memory pointer updated.
 9. Owner says "merge" (or the standing instruction for that stage applies); at the end of a stage: release, server pull, live smoke check, status updated.

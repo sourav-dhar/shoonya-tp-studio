@@ -29,12 +29,36 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
-      - name: Jest
-        run: mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json
+      - name: Jest (with coverage)
+        id: jest
+        run: mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json --coverage --coverageReporters=json-summary --coverageReporters=text-summary
       - name: Script tests
         run: npm run test:scripts
       - name: Test counts (Jest)
         run: node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --jest reports/jest.json --exact docs/handoff/test-baseline.json
+      - name: Base commit of this pull request
+        id: base
+        if: github.event_name == 'pull_request'
+        run: echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+      - name: Coverage measured on the base commit (saved by its master run)
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with: { path: reports/base/coverage-summary.json, key: "coverage-summary-${{ steps.base.outputs.sha }}" }
+      - name: Coverage stays above the floor
+        run: node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json --against "$BASE_REF" --base-summary reports/base/coverage-summary.json
+      # Saved even when the floor check fails (after a merge race, later pull requests compare with this measured value,
+      # P-36), but never when Jest itself failed: a partial run is not a base measurement.
+      - name: Keep this commit's coverage for pull requests based on it
+        if: ${{ !cancelled() && github.event_name == 'push' && steps.jest.outcome == 'success' && hashFiles('coverage/coverage-summary.json') != '' }}
+        run: mkdir -p reports/base && cp coverage/coverage-summary.json reports/base/coverage-summary.json
+      - if: ${{ !cancelled() && github.event_name == 'push' && steps.jest.outcome == 'success' && hashFiles('reports/base/coverage-summary.json') != '' }}
+        uses: actions/cache/save@v4
+        with: { path: reports/base/coverage-summary.json, key: "coverage-summary-${{ github.sha }}" }
+      - name: Characterization tests pass on the unchanged code
+        if: github.event_name == 'pull_request'
+        run: node scripts/ci/check-characterization.js --base "$BASE_REF"
+      - name: Handoff check test
+        run: npm run test:handoff
       - name: Playwright's list parses (it loads no Node unit tests)
         run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
 
@@ -65,7 +89,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 2, persist-credentials: false }
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: A pull request run is a merge commit (BASE_REF is its first parent)
+        if: github.event_name == 'pull_request'
+        run: |
+          [ "$(git rev-list --parents -n1 HEAD | wc -w)" -eq 3 ]
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
@@ -75,16 +103,30 @@ jobs:
           key: cra-preview-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: cra-preview-${{ hashFiles('package-lock.json') }}-
       - name: Production build for previews (API at the preview port)
-        run: npx react-scripts build
+        run: npm run build:preview
         env:
-          CI: false
-          DISABLE_ESLINT_PLUGIN: true
-          GENERATE_SOURCEMAP: false
-          PUBLIC_URL: /
-          REACT_APP_BASE_URL: http://localhost:8010
           NODE_OPTIONS: --max_old_space_size=4096
       - uses: actions/upload-artifact@v4
         with: { name: preview-bundle, path: build, retention-days: 14 }
+      - name: Base commit of this pull request
+        id: base
+        if: github.event_name == 'pull_request'
+        run: echo "sha=$(git rev-parse HEAD^1)" >> "$GITHUB_OUTPUT"
+      - name: Bundle sizes measured on the base commit (saved by its master run)
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@v4
+        with: { path: reports/base/bundle-sizes.json, key: "bundle-sizes-${{ steps.base.outputs.sha }}" }
+      - name: Bundle within budget (gzip, main js, all js, all css)
+        run: node scripts/bundle/check-bundle-size.js build --json reports/bundle-sizes.json --against "$BASE_REF" --base-sizes reports/base/bundle-sizes.json
+      - if: ${{ !cancelled() && hashFiles('reports/bundle-sizes.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with: { name: bundle-sizes, path: reports/bundle-sizes.json, retention-days: 30 }
+      - name: Keep this commit's bundle sizes for pull requests based on it
+        if: ${{ !cancelled() && github.event_name == 'push' && hashFiles('reports/bundle-sizes.json') != '' }}
+        run: mkdir -p reports/base && cp reports/bundle-sizes.json reports/base/bundle-sizes.json
+      - if: ${{ !cancelled() && github.event_name == 'push' && hashFiles('reports/base/bundle-sizes.json') != '' }}
+        uses: actions/cache/save@v4
+        with: { path: reports/base/bundle-sizes.json, key: "bundle-sizes-${{ github.sha }}" }
 
   build-e2e:
     name: build-e2e

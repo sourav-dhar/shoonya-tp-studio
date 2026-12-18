@@ -49,7 +49,7 @@ the shared-piece contracts), `stage-3b.md` (13 cards and the rules for every scr
 1. `cd /Users/sourav/Workspace/shoonya/frontend-repo && git checkout master && git pull --ff-only origin master`
 2. Read `PHASE3-STATUS.md`: the `NEXT` line names the task id and its card.
 3. Read the newest session note. If its task is not `merged`, resume that task's branch instead of starting a new one.
-4. Run `scripts/handoff-check.sh` (exists from task 3.0-1; before that run `git status` and `npm run test:ci`).
+4. Run `scripts/handoff-check.sh` (exists from task 3.0-1b; before that run `git status` and `npm run test:ci`).
    Expected last line: `handoff-check: READY`. Any `FAIL` line is fixed before work starts.
 5. Read the task card and the decisions it lists. If the card needs an owner decision that is still open, ask for it
    first (see "Asking the owner").
@@ -65,7 +65,7 @@ One task = one fresh session = one branch = one pull request.
 2. **Check the repo.** Run the five-minute resume above.
 3. **Branch.** `git checkout -b phase3/<task-id>-<slug> master`, for example `phase3/3a-5-feedback` or
    `phase3/3.0-1-ci-hardening`. Backend tasks use the same name in the backend repo.
-4. **Write the task's own plan.** Set the task's row to `planning`. An Opus subagent at extra-high effort writes
+4. **Write the task's own plan.** Set the task's row to `planning`. An Opus subagent at high effort writes
    `docs/superpowers/plans/phase3/tasks/<task-id>.md` from the card with the `superpowers:writing-plans` skill,
    against the code as it is now (earlier tasks will have changed it): it re-checks every file, line number and
    request the card names, and says where the code disagrees with the card. Stage 3.0 tasks are already planned step
@@ -82,8 +82,8 @@ One task = one fresh session = one branch = one pull request.
    `scripts/visual-update.sh --update '<view ids the card names>'` writes the baselines in CI and downloads them.
 8. **Preview.** `scripts/preview.sh up`, walk the card's preview checklist yourself, take the screenshots the PR
    needs.
-9. **Independent review.** An Opus subagent at extra-high effort reviews the branch against the card (fresh context:
-   give it the card, the diff and the design, not your conclusions). Fix what it finds; at most three review rounds,
+9. **Independent review.** A Sonnet subagent at high effort reviews the branch against the card, scoped to the change
+   (fresh context: give it the card, the diff and the design, not your conclusions). Fix what it finds; at most three review rounds,
    then stop and report what is left.
 10. **Pull request.** The controller session pushes and opens the PR with
     `gh pr create --repo sourav-dhar/shoonya-tp-studio --base master`. The PR body lists: the card id, the
@@ -100,8 +100,10 @@ One task = one fresh session = one branch = one pull request.
 
 ## Model rule
 
-- Planning and review (a task's own plan, independent reviews before a PR, this handoff set): **Opus at extra-high
-  effort** (`model: "opus"`, `effort: "xhigh"`).
+- Planning (a task's own plan, this handoff set): **Opus at high effort** (`model: "opus"`, `effort: "high"`).
+- Review (independent reviews before a PR), scoped to the change: **Sonnet at high effort** (`model: "sonnet"`,
+  `effort: "high"`). Opus at extra-high effort only when the owner asks, for example the owner's own final review of
+  the whole application.
 - Execution (commands, builds, edits, tests, seeding, copying files, drafting PR text the owner already approved):
   **Sonnet at high effort** (`model: "sonnet"`, `effort: "high"`).
 - Reading PR comments and chat replies goes to a Sonnet-high subagent that returns every new message in full.
@@ -122,8 +124,8 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
   with its test), `ci(<id>): ...`, `docs(<id>): ...`, `chore(<id>): ...`.
 - A commit that edits a characterization test carries a body line `Characterization-change: <reason>` (for example
   `Characterization-change: D4 unifies desktop and mobile navigation`).
-- End every commit message with a `Co-Authored-By:` trailer naming the model that made it (execution:
-  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; planning and review:
+- End every commit message with a `Co-Authored-By:` trailer naming the model that made it (execution and review:
+  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; planning:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; `DECISIONS.md` P-27).
 - Commit each document or logical change on its own; never batch unrelated files.
 - Never push to `master`, never force-push a branch with an open review, never open a PR from a subagent: the
@@ -140,10 +142,10 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
 | Visual (CI, amd64, authoritative) | CI job `visual`; write baselines with `scripts/visual-update.sh --update '<ids>'`; local debugging only: `--check --platform linux/amd64` | 3.0-6b |
 | Axe on every route, 360 px, 20/32 px root | part of `npm run e2e` | 3.0-6 |
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | 3.0-5 |
-| Bundle budget | `npm run build && npm run bundle:check` | 3.0-1 |
-| Coverage, characterization check | part of the `unit` job (`check-coverage.js`, `check-characterization.js`) | 3.0-1 |
+| Bundle budget | `npm run build:preview && npm run bundle:check` | 3.0-1b |
+| Coverage, characterization check | part of the `unit` job (`check-coverage.js`, `check-characterization.js`) | 3.0-1b |
 | Release smoke (no network) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7 |
-| Repo state | `scripts/handoff-check.sh` | 3.0-1 |
+| Repo state | `scripts/handoff-check.sh` | 3.0-1b |
 
 Details, baselines and how to refresh fixtures: `TESTING.md`.
 

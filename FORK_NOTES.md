@@ -120,9 +120,10 @@ hard-coded colours and fonts to the tokens, then DESIGN.md).
   Playwright package needs Node >= 22.12), on a pinned `ubuntu-26.04` runner, with read-only permissions and a time
   limit per job. It installs with `npm ci --legacy-peer-deps` against the committed `package-lock.json`;
   regenerate the lock with `npm install --legacy-peer-deps`. The jobs: `lint` (the security rules as errors, and a
-  per-file, per-rule ESLint ratchet), `unit` (Jest, the CI script tests and the test-count ratchet), `build`
-  (the production bundle), `build-e2e` and `e2e-mocked` (the Playwright `desktop`, `mobile` and `csp` projects;
-  `e2e-mocked` fails when `build-e2e` fails, retries once and reports flaky tests). The build jobs run with
+  per-file, per-rule ESLint ratchet), `unit` (Jest with a coverage floor, the CI script tests, the test-count ratchet
+  and, on pull requests, the characterization check), `build` (the production bundle and its gzip budget),
+  `build-e2e` and `e2e-mocked` (the Playwright `desktop`, `mobile` and `csp` projects; `e2e-mocked` fails when
+  `build-e2e` fails, retries once and reports flaky tests). The build jobs run with
   `CI: false` and without the CRA ESLint plugin for that step only: CRA treats ESLint warnings as errors when
   `CI=true`, and the inherited code base has many warnings. The ratchet baselines live in
   `scripts/lint/eslint-baseline.json` and `docs/handoff/test-baseline.json` (`npm run lint:baseline`,

@@ -21,13 +21,14 @@ design without changing behaviour; annotation screens are phases 4-5. Sessions s
 
 Start every session at /Users/sourav/Workspace/shoonya/frontend-repo/docs/handoff/README.md, then
 PHASE3-STATUS.md (its NEXT: line) and the newest note in docs/handoff/sessions/; run scripts/handoff-check.sh
-(from task 3.0-1 on).
+(from task 3.0-1b on).
 
 Rules:
 - One task = one fresh session = one branch phase3/<task-id>-<slug> = one PR. The task's own plan is written
   first with superpowers:writing-plans into docs/superpowers/plans/phase3/tasks/<task-id>.md.
 - Characterization tests first (green on unchanged code); fix: commits separate from style: commits.
-- Opus at extra-high effort for planning and review; Sonnet at high effort for execution.
+- Opus at high effort for planning; Sonnet at high effort for reviews (scoped to the change) and for execution;
+  Opus at extra-high effort only when the owner asks (for example the final whole-application review).
 - gh: always pass --repo sourav-dhar/shoonya-tp-studio (or shoonya-tp-core) and --base master.
 - Owner decisions D1-D19 are pending with defaults (PHASE3-STATUS.md); ask one at a time at the task that needs
   them; merge only after the owner says "merge".
