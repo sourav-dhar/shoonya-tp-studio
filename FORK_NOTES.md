@@ -12,6 +12,15 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
   Chakma (`ccp`), Mog/Marma (`rmz`), Mizo (`lus`), Garo (`grt`), Bishnupriya (`bpy`); the rest use private-use
   `x-<name>` placeholders until proper codes are confirmed (they matter for ASR/glossary integrations only).
 
+- **Expired sessions**: the backend's access token lasts one day and there is no refresh route. Any 401 from our API
+  (redux API layer, other direct axios calls, the Label Studio axios instance, raw `fetch`) now ends the session like
+  "Log out" (`src/utils/sessionExpiry.js`, installed in `src/index.js`): tokens and other stored session keys are
+  cleared, the redux store is reset and the visitor goes to the landing page (`/#/`) with a "Your session expired,
+  please log in again." notice. Sign-in, password-reset and invite calls and other hosts' 401s are ignored, and nothing
+  happens when nobody is signed in, so a failed login cannot loop. The `LOGOUT` constant was missing from
+  `redux/constants.js`, so `Logout()` never reset the store; it is defined now. The Label Studio instance no longer
+  calls the nonexistent `users/auth/jwt/verify` and `refresh` routes.
+
 ## Still pointing at AI4Bharat
 - Glossary features call `https://glossary-api.ai4bharat.org` (`src/redux/actions/api/Glossary/*`).
 

@@ -343,3 +343,33 @@ describe("Landing", () => {
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
   });
 });
+
+describe("Landing after an expired session", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    global.fetch = jest.fn();
+    axios.get.mockReturnValue(new Promise(() => {}));
+    store.dispatch({ type: constants.GET_LOGGED_IN_USER_DATA, payload: [] });
+    jest.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it("tells the visitor once that the session expired", async () => {
+    sessionStorage.setItem("shoonya_session_expired", "1");
+    renderLanding();
+
+    expect(
+      await screen.findByText("Your session expired, please log in again.")
+    ).toBeInTheDocument();
+    expect(sessionStorage.getItem("shoonya_session_expired")).toBeNull();
+  });
+
+  it("shows no notice for an ordinary visit", () => {
+    renderLanding();
+    expect(screen.queryByText(/session expired/i)).not.toBeInTheDocument();
+  });
+});

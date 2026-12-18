@@ -10,8 +10,13 @@ import themeDefault from './ui/theme/theme';
 import { createLegacyTheme } from './ui/theme/legacyTheme';
 import {Provider} from 'react-redux';
 import store from './redux/store/store';
+import axiosInstance from './utils/API_Instance/API_Instance';
+import { installSessionExpiryHandlers } from './utils/sessionExpiry';
 
 const legacyTheme = createLegacyTheme();
+
+// Any 401 from our API (an expired or invalid token) ends the session and returns to the landing page.
+installSessionExpiryHandlers({ axiosInstances: [axiosInstance] });
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
