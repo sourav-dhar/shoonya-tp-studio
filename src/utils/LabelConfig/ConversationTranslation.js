@@ -1,14 +1,15 @@
 import { snakeToTitleCase } from "../utils";
+import { escapeXml as esc } from "./xmlEscape";
 
 const generateLabelConfig = (taskData) => {
     const sourceChat = (taskData?.conversation_json??taskData?.source_conversation_json)?.map((item, idx) => {
         const speaker = taskData?.speakers_json.find(s => s.speaker_id == item.speaker_id);
         return (
         `<View style="display: flex; flex-direction: column; font-weight: 500; gap: 4px; margin: 0 0 8px;">
-            <Text name="speaker_${idx}" value="${speaker?.name} (${speaker?.gender})" />
+            <Text name="speaker_${idx}" value="${esc(`${speaker?.name} (${speaker?.gender})`)}" />
             ${item?.sentences.map((sentence, idx2) =>  {
             return `<View style="font-weight: normal; font-size: 16px; width: 90%; margin: 0 0 12px; background: #d9d9d9; border-radius: 8px; padding: 4px 10px;">
-                <Text name="dialog_${idx}_${idx2}" value="${sentence}" />
+                <Text name="dialog_${idx}_${idx2}" value="${esc(sentence)}" />
             </View>`
             }).join("")}
         </View>`
@@ -18,7 +19,7 @@ const generateLabelConfig = (taskData) => {
         const speaker = taskData?.speakers_json.find(s => s.speaker_id == item.speaker_id);
         return (
         `<View style="display: flex; flex-direction: column; width: 90%; font-weight: 500;">
-            <Text name="output_speaker_${idx}" value="${speaker?.name} (${speaker?.gender})" />
+            <Text name="output_speaker_${idx}" value="${esc(`${speaker?.name} (${speaker?.gender})`)}" />
             ${item?.sentences.map((sentence, idx2) => {
             const rows = Math.floor(sentence.length / 36) + 1;
             const outputValue = taskData?.machine_translated_conversation_json == null ? "-": taskData?.machine_translated_conversation_json?.[idx].sentences[idx2] || " "
@@ -26,7 +27,7 @@ const generateLabelConfig = (taskData) => {
                 <TextArea
                 name="output_${idx}_${idx2}"
                 toName="dialog_${idx}_${idx2}"
-                value= "${outputValue}"
+                value= "${esc(outputValue)}"
                 rows="${rows > 1 ? rows : 2}"
                 transcription="true"
                 maxSubmissions="1"
@@ -43,8 +44,8 @@ const generateLabelConfig = (taskData) => {
         if (["conversation_json", "speakers_json", "machine_translated_conversation_json"].includes(key) || ["source_conversation_json", "speakers_json", "machine_translated_conversation_json"].includes(key) || !taskData[key]) return "";
         return `
         <View style="display: flex; gap: 4px;" >
-            <View style="font-weight: 500;"><Text name="${key}_label" value="${snakeToTitleCase(key)}:" /></View>
-            <Text name="${key}" value="${taskData[key]}" />
+            <View style="font-weight: 500;"><Text name="${esc(key)}_label" value="${esc(`${snakeToTitleCase(key)}:`)}" /></View>
+            <Text name="${esc(key)}" value="${esc(taskData[key])}" />
         </View>`;
     }).join("");
 
