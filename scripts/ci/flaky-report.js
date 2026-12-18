@@ -14,8 +14,9 @@ function main() {
   const base = bi === -1 ? "origin/master" : argv[bi + 1];
 
   if (!file || !fs.existsSync(file)) {
+    // With --fail (pull requests) a missing report means the e2e run produced nothing: not a pass.
     console.log("flaky: no report");
-    return 0;
+    return fail ? 2 : 0;
   }
   const flaky = flakyTests(JSON.parse(fs.readFileSync(file, "utf8")));
   let changed = [];
@@ -23,6 +24,8 @@ function main() {
     changed = lib.changedFiles(base);
   } catch (err) {
     console.log(`flaky: cannot list changed files against ${base} (${err.message.split("\n")[0]})`);
+    // Without --fail this is informational; with --fail an unreadable base must not turn into "no spec is owned".
+    if (fail) return 2;
   }
   const { owned, foreign } = splitOwned(flaky, changed);
   const ownedSet = new Set(owned);

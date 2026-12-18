@@ -7,6 +7,9 @@
   ],
   "version": "0.1.0",
   "private": true,
+  "config": {
+    "pwProjects": "desktop,mobile,csp"
+  },
   "dependencies": {
     "@ai4bharat/indic-transliterate": "^1.3.8",
     "@emotion/react": "^11.9.0",
@@ -77,11 +80,11 @@
     "build:e2e": "PUBLIC_URL=/ REACT_APP_BASE_URL=http://api.test react-scripts build",
     "e2e": "playwright test",
     "e2e:csp": "playwright test --project=csp",
-    "test:scripts": "node --test \"scripts/**/*.test.js\"",
+    "test:scripts": "node --test \"scripts/**/*.test.js\" \"e2e/support/**/*.test.js\"",
     "lint:check": "node scripts/lint/check-lint-baseline.js",
     "lint:baseline": "node scripts/lint/check-lint-baseline.js --update",
-    "counts:update": "mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json && npx playwright test --list --reporter=json --project=desktop --project=mobile --project=csp > reports/pw-list.json && node scripts/ci/check-test-counts.js --jest reports/jest.json --playwright reports/pw-list.json --write docs/handoff/test-baseline.json",
-    "counts:update-skipped": "npx playwright test --project=desktop --project=mobile --project=csp && node scripts/ci/check-test-counts.js --playwright-results reports/pw-results.json --write docs/handoff/test-baseline.json"
+    "counts:update": "mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json && npx playwright test --list --reporter=json $(node scripts/ci/pw-projects.js flags) > reports/pw-list.json && node scripts/ci/check-test-counts.js --projects $(node scripts/ci/pw-projects.js csv) --jest reports/jest.json --playwright reports/pw-list.json --write docs/handoff/test-baseline.json",
+    "counts:update-skipped": "npx playwright test $(node scripts/ci/pw-projects.js flags) && node scripts/ci/check-test-counts.js --projects $(node scripts/ci/pw-projects.js csv) --playwright-results reports/pw-results.json --write docs/handoff/test-baseline.json"
   },
   "eslintConfig": {
     "extends": [

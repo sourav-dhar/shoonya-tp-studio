@@ -16,8 +16,21 @@ function parseRefSpec(spec) {
   return { ref: spec.slice(0, i), path: spec.slice(i + 1) };
 }
 
-// Reads JSON from a ref (git show) or the working tree. A ref that lacks the file falls back to the working-tree file
-// (the first PR that adds the file); a missing file everywhere gives data null.
+// True when `ref` resolves to a commit.
+function refExists(ref, { cwd = ROOT } = {}) {
+  try {
+    git(["rev-parse", "--verify", "--quiet", `${ref}^{commit}`], { cwd });
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// Reads JSON from a ref (git show) or the working tree.
+//  - a ref that does not resolve THROWS: a ratchet must never pass because its base could not be read;
+//  - a file that is absent on the ref (the first PR that adds it) falls back to the working-tree file, marked
+//    "(working tree: not on <ref> yet)";
+//  - malformed JSON always throws; a missing file everywhere gives data null.
 function readJsonSpec(spec, { cwd = ROOT } = {}) {
   const { ref, path: file } = parseRefSpec(spec);
   const working = path.resolve(cwd, file);
@@ -25,17 +38,22 @@ function readJsonSpec(spec, { cwd = ROOT } = {}) {
     if (!fs.existsSync(working)) return { data: null, source: file };
     return { data: JSON.parse(fs.readFileSync(working, "utf8")), source: file };
   }
+  if (!refExists(ref, { cwd })) throw new Error(`cannot read the base ref '${ref}' (does it exist? CI needs fetch-depth: 0)`);
+  let onRef = null;
   try {
-    return { data: JSON.parse(git(["show", `${ref}:${file}`], { cwd })), source: `${ref}:${file}` };
+    git(["cat-file", "-e", `${ref}:${file}`], { cwd });
+    onRef = true;
   } catch (_) {
-    if (fs.existsSync(working)) {
-      return {
-        data: JSON.parse(fs.readFileSync(working, "utf8")),
-        source: `${file} (working tree: not on ${ref} yet)`,
-      };
-    }
-    return { data: null, source: `${ref}:${file}` };
+    onRef = false;
   }
+  if (onRef) return { data: JSON.parse(git(["show", `${ref}:${file}`], { cwd })), source: `${ref}:${file}` };
+  if (fs.existsSync(working)) {
+    return {
+      data: JSON.parse(fs.readFileSync(working, "utf8")),
+      source: `${file} (working tree: not on ${ref} yet)`,
+    };
+  }
+  return { data: null, source: `${ref}:${file}` };
 }
 
 // Values of "<name>: <value>" lines in commit bodies.
@@ -96,6 +114,7 @@ module.exports = {
   ROOT,
   git,
   parseRefSpec,
+  refExists,
   readJsonSpec,
   trailerValues,
   commitBodies,

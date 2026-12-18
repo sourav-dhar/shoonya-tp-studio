@@ -8,7 +8,7 @@ const lib = require("./lib");
 const tc = require("./test-counts");
 
 function parseArgs(argv) {
-  const known = ["--baseline", "--jest", "--playwright", "--playwright-results", "--exact", "--write"];
+  const known = ["--baseline", "--jest", "--playwright", "--playwright-results", "--exact", "--write", "--projects"];
   const out = {};
   for (let i = 0; i < argv.length; i += 1) {
     if (!known.includes(argv[i])) throw new Error(`unknown argument ${argv[i]}`);
@@ -33,7 +33,8 @@ function measure(opts) {
   if (opts["playwright-results"]) {
     actual.skipped = { ...(actual.skipped || {}), playwright: tc.playwrightSkipped(readJson(opts["playwright-results"])) };
   }
-  return actual;
+  // Every project the job runs is counted, even one that lost all its tests (then it is 0, not missing).
+  return opts.projects ? tc.withProjects(actual, opts.projects.split(",").filter(Boolean)) : actual;
 }
 
 function summaryTable(master, committed, actual) {
@@ -68,6 +69,7 @@ function main() {
   if (!opts.baseline) throw new Error("--baseline is required");
   const base = lib.readJsonSpec(opts.baseline);
   const { ref } = lib.parseRefSpec(opts.baseline);
+  if (ref && base.source.includes("working tree")) console.log(`test counts: no baseline on ${ref} yet (first run)`);
   const master = base.data || {};
   let failed = false;
 

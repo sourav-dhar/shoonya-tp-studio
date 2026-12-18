@@ -86,6 +86,18 @@ function countMismatches(committed, actual) {
   return out;
 }
 
+// Seeds every listed Playwright project with 0 in the measured counts, so a project that lost ALL its tests (and so
+// no longer appears in a report) is seen as 0 instead of being skipped by the comparisons. Only kinds that were
+// measured are seeded.
+function withProjects(actual, projects) {
+  const out = JSON.parse(JSON.stringify(actual));
+  if (out.playwright) for (const p of projects) if (!(p in out.playwright)) out.playwright[p] = 0;
+  if (out.skipped && out.skipped.playwright) {
+    for (const p of projects) if (!(p in out.skipped.playwright)) out.skipped.playwright[p] = 0;
+  }
+  return out;
+}
+
 // Merges measured kinds into a counts object; unmeasured kinds are kept, a measured kind replaces the old one.
 function mergeCounts(existing, actual) {
   const out = JSON.parse(JSON.stringify(existing || {}));
@@ -116,6 +128,7 @@ module.exports = {
   countRegressions,
   skipGrowth,
   countMismatches,
+  withProjects,
   mergeCounts,
   compact,
 };
