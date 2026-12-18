@@ -4,6 +4,8 @@ const constants = {
   GET_PROJECT_DATA:"GET_PROJECT_DATA",
   GET_WORKSPACES_DATA:"GET_WORKSPACES_DATA",
   GET_LOGGED_IN_USER_DATA:"GET_LOGGED_IN_USER_DATA",
+  // The root reducer resets the whole store on this action. It was missing, so Logout() never reset anything.
+  LOGOUT:"LOGOUT",
   GET_USER_ANALYTICS:"GET_USER_ANALYTICS",
   GET_PROJECT_DETAILS:"GET_PROJECT_DETAILS",
   GET_PROJECT_REPORT:"GET_PROJECT_REPORT",
