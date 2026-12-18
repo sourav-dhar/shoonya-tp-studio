@@ -6,6 +6,11 @@
     "mobile": 61
   },
   "skipped": {
-    "jest": 0
+    "jest": 0,
+    "playwright": {
+      "csp": 0,
+      "desktop": 1,
+      "mobile": 30
+    }
   }
 }
