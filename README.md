@@ -1,5 +1,7 @@
 <div align="center">
 
+# Shoonya TP Studio
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme/hero-dark.svg">
   <img src="docs/assets/readme/hero-light.svg" alt="Shoonya TP Studio: an annotation and dataset platform for the languages of Tripura. A survey grid of language plots, with Kokborok, Chakma and Bishnupriya lettered in their own scripts, and a dotted path traced from written Bengali to the Sylheti and Noakhali dialects." width="100%">
@@ -14,7 +16,7 @@
 ![Jest](https://img.shields.io/badge/tests-Jest-0A3629?logo=jest&logoColor=white)
 ![Playwright](https://img.shields.io/badge/e2e-Playwright-0A3629?logo=playwright&logoColor=white)
 ![Atlas design](https://img.shields.io/badge/design-Language%20Atlas-E6A532?labelColor=0B1F1A)
-[![Upstream licence: MIT](https://img.shields.io/badge/upstream%20licence-MIT-0F4C3A)](https://github.com/AI4Bharat/Shoonya/blob/master/LICENSE)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-0F4C3A)](LICENSE)
 
 **An annotation and dataset platform for the languages of Tripura, and for Bengali into its dialects.**<br>
 A fork of [AI4Bharat's Shoonya](https://github.com/AI4Bharat/Shoonya-Frontend) front end, built for Kokborok and its neighbours.
@@ -59,7 +61,7 @@ The fourteen plots are the landing page's own data (`src/ui/pages/container/Land
 | Khas Bangla (Agartala), Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh, Dhakaiya | `bn-x-agartala`, `syl`, `oak`, `ctg`, `bn-x-cumilla`, `bn-x-mymensin`, `bn-x-dhakaiya` | not on the landing page | language option, datasets planned |
 
 > [!NOTE]
-> The native-script names are display labels that still need checking with native speakers (see `FORK_NOTES.md`). The dialect names in the map are written the same way and carry the same caveat. Codes marked `x-…` or `bn-x-…` are private-use placeholders until proper codes are confirmed.
+> All native-script names, the three on the landing page and the dialect names in the map, are display labels that await review by native speakers (see `FORK_NOTES.md`). For example, Chittagonian is lettered চট্টগ্রামী here; other spellings exist. Codes marked `x-…` or `bn-x-…` are private-use placeholders until proper codes are confirmed.
 
 ## Tour
 
@@ -77,7 +79,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 
 <img src="docs/assets/readme/tour-signup.gif" alt="Screen recording: the Join a language panel explains that sign-up is by invitation and is closed; the invite sign-up form is opened, an empty submit shows field errors, and mismatched passwords show a matching error." width="100%">
 
-**On a phone.** The same sheet at 360 px: no sideways scrolling, plots in a two-column field, the detail card pinned in view, and the login sheet full width.
+**On a phone.** The same sheet at 360 px: no sideways scrolling, plots in a three-column field, the detail card pinned in view, and the login sheet full width.
 
 <div align="center">
 <img src="docs/assets/readme/tour-mobile.gif" alt="Screen recording of the landing page at 360 pixels wide: the page scrolls, the Chakma plot is tapped and its detail card opens, the page scrolls back, and the Log in button opens a full-width login sheet." width="300">
@@ -110,7 +112,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 
 ## Architecture
 
-<img src="docs/assets/readme/architecture.svg" alt="Architecture. A browser panel holds React 18 with MUI 5 and Redux, a hash router, the Language Atlas pages, the app interior, the vendored Label Studio front end for task screens, and request guards, all under a script-src self Content-Security-Policy. It calls a separate Django REST API, shoonya-tp-core, over HTTPS with a JWT header. A dashed box lists the AI4Bharat services still called from the browser and the calls that are blocked." width="100%">
+<img src="docs/assets/readme/architecture.svg" alt="Architecture. A browser panel holds React 18 with MUI 5 and Redux, a hash router, the Language Atlas pages, the app interior, the vendored Label Studio front end for task screens, and request guards, built and tested to run under a strict script-src self Content-Security-Policy. It calls a separate Django REST API, shoonya-tp-core, over HTTPS with a JWT header. A dashed box lists the AI4Bharat services still called from the browser and the calls that are blocked." width="100%">
 
 - The app is a Create React App build: static files that any file server can host. Routes use `HashRouter`, so they look like `/#/projects`.
 - The API address is fixed at build time by `REACT_APP_BASE_URL` (default `http://localhost:8000`, `src/config/config.js`). Requests carry the access token in an `Authorization: JWT …` header.
@@ -150,8 +152,8 @@ All four are self-hosted; the landing and sign-in pages request no third-party f
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `master`, on Node 22, with read-only permissions and `npm ci --legacy-peer-deps`:
 
-- **`unit`**: ESLint errors only (the security rules below), then `npm run test:ci` (Jest, a few hundred tests in a few dozen suites).
-- **`e2e`**: builds with `npm run build:e2e` (a mock API host, so no backend is needed), runs the Playwright `desktop` and `mobile` (360 × 740) projects, then the `csp` project, which serves the same build behind a `script-src 'self'` policy. The suites cover the landing page, login, responsive layout, axe accessibility (WCAG 2 A and AA), XSS, privacy, session expiry, fonts and the audio screens.
+- **`unit`**: `eslint --quiet` over `src/`, which reports every error-level rule, so the security rules below fail the job; then `npm run test:ci` (Jest, a few hundred tests in a few dozen suites).
+- **`e2e`**: builds with `npm run build:e2e` (a mock API host, so no backend is needed), runs the Playwright `desktop` and `mobile` (360 × 740) projects, then the `csp` project, which serves the same build behind a strict `script-src 'self'` policy. The suites cover the landing page, login, responsive layout, axe accessibility (WCAG 2 A and AA), XSS, privacy, session expiry, fonts and the audio screens.
 - The three Azure deploy workflows in the same folder only run on the upstream repository and stay inert here.
 
 ## Security highlights
@@ -160,8 +162,8 @@ What the code does today (no secrets, no deployment details):
 
 - **Escaped task data.** The conversation label-config generators XML-escape every value they emit (`src/utils/LabelConfig/xmlEscape.js`). Dataset metadata is shown through `SafeJsonTable`, which renders React text nodes instead of raw HTML.
 - **Safe URLs.** Links taken from task data open only through `openSafeUrl` (`src/utils/safeUrl.js`), which allows `http` and `https` only. The batch-number field parses digits, commas and ranges instead of calling `new Function`.
-- **Sinks are policed twice.** ESLint rules make `eval`, `new Function`, `javascript:` URLs, `react/no-danger`, `innerHTML`, `outerHTML`, `insertAdjacentHTML` and `document.write` errors; `src/securitySinks.test.js` also fails the unit tests if one appears in `src/` (the vendored Label Studio build is excluded).
-- **A strict Content-Security-Policy works.** The production build runs under `script-src 'self'` with no `unsafe-inline` and no `unsafe-eval`. `e2e/csp.spec.js` walks the public pages, the interior pages and the Label Studio task screens and fails on any violation, console CSP error or page error. `src/utils/regeneratorGlobal.js` exists so the vendored bundle does not need `eval`.
+- **Unsafe sinks are lint errors.** ESLint rules make `eval`, `new Function`, `javascript:` URLs, `react/no-danger`, `innerHTML`, `outerHTML`, `insertAdjacentHTML` and `document.write` errors, and the CI lint step fails on them (the vendored Label Studio build and test files are excluded). `src/securitySinks.test.js` fails if any of those rules is switched off, if the exclusions widen, or if `react-json-to-html` (which renders raw HTML) is imported again.
+- **Tested under a strict Content-Security-Policy.** The production build is exercised under `script-src 'self'` with no `unsafe-inline` and no `unsafe-eval`. `e2e/csp.spec.js` walks the public pages, the main signed-in pages and the Label Studio task screens and fails on any violation, console CSP error or page error. The deployment enforces the base directives, and the script policy is being rolled out. `src/utils/regeneratorGlobal.js` exists so the vendored bundle does not need `eval`.
 - **Expired sessions end cleanly.** Any 401 from the API clears the stored session and returns to the landing page with a notice (`src/utils/sessionExpiry.js`); failed sign-ins cannot loop.
 - **Privacy guard.** Calls that would send typing sessions or publish typed glossary text to AI4Bharat's servers are answered locally (`src/utils/privacyGuard.js`).
 
@@ -185,8 +187,8 @@ Tests:
 ```bash
 npm run test:ci                                        # Jest unit and integration tests
 npx playwright install chromium                        # first time only
-npm run build:e2e && npm run e2e                       # Playwright against a build with a mocked API
-npm run build:e2e && npm run e2e:csp                   # the same build behind the CSP
+npm run build:e2e && npx playwright test --project=desktop --project=mobile   # as CI does, against a mocked API
+npm run e2e:csp                                        # the same build behind a strict script-src policy
 ```
 
 ## Project structure
@@ -244,4 +246,4 @@ Everything here is **planned**; none of it is in the app today.
 - **Fonts.** Bricolage Grotesque, Anek Bangla, Noto Sans Chakma and Roboto, served by [Fontsource](https://fontsource.org), each under the SIL Open Font License 1.1.
 - **The communities.** The languages on the sheet belong to the Kokborok and other communities of Tripura; the datasets are meant to serve them.
 
-**Licence.** This repository does not contain a `LICENSE` file, and neither does AI4Bharat's `Shoonya-Frontend` repository. The umbrella [AI4Bharat/Shoonya](https://github.com/AI4Bharat/Shoonya/blob/master/LICENSE) repository, which includes the front end as a submodule, is under the MIT licence, and `FORK_NOTES.md` treats this fork as MIT with the original copyright retained. Until the maintainers add a licence file here, please ask before reusing the code outside the project.
+**Licence.** MIT, see [`LICENSE`](LICENSE). The file keeps the upstream copyright notice ("Copyright (c) 2021 ULCA (Project Sunbird)"), copied from the umbrella [AI4Bharat/Shoonya](https://github.com/AI4Bharat/Shoonya/blob/master/LICENSE) repository, which includes the front end as a submodule. AI4Bharat's `Shoonya-Frontend` repository itself carries no licence file; `FORK_NOTES.md` records that this fork follows the umbrella's MIT licence.
