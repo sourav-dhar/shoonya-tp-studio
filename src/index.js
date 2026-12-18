@@ -10,8 +10,13 @@ import themeDefault from './ui/theme/theme';
 import { createLegacyTheme } from './ui/theme/legacyTheme';
 import {Provider} from 'react-redux';
 import store from './redux/store/store';
+import axiosInstance from './utils/API_Instance/API_Instance';
+import { installPrivacyGuard } from './utils/privacyGuard';
 
 const legacyTheme = createLegacyTheme();
+
+// Stops the bundled transliteration library from logging typed text to AI4Bharat's backend (see utils/privacyGuard.js).
+installPrivacyGuard({ axiosInstances: [axiosInstance] });
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

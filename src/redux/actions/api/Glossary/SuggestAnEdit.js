@@ -32,7 +32,6 @@ export default class SuggestAnEditAPI extends API {
      this.headers = {
        headers: {
          "Content-Type": "application/json",
-         "Authorization":`JWT ${localStorage.getItem('shoonya_access_token')}`
        },
      };
      return this.headers;
