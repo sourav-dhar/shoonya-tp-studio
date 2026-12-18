@@ -70,11 +70,11 @@ describe("insertAt", () => {
 
   it("focuses the field, so a committed line is saved on its next blur", () => {
     const { field } = setup("abc");
-    expect(document.activeElement).not.toBe(field);
+    expect(field).not.toHaveFocus();
     act(() => {
       insertAt(field, "d", { start: 3, end: 3 });
     });
-    expect(document.activeElement).toBe(field);
+    expect(field).toHaveFocus();
   });
 
   it("can leave the focus alone", () => {
@@ -82,7 +82,7 @@ describe("insertAt", () => {
     act(() => {
       insertAt(field, "d", { start: 3, end: 3, focus: false });
     });
-    expect(document.activeElement).not.toBe(field);
+    expect(field).not.toHaveFocus();
   });
 
   it("dispatches one bubbling input event that carries the text", () => {
