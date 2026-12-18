@@ -35,6 +35,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import DatasetSearchPopup from "../../container/Dataset/DatasetSearchPopup";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { MenuProps } from "../../../../utils/utils";
+import { parseBatchNumbers } from "../../../../utils/batchNumbers";
 import { FormControlLabel, Switch } from "@mui/material";
 
 const isNum = (str) => {
@@ -558,10 +559,11 @@ const AnnotationProject = (props) => {
   }, [selectedType]);
 
   useEffect(() => {
-    if (batchSize && batchNumber) {
+    const batchNumbers = batchSize && batchNumber ? parseBatchNumbers(batchNumber) : null;
+    if (batchNumbers) {
       setSamplingParameters({
         batch_size: batchSize,
-        batch_number: new Function("return [" + [batchNumber] + "]")(),
+        batch_number: batchNumbers,
       });
     } else {
       setSamplingParameters(null);
