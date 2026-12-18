@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" role="img" aria-labelledby="t d">
 <title id="t">Quality pipeline</title>
-<desc id="d">A pulse travels from left to right through four gates, ESLint, Jest, Playwright end-to-end tests and a Content-Security-Policy enforcement run, opening each gate in turn and ending in a check mark. The first two gates form the unit job and the last two the e2e job of the CI workflow.</desc>
+<desc id="d">A pulse travels from left to right through four gates, ESLint, Jest, Playwright end-to-end tests and a Content-Security-Policy enforcement run, opening each gate in turn and ending in a check mark. The gates run in the lint, unit and e2e-mocked jobs of the CI workflow.</desc>
 <defs></defs>
 <style>
   text { font-family: ui-sans-serif, system-ui, "Segoe UI", Helvetica, Arial, sans-serif; }
@@ -25,16 +25,16 @@
 <rect x="46" y="160" width="208" height="140" rx="8" fill="#0A3629" stroke="#E9F4F2" stroke-width="1.5"/>
 <text x="60" y="186" font-size="11" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2.2">GATE 1</text>
 <text x="60" y="212" font-size="19" font-weight="700" fill="#FFFFFF" text-anchor="start">ESLint</text>
-<text x="60" y="238" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">unsafe sinks fail lint:</text>
-<text x="60" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">no-eval, no-new-func,</text>
-<text x="60" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">no innerHTML, no-danger</text>
+<text x="60" y="238" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">no new problem in any file;</text>
+<text x="60" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">unsafe sinks stay errors:</text>
+<text x="60" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">eval, innerHTML, no-danger</text>
 <rect class="door" style="animation:door0 10s linear infinite;transform-box:fill-box;transform-origin:top" x="38" y="126" width="8" height="174" rx="3" fill="#E6A532"/>
 <rect x="276" y="160" width="208" height="140" rx="8" fill="#0A3629" stroke="#E9F4F2" stroke-width="1.5"/>
 <text x="290" y="186" font-size="11" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2.2">GATE 2</text>
 <text x="290" y="212" font-size="19" font-weight="700" fill="#FFFFFF" text-anchor="start">Jest</text>
 <text x="290" y="238" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">unit and integration</text>
-<text x="290" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">tests, and a test that</text>
-<text x="290" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">keeps the lint rules on</text>
+<text x="290" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">tests, and a test count</text>
+<text x="290" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">that may only grow</text>
 <rect class="door" style="animation:door1 10s linear infinite;transform-box:fill-box;transform-origin:top" x="268" y="126" width="8" height="174" rx="3" fill="#E6A532"/>
 <rect x="506" y="160" width="208" height="140" rx="8" fill="#0A3629" stroke="#E9F4F2" stroke-width="1.5"/>
 <text x="520" y="186" font-size="11" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2.2">GATE 3</text>
@@ -50,11 +50,12 @@
 <text x="750" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">'self': public pages, main</text>
 <text x="750" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">signed-in pages, task screens</text>
 <rect class="door" style="animation:door3 10s linear infinite;transform-box:fill-box;transform-origin:top" x="728" y="126" width="8" height="174" rx="3" fill="#E6A532"/>
-<path d="M60 318V326H480V318" fill="none" stroke="#E6A532" stroke-width="1.5"/><text x="270" y="348" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">job: unit</text>
-<path d="M520 318V326H940V318" fill="none" stroke="#E6A532" stroke-width="1.5"/><text x="730" y="348" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">job: e2e</text>
+<path d="M60 318V326H240V318" fill="none" stroke="#E6A532" stroke-width="1.5"/><text x="150" y="348" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">job: lint</text>
+<path d="M290 318V326H470V318" fill="none" stroke="#E6A532" stroke-width="1.5"/><text x="380" y="348" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">job: unit</text>
+<path d="M520 318V326H940V318" fill="none" stroke="#E6A532" stroke-width="1.5"/><text x="730" y="348" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">job: e2e-mocked</text>
 <text x="270" y="374" font-size="12" font-weight="400" fill="#E9F4F2" text-anchor="middle">Node 22, npm ci, on every pull request and push to master</text>
-<text x="730" y="374" font-size="12" font-weight="400" fill="#E9F4F2" text-anchor="middle">e2e builds with a mock API host (no backend needed), then runs</text>
-<text x="730" y="392" font-size="12" font-weight="400" fill="#E9F4F2" text-anchor="middle">the desktop and mobile projects, then the CSP project</text>
+<text x="730" y="374" font-size="12" font-weight="400" fill="#E9F4F2" text-anchor="middle">build-e2e builds with a mock API host (no backend needed);</text>
+<text x="730" y="392" font-size="12" font-weight="400" fill="#E9F4F2" text-anchor="middle">e2e-mocked runs desktop and mobile, then the CSP project</text>
 <circle class="tok" r="7" fill="#E6A532" stroke="#0B1F1A" stroke-width="1.5" style="offset-path:path('M40 138H960')"/>
 <g class="ok"><circle cx="975" cy="138" r="20" fill="#0F4C3A" stroke="#E6A532" stroke-width="2.5"/><path d="M965 139L972 146L986 130" fill="none" stroke="#E6A532" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
 <rect x="60" y="436" width="880" height="62" rx="4" fill="#0A3629" stroke="#2FA37A" stroke-width="1"/>

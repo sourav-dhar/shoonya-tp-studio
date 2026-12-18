@@ -172,10 +172,10 @@ function architecture() {
 // ---------------------------------------------------------------------------------------------------------
 function quality() {
   const gates = [
-    { k: "GATE 1", name: "ESLint", job: "unit", l: ["unsafe sinks fail lint:", "no-eval, no-new-func,", "no innerHTML, no-danger"] },
-    { k: "GATE 2", name: "Jest", job: "unit", l: ["unit and integration tests,", "and a test that keeps the", "lint rules switched on"] },
-    { k: "GATE 3", name: "Playwright", job: "e2e", l: ["production build, mocked API,", "desktop and 360 px phone:", "axe, XSS, privacy, session"] },
-    { k: "GATE 4", name: "Strict CSP run", job: "e2e", l: ["same build, script-src 'self':", "public pages, main signed-in", "pages, task screens"] },
+    { k: "GATE 1", name: "ESLint", job: "lint", l: ["no new problem in any file;", "unsafe sinks stay errors:", "eval, innerHTML, no-danger"] },
+    { k: "GATE 2", name: "Jest", job: "unit", l: ["unit and integration tests,", "and a test count that", "may only grow"] },
+    { k: "GATE 3", name: "Playwright", job: "e2e-mocked", l: ["production build, mocked API,", "desktop and 360 px phone:", "axe, XSS, privacy, session"] },
+    { k: "GATE 4", name: "Strict CSP run", job: "e2e-mocked", l: ["same build, script-src 'self':", "public pages, main signed-in", "pages, task screens"] },
   ];
   const cycle = 10;
   const y0 = 170, step = 136, gh = 116;
@@ -198,12 +198,13 @@ function quality() {
   body.push(`<circle class="tok" r="7" fill="${C.ochre}" stroke="${C.ink}" stroke-width="1.5" style="offset-path:path('M26 ${y0 - 24}V${yEnd}')"/>`);
   body.push(`<g class="ok"><circle cx="26" cy="${yEnd + 18}" r="16" fill="${C.forest}" stroke="${C.ochre}" stroke-width="2.5"/><path d="M18 ${yEnd + 19}L24 ${yEnd + 25}L35 ${yEnd + 11}" fill="none" stroke="${C.ochre}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></g>`);
   const by = yEnd + 54;
-  body.push(rect(24, by, 392, 112, { fill: C.deep, stroke: C.contour, sw: 1, rx: 4 }));
+  body.push(rect(24, by, 392, 130, { fill: C.deep, stroke: C.contour, sw: 1, rx: 4 }));
   body.push(text("JOBS", 40, by + 26, { size: 12, weight: 700, fill: C.ochre, ls: 1.8 }));
-  body.push(text("unit: gates 1 and 2. e2e: gates 3 and 4.", 40, by + 48, { size: 14, fill: C.paper }));
-  body.push(text("Node 22, on every pull request and", 40, by + 72, { size: 14, fill: C.paper }));
-  body.push(text("every push to master.", 40, by + 90, { size: 14, fill: C.paper }));
-  const H = by + 112 + 28;
+  body.push(text("lint: gate 1. unit: gate 2.", 40, by + 48, { size: 14, fill: C.paper }));
+  body.push(text("e2e-mocked: gates 3 and 4.", 40, by + 66, { size: 14, fill: C.paper }));
+  body.push(text("Node 22, on every pull request and", 40, by + 90, { size: 14, fill: C.paper }));
+  body.push(text("every push to master.", 40, by + 108, { size: 14, fill: C.paper }));
+  const H = by + 130 + 28;
   const css = `
     .door { transform-box: fill-box; transform-origin: left; }
     ${kf}
@@ -211,7 +212,7 @@ function quality() {
     @keyframes run { 0% { offset-distance: 0%; opacity: 0; } 2% { opacity: 1; } 80% { offset-distance: 100%; opacity: 1; } 84%, 100% { offset-distance: 100%; opacity: 0; } }
     .ok { animation: tick ${cycle}s linear infinite; transform-box: fill-box; transform-origin: center; }
     @keyframes tick { 0%, 78% { opacity: .35; transform: scale(.92); } 84%, 94% { opacity: 1; transform: scale(1.08); } 100% { opacity: .35; transform: scale(.92); } }`;
-  return svgDoc({ w: W, h: H, title: "Quality pipeline (narrow)", desc: "Four gates stacked from top to bottom: ESLint, Jest, Playwright end-to-end tests and a strict Content-Security-Policy run. A pulse travels down a rail beside them, opening each gate in turn, and ends in a check mark. The first two gates form the unit job and the last two the e2e job.", css, body: sheet(H, body.join("\n")) });
+  return svgDoc({ w: W, h: H, title: "Quality pipeline (narrow)", desc: "Four gates stacked from top to bottom: ESLint, Jest, Playwright end-to-end tests and a strict Content-Security-Policy run. A pulse travels down a rail beside them, opening each gate in turn, and ends in a check mark. The gates run in the lint, unit and e2e-mocked jobs.", css, body: sheet(H, body.join("\n")) });
 }
 
 write("pipeline-narrow.svg", pipeline());

@@ -159,14 +159,16 @@ All four are self-hosted; the landing and sign-in pages request no third-party f
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/assets/readme/quality-narrow.svg">
-  <img src="docs/assets/readme/quality.svg" alt="Four gates before a change merges. A pulse passes through ESLint with security rules as errors, Jest unit and integration tests, Playwright end-to-end tests on a production build with a mocked API, and a run under a strict script-src self policy, and ends in a check mark. The first two gates are the unit job and the last two the e2e job of the CI workflow." width="100%">
+  <img src="docs/assets/readme/quality.svg" alt="Four gates before a change merges. A pulse passes through ESLint with security rules as errors, Jest unit and integration tests, Playwright end-to-end tests on a production build with a mocked API, and a run under a strict script-src self policy, and ends in a check mark. The first gate is the lint job, the second the unit job and the last two the e2e-mocked job of the CI workflow." width="100%">
 </picture>
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `master`, on Node 22, with read-only permissions and `npm ci --legacy-peer-deps`:
 
-- **`unit`**: `eslint --quiet` over `src/`, which reports every error-level rule, so the security rules below fail the job; then `npm run test:ci` (Jest, a few hundred tests in a few dozen suites).
-- **`e2e`**: builds with `npm run build:e2e` (a mock API host, so no backend is needed), runs the Playwright `desktop` and `mobile` (360 × 740) projects, then the `csp` project, which serves the same build behind a strict `script-src 'self'` policy. The suites cover the landing page, login, responsive layout, axe accessibility (WCAG 2 A and AA), XSS, privacy, session expiry, fonts and the audio screens.
-- The three Azure deploy workflows in the same folder only run on the upstream repository and stay inert here.
+- **`lint`**: `eslint --quiet` over `src/`, which reports every error-level rule, so the security rules below fail the job; then a ratchet: no file may gain an ESLint problem of any rule (counted per file and per rule against `scripts/lint/eslint-baseline.json`), nor a new `eslint-disable` of a security rule.
+- **`unit`**: `npm run test:ci` (Jest, a few hundred tests in a few dozen suites), the Node tests of the CI scripts (`npm run test:scripts`), and a test-count ratchet: the number of tests (and of skipped tests) is recorded in `docs/handoff/test-baseline.json`, may not fall and must equal what was measured.
+- **`build`**: the production bundle, uploaded as an artifact.
+- **`build-e2e`**: builds with `npm run build:e2e` (a mock API host, so no backend is needed) for the end-to-end job.
+- **`e2e-mocked`**: runs the Playwright `desktop` and `mobile` (360 × 740) projects, then the `csp` project, which serves the same build behind a strict `script-src 'self'` policy; it fails if `build-e2e` did not succeed, retries a failing test once, and fails a pull request on a test that passed only on retry in a spec file the pull request changed. The suites cover the landing page, login, responsive layout, axe accessibility (WCAG 2 A and AA), XSS, privacy, session expiry, fonts and the audio screens.
 
 ## Security highlights
 
@@ -222,7 +224,7 @@ src/
                            Progress/, Admin/, Label-Studio/, CL-Transcription/, Transliteration/, Glossary/
 e2e/                       Playwright specs and the mock API (support/)
 docs/                      handoff notes, Phase 3 design, README assets
-.github/workflows/         ci.yml, plus three upstream-only deploy workflows
+.github/workflows/         ci.yml
 ```
 
 Other files to read first: `PRODUCT.md` (who it is for), `DESIGN.md` (the design system), `FORK_NOTES.md` (every change from upstream, privacy and security notes).

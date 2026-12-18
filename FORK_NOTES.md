@@ -116,9 +116,15 @@ hard-coded colours and fonts to the tokens, then DESIGN.md).
 - `npm run test:ci` runs the Jest suites; `npm run build:e2e && npm run e2e` builds against a mock API host
   (`http://api.test`) and runs the Playwright suite in `e2e/` (functional, responsive and axe accessibility checks)
   with no backend. First time on a machine: `npx playwright install chromium`.
-- `.github/workflows/ci.yml` runs both on every pull request and push to `master`, on Node 22 (the axe-core
-  Playwright package needs Node >= 22.12), with read-only permissions. It installs with
-  `npm ci --legacy-peer-deps` against the committed `package-lock.json`; regenerate the lock with
-  `npm install --legacy-peer-deps`. The e2e job builds with `CI: false` for that step only: CRA treats ESLint
-  warnings as errors when `CI=true`, and the inherited code base has many warnings.
-- The three Azure deploy workflows only run on `AI4Bharat/Shoonya-Frontend`, so they stay inert on this fork.
+- `.github/workflows/ci.yml` runs on every pull request and push to `master`, on Node 22 (the axe-core
+  Playwright package needs Node >= 22.12), on a pinned `ubuntu-26.04` runner, with read-only permissions and a time
+  limit per job. It installs with `npm ci --legacy-peer-deps` against the committed `package-lock.json`;
+  regenerate the lock with `npm install --legacy-peer-deps`. The jobs: `lint` (the security rules as errors, and a
+  per-file, per-rule ESLint ratchet), `unit` (Jest, the CI script tests and the test-count ratchet), `build`
+  (the production bundle), `build-e2e` and `e2e-mocked` (the Playwright `desktop`, `mobile` and `csp` projects;
+  `e2e-mocked` fails when `build-e2e` fails, retries once and reports flaky tests). The build jobs run with
+  `CI: false` and without the CRA ESLint plugin for that step only: CRA treats ESLint warnings as errors when
+  `CI=true`, and the inherited code base has many warnings. The ratchet baselines live in
+  `scripts/lint/eslint-baseline.json` and `docs/handoff/test-baseline.json` (`npm run lint:baseline`,
+  `npm run counts:update`); `docs/handoff/TESTING.md` has the rules.
+- The three upstream Azure deploy workflows (`build-release-*.yaml`) were deleted: they only ran on `AI4Bharat/Shoonya-Frontend`.
