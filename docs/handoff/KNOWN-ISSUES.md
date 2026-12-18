@@ -57,8 +57,9 @@ to `resolved in <card> (<PR>)`. Statuses: `open`, `pinned` (kept on purpose, cov
 | K-46 | Postgres sequences are not transactional: a rolled-back seed run still consumes ids, so the next seed's ids differ from the recorded manifest (review B2). | seed, fixtures | record only after `preview.sh up --reset --ci-env`; the contract test compares manifests first | pinned |
 | K-47 | Visual baselines rendered on the owner's Apple-silicon Mac (arm64), even in the Linux image, never match CI on amd64 (review B1). | `scripts/visual-update.sh` | baselines written only by the CI `visual-update` job (P-11) | resolved (planning) |
 | K-48 | An invite sent during a preview with a non-`.invalid` address creates a user outside `@preview.shoonya.invalid`; the next `preview.sh up` refuses to seed (exit 6) (review I5). | preview | checklists use `.invalid` addresses; `scripts/preview.sh up --reset` recovers | pinned |
-| K-49 | Upstream `.github/workflows/build-release-{demo,develop2,prod}.yaml` (AI4Bharat Azure deploys) remain, skipped by a repository condition (review M11). | `.github/workflows/` | 3.0-1 deletes them (P-28) | open |
+| K-49 | Upstream `.github/workflows/build-release-{demo,develop2,prod}.yaml` (AI4Bharat Azure deploys) remained, skipped by a repository condition (review M11). | `.github/workflows/` | deleted in 3.0-1a (#16, P-28) | resolved in 3.0-1a (#16) |
 | K-50 | The dates of several screens come from `new Date()` (for example `PerformanceAnalytics.jsx:160-205`, `MyProgress.jsx:46`), so recorded request keys depend on the day (review I4). | analytics, progress | one `FIXED_NOW` in discover, role-mode `mockApi` and visual specs (3.0-4a) | resolved (planning) |
+| K-51 | Port 4174 serves the CSP build (`playwright.config.js` webServer, `e2e/support/cspServer.js`, #6); the stage plan gives 4174 to `build-real/` (3.0-5). | `playwright.config.js` | 3.0-5 replaces the webServer list in `E2E_REAL=1` mode or uses port 4175 | open |
 
 ## Design trap list (binding; each has an owner)
 
