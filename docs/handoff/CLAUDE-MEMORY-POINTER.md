@@ -1,0 +1,45 @@
+# Claude memory pointer for phase 3
+
+A new Claude conversation knows where to start only if its persistent memory says so. Claude's memory is keyed by the
+directory a session starts in: this project's memory lives with sessions started in **`/Users/sourav/Workspace`** (the
+parent of the repositories), so start every phase-3 session there (review M16). The controller of each session makes
+sure that memory holds exactly the entry below (file name `shoonya-phase3-handoff.md`) and the
+index line under it. Update this file and the memory together when the entry point or a rule changes. The entry
+carries no task state (that is `PHASE3-STATUS.md`) and no private facts.
+
+## Memory file `shoonya-phase3-handoff.md`
+
+```markdown
+---
+name: Shoonya phase 3 handoff
+description: Where a Shoonya phase-3 session (restyle of the logged-in frontend) starts and the rules it follows
+type: project
+---
+Shoonya phase 3 restyles the logged-in frontend (fork sourav-dhar/shoonya-tp-studio) to the Language Atlas
+design without changing behaviour; annotation screens are phases 4-5. Sessions start in /Users/sourav/Workspace
+(this memory is keyed by that directory).
+
+Start every session at /Users/sourav/Workspace/shoonya/frontend-repo/docs/handoff/README.md, then
+PHASE3-STATUS.md (its NEXT: line) and the newest note in docs/handoff/sessions/; run scripts/handoff-check.sh
+(from task 3.0-1 on).
+
+Rules:
+- One task = one fresh session = one branch phase3/<task-id>-<slug> = one PR. The task's own plan is written
+  first with superpowers:writing-plans into docs/superpowers/plans/phase3/tasks/<task-id>.md.
+- Characterization tests first (green on unchanged code); fix: commits separate from style: commits.
+- Opus at extra-high effort for planning and review; Sonnet at high effort for execution.
+- gh: always pass --repo sourav-dhar/shoonya-tp-studio (or shoonya-tp-core) and --base master.
+- Owner decisions D1-D19 are pending with defaults (PHASE3-STATUS.md); ask one at a time at the task that needs
+  them; merge only after the owner says "merge".
+- Both repos are public: no server address, email, key path, cloud id or secret in any file, commit or PR.
+  Private facts: /Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md (outside git). Postponed questions:
+  /Users/sourav/Workspace/shoonya/PARKED-ITEMS.md.
+- End every session: update PHASE3-STATUS.md, DECISIONS.md, KNOWN-ISSUES.md and a session note from
+  docs/handoff/sessions/TEMPLATE.md.
+```
+
+## Index line for `MEMORY.md`
+
+```markdown
+- [Shoonya phase 3 handoff](shoonya-phase3-handoff.md) — start at frontend-repo/docs/handoff/README.md; one task per session; rules
+```

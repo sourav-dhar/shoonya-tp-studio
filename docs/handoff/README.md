@@ -1,0 +1,234 @@
+# Phase 3 handoff: start here
+
+Phase 3 restyles the logged-in app (shell, profile, projects, workspaces, organisation, admin, datasets, analytics)
+to the Language Atlas design system without changing behaviour. The annotation screens (Label Studio, audio, OCR,
+CL-transcription) are phases 4 and 5 and are out of scope. The design is binding:
+`docs/superpowers/specs/2026-12-18-phase3-design.md`.
+
+Every session starts here, works on exactly one task, and ends by updating the files listed in "End of session".
+
+## Read order
+
+| # | File | Why |
+|---|---|---|
+| 1 | `docs/handoff/README.md` (this file) | rules and procedure |
+| 2 | `docs/handoff/PHASE3-STATUS.md` | the `NEXT` pointer, the state of every task, open owner decisions |
+| 3 | the newest file in `docs/handoff/sessions/` | what the last session did and how to resume it |
+| 4 | the task's card: `docs/superpowers/plans/phase3/stage-3.0-pipeline.md` (stage 3.0) or `stage-3a.md` ... `stage-3d.md` | scope, tests to write first, acceptance |
+| 5 | `docs/handoff/KNOWN-ISSUES.md` and `docs/handoff/DECISIONS.md` | traps and decisions that apply to the task |
+| 6 | `docs/handoff/TESTING.md`, `docs/handoff/PREVIEW.md` | how to run each test layer, how to preview |
+| 7 | `docs/handoff/phase3-inventory.md` (only the sections the card cites) | facts about the code |
+| 8 | the private file `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md` (outside git) | only when the task touches the live server, secrets or accounts |
+| 9 | `/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` (outside git) | questions the owner postponed; do not re-ask a parked item before its "revisit when" |
+
+## Handoff files
+
+| File | Holds | Updated |
+|---|---|---|
+| `README.md` | this entry point: rules, procedure, commands | when a rule changes |
+| `PHASE3-STATUS.md` | one row per task, the `NEXT:` line, open owner decisions | every state change |
+| `DECISIONS.md` | owner decisions `D<n>`, design decisions, planner decisions `P-<n>` | every decision |
+| `KNOWN-ISSUES.md` | issues `K-<n>` and the design trap list, each with its owning card | every new trap or fix |
+| `TESTING.md` | layers, CI jobs, ratchets, fixtures, views, real-backend rules and reserved entities | when the pipeline changes |
+| `PREVIEW.md` | preview commands, accounts, seeded data, troubleshooting | when the stack or seed changes |
+| `RELEASE.md` | releases, signing, rollback (created by 3.0-7) | when release handling changes |
+| `sessions/TEMPLATE.md`, `sessions/<date>-<task>.md` | one note per session | end of every session |
+| `CLAUDE-MEMORY-POINTER.md` | the exact text a Claude session stores in its memory | when the entry point or rules change |
+| `phase3-inventory.md` | the code survey (facts; its corrections section wins) | not edited except corrections |
+| `test-baseline.json` | test counts that may only grow (created by 3.0-1) | every PR that adds tests |
+
+Plans: `docs/superpowers/plans/phase3/stage-3.0-pipeline.md` (9 tasks, step by step), `stage-3a.md` (11 cards and
+the shared-piece contracts), `stage-3b.md` (13 cards and the rules for every screen card), `stage-3c.md` (7),
+`stage-3d.md` (11); per-task plans in `tasks/<task-id>.md` (written by each task's session).
+
+**Names.** `D<n>` owner decisions, `P-<n>` planner decisions, `P1`-`P7` the design's principles, `K-<n>` known issues,
+"parked item P<n>" the owner's postponed items in `PARKED-ITEMS.md`.
+
+## Five-minute resume
+
+1. `cd /Users/sourav/Workspace/shoonya/frontend-repo && git checkout master && git pull --ff-only origin master`
+2. Read `PHASE3-STATUS.md`: the `NEXT` line names the task id and its card.
+3. Read the newest session note. If its task is not `merged`, resume that task's branch instead of starting a new one.
+4. Run `scripts/handoff-check.sh` (exists from task 3.0-1; before that run `git status` and `npm run test:ci`).
+   Expected last line: `handoff-check: READY`. Any `FAIL` line is fixed before work starts.
+5. Read the task card and the decisions it lists. If the card needs an owner decision that is still open, ask for it
+   first (see "Asking the owner").
+
+## The per-task session procedure
+
+One task = one fresh session = one branch = one pull request.
+
+1. **Fresh session.** Start a new conversation in `/Users/sourav/Workspace` (Claude's memory for this project is keyed
+   by that directory: `CLAUDE-MEMORY-POINTER.md`). Paste: "Resume Shoonya phase 3. Read `docs/handoff/README.md` in
+   `/Users/sourav/Workspace/shoonya/frontend-repo` and do the NEXT task." Do not continue a long conversation from an
+   earlier task: context from it is stale by design; the handoff files carry what matters.
+2. **Check the repo.** Run the five-minute resume above.
+3. **Branch.** `git checkout -b phase3/<task-id>-<slug> master`, for example `phase3/3a-5-feedback` or
+   `phase3/3.0-1-ci-hardening`. Backend tasks use the same name in the backend repo.
+4. **Write the task's own plan.** Set the task's row to `planning`. An Opus subagent at extra-high effort writes
+   `docs/superpowers/plans/phase3/tasks/<task-id>.md` from the card with the `superpowers:writing-plans` skill,
+   against the code as it is now (earlier tasks will have changed it): it re-checks every file, line number and
+   request the card names, and says where the code disagrees with the card. Stage 3.0 tasks are already planned step
+   by step in `stage-3.0-pipeline.md`: no extra plan is written for them. Commit the plan as the branch's first commit
+   (`docs(<task-id>): task plan`), then set the row to `in-progress`. If an owner decision the card lists is still
+   open, ask it now (one at a time).
+5. **Characterize first (P1).** Commit the characterization tests listed on the card. They must pass on the
+   unchanged code. Commit message `test(<task-id>): pin <screen> behaviour`.
+6. **Implement.** Sonnet subagents at high effort execute the plan task by task (`superpowers:subagent-driven-development`).
+   Restyle commits (`style:`) never change a characterization test. A logic bug is a separate `fix:` commit whose
+   failing test is committed (or shown failing in the commit body) before the fix.
+7. **Run every layer** (see `TESTING.md`): unit, lint, mocked e2e and the real-backend specs locally against the
+   preview stack; visual runs in CI only (amd64): after the controller pushes the branch,
+   `scripts/visual-update.sh --update '<view ids the card names>'` writes the baselines in CI and downloads them.
+8. **Preview.** `scripts/preview.sh up`, walk the card's preview checklist yourself, take the screenshots the PR
+   needs.
+9. **Independent review.** An Opus subagent at extra-high effort reviews the branch against the card (fresh context:
+   give it the card, the diff and the design, not your conclusions). Fix what it finds; at most three review rounds,
+   then stop and report what is left.
+10. **Pull request.** The controller session pushes and opens the PR with
+    `gh pr create --repo sourav-dhar/shoonya-tp-studio --base master`. The PR body lists: the card id, the
+    characterization tests, each `fix:` with its test, a line `Visual-views: <ids>` (or `none`; CI fails on any other
+    changed baseline), the preview checklist result, and screenshots (the changed baseline PNGs render in the PR's file
+    view). Session estimates already include this overhead (about 1.5 hours); if the task's plan exceeds 6 hours,
+    split the card before coding and record the split.
+11. **Owner go.** Ask the owner (template below). Merge only after "merge" (or a standing instruction for the stage).
+12. **End of session** (always, even when the task is not finished): update `PHASE3-STATUS.md` (state, branch, PR,
+    merged sha, `NEXT`), add decisions to `DECISIONS.md`, new traps to `KNOWN-ISSUES.md`, write
+    `docs/handoff/sessions/YYYY-MM-DD-<task-id>.md` from `sessions/TEMPLATE.md`, bump
+    `docs/handoff/test-baseline.json` to the new test counts, and hand the controller the memory pointer text from
+    `CLAUDE-MEMORY-POINTER.md` if it changed.
+
+## Model rule
+
+- Planning and review (a task's own plan, independent reviews before a PR, this handoff set): **Opus at extra-high
+  effort** (`model: "opus"`, `effort: "xhigh"`).
+- Execution (commands, builds, edits, tests, seeding, copying files, drafting PR text the owner already approved):
+  **Sonnet at high effort** (`model: "sonnet"`, `effort: "high"`).
+- Reading PR comments and chat replies goes to a Sonnet-high subagent that returns every new message in full.
+- The controller (main session) dispatches and decides; it does not do bulk execution itself.
+
+## Claude memory
+
+A new conversation finds this project through one memory entry. Its exact text is in `CLAUDE-MEMORY-POINTER.md`;
+the controller stores it (or checks it is current) at the start of a session and updates both when the entry point
+or a rule here changes. The memory holds only the pointer and rules, never task state (that lives in
+`PHASE3-STATUS.md`) and never private facts.
+
+## Branches and commits
+
+- Branch from `master`, one task per branch, never reuse a merged branch. Stage files explicitly
+  (`git add <path> ...`), never `git add -A` or `git add .`.
+- Commit subjects: `test(<id>): ...` (characterization), `style(<id>): ...` (restyle), `fix(<id>): ...` (logic fix
+  with its test), `ci(<id>): ...`, `docs(<id>): ...`, `chore(<id>): ...`.
+- A commit that edits a characterization test carries a body line `Characterization-change: <reason>` (for example
+  `Characterization-change: D4 unifies desktop and mobile navigation`).
+- End every commit message with a `Co-Authored-By:` trailer naming the model that made it (execution:
+  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; planning and review:
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; `DECISIONS.md` P-27).
+- Commit each document or logical change on its own; never batch unrelated files.
+- Never push to `master`, never force-push a branch with an open review, never open a PR from a subagent: the
+  controller does that after review.
+
+## How to run each test layer
+
+| Layer | Command | Arrives with |
+|---|---|---|
+| Unit and integration (Jest) | `npm run test:ci` | exists |
+| Script tests (Node test runner) | `npm run test:scripts` | 3.0-1 |
+| Lint against the baseline | `npm run lint:check` | 3.0-1 |
+| Mocked e2e (desktop, mobile) | `npm run build:e2e && npm run e2e` | exists; role fixtures 3.0-4 |
+| Visual (CI, amd64, authoritative) | CI job `visual`; write baselines with `scripts/visual-update.sh --update '<ids>'`; local debugging only: `--check --platform linux/amd64` | 3.0-6b |
+| Axe on every route, 360 px, 20/32 px root | part of `npm run e2e` | 3.0-6 |
+| Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | 3.0-5 |
+| Bundle budget | `npm run build && npm run bundle:check` | 3.0-1 |
+| Coverage, characterization check | part of the `unit` job (`check-coverage.js`, `check-characterization.js`) | 3.0-1 |
+| Release smoke (no network) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7 |
+| Repo state | `scripts/handoff-check.sh` | 3.0-1 |
+
+Details, baselines and how to refresh fixtures: `TESTING.md`.
+
+## How to preview
+
+`scripts/preview.sh up` (arrives with 3.0-2 and 3.0-3) starts the backend in Docker from a separate clone at
+`../backend-preview`, checked out at the pinned sha in `ops/ci/core-ref` (never the owner's `backend-repo`), migrates,
+seeds, starts the frontend at `http://localhost:3010` and prints the seeded accounts (one per role, throwaway local
+passwords). `scripts/preview.sh up --pr <number>` serves a pull request's CI bundle instead of the dev server.
+`--reset` rebuilds the data, `down` stops everything. Full guide and what each seeded account shows: `PREVIEW.md`.
+
+## Asking the owner for a go
+
+Keep it short and concrete. Template:
+
+> **<task id> <title> is ready for your go.** PR: <link>. CI: all green (<n> checks). What changed: <one line>.
+> Visual baselines changed: <ids>. Logic fixes: <list or "none">. Preview: `scripts/preview.sh up --pr <n>`, then
+> log in as <account> and <what to click>; you should see <what>. Reply "merge" to merge, or tell me what to change.
+
+Open decisions (D-numbers) are asked one at a time, with the default and its consequence, at the task that needs
+them (see `PHASE3-STATUS.md`).
+
+## Updating status
+
+`PHASE3-STATUS.md` is the single status table. States: `todo`, `planning`, `in-progress`, `in-review`, `merged`,
+`released`, `blocked`. Update the row when the state changes (branch, PR number, merged short sha) and move the
+`NEXT:` line when a task merges: it stays one line starting with `NEXT:` because `scripts/handoff-check.sh` prints it.
+At the end of a stage, after the release is pulled by the server and the live smoke check passes, set the stage's rows
+to `released` with the release tag. Status edits go in the task's own branch (last commit before the PR). Do not open
+status-only PRs (each runs the full pipeline, about 20 minutes): the next task's branch records the previous task's
+merged sha and state in its first commit (`docs(<task-id>): status after <previous id>`).
+
+## Closing a stage (3a, 3b, 3c, 3d)
+
+After the last card of a stage merges (definition of done, item 9):
+
+1. Every row of the stage is `merged`.
+2. `e2e/a11y-baseline.json` and `e2e/layout-baseline.json` hold no entry for the stage's views (goal 3: axe clean on
+   every in-scope route, 360 px and large text).
+3. The literal scan of `stage-3b.md` ("Literals gone") over all of the stage's files prints only exceptions named in
+   their PRs (goal 1).
+4. Release (D13 default: once per stage): with the owner's go, the controller dispatches
+   `gh workflow run release.yml --repo sourav-dhar/shoonya-tp-studio --ref master -f dry_run=false` (it refuses unless
+   every required check is green on that commit), then checks within about five minutes that the server deployed the
+   tag (the puller's `status`, following the private file and the 3.0-8 runbook); public docs name only the tag.
+5. Live smoke check: the owner logs in on the live app and opens one screen per card of the stage from a short list the
+   controller gives (agents do not hold live passwords). Anything wrong: roll back with the puller and open a
+   `KNOWN-ISSUES.md` row.
+6. Set the stage's rows to `released` with the tag, write `sessions/<date>-<stage>-close.md`, move `NEXT:`.
+
+## Public and private: what never goes into this repository
+
+Both fork repositories are **public**. No file in them, no commit message, PR body or issue may contain:
+
+- the server's address or hostnames, SSH user names, SSH key paths, firewall ids, cloud project or bucket ids;
+- any email address of a real person or mailbox (the seed uses placeholders on the reserved `.invalid` domain);
+- secrets of any kind (passwords, tokens, signing keys, app passwords).
+
+Those facts live only in `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md`, outside git. Read it to know what is
+private; docs here point to it by path and never copy from it. Commands that need a private value read it from a file
+or prompt for it; the owner types secrets in their own terminal, never in chat. Before every commit, search the
+staged diff (`git diff --cached`) for IP addresses, host names, `@` addresses, key paths and cloud ids; the only
+addresses allowed are the commit trailer's and the seed's `.invalid` ones.
+
+## Parked items
+
+The owner has postponed some questions on purpose (transliteration suggestions, native-speaker checks, uptime
+monitor, custom domain, upgrades, phases 4-5 and others). They are listed with defaults and "revisit when" in
+`/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` (outside git). Parked item P6 is the D-list here (now D1-D19, all pending with defaults): ask each
+only at its task. Do not re-ask a parked item early; if a task is blocked by one, mark the row `blocked` and say why.
+
+## Traps for agents (read once)
+
+- A bare `gh` command in this checkout resolves to AI4Bharat's upstream repository. Always pass
+  `--repo sourav-dhar/shoonya-tp-studio` (frontend) or `--repo sourav-dhar/shoonya-tp-core` (backend), and
+  `--base master` for PRs.
+- In the backend repo a directory `deploy/linode` and a branch `deploy/linode` share a name: use
+  `refs/heads/<branch>` in git commands that could be ambiguous.
+- Ports: the preview uses 8010 (API), 3010 (web), 8025 (mail). An older manual local stack uses 8001 and 3100; never
+  stop or reset it.
+- `docker-compose-local.yml` in the backend uses fixed container names and a bind-mounted database directory with the
+  owner's local test data: the preview never uses it (see `DECISIONS.md` P-1).
+- The preview's backend is the clone `../backend-preview` at `ops/ci/core-ref`; never build from or change the owner's
+  `backend-repo` checkout for a preview. Bumping the pin is its own PR that re-records fixtures.
+- Previews and tests invite only `@preview.shoonya.invalid` addresses; anything else makes the next seed refuse
+  (`scripts/preview.sh up --reset` recovers).
+- Pending owner decisions (all D-numbers) are applied with their defaults until answered: check `PHASE3-STATUS.md`
+  before a task that names one.
