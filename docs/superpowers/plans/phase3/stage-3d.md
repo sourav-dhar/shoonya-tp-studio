@@ -7,6 +7,10 @@ working session and writes its own plan (`docs/superpowers/plans/phase3/tasks/<i
 `superpowers:writing-plans` first. The "Rules every 3b card follows" table in `stage-3b.md` applies unchanged. Line
 counts are `wc -l` on `master` at `1d7f6acc`; paths are relative to `src/ui/pages/` unless they start with `src/`,
 `e2e/`, `e2e-real/` or `public/`.
+Session lengths include about 1.5 hours of fixed overhead (task plan, a CI visual run, preview `--reset`, up to
+three review rounds, about 20 minutes of CI). If a task's own plan estimates more than 6 hours, the session splits
+the card before coding and records the split in `PHASE3-STATUS.md` and `DECISIONS.md`. Screenshot and axe roles follow
+D15 (pending; default roles 5 and 1, and 6 and 1 for the two views only role 6 may open).
 
 **Changes to the inventory's breakdown (section 5), with reasons:**
 - `DatasetSearchPopup` moves from 3d-1 to 3d-2a: the dataset list does not use it; its users are `DataitemsTable`
@@ -29,15 +33,17 @@ after frontend PR #4 is decided.
 
 New views added by this stage (ids are permanent):
 
-| id | path | tab | roles | card |
+| id | path | tab or steps | roles | card |
 |---|---|---|---|---|
-| `dataset-projects` | `/datasets/{datasets.kok-qa}` | Projects | 6 | 3d-2b |
-| `dataset-logs` | `/datasets/{datasets.kok-qa}` | Logs | 6 | 3d-2b |
-| `dataset-reports` | `/datasets/{datasets.kok-qa}` | Reports | 6 | 3d-2b |
-| `dataset-settings-advanced` | `/datasets/{datasets.kok-qa}/datasetsetting` | Advanced | 6 | 3d-3 |
-| `analytics-meta` | `/analytics` | Meta Analytics | 6, 1 | 3d-6b |
-| `analytics-advance` | `/analytics` | Advance Analytics | 6, 1 | 3d-7a |
-| `analytics-performance` | `/analytics` | Performance Analytics | 6, 1 | 3d-7b |
+| `dataset-projects` | `/datasets/{datasets.kok-qa}` | tab: Projects | 5 | 3d-2b |
+| `dataset-logs` | `/datasets/{datasets.kok-qa}` | tab: Logs | 5 | 3d-2b |
+| `dataset-reports` | `/datasets/{datasets.kok-qa}` | tab: Reports | 5 | 3d-2b |
+| `dataset-settings-advanced` | `/datasets/{datasets.kok-qa}/datasetsetting` | tab: Advanced | 5 | 3d-3 |
+| `dataset-upload-dialog` | `/datasets/{datasets.kok-qa}/datasetsetting` | steps: open the upload dialog (the tab and button 3d-3 names) | 5 | 3d-3 |
+| `workspace-analytics-menu` | `/workspaces/{workspaces.kok-text}` | steps: tab Analytics, so its menu (Task, Meta, Advance, Performance) is open | 5 | 3d-6a |
+| `analytics-meta` | `/analytics` | tab: Meta Analytics | 5, 1 | 3d-6b |
+| `analytics-advance` | `/analytics` | tab: Advance Analytics | 5, 1 | 3d-7a |
+| `analytics-performance` | `/analytics` | tab: Performance Analytics | 5, 1 | 3d-7b |
 
 ---
 
@@ -47,7 +53,7 @@ New views added by this stage (ids are permanent):
 |---|---|
 | Goal | The dataset list (table and cards) and its filters in Atlas; filter persistence and the admin-only buttons unchanged. |
 | Depends on | 3a-6 |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3d-1-dataset-list` |
 | Decisions | none (D4 already gives managers the Datasets link) |
 
@@ -73,7 +79,7 @@ Datasets", "Create Dataset & Project", the last two `disabled` unless role 6), `
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests green; axe clean on `datasets` (role 6; role 1 sees "Not available" since 3a-3); 360 px and
+**Acceptance.** Tests green; axe clean on `datasets` (role 5; role 1 sees "Not available" since 3a-3); 360 px and
 32 px root. Visual: `datasets`. Real backend: `e2e-real/datasets.spec.js` `manager opens Datasets from the navigation
 and sees the seeded datasets of the main organisation only` (read-only).
 
@@ -92,7 +98,7 @@ and sees the seeded datasets of the main organisation only` (read-only).
 |---|---|
 | Goal | The dataset page header, tab bar and the server-paged items table in Atlas; `DatasetSearchPopup` freed from DOM-by-id colouring for both users. |
 | Depends on | 3b-6, 3b-10a, 3a-6 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3d-2a-dataset-details` |
 | Decisions | none |
 
@@ -124,7 +130,7 @@ option) and `TableHeaderSearchButton` in both users.
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests green; `grep -rn '_btn").style' src/ui/pages` prints nothing (this was the last popup); axe clean on `dataset-details` (role 6); 360 px: the items table scrolls in its box; 32 px root. Visual:
+**Acceptance.** Tests green; `grep -rn '_btn").style' src/ui/pages` prints nothing (this was the last popup); axe clean on `dataset-details` (role 5); 360 px: the items table scrolls in its box; 32 px root. Visual:
 `dataset-details`, `create-annotation-project`. Real backend: `e2e-real/datasets.spec.js` adds `owner pages English
 to Kokborok pairs (seed) at 1,000 rows per page` (read-only).
 
@@ -143,7 +149,7 @@ to Kokborok pairs (seed) at 1,000 rows per page` (read-only).
 |---|---|
 | Goal | The three remaining dataset tabs in Atlas with `DateRangeField`; requests unchanged. |
 | Depends on | 3d-2a, 3a-9 |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3d-2b-dataset-tabs` |
 | Decisions | none |
 
@@ -166,7 +172,7 @@ to Kokborok pairs (seed) at 1,000 rows per page` (read-only).
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests green; axe clean on `dataset-projects`, `dataset-logs`, `dataset-reports` (new, role 6); 360 px.
+**Acceptance.** Tests green; axe clean on `dataset-projects`, `dataset-logs`, `dataset-reports` (new, role 5); 360 px.
 Visual: the three new views. Real backend: `e2e-real/reports.spec.js` adds `owner loads the dataset report of
 Kokborok QA (seed)` (read-only).
 
@@ -185,7 +191,7 @@ is empty in the preview, record it in `KNOWN-ISSUES.md` rather than faking data.
 |---|---|
 | Goal | Dataset settings in Atlas with a keyboard-usable upload, the two destructive flows on `ReauthDialog`, every request unchanged. |
 | Depends on | 3d-2a, 3a-5 |
-| Complexity, session | 5; 5 to 6 hours |
+| Complexity, session | 5; 6.5 to 7.5 hours |
 | Branch | `phase3/3d-3-dataset-settings` |
 | Decisions | D9 |
 
@@ -215,8 +221,8 @@ tokens and a real "Choose file" button; destructive sections styled as danger; `
 
 **Owner decisions.** D9 (default).
 
-**Acceptance.** Tests green; axe clean on `dataset-settings` and `dataset-settings-advanced` (new, role 6) with the
-upload dialog open (mocked); 360 px. Visual: those two. Real backend: `e2e-real/dataset-upload.spec.js` `owner uploads
+**Acceptance.** Tests green; axe clean on `dataset-settings`, `dataset-settings-advanced` (new) and
+`dataset-upload-dialog` (new, the dialog open), role 5; 360 px. Visual: those three. Real backend: `e2e-real/dataset-upload.spec.js` `owner uploads
 a three-row CSV to a dataset created for the test and sees three items` (dataset upload is a spec critical flow).
 
 **Risks and traps.** Risk 8 (drag and drop and hidden inputs), risk 9; `mixed-audit` holds a duplicate pair for the
@@ -235,7 +241,7 @@ de-duplicate check.
 |---|---|
 | Goal | The create-instance form and the automate screens in Atlas; model options that cannot work on this fork hidden (D2). |
 | Depends on | 3a-7 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3d-4-create-and-automate` |
 | Decisions | D2 |
 
@@ -263,7 +269,8 @@ IndicTrans V2 at 286-295), `IntraAutomateDataset.jsx` (69), `DraftDataPopulation
 "working" by reading the backend `functions/` code and the fork's settings for each model's host and key; send no
 request to AI4Bharat hosts. If none works, ask the owner whether Automate follows D1 (removed like 3d-5).
 
-**Acceptance.** Tests green; axe clean on `create-dataset-instance` and `datasets-automate` (role 6); 360 px. Visual:
+**Acceptance.** Tests green; axe clean on `create-dataset-instance` (roles 5 and 1) and `datasets-automate` (roles 6 and 1: only role 6 may
+open it); 360 px. Visual:
 those two. Real backend: `e2e-real/datasets.spec.js` adds `admin creates a dataset instance (unique name)`.
 
 **Risks and traps.** Privacy: no test or preview step may send text to AI4Bharat services (frontend PR #3 rule).
@@ -280,7 +287,7 @@ those two. Real backend: `e2e-real/datasets.spec.js` adds `admin creates a datas
 |---|---|
 | Goal | Apply D1 to a page that cannot work on this backend: no entry point, a 404 at its URL, its code out of the bundle. |
 | Depends on | 3a-3 (`NotFoundPage`), 3d-1 |
-| Complexity, session | 2 if removed (default), 4 if restyled; 2 to 3 hours |
+| Complexity, session | 2 if removed (default), 4 if restyled; 3.5 to 4.5 hours |
 | Branch | `phase3/3d-5-create-dataset-and-project` |
 | Decisions | D1 |
 
@@ -308,7 +315,7 @@ sample CSV in a later PR after a release. **Trap:** deleting the route alone let
 (react-router ranks the static route first only while it exists), so the card keeps an explicit route that renders
 `NotFoundPage`, and `ROUTE_ACCESS` keeps it ahead of `/datasets/:datasetId`.
 
-**Acceptance.** Tests green; visual: `create-dataset-and-project` becomes the 404 page (roles 6 and 1), `datasets`
+**Acceptance.** Tests green; visual: `create-dataset-and-project` becomes the 404 page (roles 6 and 1: a role-6-only view), `datasets`
 (button gone); bundle size goes down (`npm run bundle:check`, budget lowered in the PR).
 
 **Risks and traps.** The view id `create-dataset-and-project` stays (ids are permanent).
@@ -325,7 +332,7 @@ sample CSV in a later PR after a release. **Trap:** deleting the route alone let
 |---|---|
 | Goal | The analytics page shell and Task analytics (organisation and workspace) on the chart palette; the hard-coded organisation id 1 replaced by the user's (D6). |
 | Depends on | 3b-7 (palette), 3a-9, 3c-1 |
-| Complexity, session | 5; 5 to 6 hours |
+| Complexity, session | 5; 6.5 to 7.5 hours |
 | Branch | `phase3/3d-6a-task-analytics` |
 | Decisions | D6 |
 
@@ -358,8 +365,8 @@ and `#2C2799` fills; chart text from the token font, not `Roboto`; `ResponsiveCh
 
 **Owner decisions.** D6 default: use the signed-in user's organisation.
 
-**Acceptance.** Tests green; axe clean on `analytics` (roles 6, 1); 360 px; 32 px root; chart colours 3:1 against the
-background. Visual: `analytics`. Real backend: `e2e-real/analytics.spec.js` `owner's Task Analytics requests the main
+**Acceptance.** Tests green; axe clean on `analytics` (roles 5, 1) and `workspace-analytics-menu` (new, role 5); 360 px;
+32 px root; chart colours 3:1 against the background. Visual: `analytics`, `workspace-analytics-menu`. Real backend: `e2e-real/analytics.spec.js` `owner's Task Analytics requests the main
 organisation, not organisation 1` (the neighbour organisation is id 1 in the seed).
 
 **Risks and traps.** Risk 7 (charts take colours as data; html2canvas may not read CSS variables: pass resolved
@@ -378,7 +385,7 @@ them. As `manager`: workspace `kok-text`, Analytics menu, Task: same palette.
 |---|---|
 | Goal | Meta analytics (organisation and workspace) on the chart palette; requests unchanged. |
 | Depends on | 3d-6a |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3d-6b-meta-analytics` |
 | Decisions | none |
 
@@ -401,7 +408,7 @@ WordCountMetaAnalyticsChart (325), SingleSpeakerAudioTranscriptionEditing (221)}
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests green; axe clean on `analytics-meta` (new, roles 6, 1); 360 px. Visual: `analytics-meta`. Real
+**Acceptance.** Tests green; axe clean on `analytics-meta` (new, roles 5, 1); 360 px. Visual: `analytics-meta`. Real
 backend: `e2e-real/analytics.spec.js` adds `owner's Meta Analytics loads` (read-only).
 
 **Risks and traps.** As 3d-6a.
@@ -418,7 +425,7 @@ backend: `e2e-real/analytics.spec.js` adds `owner's Meta Analytics loads` (read-
 |---|---|
 | Goal | Both `ProgressAnalytics` copies on the palette with `DateRangeField`; requests and exports unchanged. |
 | Depends on | 3d-6a |
-| Complexity, session | 5; 5 to 6 hours |
+| Complexity, session | 5; 6.5 to 7.5 hours |
 | Branch | `phase3/3d-7a-advance-analytics` |
 | Decisions | none |
 
@@ -442,7 +449,7 @@ tokens.
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests green; axe clean on `analytics-advance` (new, roles 6, 1); 360 px. Visual: `analytics-advance`.
+**Acceptance.** Tests green; axe clean on `analytics-advance` (new, roles 5, 1); 360 px. Visual: `analytics-advance`.
 Real backend: `e2e-real/analytics.spec.js` adds `owner loads periodical counts by month for Aug-Dec 2026`.
 
 **Risks and traps.** Risk 7; two copies differ in 330 lines: test both, do not assume they match.
@@ -459,7 +466,7 @@ Real backend: `e2e-real/analytics.spec.js` adds `owner loads periodical counts b
 |---|---|
 | Goal | Both `PerformanceAnalytics` copies on the palette with `DateRangeField`; requests unchanged. |
 | Depends on | 3d-7a |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3d-7b-performance-analytics` |
 | Decisions | none |
 
@@ -480,7 +487,7 @@ Real backend: `e2e-real/analytics.spec.js` adds `owner loads periodical counts b
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests green; axe clean on `analytics-performance` (new, roles 6, 1); 360 px. Visual:
+**Acceptance.** Tests green; axe clean on `analytics-performance` (new, roles 5, 1); 360 px. Visual:
 `analytics-performance`. Real backend: `e2e-real/analytics.spec.js` adds `owner's Performance Analytics loads`.
 
 **Risks and traps.** As 3d-7a (the copies differ in 48 lines).
@@ -497,7 +504,7 @@ Real backend: `e2e-real/analytics.spec.js` adds `owner loads periodical counts b
 |---|---|
 | Goal | The `/transliteration/` page in Atlas, with its tests kept or written, and the glossary decision recorded. |
 | Depends on | 3a-5; frontend PR #4 merged or closed |
-| Complexity, session | 2; 2 to 3 hours |
+| Complexity, session | 2; 3.5 to 4.5 hours |
 | Branch | `phase3/3d-8-transliteration` |
 | Decisions | D12 (proposed) |
 
@@ -523,7 +530,7 @@ the red hover of the global CSS (the global file is not edited).
 **Owner decisions.** D12 default: glossary (`container/Glossary/*`, 1,341 lines) moves to phase 4 with the annotation
 screens it lives in; the privacy block on glossary writes stays pinned by `src/utils/privacyGuard.test.js`.
 
-**Acceptance.** Tests green; axe clean on `transliteration` (roles 6, 1); 360 px. Visual: `transliteration`. Real
+**Acceptance.** Tests green; axe clean on `transliteration` (roles 5, 1); 360 px. Visual: `transliteration`. Real
 backend: none (no backend flow; suggestions use an external host).
 
 **Risks and traps.** Risk 15 (global CSS from `IndicTransliterate`); the RTL event `rtltypingchange` stays untouched.

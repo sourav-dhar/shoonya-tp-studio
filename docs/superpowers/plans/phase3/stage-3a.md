@@ -5,6 +5,10 @@ fields, date range) and restyles the shell, profile, account and progress screen
 session; its session writes its own step-by-step plan (`docs/superpowers/plans/phase3/tasks/<id>.md`) with the
 `superpowers:writing-plans` skill before touching code. Stage 3.0 must be merged first (fixtures, preview, visual,
 axe and real-backend jobs). Line counts are `wc -l` on `master` at `1d7f6acc`.
+Session lengths include about 1.5 hours of fixed overhead (task plan, a CI visual run, preview `--reset`, up to
+three review rounds, about 20 minutes of CI). If a task's own plan estimates more than 6 hours, the session splits
+the card before coding and records the split in `PHASE3-STATUS.md` and `DECISIONS.md`. Screenshot and axe roles follow
+D15 (pending; default roles 5 and 1, and 6 and 1 for the two views only role 6 may open).
 
 **Changes to the inventory's breakdown (section 5), with reasons:**
 - 3a-1 is re-scoped: the harness it described (role fixtures, route sweep, screenshot and axe baselines) is built by
@@ -15,7 +19,7 @@ axe and real-backend jobs). Line counts are `wc -l` on `master` at `1d7f6acc`.
   (desktop shell restyle), per P2 (restyle is not refactor).
 
 **Order:** 3a-1, 3a-2a, 3a-2b, 3a-3, then 3a-3b, 3a-5 and 3a-7 in any order, then 3a-4 (after 3a-3b), 3a-6 (after
-3a-5), 3a-8 (after 3a-5 and 3a-7), 3a-9 (after 3a-6).
+3a-5), 3a-8 (after 3a-3b, 3a-5, 3a-6 and 3a-7), 3a-9 (after 3a-3b, 3a-6 and 3a-7).
 
 ## Contracts that stages 3b, 3c and 3d rely on
 
@@ -51,11 +55,11 @@ user in the same PR.
 |---|---|
 | Goal | Give every later card a fast Jest kit (fresh store, role users, HTTP mock, viewport) and pin today's shell behaviour per role before anything changes it. No visible change. |
 | Depends on | Stage 3.0 merged |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3a-1-test-kit` |
 | Decisions | none |
 
-**Files in scope.** Create `src/test-utils/{users,http,viewport}.js` and their tests; modify `src/test-utils/renderWithProviders.js` (20), `src/redux/store/store.js` (40, add `makeStore`, keep the default export). Tests for `ui/pages/component/common/Header.jsx` (1248), `MobileNavbar.jsx` (494), `ui/Layout.js` (124), `BackButton.jsx` (14).
+**Files in scope.** Create `src/test-utils/{users,http,viewport}.js` and their tests; modify `src/test-utils/renderWithProviders.js` (20), `src/redux/store/store.js` (37, add `makeStore`, keep the default export). Tests for `ui/pages/component/common/Header.jsx` (1248), `MobileNavbar.jsx` (494), `ui/Layout.js` (124), `BackButton.jsx` (14).
 
 **Out of scope.** Any change to component code; Label Studio screens.
 
@@ -71,6 +75,7 @@ user in the same PR.
 | | `the user menu lists profile, progress, password and logout` | menu item names, and `My Profile` href `/profile/<id>` |
 | | `logout clears storage and returns to the start page` | after "Logout": `localStorage.length === 0`, location `/` |
 | | `the RTL setting writes storage, the data attribute and the event` | `localStorage.rtl === "true"`, `document.documentElement.dataset.rtlTyping === "true"`, one `rtltypingchange` event (same expectations as `ocrRtlDirection.test.js`) |
+| | `Escape closes the transliteration modal` | open it from the settings menu, press Escape: the modal is gone (Header's window listener; `Modal` itself ignores Escape today) |
 | | `help opens the AI4Bharat FAQ in a new window` | `window.open` called with `https://github.com/AI4Bharat/Shoonya/wiki/Shoonya-FAQ` |
 | | `the unread count is shown` / `marking one read patches changeState` | the badge number for a fixture list; the `PATCH /notifications/changeState` body as the current code builds it (read `Header.jsx:117-171` and assert that exact body) |
 | `.../common/MobileNavbar.test.jsx` | `mobile links per role (today)` (`setViewportWidth(390)`) | sets: Organization for 5, 6; Workspaces for 4; Datasets for 4, 5, 6; Admin for 6; Projects and Analytics for all |
@@ -83,7 +88,7 @@ user in the same PR.
 
 **Acceptance.** `npm run test:ci` count up by the tests above, all green; no file under `src/ui`, `src/redux` (except `store.js`'s added export) or `src/utils` changes behaviour; visual and axe jobs unchanged (no baseline touched); `docs/handoff/test-baseline.json` bumped.
 
-**Risks and traps.** The store is a singleton today; `makeStore` must build the same reducer and middleware (thunk, persist) so tests see real behaviour. `redux-persist` writes `persist:root` to `localStorage`: clear it in `beforeEach`. `window.open` and `useMediaQuery` (trap list) are mocked, not exercised.
+**Risks and traps.** The store is a singleton today; `makeStore` must build the same reducer and middleware so tests see real behaviour. `store.js` uses `persistCombineReducers` but no `persistStore` or `PersistGate` runs anywhere in `src`, so nothing is written to or rehydrated from `localStorage` (review M9); still clear `localStorage` in `beforeEach` because screens write their own keys. `window.open` and `useMediaQuery` (trap list) are mocked, not exercised.
 
 **Preview checklist.** Nothing visible changes: `scripts/preview.sh up`, log in as `annotator` and `admin`, the header looks as before.
 
@@ -97,7 +102,7 @@ user in the same PR.
 |---|---|
 | Goal | Drop `@material-ui/*` from every in-scope file and remove `LegacyThemeProvider` and `legacyTheme.js`, so one theme system remains. |
 | Depends on | 3a-1 |
-| Complexity, session | 2; 2 to 3 hours |
+| Complexity, session | 2; 3.5 to 4.5 hours |
 | Branch | `phase3/3a-2a-remove-mui4` |
 | Decisions | none |
 
@@ -119,7 +124,7 @@ user in the same PR.
 
 **`fix:` items.** None here; the unnamed eye buttons are fixed in 3a-8.
 
-**Acceptance.** `grep -rln "@material-ui" src | grep -v CL-Transcription` prints nothing. All jobs green. Visual: only `change-password` (roles 6, 1, both widths) and `dataset-settings` (role 6, both widths) may change (the two `IconButton`s now take the MUI 5 theme); any other diff fails. Axe baseline unchanged or smaller.
+**Acceptance.** `grep -rn "@material-ui" src | grep -v CL-Transcription | grep -v ':[[:space:]]*//'` prints nothing (two commented-out imports remain, `Layout.js:10` and `OrganizationReports.jsx:31`: comments outside this card's scope, removed by the cards that own those files). All jobs green. Visual: only `change-password` (roles 5, 1, both widths) and `dataset-settings` (role 5, both widths) may change (the two `IconButton`s now take the MUI 5 theme); any other diff fails. Axe baseline unchanged or smaller.
 
 **Risks and traps.** MUI 4 JSS could have been styling these two `IconButton`s (trap: JSS versus emotion order); check both screens in the preview at 390 px.
 
@@ -135,7 +140,7 @@ user in the same PR.
 |---|---|
 | Goal | Make `theme.js` and `tableTheme.js` correct and token-driven: no dead or duplicate keys, Operate-surface values from tokens, readable secondary palette. Every screen changes a little, once, here. |
 | Depends on | 3a-2a |
-| Complexity, session | 4; 4 to 6 hours |
+| Complexity, session | 4; 5.5 to 7.5 hours |
 | Branch | `phase3/3a-2b-theme-foundation` |
 | Decisions | the Operate-surface values (recorded in `DECISIONS.md` and `DESIGN.md`) |
 
@@ -173,7 +178,7 @@ user in the same PR.
 |---|---|
 | Goal | One role-to-links table for desktop and mobile, a client route guard that mirrors the backend rules, a 404 page and an error boundary. Behaviour changes only; the shell is restyled in 3a-3b. |
 | Depends on | 3a-2b |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3a-3-nav-guard-errors` |
 | Decisions | D3, D4, D7 (defaults below) |
 
@@ -199,15 +204,14 @@ user in the same PR.
 
 **`fix:` items (failing test first, each its own commit).**
 - `fix(3a-3): the brand is a real link` (`Header.jsx:800-819`): `getByRole("link", { name: /Shoonya/ })` has `href` `#/projects` (fails today: `<a onClick>` without href).
-- `fix(3a-3): Escape listener registered once` (`Header.jsx:194-199`): spy `window.addEventListener`; three rerenders add at most one `keydown` listener.
 - `fix(3a-3): closing the transliteration modal calls the handler` (`Header.jsx:1229,1238` returns the function instead of calling it): the close control closes the modal.
 - `fix(3a-3): menu items have string keys` (`Menu key={setting}` gives `[object Object]`): no "same key" warning in `console.error` when the settings menu opens.
 
 **Owner decisions.** D3 default: add the guard as tabled (the backend stays the real gate). D4 default: the table above. D7 default: keep the Help link, label it "Shoonya (AI4Bharat) FAQ". The access rows for `/my-organization/:orgId` (WSM excluded) and `/create-Dataset-Instance-Button` (WSM included) are the planner's reading of the nav and buttons; confirm with a real-backend request as `manager` before locking (if the backend allows WSM to read the organisation, ask the owner).
 
-**Acceptance.** Mocked, real and Jest tests above green; axe clean on the new pages; `not-found` view added to `e2e/routes.js` with baselines; visual: role 1 baselines of guarded routes (`admin`, `workspaces`, `workspace-details`, `workspace-settings`, `my-organization`, `datasets`, `dataset-details`, `dataset-settings`, `create-dataset-instance`, `datasets-automate`, `create-dataset-and-project`, `project-settings`, `create-annotation-project`, `create-collection-project`) change to the Not-available page; role 6 baselines change only by the Help label if visible.
+**Acceptance.** Mocked, real and Jest tests above green; axe clean on the new pages; `not-found` view added to `e2e/routes.js` with baselines; visual: role 1 baselines of guarded routes (`admin`, `workspaces`, `workspace-details`, `workspace-settings`, `my-organization`, `datasets`, `dataset-details`, `dataset-settings`, `create-dataset-instance`, `datasets-automate`, `create-dataset-and-project`, `project-settings`, `create-annotation-project`, `create-collection-project`) change to the Not-available page; role 5 baselines change only by the Help label if visible.
 
-**Risks and traps.** `fetchLoggedInUserData.data` starts as `[]`: the guard must wait, not deny (pinned by the loader test). Redux-persist rehydrates `me` after reload, so a stale role from another account could flash: clear on logout (already done by `localStorage.clear()`). Trap: Header owns role gating, the RTL event and logout in one file; touch only what the card lists.
+**Risks and traps.** `fetchLoggedInUserData.data` starts as `[]`: the guard must wait, not deny (pinned by the loader test). Nothing is rehydrated from `localStorage` (no `persistStore`), so after a reload the role is unknown until `me` returns: the loader covers it. The Escape `keydown` listener (`Header.jsx:194-199`) is removed and re-added on every render: churn, not a leak (review M14); leave it. Trap: Header owns role gating, the RTL event and logout in one file; touch only what the card lists.
 
 **Preview checklist.** Log in as `annotator`: header shows Projects and Analytics; type `/#/admin` → "Not available for your role" with a link back; `/#/nothing` → "Page not found". As `manager`: Workspaces, Projects, Datasets, Analytics. As `owner` at 390 px (devtools): the menu now includes Admin. Help menu says "Shoonya (AI4Bharat) FAQ".
 
@@ -221,7 +225,7 @@ user in the same PR.
 |---|---|
 | Goal | The desktop shell in Atlas: app bar, menus, back button, landmarks, skip link, `PageHeader`; fix the layout geometry and the scroll-listener leak. |
 | Depends on | 3a-3 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3a-3b-desktop-shell` |
 | Decisions | none |
 
@@ -243,7 +247,7 @@ user in the same PR.
 - `fix(3a-3b): Layout adds no scroll listener per render` (`Layout.js:79-83`): spy `window.addEventListener`; three rerenders add 0 `scroll` listeners (the unused `show` state goes).
 - `fix(3a-3b): layout offsets follow the viewport` (`LayoutStyles.js:20-30`, `header.js:4-10`): the e2e resize test above.
 
-**Acceptance.** Axe: shell-related entries (`link-name`, `button-name`, `region`, `landmark-*` in the header) removed from `e2e/a11y-baseline.json` for every route; 360 px: the header fits on every route (layout baseline shrinks); 200% text (32 px root) on `projects`: no sideways scroll. Visual: every route's header area changes (intended; review `projects` and `admin` at both widths and one audio route manually).
+**Acceptance.** New view `shell-user-menu` (`/projects`, steps: open the user menu; roles 5 and 1) axe clean and baselined. Axe: shell-related entries (`link-name`, `button-name`, `region`, `landmark-*` in the header) removed from `e2e/a11y-baseline.json` for every route; 360 px: the header fits on every route (layout baseline shrinks); 200% text (32 px root) on `projects`: no sideways scroll. Visual: every route's header area changes (intended; review `projects` and `admin` at both widths and one audio route manually).
 
 **Risks and traps.** Risk 10 (geometry); trap: `!important` in `header.js` (JSS after emotion) can still override the theme until removed; audio and OCR pages share `LayoutStyles`.
 
@@ -259,7 +263,7 @@ user in the same PR.
 |---|---|
 | Goal | Restyle `MobileNavbar`, replace the two notification implementations with one hook and panel, delete `header.js`. |
 | Depends on | 3a-3b |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3a-4-mobile-notifications` |
 | Decisions | none |
 
@@ -284,7 +288,7 @@ user in the same PR.
 - `fix(3a-4): notifications load once per change at mobile width` (today Header and MobileNavbar both fetch): `mockApi` calls to the notifications GET on first mount at 390 px equal 1.
 - `fix(3a-4): the mobile menu button has a name` (`MobileNavbar.jsx:309`): `getByRole("button", { name: "Open menu" })`.
 
-**Acceptance.** `grep -rn "styles/header" src` prints nothing; axe clean on the panel (open state checked in the spec); 360 px fits; visual: mobile (390) baselines of every route change (intended), desktop unchanged except the bell; preview below.
+**Acceptance.** New views `shell-notifications` (`/projects`, steps: open the notifications panel) and `shell-mobile-menu` (`/projects`, `widths: [390]`, steps: open the menu), roles 5 and 1, axe clean and baselined. `grep -rn "styles/header" src` prints nothing; axe clean on the panel (open state checked in the spec); 360 px fits; visual: mobile (390) baselines of every route change (intended), desktop unchanged except the bell; preview below.
 
 **Risks and traps.** Risk 3 (Header holds several duties); the RTL injection (`Header.jsx:251-288`) and `Layout`'s second mechanism (85-91) stay untouched and pinned by 3a-1.
 
@@ -300,7 +304,7 @@ user in the same PR.
 |---|---|
 | Goal | One Snackbar on the app theme, accessible loaders, one dialog and one re-auth dialog that replace `window.alert`, a fixed `Modal`, a single `TabPanel`. |
 | Depends on | 3a-2b |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3a-5-feedback` |
 | Decisions | D9 (default: one accessible dialog, same API calls) |
 
@@ -315,7 +319,7 @@ user in the same PR.
 | `Snackbar.test.jsx` | `shows the message with its severity` | `getByRole("alert")` text and the severity class |
 | | `hides after 10 seconds by default` / `uses hide when given` | fake timers: `handleClose` called at 10,000 ms, or at `hide` |
 | `Spinner.test.jsx` | `renders a progress indicator` | a `progressbar` role exists |
-| `Modal.test.jsx` | `Escape calls handleClose` | |
+| `Modal.test.jsx` | `Escape alone does not call handleClose (today)` | `disableEscapeKeyDown` (`Modal.jsx:41`); the transliteration modal closes through Header's window listener (pinned in 3a-1) |
 | `Button.test.jsx` | `defaults to contained primary` | classes `MuiButton-contained`, `MuiButton-containedPrimary` |
 
 **Restyle work.** Snackbar severities from tokens (each text pair in `tokens.pairs` at 4.5:1); Spinner overlay from tokens, not focus-blocking; `AppDialog` per DESIGN (paper, ink, 12 px corner); `TabPanel` drops the `Typography` wrapper.
@@ -323,11 +327,12 @@ user in the same PR.
 **`fix:` items.**
 - `fix(3a-5): the Snackbar uses the app theme` (`Snackbar.jsx:9-18` builds a new default theme each render): e2e `e2e/feedback.spec.js` reads the computed background of `.MuiAlert-root` on a triggered error and expects the token colour (fails today: default MUI red).
 - `fix(3a-5): clicking the Modal backdrop closes it` (`Modal.jsx:6,41`): backdrop click calls `handleClose`.
+- `fix(3a-5): Escape closes the Modal` (a dialog must close on Escape): `handleClose` called once on Escape (`Characterization-change: Escape closes every Modal`); Header's own listener may also close the transliteration modal, which is harmless.
 - `fix(3a-5): Modal position follows the viewport` (computed once from `matchMedia`): with `setViewportWidth` changed between renders, the inline position updates.
 
 New tests for new pieces: `useReauth.test.js` (`posts the stored email and the typed password to the login endpoint`, `resolves false on 400 without a session-expiry redirect`); `ReauthDialog.test.jsx` (`wrong password shows the inline error and stays open`, `success awaits onConfirm then closes`, `focus returns to the opener`, `Enter submits`); `AppDialog.test.jsx` (`labelled by its title`, `Close button closes`).
 
-**Acceptance.** Tests green; axe on a demo route is not possible (no route uses the dialog yet): instead `e2e/feedback.spec.js` mounts the Change Password snackbar and one existing dialog (Find and Replace on `project-details` as role 6) and runs axe on them; visual: only views that use the shared `TabPanel` (find them with `grep -rln "common/TabPanel" src`) may change, plus nothing else.
+**Acceptance.** New view `change-password-error` (`/Change-Password`, steps: fill mismatched new passwords and save, so the error snackbar shows; roles 5 and 1) axe clean and baselined. Tests green; axe on a demo route is not possible (no route uses the dialog yet): instead `e2e/feedback.spec.js` mounts the Change Password snackbar and one existing dialog (Find and Replace on `project-details` as role 5) and runs axe on them; visual: only views that use the shared `TabPanel` (find them with `grep -rln "common/TabPanel" src`) may change, plus nothing else.
 
 **Risks and traps.** Risk 11 (51 Snackbar users change colour at once: check `filled` contrast); risk 9 (dialogs in table cells keep focus order). Trap: `Snackbar` builds its own theme.
 
@@ -343,7 +348,7 @@ New tests for new pieces: `useReauth.test.js` (`posts the stored email and the t
 |---|---|
 | Goal | One table look for all 30 mui-datatables through `tableTheme` and a few shared parts; meaningful, accessible role and stage chips. Proven on the project list table and the workspace table. |
 | Depends on | 3a-2b, 3a-5 |
-| Complexity, session | 4; 4 to 6 hours |
+| Complexity, session | 4; 5.5 to 7.5 hours |
 | Branch | `phase3/3a-6-table-skin` |
 | Decisions | none |
 
@@ -384,7 +389,7 @@ New tests for new pieces: `useReauth.test.js` (`posts the stored email and the t
 |---|---|
 | Goal | One field look and labelled selects; small form layout pieces; dead wrappers removed. |
 | Depends on | 3a-2b |
-| Complexity, session | 2; 2 to 3 hours |
+| Complexity, session | 2; 3.5 to 4.5 hours |
 | Branch | `phase3/3a-7-fields` |
 | Decisions | none |
 
@@ -420,8 +425,8 @@ New tests for new pieces: `useReauth.test.js` (`posts the stored email and the t
 | | |
 |---|---|
 | Goal | Restyle profile, profile details, email update and change password; fix their accessibility bugs; redirect `/edit-profile`. |
-| Depends on | 3a-5, 3a-7 |
-| Complexity, session | 3; 4 to 5 hours |
+| Depends on | 3a-3b (`PageHeader`), 3a-5, 3a-6 (table skin), 3a-7 |
+| Complexity, session | 3; 5.5 to 6.5 hours |
 | Branch | `phase3/3a-8-profile-account` |
 | Decisions | D5 (default: redirect `/edit-profile` to `/profile/<own id>`; delete the duplicate after a release) |
 
@@ -453,7 +458,7 @@ New tests for new pieces: `useReauth.test.js` (`posts the stored email and the t
 - `fix(3a-8): the photo upload is keyboard operable` (hidden input with `component="span"`, `357-380`): Playwright focuses "Change photo", presses Enter, `page.waitForEvent("filechooser")` resolves.
 - `fix(3a-8): /edit-profile opens your profile` (D5): mocked e2e visiting `/#/edit-profile` lands on `/#/profile/<own id>`.
 
-**Acceptance.** Axe clean on `profile-self`, `profile-other`, `change-password` (baseline entries removed); 360 px and 32 px root clean on the same; keyboard path through the profile form and the photo button. Visual: `profile-self`, `profile-other`, `edit-profile` (now the profile), `change-password`, roles 6 and 1, both widths. Real-backend flow above green.
+**Acceptance.** Axe clean on `profile-self`, `profile-other`, `change-password` (baseline entries removed); 360 px and 32 px root clean on the same; keyboard path through the profile form and the photo button. Visual: `profile-self`, `profile-other`, `edit-profile` (now the profile), `change-password`, roles 5 and 1, both widths. Real-backend flow above green.
 
 **Risks and traps.** Risk 8 (hidden file input); `localStorage.email_id` and tokens untouched. Seeded states: `photo` (avatar), `nolang` (no chips), `unverified` (pending change), `invited` (cannot log in).
 
@@ -468,8 +473,8 @@ New tests for new pieces: `useReauth.test.js` (`posts the stored email and the t
 | | |
 |---|---|
 | Goal | Restyle the progress page, recent tasks and scheduled mails, and build the shared `DateRangeField` that every report and analytics card adopts. |
-| Depends on | 3a-6 |
-| Complexity, session | 4; 4 to 6 hours |
+| Depends on | 3a-3b (`PageHeader`), 3a-6, 3a-7 (`FormSection`) |
+| Complexity, session | 4; 5.5 to 7.5 hours |
 | Branch | `phase3/3a-9-progress-dates` |
 | Decisions | none |
 
@@ -495,7 +500,7 @@ New tests for new pieces: `useReauth.test.js` (`posts the stored email and the t
 **`fix:` items.**
 - `fix(3a-9): react-date-range overrides are scoped` (risk 7, global CSS): the leak test above.
 
-**Acceptance.** Axe clean on `progress-self`, `progress-other`; 360 px fits; 32 px root on `progress-self`; visual: `progress-self`, `progress-other`, `profile-self` (scheduled mails section), roles 6 and 1, both widths. Real-backend: `e2e-real/progress.spec.js` `annotator's progress for Aug to Dec 2026 lists annotations` (seeded dates).
+**Acceptance.** Axe clean on `progress-self`, `progress-other`; 360 px fits; 32 px root on `progress-self`; visual: `progress-self`, `progress-other`, `profile-self` (scheduled mails section), roles 5 and 1, both widths. Real-backend: `e2e-real/progress.spec.js` `annotator's progress for Aug to Dec 2026 lists annotations` (seeded dates).
 
 **Risks and traps.** Risk 7 (`react-date-range` global CSS); the default range is relative to today: in the preview pick 15 Aug to 12 Dec 2026 to see seeded data (visual tests freeze the clock at 15 Dec 2026). `ProgressPage` exports a component named `ProfilePage` (rename is a `refactor:` commit, no behaviour).
 

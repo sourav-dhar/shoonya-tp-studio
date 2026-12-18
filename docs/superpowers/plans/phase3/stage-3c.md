@@ -7,6 +7,10 @@ card is one working session and writes its own plan (`docs/superpowers/plans/pha
 parallel. The "Rules every 3b card follows" table in `stage-3b.md` applies here unchanged (characterize first,
 re-auth, header search popups, date range, tabs, tab views, real backend, near-duplicates). Line counts are `wc -l` on
 `master` at `1d7f6acc`; paths are relative to `src/ui/pages/` unless they start with `src/`, `e2e/` or `e2e-real/`.
+Session lengths include about 1.5 hours of fixed overhead (task plan, a CI visual run, preview `--reset`, up to
+three review rounds, about 20 minutes of CI). If a task's own plan estimates more than 6 hours, the session splits
+the card before coding and records the split in `PHASE3-STATUS.md` and `DECISIONS.md`. Screenshot and axe roles follow
+D15 (pending; default roles 5 and 1, and 6 and 1 for the two views only role 6 may open).
 
 **Changes to the inventory's breakdown (section 5), with reasons:**
 - 3c-2 and 3c-3 also adopt `ReauthDialog`: `Tabs/Annotators.jsx` (413), `Tabs/ManagersTable.jsx` (343) and
@@ -25,7 +29,7 @@ Task, Meta, Advance, Performance; 3d-6, 3d-7); organisation tabs Workspaces (`Wo
 (`Members` → `MembersTable`), Invites (`Invites`), Reports (`OrganizationReports`), Organization Settings
 (`OrganizationSettings`). Route access since 3a-3: workspace routes roles 4, 5, 6; organisation 5, 6; admin 5, 6.
 
-New views added by this stage (ids are permanent; roles 6 only, D10):
+New views added by this stage (ids are permanent; role 5 only, D15 default: role 1 cannot open these pages):
 
 | id | path | tab | card |
 |---|---|---|---|
@@ -36,7 +40,6 @@ New views added by this stage (ids are permanent; roles 6 only, D10):
 | `my-organization-settings` | `/my-organization/{org.main}` | Organization Settings | 3c-3 |
 | `workspace-reports` | `/workspaces/{workspaces.kok-text}` | Reports | 3c-4a |
 | `my-organization-reports` | `/my-organization/{org.main}` | Reports | 3c-4b |
-| `admin-queued-tasks` | `/admin` | Queued Tasks Status | 3c-5 |
 | `admin-users` | `/admin` | User Details | 3c-6 |
 
 ---
@@ -47,7 +50,7 @@ New views added by this stage (ids are permanent; roles 6 only, D10):
 |---|---|
 | Goal | `DetailsViewPage` (the shell both pages share), the workspace list and the add-workspace dialog in Atlas; tab sets and create request unchanged. |
 | Depends on | 3b-6 (members table and dialogs), 3a-3b (`PageHeader`) |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3c-1-details-shell` |
 | Decisions | none |
 
@@ -74,13 +77,13 @@ New views added by this stage (ids are permanent; roles 6 only, D10):
 actions); tab bar like 3b-2; panel action rows per DESIGN; 31 hex literals to tokens; `common/TabPanel`;
 `AddWorkspaceDialog` on `AppDialog` with `FormSection`.
 
-**`fix:` items.** None expected. The always-true settings gate is harmless behind the 3a-3 guard; record it in
-`KNOWN-ISSUES.md` as resolved, do not rewrite it in a restyle commit.
+**`fix:` items.** None expected. The always-true settings gate is harmless behind the 3a-3 guard; keep it in
+`KNOWN-ISSUES.md` (K-2) as **pinned** (the code is unchanged), do not rewrite it in a restyle commit.
 
 **Owner decisions.** None.
 
 **Acceptance.** Tests green; axe clean on `workspaces`, `workspace-details`, `my-organization` and
-`my-organization-members` (new) for role 6; 360 px and 32 px root on `workspace-details` and `my-organization`;
+`my-organization-members` (new) for role 5; 360 px and 32 px root on `workspace-details` and `my-organization`;
 keyboard through tabs and panel actions. Visual: `workspaces`, `workspace-details`, `my-organization`,
 `my-organization-members`. Real backend: `e2e-real/workspaces.spec.js` `owner creates a workspace (unique name) from
 the organisation page and sees it in the list`.
@@ -102,7 +105,7 @@ every tab; `/#/workspaces` lists the main organisation's seeded workspaces (`kok
 |---|---|
 | Goal | The three workspace tables on the skin, their re-auth flows on `ReauthDialog`, every request unchanged; dead tab files removed. |
 | Depends on | 3c-1, 3a-5 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3c-2-workspace-tabs` |
 | Decisions | D9 |
 
@@ -128,7 +131,7 @@ grep.
 **Owner decisions.** D9 (default).
 
 **Acceptance.** Tests green; `grep -rn "window.alert" component/Tabs/Annotators.jsx component/Tabs/ManagersTable.jsx`
-prints nothing; axe clean on `workspace-details`, `workspace-members`, `workspace-managers` (role 6); 360 px fits.
+prints nothing; axe clean on `workspace-details`, `workspace-members`, `workspace-managers` (role 5); 360 px fits.
 Visual: those three. Real backend: `e2e-real/workspaces.spec.js` adds `owner adds nolang to Empty workspace (seed)
 and removes them with the password` (reserved `nolang`, `empty`; restored).
 
@@ -147,7 +150,7 @@ Managers; remove `nolang` from `empty` after adding with a wrong then right pass
 |---|---|
 | Goal | Workspace settings (basic and advanced) and organisation settings in Atlas; archive on `ReauthDialog`; save requests unchanged. |
 | Depends on | 3c-1, 3a-7 |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3c-3-settings` |
 | Decisions | D9 |
 
@@ -174,7 +177,7 @@ becomes a token danger or primary button by meaning; `common/TabPanel`.
 **Owner decisions.** D9 (default).
 
 **Acceptance.** Tests green; no `#2C2799` in scope; axe clean on `workspace-settings`, `workspace-settings-advanced`,
-`my-organization-settings` (role 6). Visual: those three. Real backend: `e2e-real/workspaces.spec.js` adds `owner
+`my-organization-settings` (role 5). Visual: those three. Real backend: `e2e-real/workspaces.spec.js` adds `owner
 archives a workspace created for the test`.
 
 **Risks and traps.** Archive is reversible only by an admin on the backend: the dialog copy says so.
@@ -192,7 +195,7 @@ projects; archive dialog with a wrong password (cancel after). As `owner`: Organ
 |---|---|
 | Goal | The workspace reports tab in Atlas with `DateRangeField`; report and e-mail requests unchanged. |
 | Depends on | 3c-1, 3a-9 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3c-4a-workspace-reports` |
 | Decisions | none |
 
@@ -215,11 +218,13 @@ projects; archive dialog with a wrong password (cancel after). As `owner`: Organ
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests green; axe clean on `workspace-reports` (new, role 6); 360 px fits; keyboard through the
+**Acceptance.** Tests green; axe clean on `workspace-reports` (new, role 5); 360 px fits; keyboard through the
 controls. Visual: `workspace-reports`. Real backend: `e2e-real/reports.spec.js` adds `manager loads the user report
 for Kokborok text (seed), 15 Aug to 12 Dec 2026` (read-only).
 
-**Risks and traps.** Risk 7 (date-range CSS); e-mail sending needs Mailpit in the preview (no real mail).
+**Risks and traps.** Risk 7 (date-range CSS); e-mail sending needs Mailpit in the preview (no real mail). The
+report mails are Celery tasks on the `reports` queue: the preview worker consumes it (3.0-2), the live server does not
+until D16 is applied (`KNOWN-ISSUES.md` K-40); without it the live "e-mail" buttons show success and nothing arrives.
 
 **Preview checklist.** As `manager`: Reports tab of `kok-text`, range Aug-Dec 2026, each report type; send by e-mail
 and see it in Mailpit.
@@ -234,7 +239,7 @@ and see it in Mailpit.
 |---|---|
 | Goal | The organisation reports tab in Atlas with `DateRangeField`; Users, Project and Payment report requests unchanged. |
 | Depends on | 3c-1, 3a-9 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3c-4b-organisation-reports` |
 | Decisions | none expected (see Payment below) |
 
@@ -258,11 +263,11 @@ and see it in Mailpit.
 **Owner decisions.** None, unless the Payment report fails on the real backend (backend support is not verified,
 inventory 2.4): then record it in `KNOWN-ISSUES.md` and ask whether to hide the radio (new D-number in `DECISIONS.md`).
 
-**Acceptance.** Tests green; axe clean on `my-organization-reports` (new, role 6); 360 px fits. Visual:
+**Acceptance.** Tests green; axe clean on `my-organization-reports` (new, role 5); 360 px fits. Visual:
 `my-organization-reports`. Real backend: `e2e-real/reports.spec.js` adds `owner loads the organisation user report`
 and `owner requests the payment report without a server error`.
 
-**Risks and traps.** Risk 7; the report-type logic at 422-464 has mixed `&&`/`||` precedence: pin it, do not
+**Risks and traps.** Risk 7; the e-mailed reports need the `reports` queue (as 3c-4a, D16); the report-type logic at 422-464 has mixed `&&`/`||` precedence: pin it, do not
 "tidy" it.
 
 **Preview checklist.** As `owner`: each radio, Aug-Dec 2026; the payment message; mail in Mailpit.
@@ -271,21 +276,21 @@ and `owner requests the payment report without a server error`.
 
 ---
 
-## 3c-5: Admin dashboard (task, annotation and queue details)
+## 3c-5: Admin dashboard (task and annotation details; queue tab per D18)
 
 | | |
 |---|---|
-| Goal | The admin dashboard tabs in Atlas, the JSON viewers themed from tokens, a network failure reported. |
+| Goal | The admin dashboard tabs in Atlas, the JSON viewers themed from tokens, a network failure reported, and the Queued Tasks tab hidden while its endpoint cannot work (D18). |
 | Depends on | stage 3a (3a-6 skin, 3a-5 `TabPanel`) |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3c-5-admin-dashboard` |
-| Decisions | none |
+| Decisions | D18 (default: hide the Queued Tasks Status tab) |
 
 **Files in scope.** `container/Admin/DashBoard.jsx` (83, tabs Task Details, Annotation Details, User Details,
 Queued Tasks Status; local `TabPanel`), `TaskDetails.jsx` (266, 18 hex, `react-json-tree`), `AnnotationDetails.jsx`
-(190, 18 hex), `QueuedTasksDetails.jsx` (364).
+(190, 18 hex). `QueuedTasksDetails.jsx` (364) is only pinned and hidden, not restyled.
 
-**Out of scope.** User Details (3c-6).
+**Out of scope.** User Details (3c-6); making the queue endpoint work (a backend task: Flower is not configured).
 
 **Characterization tests first.**
 
@@ -294,26 +299,29 @@ Queued Tasks Status; local `TabPanel`), `TaskDetails.jsx` (266, 18 hex, `react-j
 | `DashBoard.test.jsx` | `four tabs in order` | |
 | `TaskDetails.test.jsx` | `a found task shows its JSON` / `404 shows "Task not found"` / `500 shows "Something went wrong"` | `GET /task/<id>/` |
 | `AnnotationDetails.test.jsx` | `annotations for a task id` | `GET /task/<id>/annotations/` |
-| `QueuedTasksDetails.test.jsx` | `columns from /tasks/get_celery_tasks` | |
+| `QueuedTasksDetails.test.jsx` | `a 500 from /tasks/get_celery_tasks shows today's result` | what the tab renders on the 500 the backend always returns (`tasks/utils.py:36-42`: `int(os.getenv("FLOWER_PORT"))` raises `TypeError`, only `RequestException` is caught; no stack runs Flower) |
 
 **Restyle work.** Lookup field and button as a `FormSection`; `react-json-tree` theme object built from tokens
-(replaces the Monokai hex); queue table on the skin; `common/TabPanel`.
+(replaces the Monokai hex); `common/TabPanel`.
 
 **`fix:` items.**
 - `fix(3c-5): a network failure is reported`: a rejected request shows an error message (today nothing; inventory 2.5).
+- `fix(3c-5): the Queued Tasks tab is hidden while the queue cannot be read` (D18): three tabs; the tab test changes
+  with `Characterization-change: D18 hides a tab whose endpoint always fails`.
 
-**Owner decisions.** None.
+**Owner decisions.** D18 default: hide the tab and keep `KNOWN-ISSUES.md` K-41 open; it returns when the backend can
+read the queue (Flower configured, or the endpoint reads Celery directly).
 
-**Acceptance.** Tests green; no hex literal left in the two JSON files; axe clean on `admin` and `admin-queued-tasks`
-(new, role 6); JSON tree text pairs at 4.5:1. Visual: `admin`, `admin-queued-tasks`. Real backend:
-`e2e-real/admin.spec.js` `admin looks up a seeded task and sees its JSON` (task id read through the API).
+**Acceptance.** Tests green; no hex literal left in the two JSON files; axe clean on `admin` (role 5); JSON tree text
+pairs at 4.5:1. Visual: `admin`. Real backend: `e2e-real/admin.spec.js` `admin looks up a seeded task and sees its
+JSON` (task id read through the API).
 
 **Risks and traps.** Risk 14 (JSON tree colours carry type meaning: keep strings, numbers, keys distinguishable).
 
 **Preview checklist.** As `admin`: look up a task id of `qa-published` (from its task table), then a missing id;
-Annotation Details for the same id; Queued Tasks Status.
+Annotation Details for the same id; three tabs, no Queued Tasks Status.
 
-**Rollback.** Revert the PR.
+**Rollback.** Revert the PR; the tab returns (still failing).
 
 ---
 
@@ -323,7 +331,7 @@ Annotation Details for the same id; Queued Tasks Status.
 |---|---|
 | Goal | The admin user table and edit dialog in Atlas; the demotion warning no longer a blocking `alert()`; requests unchanged. |
 | Depends on | 3c-5 |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3c-6-admin-users` |
 | Decisions | D9 (applied to the demotion warning) |
 
@@ -349,7 +357,7 @@ Annotation Details for the same id; Queued Tasks Status.
 
 **Owner decisions.** None beyond D9.
 
-**Acceptance.** Tests green; no `alert(` in `container/Admin`; axe clean on `admin-users` (new, role 6) with the
+**Acceptance.** Tests green; no `alert(` in `container/Admin`; axe clean on `admin-users` (new, role 5) with the
 dialog open (mocked). Visual: `admin-users`. Real backend: `e2e-real/admin.spec.js` adds `admin edits nolang's first
 name and restores it`.
 

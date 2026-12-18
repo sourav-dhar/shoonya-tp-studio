@@ -7,6 +7,10 @@ writes its own plan (`docs/superpowers/plans/phase3/tasks/<id>.md`) with `superp
 code. Stage 3a must be merged first. Line counts are `wc -l` on `master` at `1d7f6acc`; paths are relative to
 `src/ui/pages/` unless they start with `src/`, `e2e/`, `e2e-real/` or `scripts/`. Seed keys (`qa-published`,
 `annotator`, ...) are the ones in `docs/handoff/PREVIEW.md`.
+Session lengths include about 1.5 hours of fixed overhead (task plan, a CI visual run, preview `--reset`, up to
+three review rounds, about 20 minutes of CI). If a task's own plan estimates more than 6 hours, the session splits
+the card before coding and records the split in `PHASE3-STATUS.md` and `DECISIONS.md`. Screenshot and axe roles follow
+D15 (pending; default roles 5 and 1, and 6 and 1 for the two views only role 6 may open).
 
 **Changes to the inventory's breakdown (section 5), with reasons:**
 - 3b-3 (`TaskTable`, 1,430 lines, the highest-risk table) is split into 3b-3a (the table: columns, rows, filters,
@@ -29,7 +33,7 @@ stage 3c starts), then 3b-9a, 3b-9b, then 3b-10a, 3b-10b.
 | Header search popups | A popup that colours its header button with `document.getElementById(<col> + "_btn")` and **every table that opens it** switch to `TableHeaderSearchButton` (3a-6) in one PR: `SearchPopup` in 3b-3a (user: `TaskTable`); `AllTaskSearchPopup` in 3b-4 (users: `AllTaskTable`, `SuperCheckerTasks`, `RecentTasks`); `DatasetSearchPopup` in 3d-2a (users: `DataitemsTable`, `AnnotationProject`). Until then a restyled header keeps its `id={col.name + "_btn"}` button. `active` derives from the existing `search_<column>` filter key (read the code to confirm the key). |
 | Date range | `react-date-range` users adopt `DateRangeField` (3a-9) and delete their own `react-date-range/dist/*.css` imports in the same commit. |
 | Tabs | Local `TabPanel` copies are replaced by `common/TabPanel` (3a-5) in the card that owns the screen. |
-| Tab views | From 3b-2 on, a view can open a tab (`tab` field in `e2e/routes.js`). New views use roles 6 and 1 only (D10); other roles are pinned by Jest and mocked e2e. A new view must be axe clean and fit 360 px when the PR is opened (the ratchet-growth check fails on a new key with violations). Adding a view means re-recording fixtures (`TESTING.md`, "Fixtures"). |
+| Tab and state views | A view can open a tab (`tab`) or reach an interaction state such as an open menu, popover, dialog or snackbar (`steps`); both are fields of `e2e/routes.js` from 3.0-4a (P-20). New views use roles 5 and 1 (D15 default), only role 5 where role 1 cannot open the page, and 6 and 1 where only role 6 may; other roles are pinned by Jest and mocked e2e. A new view must be axe clean and fit 360 px when the PR is opened (the ratchet-growth check fails on a new key with violations). Adding a view means re-recording fixtures (`TESTING.md`, "Fixtures"). |
 | Real backend | Mutation specs create their own uniquely named entities through the API or use the seed entities reserved in `TESTING.md`; they restore what they change. |
 | Near-duplicates | `TaskTable` and `SuperCheckerTasks` are restyled separately with the same shared pieces; no de-duplication in phase 3 (`DECISIONS.md` P-22). |
 | Literals gone (goal 1) | At PR time the literal scan below prints nothing for the card's files; any exception (for example a colour that is data) is named in the PR body with its reason. |
@@ -49,17 +53,20 @@ navigation; the hand-off keys and links into the annotation screens after a rest
 
 New views added by this stage (ids are permanent):
 
-| id | path | tab | roles | card |
+| id | path | tab or steps | roles | card |
 |---|---|---|---|---|
-| `project-review-tasks` | `/projects/{projects.translation-review}` | Review Tasks | 6 | 3b-3a |
-| `project-all-tasks` | `/projects/{projects.qa-published}` | All Tasks | 6 | 3b-4 |
-| `project-supercheck-tasks` | `/projects/{projects.audit-supercheck}` | Super Check Tasks | 6 | 3b-5 |
-| `project-members` | `/projects/{projects.qa-published}` | Annotators | 6, 1 | 3b-6 |
-| `project-reports` | `/projects/{projects.qa-published}` | Reports | 6, 1 | 3b-7 |
-| `project-analytics` | `/projects/{projects.qa-published}` | Project Analytics | 6, 1 | 3b-7 |
-| `project-settings-readonly` | `/projects/{projects.qa-published}/projectsetting` | Read-only | 6 | 3b-8 |
-| `project-settings-logs` | `/projects/{projects.qa-published}/projectsetting` | Logs | 6 | 3b-8 |
-| `project-settings-advanced` | `/projects/{projects.qa-published}/projectsetting` | Advanced | 6 | 3b-9a |
+| `projects-filter` | `/projects` | steps: open the filter popover (button "Filter", named in 3b-1) | 5, 1 | 3b-1 |
+| `project-review-tasks` | `/projects/{projects.translation-review}` | tab: Review Tasks | 5 | 3b-3a |
+| `project-deallocate-dialog` | `/projects/{projects.qa-published}` | steps: click "De-allocate Tasks" (enabled for the annotator, who has assigned tasks) | 1 | 3b-3b |
+| `project-all-tasks` | `/projects/{projects.qa-published}` | tab: All Tasks | 5 | 3b-4 |
+| `project-supercheck-tasks` | `/projects/{projects.audit-supercheck}` | tab: Super Check Tasks | 5 | 3b-5 |
+| `project-members` | `/projects/{projects.qa-published}` | tab: Annotators | 5, 1 | 3b-6 |
+| `project-members-add` | `/projects/{projects.qa-published}` | tab: Annotators, then open the add dialog (button named in 3b-6) | 5 | 3b-6 |
+| `project-reports` | `/projects/{projects.qa-published}` | tab: Reports | 5, 1 | 3b-7 |
+| `project-analytics` | `/projects/{projects.qa-published}` | tab: Project Analytics | 5, 1 | 3b-7 |
+| `project-settings-readonly` | `/projects/{projects.qa-published}/projectsetting` | tab: Read-only | 5 | 3b-8 |
+| `project-settings-logs` | `/projects/{projects.qa-published}/projectsetting` | tab: Logs | 5 | 3b-8 |
+| `project-settings-advanced` | `/projects/{projects.qa-published}/projectsetting` | tab: Advanced | 5 | 3b-9a |
 
 ---
 
@@ -69,7 +76,7 @@ New views added by this stage (ids are permanent):
 |---|---|
 | Goal | The project list (table and card views), its filter popover and the bookmark star in Atlas, with the filter persistence and bookmark requests unchanged. |
 | Depends on | 3a-6 (table skin, chips, `EmptyState`) |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3b-1-project-list` |
 | Decisions | none |
 
@@ -102,10 +109,10 @@ bookmark star colour from tokens (remove `#f57c00`).
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests above green; axe: `projects|role1`, `projects|role6` entries removed from
+**Acceptance.** New view `projects-filter` axe clean and baselined. Tests above green; axe: `projects|role1`, `projects|role5` entries removed from
 `e2e/a11y-baseline.json`; 360 px and 32 px root clean on `projects`; keyboard: filter button → popover → Apply →
 focus returns, bookmark toggles with Enter. Visual: `projects`, `profile-self`, `project-details` (bookmark star),
-roles 6 and 1, both widths; nothing else. Real backend: `e2e-real/projects.spec.js` adds `annotator bookmarks and
+roles 5 and 1, both widths; nothing else. Real backend: `e2e-real/projects.spec.js` adds `annotator bookmarks and
 unbookmarks Bengali to Kokborok (seed)` (state restored).
 
 **Risks and traps.** `localStorage.projectSelectedFilters` shape must not change (stored by real users). Bookmarks
@@ -122,17 +129,15 @@ project, reload, it moves to the top. As `annotator`: "Kokborok QA review (seed)
 
 | | |
 |---|---|
-| Goal | The project page header, info cards and tab bar in Atlas, the role-to-tab rule pinned, a stale tab index fixed, and tab views made possible for the visual pipeline. |
+| Goal | The project page header, info cards and tab bar in Atlas, the role-to-tab rule pinned, and a stale tab index fixed. (Tab views use the `tab` field that 3.0-4a provides.) |
 | Depends on | 3a-5 (`TabPanel`), 3a-3b (`PageHeader`) |
-| Complexity, session | 3; 4 to 5 hours |
+| Complexity, session | 3; 5.5 to 6.5 hours |
 | Branch | `phase3/3b-2-project-shell` |
 | Decisions | none |
 
 **Files in scope.** `container/Project/ProjectDetails.jsx` (499: info cards 160-180, tab rule 191-216, tabs
 253-392, local `TabPanel` 47, settings button 468, unused `Header` import 14), `ProjectDescription.jsx` (50);
-delete `container/Project/AnnotateTask.jsx` (286, zero importers: grep in the PR). Pipeline: `e2e/routes.js`,
-`e2e/support/routes.test.js`, `e2e/visual.spec.js`, `e2e/a11y-routes.spec.js`, `e2e/layout-routes.spec.js`,
-`scripts/fixtures/discover.js`.
+delete `container/Project/AnnotateTask.jsx` (286, zero importers: grep in the PR). 
 
 **Out of scope.** The panels inside the tabs (their cards); the info-card label question (below).
 
@@ -150,10 +155,6 @@ delete `container/Project/AnnotateTask.jsx` (286, zero importers: grep in the PR
 named "Project settings"); info cards from tokens; tab bar per DESIGN Operate rules (scrollable at 390 px);
 `common/TabPanel` replaces the local copy; remove the dead `onClick` on Reports and Project Analytics tabs.
 
-**Pipeline extension (first user).** `ROUTES` entries accept `tab?: string`; the visual, axe, layout specs and
-`discover.js` click `getByRole("tab", { name: tab })` after `waitForStable`, then wait again. Test in
-`routes.test.js`: `a tab view names a tab and its path has no tab`. Recorded as `DECISIONS.md` P-20.
-
 **`fix:` items.**
 - `fix(3b-2): a stale tab index shows the first tab`: preloaded `projectTab.value = 8` for an annotator on
   `qa-published` (four tabs) selects the first tab and renders its panel (expected to fail today: empty panel; verify).
@@ -161,7 +162,7 @@ named "Project settings"); info cards from tokens; tab bar per DESIGN Operate ru
 **Owner decisions.** None. The info-card mapping is pinned, not changed: check on the real backend whether
 `labeled_task_count` really means "unassigned review tasks"; if not, open a `KNOWN-ISSUES.md` entry and ask.
 
-**Acceptance.** Tests green; axe clean on `project-details` (roles 6 and 1); 360 px: tab bar scrolls, page does not;
+**Acceptance.** Tests green; axe clean on `project-details` (roles 5 and 1); 360 px: tab bar scrolls, page does not;
 32 px root on `project-details`; keyboard: arrow keys move between tabs. Visual: `project-details` (both roles,
 widths); `routes.test.js` green with the `tab` field.
 
@@ -181,7 +182,7 @@ the tab list with the table. Choose Reports, open another project: a tab is alwa
 |---|---|
 | Goal | `TaskTable`'s table surface on the 3a-6 skin with every link into the annotation screens and every `localStorage` hand-off unchanged. |
 | Depends on | 3b-2, 3a-6 |
-| Complexity, session | 5; 5 to 6 hours |
+| Complexity, session | 5; 6.5 to 7.5 hours |
 | Branch | `phase3/3b-3a-task-table` |
 | Decisions | none |
 
@@ -219,8 +220,8 @@ header `IconButton`s and `SearchPopup`'s `getElementById` colouring; `FilterList
 **Owner decisions.** None.
 
 **Acceptance.** Tests green; `grep -n "getElementById" component/Project/SearchPopup.jsx` prints nothing; axe clean
-on `project-details` and `project-review-tasks` (new view, role 6); 360 px and 32 px root on `project-details`;
-keyboard: filter, header search, pager, row link. Visual: `project-details` (roles 6, 1), `project-review-tasks`
+on `project-details` and `project-review-tasks` (new view, role 5); 360 px and 32 px root on `project-details`;
+keyboard: filter, header search, pager, row link. Visual: `project-details` (roles 5, 1), `project-review-tasks`
 (new). Real backend: `e2e-real/task-table.spec.js` `annotator filters Kokborok QA review (seed) to draft and sees
 only draft rows` (read-only).
 
@@ -242,7 +243,7 @@ OCR screens as before.
 |---|---|
 | Goal | The task toolbar in Atlas, its disabled reasons readable by everyone, re-auth through `ReauthDialog`, every request and hand-off unchanged. |
 | Depends on | 3b-3a, 3a-5 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3b-3b-task-actions` |
 | Decisions | D9 (default: accessible dialog, same calls) |
 
@@ -274,7 +275,7 @@ de-allocate and find-and-replace; tokens for the 3 hex literals.
 
 **Owner decisions.** D9 (default above).
 
-**Acceptance.** Tests green; axe clean on `project-details` with the de-allocate dialog open (mocked spec opens it);
+**Acceptance.** Tests green; axe clean on the new view `project-deallocate-dialog` (role 1);
 keyboard: pull size, pull, start labelling, de-allocate (password, Enter), find and replace. Visual:
 `project-details`, `project-review-tasks`. Real backend: `e2e-real/pull-tasks.spec.js` `annotator pulls a batch on
 Bengali to Kokborok (seed), then de-allocates it after a wrong and a right password` (reserved project
@@ -297,7 +298,7 @@ De-allocate with a wrong password: inline error.
 |---|---|
 | Goal | The All Tasks table on the skin, and `AllTaskSearchPopup` freed from DOM-by-id colouring for its three users at once. |
 | Depends on | 3b-3a |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3b-4-all-tasks` |
 | Decisions | none |
 
@@ -326,7 +327,7 @@ all three users.
 **Owner decisions.** None.
 
 **Acceptance.** Tests green; `grep -rn "getElementById" component/Project/AllTaskSearchPopup.jsx` prints nothing;
-axe clean on `project-all-tasks` (new, role 6); 360 px fits. Visual: `project-all-tasks` (new), `progress-self`
+axe clean on `project-all-tasks` (new, role 5); 360 px fits. Visual: `project-all-tasks` (new), `progress-self`
 (the recent-tasks header). Real backend: `e2e-real/all-tasks.spec.js` `manager opens All Tasks on Kokborok QA review
 (seed) and filters to labeled` (read-only).
 
@@ -345,7 +346,7 @@ Progress recent tasks search still works.
 |---|---|
 | Goal | The super-check queue and its panel on the skin, re-auth through `ReauthDialog`, requests and hand-off keys unchanged. |
 | Depends on | 3b-3b, 3b-4 |
-| Complexity, session | 4; 4 to 6 hours |
+| Complexity, session | 4; 5.5 to 7.5 hours |
 | Branch | `phase3/3b-5-supercheck` |
 | Decisions | D9 |
 
@@ -373,7 +374,7 @@ Progress recent tasks search still works.
 **Owner decisions.** D9 (default).
 
 **Acceptance.** Tests green; `grep -n "@mui/styles" component/Project/SuperCheckerTasks.jsx` prints nothing; axe
-clean on `project-supercheck-tasks` (new, role 6); keyboard path as 3b-3b. Visual: `project-supercheck-tasks`.
+clean on `project-supercheck-tasks` (new, role 5); keyboard path as 3b-3b. Visual: `project-supercheck-tasks`.
 Real backend: `e2e-real/supercheck.spec.js` `superchecker opens the super-check queue of Text audit with super-check
 (seed) and filters to validated` (read-only).
 
@@ -393,7 +394,7 @@ As `owner`: the Super Checkers panel.
 |---|---|
 | Goal | One members table and its dialogs in Atlas for the project, dataset and organisation pages; re-auth and the super-checker PIN replaced by `ReauthDialog`; CSV invite reachable by keyboard. |
 | Depends on | 3a-6, 3a-5 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3b-6-members` |
 | Decisions | D9, D11 |
 
@@ -408,7 +409,8 @@ As `owner`: the Super Checkers panel.
 
 | File | Test | Asserts |
 |---|---|---|
-| `MembersTable.test.jsx` | `add and remove buttons only for roles 4, 5, 6` (`test.each` 1-6) | |
+| `MembersTable.test.jsx` | `Remove buttons per role and tab (today)` (`test.each` roles 1-6 × annotators, reviewers, super-checkers tabs) | roles 1-3: none. Roles 4, 5: the annotator-path Remove (`:428`, `setMemberOrReviewer("member")`) renders on **every** tab, and the reviewer (`:441`) and super-checker (`:454`) Remove buttons render nothing (unparenthesised `A \|\| B \|\| C && D && (<button>)` is `true` for them). Role 6: each tab shows its own Remove (member, reviewer, PIN path) |
+| | `add buttons only for roles 4, 5, 6` (`test.each` 1-6) | |
 | | `columns` | Name, Email, Role (chip), Actions, Invited By; the `type="dataset"` variant as today |
 | | `adding annotators posts add_project_annotators` | `{ ids }` exactly |
 | | `removing a member re-authenticates then posts remove_annotator` / `wrong password alerts (today)` | |
@@ -422,22 +424,28 @@ hidden input.
 
 **`fix:` items.**
 - `fix(3b-6): wrong password is an inline error` (D9).
+- `fix(3b-6): each tab's Remove follows that tab for roles 4, 5, 6` (D19, only with the owner's answer): the precedence
+  trap at `:441` and `:454` gets parentheses and the annotator button its tab condition; failing test first. Until
+  D19 is answered the matrix above is pinned as is.
 - `fix(3b-6): super-checker removal asks for the password, not a PIN` (D11): no PIN field; the login request is made.
 - `fix(3b-6): the CSV picker works by keyboard`: Playwright focuses "Upload CSV", presses Enter, `filechooser` fires.
 
-**Owner decisions.** D11 default: replace both client-side PINs (they are visible in the public bundle) with the
+**Owner decisions.** D19 default: fix the Remove buttons so each tab removes from its own list for roles 4, 5, 6
+(today an owner "removing a reviewer" takes the annotator path). D11 default (today only role 6 can reach the PIN path): replace both client-side PINs (they are visible in the public bundle) with the
 password check. If the owner declines, keep the PIN check exactly as today inside an `AppDialog` (field labelled "PIN",
 inline error instead of the alert) and keep its test.
 
-**Acceptance.** Tests green; axe clean on `project-members` (new, roles 6 and 1) with the add dialog open (mocked
-spec); 360 px fits. Visual: `project-members`. Real backend: `e2e-real/members.spec.js` `owner adds nolang to
+**Acceptance.** Tests green; axe clean on `project-members` (new, roles 5 and 1) and `project-members-add` (new, the add
+dialog open); 360 px fits. Visual: `project-members`, `project-members-add`. Real backend: `e2e-real/members.spec.js` `owner adds nolang to
 Kokborok summaries, draft (seed) and removes them with the password` (reserved `nolang`, `summaries-draft`).
 
-**Risks and traps.** Risk 8 (hidden input) and 9; one component, three pages: run the dataset and organisation
-members tabs in the preview too.
+**Risks and traps.** Risk 8 (hidden input) and 9; the `&&`/`\|\|` precedence trap in the Remove conditions
+(`KNOWN-ISSUES.md` K-42): a restyle that "tidies" them changes who can remove whom; one component, three pages: run
+the dataset and organisation members tabs in the preview too.
 
 **Preview checklist.** As `owner`: Annotators tab on `qa-published`; add `nolang`; remove with a wrong then right
-password; invite with a two-line CSV (mail in Mailpit). As `annotator`: no add or remove buttons.
+password; invite with a two-line CSV of `@preview.shoonya.invalid` addresses only (an outside address creates a user, and the next
+`scripts/preview.sh up` then refuses to seed: exit 6, fix with `--reset`); the mail is in Mailpit. As `annotator`: no add or remove buttons.
 
 **Rollback.** Revert the PR; the PIN returns with it.
 
@@ -449,7 +457,7 @@ password; invite with a two-line CSV (mail in Mailpit). As `annotator`: no add o
 |---|---|
 | Goal | Reports table and project analytics in Atlas with `DateRangeField`, and the chart palette every later chart uses. |
 | Depends on | 3a-9 (`DateRangeField`), 3a-6 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3b-7-reports-analytics` |
 | Decisions | none |
 
@@ -475,7 +483,7 @@ password; invite with a two-line CSV (mail in Mailpit). As `annotator`: no add o
 
 **Owner decisions.** None.
 
-**Acceptance.** Tests green; axe clean on `project-reports` and `project-analytics` (new, roles 6 and 1); 360 px fits;
+**Acceptance.** Tests green; axe clean on `project-reports` and `project-analytics` (new, roles 5 and 1); 360 px fits;
 keyboard: date range (Escape closes), radios, load. Visual: the two new views. Real backend:
 `e2e-real/reports.spec.js` `annotator loads the report for 15 Aug to 12 Dec 2026 on Kokborok QA review (seed)`
 (read-only; report load is a spec critical flow).
@@ -496,7 +504,7 @@ the new palette.
 |---|---|
 | Goal | The project settings page shell and its Basic, Read-only and Logs tabs in Atlas; save request unchanged. |
 | Depends on | 3b-2, 3a-7, 3a-9 |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3b-8-project-settings` |
 | Decisions | none (D3 already gates the route to roles 4, 5, 6) |
 
@@ -523,7 +531,7 @@ the new palette.
 **Owner decisions.** None.
 
 **Acceptance.** Tests green; axe clean on `project-settings`, `project-settings-readonly`, `project-settings-logs`
-(role 6); 360 px fits. Visual: those three. Real backend: `e2e-real/project-settings.spec.js` `manager renames a
+(role 5); 360 px fits. Visual: those three. Real backend: `e2e-real/project-settings.spec.js` `manager renames a
 project created for the test and sees the new title after reload`.
 
 **Risks and traps.** Risk 12 (selects in forms). Role 1 sees "Not available" on these routes since 3a-3.
@@ -541,7 +549,7 @@ values; Logs with the Aug-Dec 2026 range.
 |---|---|
 | Goal | The Advanced tab in Atlas, the archive re-auth on `ReauthDialog`, the manager's disabled controls explained, every request unchanged. |
 | Depends on | 3b-8, 3a-5 |
-| Complexity, session | 4; 4 to 5 hours |
+| Complexity, session | 4; 5.5 to 6.5 hours |
 | Branch | `phase3/3b-9a-advanced-operations` |
 | Decisions | D9 |
 
@@ -569,7 +577,7 @@ disabled manager controls show the reason as visible text.
 
 **Owner decisions.** D9 (default).
 
-**Acceptance.** Tests green; axe clean on `project-settings-advanced` (new, role 6); keyboard through every action
+**Acceptance.** Tests green; axe clean on `project-settings-advanced` (new, role 5); keyboard through every action
 and dialog. Visual: `project-settings-advanced`. Real backend: `e2e-real/advanced.spec.js` `owner publishes, then
 archives with the password, a project created for the test`.
 
@@ -589,7 +597,7 @@ download CSV; as `manager`: disabled controls say why.
 |---|---|
 | Goal | The two destructive flows inside the Advanced tab on `ReauthDialog`, the super-checker PIN replaced, requests unchanged. |
 | Depends on | 3b-9a, 3b-6 (D11 outcome) |
-| Complexity, session | 3; 3 to 4 hours |
+| Complexity, session | 3; 4.5 to 5.5 hours |
 | Branch | `phase3/3b-9b-delete-deallocate` |
 | Decisions | D9, D11 |
 
@@ -633,12 +641,12 @@ password; delete tasks dialog explains the effect (cancel it).
 |---|---|
 | Goal | The largest form in the app in Atlas, its required fields real and announced, the create request and redirect unchanged. |
 | Depends on | 3a-7, 3a-6 |
-| Complexity, session | 5; 5 to 6 hours |
+| Complexity, session | 5; 6.5 to 7.5 hours |
 | Branch | `phase3/3b-10a-create-annotation-project` |
 | Decisions | none |
 
 **Files in scope.** `container/Workspace/AnnotationProject.jsx` (1,589: redirect and reload 376-380, body 671-696,
-disabled rule 1533-1546, 36 `sx` blocks, server-paged preview table).
+disabled rule 1550-1560, 36 `sx` blocks, server-paged preview table).
 
 **Out of scope.** `DatasetSearchPopup` (3d-2a switches it and this file's header renderer); keep the preview
 header's `_btn` ids.
@@ -647,7 +655,7 @@ header's `_btn` ids.
 
 | File | Test | Asserts |
 |---|---|---|
-| `AnnotationProject.test.jsx` | `create stays disabled until each required field is set` (`test.each` over the fields in `:1533-1546`) | |
+| `AnnotationProject.test.jsx` | `create stays disabled until each required field is set` (`test.each` over the fields in `:1550-1560`) | |
 | | `the POST body for a TranslationEditing project` / `for an Acoustic project` | exact `POST /projects/` bodies |
 | | `after create it replaces the route and reloads` | `navigate(..., { replace: true })` target and `window.location.reload` called |
 | | `the preview pages server-side` | `POST /data/dataitems/get_data_items/` body with page and size |
@@ -662,7 +670,7 @@ sampling, assignment, advanced); labelled `MenuItems`; the `Switch` with a visib
 
 **Owner decisions.** None. The reload after create is pinned, not removed.
 
-**Acceptance.** Tests green; axe clean on `create-annotation-project` (role 6); 360 px and 32 px root; keyboard
+**Acceptance.** Tests green; axe clean on `create-annotation-project` (role 5); 360 px and 32 px root; keyboard
 through the whole form. Visual: `create-annotation-project`. Real backend: `e2e-real/create-project.spec.js`
 `manager creates a TranslationEditing project from English to Kokborok pairs (seed) and lands on it` (unique title;
 project create is a spec critical flow).
@@ -682,7 +690,7 @@ page, create, land on the new project with tasks (Celery worker running).
 |---|---|
 | Goal | The collection project form in Atlas with the same patterns as 3b-10a; request unchanged. |
 | Depends on | 3b-10a |
-| Complexity, session | 2; 2 to 3 hours |
+| Complexity, session | 2; 3.5 to 4.5 hours |
 | Branch | `phase3/3b-10b-create-collection-project` |
 | Decisions | none |
 
