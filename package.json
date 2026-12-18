@@ -86,8 +86,15 @@
     "build:preview": "CI=false DISABLE_ESLINT_PLUGIN=true GENERATE_SOURCEMAP=false PUBLIC_URL=/ REACT_APP_BASE_URL=http://localhost:8010 react-scripts build",
     "bundle:check": "node scripts/bundle/check-bundle-size.js build",
     "bundle:update": "node scripts/bundle/check-bundle-size.js --update",
+    "coverage:update": "npm run test:ci -- --coverage --coverageReporters=json-summary && node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json --update",
     "counts:update": "mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json && npx playwright test --list --reporter=json $(node scripts/ci/pw-projects.js flags) > reports/pw-list.json && node scripts/ci/check-test-counts.js --projects $(node scripts/ci/pw-projects.js csv) --jest reports/jest.json --playwright reports/pw-list.json --write docs/handoff/test-baseline.json",
     "counts:update-skipped": "npx playwright test $(node scripts/ci/pw-projects.js flags) && node scripts/ci/check-test-counts.js --projects $(node scripts/ci/pw-projects.js csv) --playwright-results reports/pw-results.json --write docs/handoff/test-baseline.json"
+  },
+  "jest": {
+    "collectCoverageFrom": [
+      "src/**/*.{js,jsx}",
+      "!src/ui/pages/container/Label-Studio/lsf-build/**"
+    ]
   },
   "eslintConfig": {
     "extends": [
