@@ -6,6 +6,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  # What the ratchets compare with. On a pull request GitHub checks out a merge commit whose first parent is the base
+  # the merge was made on, so a re-run compares with exactly that base; on a push to master it is origin/master.
+  BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/master' }}
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -17,7 +21,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
@@ -26,7 +30,7 @@ jobs:
       - name: Script tests
         run: npm run test:scripts
       - name: Test counts (Jest)
-        run: node scripts/ci/check-test-counts.js --baseline origin/master:docs/handoff/test-baseline.json --jest reports/jest.json --exact docs/handoff/test-baseline.json
+        run: node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --jest reports/jest.json --exact docs/handoff/test-baseline.json
       - name: Playwright's list parses (it loads no Node unit tests)
         run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
 
@@ -36,16 +40,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
       # Security rules (eval, new Function, innerHTML, dangerouslySetInnerHTML, javascript: URLs) are errors; CI builds
       # skip the CRA ESLint plugin, so this step is the only gate for them outside tests.
       - name: Security rules have no errors (outside tests)
-        run: npx eslint --quiet --ext .js,.jsx --ignore-pattern '**/*.test.js' --ignore-pattern '**/*.test.jsx' src
+        run: npx eslint --quiet --ext .js,.jsx,.mjs,.cjs --ignore-pattern '**/*.test.js' --ignore-pattern '**/*.test.jsx' src
       - name: No new ESLint problems (baseline per file and rule)
-        run: node scripts/lint/check-lint-baseline.js --against origin/master
+        run: node scripts/lint/check-lint-baseline.js --against "$BASE_REF"
 
   build:
     name: build
@@ -53,7 +57,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 2 }
+        with: { fetch-depth: 2, persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
@@ -80,6 +84,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
@@ -106,7 +111,7 @@ jobs:
         if: needs.build-e2e.result != 'success'
         run: echo "build-e2e ended with '${{ needs.build-e2e.result }}'" && exit 1
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        with: { fetch-depth: 0, persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
@@ -118,17 +123,17 @@ jobs:
         with: { path: ~/.cache/ms-playwright, key: "playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}" }
       - run: npx playwright install --with-deps chromium
       - id: e2e
-        name: Playwright (desktop, mobile, csp)
-        run: npx playwright test --project=desktop --project=mobile --project=csp
+        name: Playwright (the projects in package.json config.pwProjects)
+        run: npx playwright test $(node scripts/ci/pw-projects.js flags)
       - name: Flaky tests
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
-        run: node scripts/ci/flaky-report.js reports/pw-results.json --base origin/master ${{ github.event_name == 'pull_request' && '--fail' || '' }}
+        run: node scripts/ci/flaky-report.js reports/pw-results.json --base "$BASE_REF" ${{ github.event_name == 'pull_request' && '--fail' || '' }}
       - name: Test counts (Playwright)
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: |
           mkdir -p reports
-          npx playwright test --list --reporter=json --project=desktop --project=mobile --project=csp > reports/pw-list.json
-          node scripts/ci/check-test-counts.js --baseline origin/master:docs/handoff/test-baseline.json --playwright reports/pw-list.json --playwright-results reports/pw-results.json --exact docs/handoff/test-baseline.json
+          npx playwright test --list --reporter=json $(node scripts/ci/pw-projects.js flags) > reports/pw-list.json
+          node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --projects "$(node scripts/ci/pw-projects.js csv)" --playwright reports/pw-list.json --playwright-results reports/pw-results.json --exact docs/handoff/test-baseline.json
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
