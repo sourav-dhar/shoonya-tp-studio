@@ -16,16 +16,44 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 2
 
 FAILS=0
+WARNS=0
 ok() { echo "OK $*"; }
-warn() { echo "WARN $*"; }
+warn() { echo "WARN $*"; WARNS=$((WARNS + 1)); }
 fail() { echo "FAIL $*"; FAILS=$((FAILS + 1)); }
+# The last line must not read as an all-clear when tests were skipped or a warning was printed.
 finish() {
-  if [ "$FAILS" -eq 0 ]; then
-    echo "handoff-check: READY"
-    exit 0
+  if [ "$FAILS" -ne 0 ]; then
+    echo "handoff-check: NOT READY ($FAILS failures)"
+    exit 1
   fi
-  echo "handoff-check: NOT READY ($FAILS failures)"
-  exit 1
+  if [ "$QUICK" -eq 1 ]; then
+    echo "handoff-check: READY (quick: tests not run)"
+  elif [ "$WARNS" -gt 0 ]; then
+    echo "handoff-check: READY ($WARNS warnings)"
+  else
+    echo "handoff-check: READY"
+  fi
+  exit 0
+}
+
+# with_timeout <seconds> <command...>: runs a command quietly, kills it after the time (exit 124). bash 3.2 has no
+# `timeout`, and a fetch or `docker info` can hang.
+with_timeout() {
+  local secs="$1" pid ticks=0 limit
+  shift
+  limit=$((secs * 2))
+  "$@" > /dev/null 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2> /dev/null && [ "$ticks" -lt "$limit" ]; do
+    sleep 0.5
+    ticks=$((ticks + 1))
+  done
+  if kill -0 "$pid" 2> /dev/null; then
+    kill "$pid" 2> /dev/null
+    wait "$pid" 2> /dev/null
+    return 124
+  fi
+  wait "$pid"
 }
 
 # 1. inside a git checkout
@@ -51,7 +79,7 @@ case "$BRANCH" in
 esac
 
 # 4. behind origin/master
-if git fetch origin master --quiet > /dev/null 2>&1; then
+if GIT_TERMINAL_PROMPT=0 with_timeout 15 git fetch origin master --quiet; then
   BEHIND="$(git rev-list --count HEAD..origin/master 2> /dev/null || echo 0)"
   if [ "$BRANCH" = "master" ]; then
     if [ "$BEHIND" -eq 0 ]; then
@@ -93,19 +121,21 @@ else
   fail "node_modules missing: npm ci --legacy-peer-deps"
 fi
 
-# 7. tests and their counts
-if [ "$QUICK" -eq 0 ] && [ -d node_modules ]; then
+# 7. tests and their counts (the counts file must equal the measurement, like CI's --exact check)
+if [ "$QUICK" -eq 1 ]; then
+  warn "tests and counts skipped (--quick)"
+elif [ -d node_modules ]; then
   mkdir -p reports
   if npm run test:ci -- --json --outputFile=reports/jest.json > reports/handoff-jest.log 2>&1; then
     PW_FLAGS="$(node scripts/ci/pw-projects.js flags)"
     PW_CSV="$(node scripts/ci/pw-projects.js csv)"
     # shellcheck disable=SC2086
     if npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list.json 2> reports/handoff-pw.log; then
-      COUNTS="$(node scripts/ci/check-test-counts.js --baseline docs/handoff/test-baseline.json --projects "$PW_CSV" --jest reports/jest.json --playwright reports/pw-list.json 2>&1)"
+      COUNTS="$(node scripts/ci/check-test-counts.js --baseline docs/handoff/test-baseline.json --projects "$PW_CSV" --jest reports/jest.json --playwright reports/pw-list.json --exact docs/handoff/test-baseline.json 2>&1)"
       if [ $? -eq 0 ]; then
-        ok "test counts: $(printf '%s\n' "$COUNTS" | tail -1)"
+        ok "test counts equal the baseline file ($(printf '%s\n' "$COUNTS" | tail -1 | sed 's/^[^(]*(//; s/)$//'))"
       else
-        fail "test counts: $(printf '%s\n' "$COUNTS" | tail -1)"
+        fail "test counts: $(printf '%s\n' "$COUNTS" | sed '$d' | tr '\n' ';' | sed 's/;$//') ($(printf '%s\n' "$COUNTS" | tail -1))"
       fi
     else
       fail "test counts: Playwright could not list its tests (see reports/handoff-pw.log)"
@@ -116,26 +146,7 @@ if [ "$QUICK" -eq 0 ] && [ -d node_modules ]; then
 fi
 
 # 8. Docker (the preview and the real-backend tests need it); `docker info` can hang, so it gets 5 seconds
-if command -v docker > /dev/null 2>&1; then
-  docker info > /dev/null 2>&1 &
-  DPID=$!
-  WAITED=0
-  while kill -0 "$DPID" 2> /dev/null && [ "$WAITED" -lt 10 ]; do
-    sleep 0.5
-    WAITED=$((WAITED + 1))
-  done
-  if kill -0 "$DPID" 2> /dev/null; then
-    kill "$DPID" 2> /dev/null
-    wait "$DPID" 2> /dev/null
-    DOCKER_OK=1
-  else
-    wait "$DPID"
-    DOCKER_OK=$?
-  fi
-else
-  DOCKER_OK=1
-fi
-if [ "$DOCKER_OK" -eq 0 ]; then
+if command -v docker > /dev/null 2>&1 && with_timeout 5 docker info; then
   ok "Docker is running"
 else
   warn "Docker is not running: preview and real-backend tests need it (open -a Docker)"
