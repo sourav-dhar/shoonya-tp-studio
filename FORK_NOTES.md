@@ -23,10 +23,8 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
   - The glossary calls that publish what the annotator types: `.../glossary/create` and `.../suggest` on
     `glossary-api.ai4bharat.org` (the Add / Suggest-an-edit actions now fail with a plain "turned off" message).
 - **Still sent** (by design, owner decision): transliteration suggestion lookups send the Latin text of the word being
-  typed to `https://xlit-api.ai4bharat.org/tl/<lang>/<word>` when a component uses the library's default API
-  (and the supported-language list is fetched from `xlit-api.ai4bharat.org/languages`). Components that pass
-  `customApiURL={BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/` call our own backend, which has no such
-  route, so they get no suggestions; point `customApiURL` at `https://xlit-api.ai4bharat.org/tl/` to use AI4Bharat's service.
+  typed to `https://xlit-api.ai4bharat.org/tl/<lang>/<word>`. See "Transliteration suggestions" below for how, and
+  which languages. The access token, cookies and any other header are never sent there.
 - **Still sent, read-only glossary lookups** on `glossary-api.ai4bharat.org`: the domain list, votes (`review`:
   the item hash and +1/-1) and `sentence/phrases/search`, which sends the task's **source text**
   (`inputs: [taskData.data.input_text]` and the target language) when the glossary panel is opened on a translation
@@ -34,7 +32,8 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
   `Glossary.jsx` if the dataset is confidential. These requests used to carry our `Authorization: JWT ...` header to
   AI4Bharat's host; the header was removed.
 - Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) are still requested by the vendored Label Studio build
-  and by `@ai4bharat/indic-transliterate` (the visitor's IP address and browser only).
+  (the visitor's IP address and browser only). `@ai4bharat/indic-transliterate` used to inject a `fonts.googleapis.com`
+  link too; it no longer does, because `XlitInput` gives it the language list locally (none of the 21 names a web font).
 
 - **Expired sessions**: the backend's access token lasts one day and there is no refresh route. Any 401 from our API
   (redux API layer, other direct axios calls, the Label Studio axios instance, raw `fetch`) now ends the session like
@@ -47,6 +46,43 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 
 ## Still pointing at AI4Bharat
 - Glossary features call `https://glossary-api.ai4bharat.org` (`src/redux/actions/api/Glossary/*`).
+- Transliteration suggestions call `https://xlit-api.ai4bharat.org/tl/` (overridable, see below).
+
+## Transliteration suggestions
+Typing Latin letters in a transliteration input offers native-script suggestions (space or a click inserts one).
+- **One component**: every input is `src/ui/pages/component/common/XlitInput.jsx` (a test fails if any file renders the
+  library's `IndicTransliterate` directly, or passes the access token as `apiKey`). It takes the app's language (a code
+  such as `trp` or a label such as `Kokborok`) and picks the service language; a language with no mapping renders a plain
+  input: no request, no `/languages` call.
+- **One URL**: `src/utils/xlit/xlitConfig.js`. Default `https://xlit-api.ai4bharat.org/tl/`; override at build time with
+  `REACT_APP_XLIT_API_URL` (http(s), no credentials or query; a trailing slash is added). The CSP `connect-src` must
+  allow that host (the live Caddy policy already has `xlit-api.ai4bharat.org`; add the host of an override).
+- **Contract** (AI4Bharat IndicXlit server): `GET <URL><lang>/<word>` answers
+  `{ "success": true, "result": ["sugg1", ...], "input": "...", "at": "..." }`; on an unsupported language or an error
+  `result` is `""` and `error` says why. The server rate-limits to 5 requests per second per address.
+  `GET <host>/languages` lists the supported languages (the app ships that list in
+  `Transliteration/languages.js` and seeds the library's cache with it, so the call is never made and no Google Font is
+  injected).
+- **Transport** (`src/utils/xlit/xlitTransport.js`, installed by the privacy guard so it applies to the library's own
+  `fetch`): bare GET only (no headers at all, `credentials: omit`, `no-referrer`), one request per pause in typing
+  (120 ms debounce, the previous word's request is cancelled), 4 s timeout, and a 30 s pause after 3 failures in a row
+  (service down or rate limiting). Any failure just means "no suggestions": typing and saving are never blocked and no
+  dialog is shown. The library's own usage logging to `backend.shoonya.ai4bharat.org` stays blocked.
+- **Language mapping** (`src/utils/xlit/xlitLanguages.js`; a test fails if a language in `LanguageCode.js` is missing):
+
+  | App language | Suggestions |
+  |---|---|
+  | `as bn brx gom gu hi kn ks mai ml mni mr ne or pa sa sd si ta te ur` (the 21 the service documents; Manipuri is Meetei Mayek) | same code |
+  | Kokborok `trp`, Bishnupriya `bpy`, Reang `x-reang`, Jamatia `x-jamatia`, Noatia `x-noatia`, Uchai `x-uchai`, Halam `x-halam`, Orang `x-orang` (Bengali script) | Bengali `bn` |
+  | Chakma `ccp` (Chakma script), Mog `rmz` (Burmese script), Mizo `lus`, Garo `grt`, Darlong `x-darlong`, Kuki `x-kuki` (Latin), English `en` | none, plain typing |
+  | Dogri `doi`, Santali `sat` | none for now: in newer AI4Bharat server code, not in the documented 21; enable after checking the live `/languages` |
+
+  The scripts in this table should be confirmed with native speakers (Halam and Orang are the least certain; change
+  the arrays in `xlitLanguages.js`). The standalone
+  transliteration page (`/#/transliteration/`) also lists the Bengali-script Tripura languages.
+- **Availability warning**: when this was written (18 Dec 2026) `xlit-api.ai4bharat.org` did not resolve in DNS
+  (NXDOMAIN), so no suggestions appear until `REACT_APP_XLIT_API_URL` points at a live instance (for example a
+  self-hosted `ai4bharat-transliteration` server, which has these routes). The failure is silent by design.
 
 ## Design system: Language Atlas
 - The landing page (`/`) and the three auth pages (forgot password, confirm password, sign up) use the
@@ -78,9 +114,8 @@ The theme and `index.css` apply app-wide, so the interior changes a little even 
 - The page scrollbar is themed only while the landing or an auth page is mounted (`html.atlas-sheet`).
 
 ### Google Fonts requests that remain
-The app's own fonts are self-hosted, but two third-party sources still contact Google Fonts at runtime: the vendored
-Label Studio build (`src/ui/pages/container/Label-Studio/lsf-build/index.html`) and
-`@ai4bharat/indic-transliterate`, which injects a `fonts.googleapis.com` link when it loads.
+The app's own fonts are self-hosted, but the vendored Label Studio build
+(`src/ui/pages/container/Label-Studio/lsf-build/index.html`) still contacts Google Fonts at runtime.
 
 ### Phases not done yet
 Phases 3 to 6 of the whole-app redesign are separate designs and are not started: the navigation shell, profile,
