@@ -1,0 +1,11 @@
+{
+  "jest": 522,
+  "playwright": {
+    "csp": 30,
+    "desktop": 82,
+    "mobile": 61
+  },
+  "skipped": {
+    "jest": 0
+  }
+}

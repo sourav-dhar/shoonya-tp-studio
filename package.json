@@ -79,7 +79,9 @@
     "e2e:csp": "playwright test --project=csp",
     "test:scripts": "node --test \"scripts/**/*.test.js\"",
     "lint:check": "node scripts/lint/check-lint-baseline.js",
-    "lint:baseline": "node scripts/lint/check-lint-baseline.js --update"
+    "lint:baseline": "node scripts/lint/check-lint-baseline.js --update",
+    "counts:update": "mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json && npx playwright test --list --reporter=json --project=desktop --project=mobile --project=csp > reports/pw-list.json && node scripts/ci/check-test-counts.js --jest reports/jest.json --playwright reports/pw-list.json --write docs/handoff/test-baseline.json",
+    "counts:update-skipped": "npx playwright test --project=desktop --project=mobile --project=csp && node scripts/ci/check-test-counts.js --playwright-results reports/pw-results.json --write docs/handoff/test-baseline.json"
   },
   "eslintConfig": {
     "extends": [
