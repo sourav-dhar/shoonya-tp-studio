@@ -173,7 +173,7 @@ function architecture() {
 function quality() {
   const gates = [
     { k: "GATE 1", name: "ESLint", job: "lint", l: ["no new problem in any file;", "unsafe sinks stay errors:", "eval, innerHTML, no-danger"] },
-    { k: "GATE 2", name: "Jest", job: "unit", l: ["unit and integration tests,", "and a test count that", "may only grow"] },
+    { k: "GATE 2", name: "Jest", job: "unit", l: ["unit and integration tests,", "and a test count that", "may not fall"] },
     { k: "GATE 3", name: "Playwright", job: "e2e-mocked", l: ["production build, mocked API,", "desktop and 360 px phone:", "axe, XSS, privacy, session"] },
     { k: "GATE 4", name: "Strict CSP run", job: "e2e-mocked", l: ["same build, script-src 'self':", "public pages, main signed-in", "pages, task screens"] },
   ];

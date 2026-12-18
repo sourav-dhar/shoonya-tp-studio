@@ -36,7 +36,7 @@
 <text x="64" y="356" font-size="20" font-weight="700" fill="#FFFFFF" text-anchor="start">Jest</text>
 <text x="64" y="378" font-size="14" font-weight="400" fill="#E9F4F2" text-anchor="start">unit and integration tests,</text>
 <text x="64" y="395" font-size="14" font-weight="400" fill="#E9F4F2" text-anchor="start">and a test count that</text>
-<text x="64" y="412" font-size="14" font-weight="400" fill="#E9F4F2" text-anchor="start">may only grow</text>
+<text x="64" y="412" font-size="14" font-weight="400" fill="#E9F4F2" text-anchor="start">may not fall</text>
 <rect x="48" y="442" width="372" height="116" rx="8" fill="#0A3629" stroke="#E9F4F2" stroke-width="1.5"/>
 <rect class="door" style="animation:door2 10s linear infinite" x="48" y="433" width="372" height="6" rx="3" fill="#E6A532"/>
 <text x="64" y="468" font-size="12" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2">GATE 3</text>

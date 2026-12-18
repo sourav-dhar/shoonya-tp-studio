@@ -62,7 +62,7 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   passed only on retry is listed in the `e2e-mocked` summary and as an annotation. It fails the job on a
   `pull_request` only when the PR changed that test's spec file (`scripts/ci/flaky-report.js --fail`); a flaky test in
   a spec the PR did not touch only warns (never block an unrelated PR). Whoever sees a foreign flake opens a
-  `KNOWN-ISSUES.md` row with an owning card and quarantines the test with `test.fixme` and the row id, never silently.
+  `KNOWN-ISSUES.md` row with an owning card and quarantines the test with `test.fixme` and the row id, never silently. A `test.fixme` raises the skipped count, so that PR also carries a `Test-skip: <K-row id>` trailer and runs `npm run counts:update-skipped`.
   One manual re-run is allowed for an infrastructure failure (runner, network, image pull), named in the PR.
 - **A required job that `needs` another must not pass when it is skipped** (P-39). `e2e-mocked` runs with
   `if: ${{ !cancelled() }}` and its first step fails when `build-e2e` did not succeed; a job skipped by a failed

@@ -280,7 +280,7 @@ function quality() {
   const H = 520;
   const gates = [
     { x: 150, k: "GATE 1", name: "ESLint", lines: ["no new problem in any file;", "unsafe sinks stay errors:", "eval, innerHTML, no-danger"], job: "lint" },
-    { x: 380, k: "GATE 2", name: "Jest", lines: ["unit and integration", "tests, and a test count", "that may only grow"], job: "unit" },
+    { x: 380, k: "GATE 2", name: "Jest", lines: ["unit and integration", "tests, and a test count", "that may not fall"], job: "unit" },
     { x: 610, k: "GATE 3", name: "Playwright", lines: ["production build, mocked", "API, desktop + 360 px:", "axe, XSS, privacy, session"], job: "e2e-mocked" },
     { x: 840, k: "GATE 4", name: "Strict CSP run", lines: ["same build, script-src", "'self': public pages, main", "signed-in pages, task screens"], job: "e2e-mocked" },
   ];
@@ -319,7 +319,7 @@ function quality() {
   body.push(bracket(520, 940, "job: e2e-mocked"));
   body.push(text("Node 22, npm ci, on every pull request and push to master", 270, gy + gh + 74, { size: 12, fill: C.paper, anchor: "middle" }));
   body.push(text("build-e2e builds with a mock API host (no backend needed);", 730, gy + gh + 74, { size: 12, fill: C.paper, anchor: "middle" }));
-  body.push(text("e2e-mocked runs desktop and mobile, then the CSP project", 730, gy + gh + 92, { size: 12, fill: C.paper, anchor: "middle" }));
+  body.push(text("e2e-mocked runs desktop, mobile and the CSP project", 730, gy + gh + 92, { size: 12, fill: C.paper, anchor: "middle" }));
   // trigger and result
   body.push(`<circle class="tok" r="7" fill="${C.ochre}" stroke="${C.ink}" stroke-width="1.5" style="offset-path:path('M40 ${ry}H960')"/>`);
   body.push(`<g class="ok"><circle cx="975" cy="${ry}" r="20" fill="${C.forest}" stroke="${C.ochre}" stroke-width="2.5"/><path d="M965 ${ry + 1}L972 ${ry + 8}L986 ${ry - 8}" fill="none" stroke="${C.ochre}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>`);
