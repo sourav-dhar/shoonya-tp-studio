@@ -1,6 +1,6 @@
 # Phase 3 status
 
-NEXT: task 3.0-1a on branch `phase3/3.0-1-ci-hardening` (plan committed): `docs/superpowers/plans/phase3/tasks/3.0-1.md`, Part A; then 3.0-1b (Part B of the same plan).
+NEXT: merge 3.0-1a (PR #16, `phase3/3.0-1-ci-hardening`, in review), then task 3.0-1b: `docs/superpowers/plans/phase3/tasks/3.0-1.md`, Part B.
 
 Updated 2026-12-18 by the 3.0-1 planning session. One row per task; update a row whenever its state changes and move
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
@@ -19,7 +19,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 
 | Task | Title | Depends on | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|---|
-| 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | in-progress | `phase3/3.0-1-ci-hardening` | | | | plan: `tasks/3.0-1.md` Part A (committed on the branch); split by P-32 |
+| 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | in-review | `phase3/3.0-1-ci-hardening` | #16 | | | plan: `tasks/3.0-1.md` Part A (committed on the branch); split by P-32 |
 | 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | todo | `phase3/3.0-1b-coverage-bundle-handoff` | | | | plan: `tasks/3.0-1.md` Part B |
 | 3.0-2 | Preview stack on the pinned backend clone | 3.0-1b | todo | `phase3/3.0-2-preview-stack` | | | | D14 before merge; creates `ops/ci/core-ref` |
 | 3.0-3a | Seed: guard, organisations, users, workspaces, datasets | 3.0-2 | todo | `phase3/3.0-3a-seed-entities` | | | | |
