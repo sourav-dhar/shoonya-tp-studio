@@ -19,8 +19,10 @@ const json = (route, status, body) =>
  * Intercepts every request to http://api.test so the e2e suite needs no backend.
  * `login` picks the outcome of POST /users/auth/jwt/create.
  * `session: "expired"` makes every other call answer 401 like an expired access token.
+ * `fixtures` maps "METHOD /path" (trailing slash optional) to a response body, or to a function of the
+ * request that returns one; it is consulted before the defaults below, so a fixture can replace any of them.
  */
-async function mockApi(page, { login = "ok", session = "valid" } = {}) {
+async function mockApi(page, { login = "ok", session = "valid", fixtures = {} } = {}) {
   await page.route(`${API}/**`, async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
@@ -58,6 +60,11 @@ async function mockApi(page, { login = "ok", session = "valid" } = {}) {
         detail: "Given token not valid for any token type",
         code: "token_not_valid",
       });
+    }
+
+    const fixture = fixtures[`${method} ${pathname}`] ?? fixtures[`${method} ${pathname.replace(/\/$/, "")}`];
+    if (fixture !== undefined) {
+      return json(route, 200, typeof fixture === "function" ? fixture(request) : fixture);
     }
 
     if (method === "GET" && pathname === "/users/account/me/fetch/") {

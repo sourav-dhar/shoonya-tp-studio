@@ -108,9 +108,16 @@ const loggedInUserData = useSelector(
       });
       const resp = await res.json();
       if (res.ok) {
+          // The backend ends every earlier session when the password changes and returns fresh tokens
+          // (same fields as login). Storing them keeps this person signed in; without them the next call
+          // would be a 401 and the app would send them to the landing page as "session expired".
+          if (typeof resp?.access === "string" && typeof resp?.refresh === "string") {
+              localStorage.setItem("shoonya_access_token", resp.access);
+              localStorage.setItem("shoonya_refresh_token", resp.refresh);
+          }
           setSnackbarInfo({
               open: true,
-              message: resp?.message,
+              message: "Password changed",
               variant: "success",
           })
     

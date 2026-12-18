@@ -12,7 +12,8 @@ import conversationVerificationLabelConfig from "../../../../utils/LabelConfig/C
 import LightTooltip from "../../component/common/Tooltip";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
-import {JsonTable} from 'react-json-to-html';
+import JsonTable from "../../component/common/SafeJsonTable";
+import { openSafeUrl } from "../../../../utils/safeUrl";
 import {
   getProjectsandTasks,
   postAnnotation,
@@ -419,6 +420,7 @@ useEffect(() => {
   useEffect(() => {
     if (localStorage.getItem('rtl') === "true") {
       var style = document.createElement('style');
+      // eslint-disable-next-line no-restricted-properties -- fixed CSS string, no data
       style.innerHTML = 'input, textarea { direction: RTL; }'
       document.head.appendChild(style);
     }
@@ -577,7 +579,7 @@ useEffect(() => {
             <Tooltip title="Show Parent Image">
                 <Button
                   type="default"
-                  onClick={() => {window.open(parentMetadata.image_url, "_blank")}}
+                  onClick={() => {openSafeUrl(parentMetadata.image_url)}}
                   style={{
                     minWidth: "160px",
                     border: "1px solid #e6e6e6",
