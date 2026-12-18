@@ -134,3 +134,127 @@ test.describe("pins: what Label Studio and Shoonya do today", () => {
     });
   }
 });
+
+// ---- The hook itself: the spike probe (src/voice/lab/SpikeProbe.jsx, only in builds with REACT_APP_VOICE_LAB=1) ----
+
+const INSERTED = "পরীক্ষা";
+const probe = (page) => page.getByTestId("voice-probe");
+const probeResult = (page) => page.getByTestId("voice-probe-result");
+const findField = async (page) => {
+  await probe(page).getByRole("button", { name: "Find field" }).click();
+};
+const insertTestText = async (page) => {
+  await probe(page).getByRole("button", { name: "Insert test text" }).click();
+};
+
+test.describe("contract: the hook on the real Label Studio build", () => {
+  test("shape A: inserted text is in the POST /annotation/ body", async ({ page }) => {
+    const { posts } = await openAnnotator(page);
+    await expect(page.locator(SHAPE_A)).toBeVisible({ timeout: 20000 });
+    await findField(page);
+    await expect(probeResult(page)).toContainText("kind=input");
+    await insertTestText(page);
+    await expect(page.locator(SHAPE_A)).toHaveValue(`${INSERTED} `);
+    await lsSubmit(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0].result).toHaveLength(1);
+    expect(posts[0].result[0].from_name).toBe("output_text");
+    expect(posts[0].result[0].type).toBe("textarea");
+    expect(posts[0].result[0].value.text[0]).toContain(INSERTED);
+  });
+
+  test("shape A with a machine-translation pre-fill: select all and replace", async ({ page }) => {
+    const { posts } = await openAnnotator(page, {
+      type: "TranslationEditing",
+      task: translationTask({ machine_translation: "হ্যালো, আপনি কেমন আছেন?" }),
+    });
+    await expect(page.locator(SHAPE_A)).toHaveValue("হ্যালো, আপনি কেমন আছেন?", { timeout: 20000 });
+    await page.locator(SHAPE_A).click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await insertTestText(page); // the probe button takes focus; the textarea keeps its selection
+    await expect(page.locator(SHAPE_A)).toHaveValue(`${INSERTED} `);
+    await lsSubmit(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0].result[0].value.text).toEqual([`${INSERTED} `]);
+  });
+
+  test("shape B: inserted text is in the PATCH body", async ({ page }) => {
+    const { patches } = await openAnnotator(page, { annotations: [annotationWithText(11, "পুরনো")] });
+    await expect(page.locator(SHAPE_B)).toHaveValue("পুরনো", { timeout: 20000 });
+    await findField(page);
+    await expect(probeResult(page)).toContainText("kind=region");
+    await insertTestText(page);
+    await expect(page.locator(SHAPE_B)).toHaveValue(new RegExp(INSERTED));
+    // Blur, as a person does by clicking elsewhere: Label Studio stores the line on blur.
+    await page.getByTestId("voice-probe").click({ position: { x: 2, y: 2 } });
+    await lsSubmit(page).click();
+    await expect.poll(() => patches.length).toBe(1);
+    expect(patches[0].result[0].value.text[0]).toContain(INSERTED);
+    expect(patches[0].result[0].from_name).toBe("output_text");
+  });
+
+  test("after Add the probe finds the committed line", async ({ page }) => {
+    const { posts } = await openAnnotator(page);
+    await expect(page.locator(SHAPE_A)).toBeVisible({ timeout: 20000 });
+    await page.locator(SHAPE_A).fill("হ্যালো");
+    await page.keyboard.press("Shift+Enter"); // the same as the Add button
+    await expect(page.locator(SHAPE_A)).toHaveCount(0);
+    await expect(page.locator(SHAPE_B)).toHaveValue("হ্যালো");
+    await findField(page);
+    await expect(probeResult(page)).toContainText("kind=region");
+    await insertTestText(page);
+    await page.getByTestId("voice-probe").click({ position: { x: 2, y: 2 } });
+    await lsSubmit(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0].result[0].value.text[0]).toContain(INSERTED);
+    expect(posts[0].result[0].value.text[0]).toContain("হ্যালো");
+  });
+
+  test("after a task change the probe finds the new field", async ({ page }) => {
+    const next = [];
+    const { posts } = await openAnnotator(page, {
+      fixtures: {
+        "POST /projects/1/next": (request) => {
+          next.push(request.postDataJSON());
+          return { id: 6 };
+        },
+        "GET /task/6": translationTask({ input_text: "Second sentence." }, { id: 6 }),
+        "GET /task/6/annotations": [],
+        "GET /task/6/predictions": [],
+      },
+    });
+    await page.addInitScript(() => localStorage.setItem("labelAll", "true"));
+    await page.reload();
+    await expect(page.locator(SHAPE_A)).toBeVisible({ timeout: 20000 });
+    // Same document: the task change must not reload the page.
+    await page.evaluate(() => {
+      window.__sameDocument = true;
+    });
+    const oldField = await page.locator(SHAPE_A).elementHandle();
+    await findField(page);
+    await expect(probeResult(page)).toContainText("kind=input");
+    await insertTestText(page);
+    await lsSubmit(page).click();
+    await expect.poll(() => posts.length).toBe(1);
+    await page.waitForURL(/#\/projects\/1\/task\/6$/);
+    expect(next[0].current_task_id).toBe(5);
+    await expect(page.getByText("Second sentence.")).toBeVisible({ timeout: 20000 });
+    expect(await page.evaluate(() => window.__sameDocument)).toBe(true);
+    expect(await oldField.evaluate((element) => element.isConnected)).toBe(false); // Label Studio re-created the field
+    await expect(page.locator(SHAPE_A)).toHaveValue("");
+    await findField(page);
+    await expect(probeResult(page)).toContainText("kind=input");
+    await insertTestText(page);
+    await lsSubmit(page).click();
+    await expect.poll(() => posts.length).toBe(2);
+    expect(posts[1].task).toBe(6);
+    expect(posts[1].result[0].value.text[0]).toContain(INSERTED);
+  });
+
+  test("the probe is also on window for scripts", async ({ page }) => {
+    await openAnnotator(page);
+    await expect(page.locator(SHAPE_A)).toBeVisible({ timeout: 20000 });
+    const found = await page.evaluate(() => window.__voiceProbe.find());
+    expect(found).toMatchObject({ kind: "input", name: "output_text", disabled: false, readOnly: false });
+  });
+});
