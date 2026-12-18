@@ -1,62 +1,139 @@
 name: CI
-
 on:
   pull_request:
   push:
     branches: [master]
-
+  workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   unit:
-    name: Unit and integration tests
-    runs-on: ubuntu-latest
+    name: unit
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Install NPM packages
-        run: npm ci --legacy-peer-deps
-      # Security rules (no eval / new Function / innerHTML / dangerouslySetInnerHTML / javascript: URLs) are
-      # ESLint errors; the vendored Label Studio build and test files are excluded in package.json.
-      - name: Lint (errors only)
-        run: npx eslint --quiet --ext .js,.jsx --ignore-pattern '**/*.test.js' --ignore-pattern '**/*.test.jsx' src
-      - name: Run unit and integration tests
-        run: npm run test:ci
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - name: Jest
+        run: mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json
+      - name: Script tests
+        run: npm run test:scripts
+      - name: Test counts (Jest)
+        run: node scripts/ci/check-test-counts.js --baseline origin/master:docs/handoff/test-baseline.json --jest reports/jest.json --exact docs/handoff/test-baseline.json
+      - name: Playwright's list parses (it loads no Node unit tests)
+        run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
 
-  e2e:
-    name: End-to-end tests
-    runs-on: ubuntu-latest
-    env:
-      NODE_OPTIONS: --max_old_space_size=4096
-      # The CRA build treats ESLint warnings as errors when CI=true, and the
-      # existing code base has many warnings, so the build step sets CI=false.
-      CI: true
+  lint:
+    name: lint
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      # Security rules (eval, new Function, innerHTML, dangerouslySetInnerHTML, javascript: URLs) are errors; CI builds
+      # skip the CRA ESLint plugin, so this step is the only gate for them outside tests.
+      - name: Security rules have no errors (outside tests)
+        run: npx eslint --quiet --ext .js,.jsx --ignore-pattern '**/*.test.js' --ignore-pattern '**/*.test.jsx' src
+      - name: No new ESLint problems (baseline per file and rule)
+        run: node scripts/lint/check-lint-baseline.js --against origin/master
+
+  build:
+    name: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - uses: actions/cache@v4   # after npm ci, which deletes node_modules
         with:
-          node-version: 22
-      - name: Install NPM packages
-        run: npm ci --legacy-peer-deps
-      - name: Build for e2e
-        run: npm run build:e2e
+          path: node_modules/.cache
+          key: cra-preview-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: cra-preview-${{ hashFiles('package-lock.json') }}-
+      - name: Production build for previews (API at the preview port)
+        run: npx react-scripts build
         env:
           CI: false
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-      - name: Run e2e tests
-        run: npx playwright test --project=desktop --project=mobile
-      # The production build behind the Content-Security-Policy the host will enforce (script-src 'self',
-      # no unsafe-inline, no unsafe-eval): every screen must produce zero violations.
-      - name: Run CSP enforcement e2e tests
-        run: npm run e2e:csp
-      - name: Upload Playwright report
-        if: failure()
-        uses: actions/upload-artifact@v4
+          DISABLE_ESLINT_PLUGIN: true
+          GENERATE_SOURCEMAP: false
+          PUBLIC_URL: /
+          REACT_APP_BASE_URL: http://localhost:8010
+          NODE_OPTIONS: --max_old_space_size=4096
+      - uses: actions/upload-artifact@v4
+        with: { name: preview-bundle, path: build, retention-days: 14 }
+
+  build-e2e:
+    name: build-e2e
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - uses: actions/cache@v4
         with:
-          name: playwright-report
-          path: playwright-report/
+          path: node_modules/.cache
+          key: cra-e2e-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: cra-e2e-${{ hashFiles('package-lock.json') }}-
+      - run: npm run build:e2e
+        env: { CI: false, DISABLE_ESLINT_PLUGIN: true, NODE_OPTIONS: --max_old_space_size=4096 }
+      - uses: actions/upload-artifact@v4
+        with: { name: e2e-bundle, path: build, retention-days: 3 }
+
+  e2e-mocked:
+    name: e2e-mocked
+    needs: build-e2e
+    # A job skipped by a failed `needs` reports "skipped", which branch protection treats as passing (P-39).
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env: { CI: true }
+    steps:
+      - name: The e2e bundle was built
+        if: needs.build-e2e.result != 'success'
+        run: echo "build-e2e ended with '${{ needs.build-e2e.result }}'" && exit 1
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - uses: actions/download-artifact@v4
+        with: { name: e2e-bundle, path: build }
+      - id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}" }
+      - run: npx playwright install --with-deps chromium
+      - id: e2e
+        name: Playwright (desktop, mobile, csp)
+        run: npx playwright test --project=desktop --project=mobile --project=csp
+      - name: Flaky tests
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        run: node scripts/ci/flaky-report.js reports/pw-results.json --base origin/master ${{ github.event_name == 'pull_request' && '--fail' || '' }}
+      - name: Test counts (Playwright)
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        run: |
+          mkdir -p reports
+          npx playwright test --list --reporter=json --project=desktop --project=mobile --project=csp > reports/pw-list.json
+          node scripts/ci/check-test-counts.js --baseline origin/master:docs/handoff/test-baseline.json --playwright reports/pw-list.json --playwright-results reports/pw-results.json --exact docs/handoff/test-baseline.json
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-mocked-report
+          path: |
+            playwright-report/
+            reports/pw-results.json
           retention-days: 7
