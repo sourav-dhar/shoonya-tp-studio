@@ -36,6 +36,7 @@ import DatasetSearchPopup from "../../container/Dataset/DatasetSearchPopup";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { MenuProps } from "../../../../utils/utils";
 import { parseBatchNumbers } from "../../../../utils/batchNumbers";
+import BatchNumberField from "../../component/Project/BatchNumberField";
 import { FormControlLabel, Switch } from "@mui/material";
 
 const isNum = (str) => {
@@ -1354,15 +1355,9 @@ const AnnotationProject = (props) => {
                   </Typography>
                 </Grid>
                 <Grid item md={12} lg={12} xl={12} sm={12} xs={12}>
-                  <OutlinedTextField
-                    fullWidth
-                    // type="number"
-                    // inputProps={{ type: "number" }}
+                  <BatchNumberField
                     value={batchNumber}
-                    onChange={(e) =>
-                      // isNum(e.target.value) &&
-                      setBatchNumber(e.target.value)
-                    }
+                    onChange={setBatchNumber}
                   />
                 </Grid>
               </>
