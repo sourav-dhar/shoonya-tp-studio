@@ -1,26 +1,27 @@
 # Phase 3 status
 
-NEXT: plan approval. The independent review returned GO WITH CHANGES (applied 2026-12-18); the owner approves the plan and answers D8, then the controller pushes `docs/phase3-plan` and opens its PR; then task 3.0-1 (`docs/superpowers/plans/phase3/stage-3.0-pipeline.md`, "Task 3.0-1").
+NEXT: merge 3.0-1a (PR #16, `phase3/3.0-1-ci-hardening`, in review), then task 3.0-1b: `docs/superpowers/plans/phase3/tasks/3.0-1.md`, Part B.
 
-Updated 2026-12-18 by the planning session. One row per task; update a row whenever its state changes and move
+Updated 2026-12-18 by the 3.0-1a session. One row per task; update a row whenever its state changes and move
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
 `NEXT:`). States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. "Inv." is the
 inventory's task id (section 5) each card covers; the 33 inventory tasks became 42 cards (splits explained at the top
-of each stage file and in `DECISIONS.md` P-18, P-19), and the 9 stage-3.0 tasks ship as 13 PRs (P-29). Estimates
+of each stage file and in `DECISIONS.md` P-18, P-19), and the 9 stage-3.0 tasks ship as 14 PRs (P-29, P-32). Estimates
 include about 1.5 hours of fixed overhead per session; a task plan over 6 hours splits its card first.
 
 ## Planning
 
 | Task | Title | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|
-| plan | Design, inventory, stage plans, handoff set | in-review | `docs/phase3-plan` | not opened | | | committed locally, not pushed; review GO WITH CHANGES applied; see `sessions/2026-12-18-planning.md` |
+| plan | Design, inventory, stage plans, handoff set | merged | `docs-phase3-plan` | #5 | `04cc5e08` | | review GO WITH CHANGES applied; see `sessions/2026-12-18-planning.md` |
 
 ## Stage 3.0: pipeline (`stage-3.0-pipeline.md`)
 
 | Task | Title | Depends on | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|---|
-| 3.0-1 | CI hardening, lint baseline, bundle budget, count and coverage ratchets, characterization check, handoff check | plan approval, D8 asked | todo | `phase3/3.0-1-ci-hardening` | | | | deletes the upstream Azure workflows |
-| 3.0-2 | Preview stack on the pinned backend clone | 3.0-1 | todo | `phase3/3.0-2-preview-stack` | | | | D14 before merge; creates `ops/ci/core-ref` |
+| 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | in-review | `phase3/3.0-1-ci-hardening` | #16 | | | plan: `tasks/3.0-1.md` Part A (committed on the branch); split by P-32 |
+| 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | todo | `phase3/3.0-1b-coverage-bundle-handoff` | | | | plan: `tasks/3.0-1.md` Part B |
+| 3.0-2 | Preview stack on the pinned backend clone | 3.0-1b | todo | `phase3/3.0-2-preview-stack` | | | | D14 before merge; creates `ops/ci/core-ref` |
 | 3.0-3a | Seed: guard, organisations, users, workspaces, datasets | 3.0-2 | todo | `phase3/3.0-3a-seed-entities` | | | | |
 | 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a | todo | `phase3/3.0-3b-seed-work` | | | | |
 | 3.0-4a | Fixture modules: requestKey, shape, sanitise, clock, routes with steps, session | 3.0-3b | todo | `phase3/3.0-4a-fixture-modules` | | | | |
@@ -28,10 +29,10 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-5 | `e2e-real` job and contract test | 3.0-4b | todo | `phase3/3.0-5-e2e-real` | | | | |
 | 3.0-6a | Axe and layout ratchets (rule counts) | 3.0-4b | todo | `phase3/3.0-6a-a11y-layout` | | | | |
 | 3.0-6b | Visual baselines written in CI, gallery, scope check | 3.0-6a | todo | `phase3/3.0-6b-visual` | | | | D10 before merge |
-| 3.0-7 | Release: build and smoke test, sign and publish in the `release` environment | 3.0-1 | todo | `phase3/3.0-7-release` | | | | D13, D17; owner creates the environment and key (parked item P7) |
+| 3.0-7 | Release: build and smoke test, sign and publish in the `release` environment | 3.0-1b | todo | `phase3/3.0-7-release` | | | | D13, D17; owner creates the environment and key (parked item P7) |
 | 3.0-8a | Puller script, tests, script CI (backend repo) | 3.0-7 | todo | `phase3/3.0-8a-frontend-puller` (backend) | | | | |
 | 3.0-8b | Units, Caddy, runbook, install and drills (backend repo) | 3.0-8a, backend PR #3 | todo | `phase3/3.0-8b-puller-install` (backend) | | | | install needs the owner's go |
-| 3.0-9 | Branch protection, final handoff docs | 3.0-1 to 3.0-8b | todo | `phase3/3.0-9-close-stage` | | | | applies D8; also list the backend repo's new `backend-tests` check (pipeline card P1-0) as required in `ops/github/branch-protection-core.json` |
+| 3.0-9 | Branch protection, final handoff docs | 3.0-1a to 3.0-8b | todo | `phase3/3.0-9-close-stage` | | | | applies D8; also list the backend repo's new `backend-tests` check (pipeline card P1-0) as required in `ops/github/branch-protection-core.json` |
 
 ## Stage 3a: shell, profile, shared pieces (`stage-3a.md`)
 
@@ -95,14 +96,14 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3d-7b | Performance analytics | 3d-7 | 3d-7a | todo | `phase3/3d-7b-performance-analytics` | | | | |
 | 3d-8 | Transliteration page | 3d-8 | 3a-5, frontend PR #4 decided | todo | `phase3/3d-8-transliteration` | | | | D12 |
 
-## Open owner decisions (all pending)
+## Owner decisions (D8 decided, the rest pending)
 
 Asked one at a time, at the task named, with the default and its consequence (`README.md`, "Asking the owner for a
 go"). The default applies in the plans until the owner answers. Full text and outcomes: `DECISIONS.md`.
 
 | ID | Default | Asked at | State |
 |---|---|---|---|
-| D8 | Branch protection on both forks (PR plus required checks) | start of 3.0, before 3.0-1 (applied in 3.0-9) | pending |
+| D8 | Branch protection on both forks (PR plus required checks) | start of 3.0, before 3.0-1 (applied in 3.0-9) | **decided 2026-12-18: yes**; applied in 3.0-9 once the six checks exist, nothing applied before |
 | D14 (review Q2) | Pin one backend sha in `ops/ci/core-ref` for preview, recorder and `e2e-real`; bump by a small PR | before 3.0-2 merges | pending (new) |
 | D15 (review Q3) | Screenshots and axe on roles 5 and 1 (6 and 1 for role-6-only views); role 6 covered by Jest and mocked e2e | before 3.0-4b merges | pending (new) |
 | D10 | Commit PNG baselines, two roles, 1440 and 390 px (96 at first, about 185 by the end of 3d) | before 3.0-6b merges | pending |
