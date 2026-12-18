@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { mockApi } = require("./support/mockApi");
 const { projectOf, taskOf, conversationData, PAYLOAD, reviewChain } = require("./support/lsfFixtures");
+const { pwnedAnywhere, violationsAnywhere, countAnywhere } = require("./support/frames");
 
 // Every screen below runs against the PRODUCTION build served with the Content-Security-Policy the host
 // will enforce (e2e/support/csp.js: script-src 'self', no unsafe-inline, no unsafe-eval). A violation, in any
@@ -31,8 +32,10 @@ async function watchCsp(page) {
   page.on("pageerror", (error) => problems.push(`pageerror: ${String(error).slice(0, 300)}`));
   return {
     async problems() {
-      const events = await page.evaluate(() => window.__cspViolations || []);
-      return [...problems, ...events];
+      // Let late work (iframes, timers, lazy chunks) finish before reading, then read every frame: Label Studio
+      // renders HyperText into srcdoc iframes, which have their own document and their own event stream.
+      await page.waitForTimeout(1500);
+      return [...problems, ...(await violationsAnywhere(page))];
     },
   };
 }
@@ -216,6 +219,15 @@ test.describe("signed-in pages", () => {
 
 // ---- Label Studio task screens ----------------------------------------------------------------------------
 
+// The review's payload in a sentence, in a speaker name and in a metadata value (three different places the
+// generators interpolate).
+function hostileConversation() {
+  const data = conversationData(PAYLOAD);
+  data.speakers_json[0].name = PAYLOAD;
+  data.domain = PAYLOAD;
+  return data;
+}
+
 const SCREENS = [
   ["annotator", "/#/projects/1/task/5"],
   ["review", "/#/projects/1/review/5"],
@@ -230,7 +242,7 @@ test.describe("Label Studio 1.4.0 (npm build): conversation projects with hostil
       await mockApi(page, {
         fixtures: {
           "GET /projects/1": project,
-          "GET /task/5": taskOf(conversationData(PAYLOAD)),
+          "GET /task/5": taskOf(hostileConversation()),
           "GET /task/5/annotations": reviewChain,
           "GET /task/5/predictions": [],
         },
@@ -239,11 +251,15 @@ test.describe("Label Studio 1.4.0 (npm build): conversation projects with hostil
       await signIn(page, { projectData: JSON.stringify(project) });
       await page.goto(route);
 
-      // Label Studio rendered the generated config, and the payload is just text on the page.
+      // Label Studio rendered the generated config, and the payload is just text on the page: in the sentence,
+      // the speaker name and a metadata value alike.
       await expect(page.getByText("Source Conversation").first()).toBeVisible({ timeout: 15000 });
       await expect(page.getByText(PAYLOAD, { exact: false }).first()).toBeVisible();
-      expect(await page.locator("img[onerror], [onerror], hypertext").count()).toBe(0);
-      expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
+      expect(await page.getByText(PAYLOAD, { exact: false }).count()).toBeGreaterThanOrEqual(3);
+      // An injected HyperText would be an iframe[srcdoc] inside the Label Studio root.
+      expect(await countAnywhere(page, ".label-studio-root iframe[srcdoc], iframe[srcdoc]")).toBe(0);
+      expect(await countAnywhere(page, "[onerror], [onload], hypertext")).toBe(0);
+      expect(await pwnedAnywhere(page)).toEqual([]);
       expect(await csp.problems()).toEqual([]);
     });
   }
@@ -298,7 +314,8 @@ test.describe("Label Studio vendored build (OCR screens) with hostile metadata",
         await parentImage.dispatchEvent("click");
         expect(await page.evaluate(() => window.__opened)).toEqual([]);
       }
-      expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
+      expect(await pwnedAnywhere(page)).toEqual([]);
+      expect(await countAnywhere(page, "[onerror], [onload]")).toBe(0);
       expect(await csp.problems()).toEqual([]);
     });
   }

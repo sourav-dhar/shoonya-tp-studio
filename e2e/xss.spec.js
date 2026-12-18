@@ -1,6 +1,7 @@
 const { test, expect } = require("@playwright/test");
 const { mockApi } = require("./support/mockApi");
 const { projectOf, taskOf, conversationData, PAYLOAD, reviewChain } = require("./support/lsfFixtures");
+const { pwnedAnywhere, countAnywhere } = require("./support/frames");
 
 // The stored-XSS fixes, proven in the real Label Studio screens WITHOUT a Content-Security-Policy (the
 // plain `serve` host), so the fixes hold on their own and not only because a policy blocks the payload.
@@ -27,7 +28,7 @@ for (const [name, route] of [
   ["all tasks", "/#/projects/1/Alltask/5"],
 ]) {
   test(`conversation data cannot inject elements into the ${name} screen`, async ({ page }) => {
-    const bad = PAYLOAD.replace("window.__pwned=1", "window.__pwned=1");
+    const bad = PAYLOAD;
     const project = projectOf("ConversationTranslation", { revision_loop_count: 3 });
     const data = conversationData(bad);
     data.domain = bad; // a metadata value
@@ -45,8 +46,10 @@ for (const [name, route] of [
 
     await expect(page.getByText("Source Conversation").first()).toBeVisible({ timeout: 15000 });
     await page.waitForTimeout(1500); // an injected HyperText would have run by now
-    expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
-    expect(await page.locator("[onerror], [onload], img[src='x']").count()).toBe(0);
+    // HyperText renders into iframe[srcdoc] documents: look in every frame, not only the top one.
+    expect(await pwnedAnywhere(page)).toEqual([]);
+    expect(await countAnywhere(page, "iframe[srcdoc]")).toBe(0);
+    expect(await countAnywhere(page, "[onerror], [onload], img[src='x']")).toBe(0);
     // The payload is shown as text in the sentence, the speaker name and the metadata cell.
     expect(await page.getByText(PAYLOAD, { exact: false }).count()).toBeGreaterThanOrEqual(3);
   });
@@ -92,8 +95,8 @@ test("OCR metadata is shown as text and a javascript: image_url is never opened"
   await page.getByRole("button", { name: "Show Parent Image" }).dispatchEvent("click");
   await page.waitForTimeout(1000);
   expect(await page.evaluate(() => window.__opened)).toEqual([]);
-  expect(await page.evaluate(() => window.__pwned)).toBeUndefined();
-  expect(await page.locator("[onerror], [onload], [onmouseover]").count()).toBe(0);
+  expect(await pwnedAnywhere(page)).toEqual([]);
+  expect(await countAnywhere(page, "[onerror], [onload], [onmouseover]")).toBe(0);
 });
 
 test("a normal http(s) image_url still opens in a new tab", async ({ page }) => {
