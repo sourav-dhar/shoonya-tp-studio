@@ -138,7 +138,7 @@ named "Project settings"); info cards from tokens; tab bar per DESIGN Operate ru
 
 **Pipeline extension (first user).** `ROUTES` entries accept `tab?: string`; the visual, axe, layout specs and
 `discover.js` click `getByRole("tab", { name: tab })` after `waitForStable`, then wait again. Test in
-`routes.test.js`: `a tab view names a tab and its path has no tab`. Record as `DECISIONS.md` P-19.
+`routes.test.js`: `a tab view names a tab and its path has no tab`. Recorded as `DECISIONS.md` P-20.
 
 **`fix:` items.**
 - `fix(3b-2): a stale tab index shows the first tab`: preloaded `projectTab.value = 8` for an annotator on
