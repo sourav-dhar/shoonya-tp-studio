@@ -1,4 +1,4 @@
-import { AUDIO_URL_MAPPINGS, isPublicAudioUrl } from './audioUrlMappings';
+import { AUDIO_URL_MAPPINGS, resolveAudioRequest } from './audioUrlMappings';
 import configs from '../config/config';
 
 /**
@@ -18,28 +18,17 @@ const fetchAudioBlobUrl = async (audioUrl) => {
 
   const url = String(audioUrl);
 
-  // Check if this URL matches one of the known private bucket mappings
-  const mapping = AUDIO_URL_MAPPINGS.find((m) => url.includes(m.sourcePrefix));
-
-  if (!mapping) {
-    // No mapping found — return the URL as-is (public or unknown source)
+  // Only a URL that starts with a known private bucket prefix goes through the proxy (with the token);
+  // anything else is returned as it is and never receives the token.
+  if (!AUDIO_URL_MAPPINGS.some((m) => url.startsWith(m.sourcePrefix))) {
     return url;
   }
-
-  // Build the proxy URL by replacing the bucket prefix with the backend proxy endpoint
-  const proxyUrl = url.replace(
-    mapping.sourcePrefix,
-    `${configs.BASE_URL_AUTO}/task/get_audio_file/?audio_url=${mapping.audioUrlParam}`
-  );
-
-  // Determine headers: public URLs don't need auth, private ones do
-  const headers = isPublicAudioUrl(url)
-    ? {}
-    : {
-        Authorization: `JWT ${localStorage.getItem('shoonya_access_token')}`,
-        'Content-Type': 'application/json',
-        accept: 'application/json',
-      };
+  const { url: proxyUrl, headers: authHeaders } = resolveAudioRequest(url, {
+    Authorization: `JWT ${localStorage.getItem('shoonya_access_token')}`,
+    'Content-Type': 'application/json',
+    accept: 'application/json',
+  });
+  const headers = authHeaders;
 
   try {
     const response = await fetch(proxyUrl, {
