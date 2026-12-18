@@ -26,7 +26,7 @@ module.exports = defineConfig({
     {
       name: "desktop",
       use: { ...devices["Desktop Chrome"] },
-      testIgnore: /responsive\.spec\.js|csp\.spec\.js/,
+      testIgnore: /responsive\.spec\.js|csp\.spec\.js|customSchemaCsp\.spec\.js/,
     },
     {
       // A real phone descriptor (mobile user agent, touch, device scale
@@ -36,12 +36,12 @@ module.exports = defineConfig({
         ...devices["Pixel 7"],
         viewport: { width: 360, height: 740 },
       },
-      testIgnore: /a11y\.spec\.js|csp\.spec\.js|xss\.spec\.js|audio\.spec\.js|changePassword\.spec\.js/,
+      testIgnore: /a11y\.spec\.js|csp\.spec\.js|customSchema\.spec\.js|customSchemaCsp\.spec\.js|xss\.spec\.js|audio\.spec\.js|changePassword\.spec\.js/,
     },
     {
       // Every screen of the production build under the enforced Content-Security-Policy: zero violations.
       name: "csp",
-      testMatch: /csp\.spec\.js/,
+      testMatch: /csp\.spec\.js|customSchemaCsp\.spec\.js/,
       use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:4174" },
     },
   ],
