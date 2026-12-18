@@ -120,7 +120,7 @@ describe("restarts", () => {
     const { engine, recognizer } = setup();
     engine.start({ lang: "bn-IN" });
     const stopped = engine.stop();
-    await jest.advanceTimersByTimeAsync(2000);
+    jest.advanceTimersByTime(2000);
     await stopped;
     expect(recognizer().abortCalls).toBe(1);
   });

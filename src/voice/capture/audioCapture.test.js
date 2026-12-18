@@ -202,7 +202,7 @@ describe("releasing the microphone", () => {
     await Promise.resolve();
     expect(allEnded(s.getUserMedia)).toBe(true);
     expect(FakeAudioContext.instances[FakeAudioContext.instances.length - 1].state).toBe("closed");
-    await jest.runOnlyPendingTimersAsync();
+    for (let i = 0; i < 5; i += 1) await Promise.resolve(); // let the stop() promise settle
     expect(released).toHaveLength(1);
     expect(released[0][0]).toBe("hidden");
     expect(released[0][1].durationMs).toBe(2500);
