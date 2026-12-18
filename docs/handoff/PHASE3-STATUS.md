@@ -54,7 +54,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | Task | Title | Inv. | Depends on | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|---|---|
 | 3b-1 | Project list, filters, bookmarks | 3b-1 | 3a | todo | `phase3/3b-1-project-list` | | | | |
-| 3b-2 | Project page shell, tab rule, `tab` views | 3b-2 | 3a | todo | `phase3/3b-2-project-shell` | | | | adds the `tab` field |
+| 3b-2 | Project page shell and tab rule | 3b-2 | 3a | todo | `phase3/3b-2-project-shell` | | | | uses the `tab` field of 3.0-4a |
 | 3b-3a | Task table surface | 3b-3 | 3b-2 | todo | `phase3/3b-3a-task-table` | | | | |
 | 3b-3b | Task table toolbar | 3b-3 | 3b-3a | todo | `phase3/3b-3b-task-actions` | | | | D9 |
 | 3b-4 | All Tasks and the shared search popup | 3b-4 | 3b-3a | todo | `phase3/3b-4-all-tasks` | | | | |

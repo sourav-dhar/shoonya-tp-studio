@@ -212,7 +212,7 @@ addresses allowed are the commit trailer's and the seed's `.invalid` ones.
 
 The owner has postponed some questions on purpose (transliteration suggestions, native-speaker checks, uptime
 monitor, custom domain, upgrades, phases 4-5 and others). They are listed with defaults and "revisit when" in
-`/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` (outside git). Parked item P6 is the D1-D12 list here: ask each
+`/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` (outside git). Parked item P6 is the D-list here (now D1-D19, all pending with defaults): ask each
 only at its task. Do not re-ask a parked item early; if a task is blocked by one, mark the row `blocked` and say why.
 
 ## Traps for agents (read once)
