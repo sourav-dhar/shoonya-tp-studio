@@ -13,8 +13,8 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
   `x-<name>` placeholders until proper codes are confirmed (they matter for ASR/glossary integrations only).
 - **Bengali dialects** (written-Bengali to dialect datasets) added to `LanguageCode.js` and the four OCR pickers: Khas Bangla
   (`bn-x-agartala`, shown as "Khas Bangla (Agartala)" in the pickers), Sylheti (`syl`), Noakhali (`oak`, shown as "Noakhali
-  (Noakhailla)"), Chittagonian (`ctg`), Cumilla (`bn-x-cumilla`), Mymensingh (`bn-x-mymensingh`), Dhakaiya (`bn-x-dhakaiya`).
-  `syl`, `oak` and `ctg` are ISO 639-3; the rest are private-use extensions of `bn`. In `LanguageCode.js` the `label` is the stored
+  (Noakhailla)"), Chittagonian (`ctg`), Cumilla (`bn-x-cumilla`), Mymensingh (`bn-x-mymensin`), Dhakaiya (`bn-x-dhakaiya`).
+  `syl`, `oak` and `ctg` are ISO 639-3; the rest are private-use extensions of `bn` (a private-use subtag is at most 8 characters, hence `mymensin`). In `LanguageCode.js` the `label` is the stored
   value (`Khas Bangla`, `Noakhali`) because dataset creation sends it to the backend and the transcription panel compares it with
   the project's stored language. The landing page is not changed here.
 

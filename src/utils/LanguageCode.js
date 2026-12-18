@@ -156,7 +156,7 @@ export default{
         "active": true
       },
       {
-        "code": "bn-x-mymensingh",
+        "code": "bn-x-mymensin",
         "label": "Mymensingh",
         "active": true
       },
