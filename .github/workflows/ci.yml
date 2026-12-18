@@ -44,7 +44,11 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
       - name: Run e2e tests
-        run: npm run e2e
+        run: npx playwright test --project=desktop --project=mobile
+      # The production build behind the Content-Security-Policy the host will enforce (script-src 'self',
+      # no unsafe-inline, no unsafe-eval): every screen must produce zero violations.
+      - name: Run CSP enforcement e2e tests
+        run: npm run e2e:csp
       - name: Upload Playwright report
         if: failure()
         uses: actions/upload-artifact@v4

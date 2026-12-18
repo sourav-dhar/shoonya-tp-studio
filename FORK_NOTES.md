@@ -87,6 +87,22 @@ Phases 3 to 6 of the whole-app redesign are separate designs and are not started
 project, workspace, dataset and annotation screens (phases 3 to 5), and the final phase 6 (migrating the remaining
 hard-coded colours and fonts to the tokens, then DESIGN.md).
 
+## Security: stored XSS and the Content-Security-Policy
+- **Escaped task data**: the Conversation label config generators (`src/utils/LabelConfig/`) XML-escape every
+  value they put into the Label Studio config (`xmlEscape.js`). Dataset metadata is rendered by
+  `SafeJsonTable` (React text nodes) instead of `react-json-to-html`'s raw HTML. URLs taken from task data
+  (`image_url`) are opened only through `openSafeUrl` (`src/utils/safeUrl.js`, http(s) only). The batch-number
+  field uses `parseBatchNumbers` (digits, commas, ranges) instead of `new Function`.
+- `src/securitySinks.test.js` fails if `dangerouslySetInnerHTML`, `react-json-to-html`, `new Function`, `eval(` or an
+  unreviewed `innerHTML =` / `window.open(` appears in `src/` (the vendored `lsf-build` is excluded).
+- **The build runs under `script-src 'self'`** (no `'unsafe-inline'`, no `'unsafe-eval'`): `e2e/csp.spec.js` serves
+  `build/` through `e2e/support/cspServer.js` with the policy in `e2e/support/csp.js` and fails on any violation,
+  console CSP error or page error on the public pages, the interior pages and every Label Studio task screen.
+  Run it with `npm run build:e2e && npm run e2e:csp`. Keep `e2e/support/csp.js` in step with the Caddyfile.
+- `src/utils/regeneratorGlobal.js` exists because the vendored Label Studio bundle's regenerator-runtime calls
+  `Function()` in strict mode, which a policy without `'unsafe-eval'` turns into an EvalError that kills the
+  annotation screens. Do not remove it, and keep it the first import of `src/index.js`.
+
 ## Run
 `npm i --force && REACT_APP_BASE_URL=http://localhost:8001 PORT=3100 npm start`
 

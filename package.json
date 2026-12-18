@@ -75,7 +75,8 @@
     "deploy": "gh-pages -d build",
     "test:ci": "CI=true react-scripts test --watchAll=false",
     "build:e2e": "PUBLIC_URL=/ REACT_APP_BASE_URL=http://api.test react-scripts build",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:csp": "playwright test --project=csp"
   },
   "eslintConfig": {
     "extends": [
