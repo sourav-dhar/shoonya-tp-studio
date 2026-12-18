@@ -394,20 +394,24 @@ test.describe("hostile and large task data", () => {
     test.info().annotations.push({ type: "render-50k-ms", description: String(firstRender) });
   });
 
-  test("render time grows with the document, not with the schema", async ({ page }) => {
+  test("a 20,000-character document renders about as fast as a one-line document", async ({ browser }) => {
+    // Each size gets its own page: a second goto to the same hash route would not reload anything.
     const timed = async (size) => {
+      const context = await browser.newContext({ baseURL: test.info().project.use.baseURL });
+      const page = await context.newPage();
       const started = Date.now();
       await openScreen(page, { xml: F.KEEP_DROP_XML, data: F.keepDropData(F.hostileDocument(size)) });
       await expect(lsText(page)).toContainText("HyperText");
-      return Date.now() - started;
+      await page.waitForFunction((n) => document.querySelector(".lsf-richtext__container").textContent.length >= n - 30, size);
+      const elapsed = Date.now() - started;
+      await context.close();
+      return elapsed;
     };
     const small = await timed(100);
-    const twenty = await (async () => {
-      await page.unrouteAll({ behavior: "ignoreErrors" });
-      return timed(20000);
-    })();
+    const twenty = await timed(20000);
     test.info().annotations.push({ type: "render-ms", description: `100 chars: ${small}; 20,000 chars: ${twenty}` });
     expect(twenty).toBeLessThan(10000);
+    expect(twenty - small).toBeLessThan(3000);
   });
 });
 
