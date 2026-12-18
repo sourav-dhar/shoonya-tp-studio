@@ -11,6 +11,12 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 - **Tripura languages** added alongside Kokborok in `LanguageCode.js` and the OCR pickers. Codes are ISO 639-3 for
   Chakma (`ccp`), Mog/Marma (`rmz`), Mizo (`lus`), Garo (`grt`), Bishnupriya (`bpy`); the rest use private-use
   `x-<name>` placeholders until proper codes are confirmed (they matter for ASR/glossary integrations only).
+- **Bengali dialects** (written-Bengali to dialect datasets) added to `LanguageCode.js` and the four OCR pickers: Khas Bangla
+  (`bn-x-agartala`, shown as "Khas Bangla (Agartala)" in the pickers), Sylheti (`syl`), Noakhali (`oak`, shown as "Noakhali
+  (Noakhailla)"), Chittagonian (`ctg`), Cumilla (`bn-x-cumilla`), Mymensingh (`bn-x-mymensingh`), Dhakaiya (`bn-x-dhakaiya`).
+  `syl`, `oak` and `ctg` are ISO 639-3; the rest are private-use extensions of `bn`. In `LanguageCode.js` the `label` is the stored
+  value (`Khas Bangla`, `Noakhali`) because dataset creation sends it to the backend and the transcription panel compares it with
+  the project's stored language. The landing page is not changed here.
 
 ## Privacy: what leaves the browser for AI4Bharat's servers
 - **Blocked** (`src/utils/privacyGuard.js`, installed in `src/index.js`; tests in `privacyGuard.test.js` and
