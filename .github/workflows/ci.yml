@@ -30,6 +30,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
       - name: Jest (with coverage)
+        id: jest
         run: mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json --coverage --coverageReporters=json-summary --coverageReporters=text-summary
       - name: Script tests
         run: npm run test:scripts
@@ -45,11 +46,12 @@ jobs:
         with: { path: reports/base/coverage-summary.json, key: "coverage-summary-${{ steps.base.outputs.sha }}" }
       - name: Coverage stays above the floor
         run: node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json --against "$BASE_REF" --base-summary reports/base/coverage-summary.json
-      # Saved even when the check fails: after a merge race, later pull requests compare with this measured value (P-36).
+      # Saved even when the floor check fails (after a merge race, later pull requests compare with this measured value,
+      # P-36), but never when Jest itself failed: a partial run is not a base measurement.
       - name: Keep this commit's coverage for pull requests based on it
-        if: ${{ !cancelled() && github.event_name == 'push' && hashFiles('coverage/coverage-summary.json') != '' }}
+        if: ${{ !cancelled() && github.event_name == 'push' && steps.jest.outcome == 'success' && hashFiles('coverage/coverage-summary.json') != '' }}
         run: mkdir -p reports/base && cp coverage/coverage-summary.json reports/base/coverage-summary.json
-      - if: ${{ !cancelled() && github.event_name == 'push' && hashFiles('reports/base/coverage-summary.json') != '' }}
+      - if: ${{ !cancelled() && github.event_name == 'push' && steps.jest.outcome == 'success' && hashFiles('reports/base/coverage-summary.json') != '' }}
         uses: actions/cache/save@v4
         with: { path: reports/base/coverage-summary.json, key: "coverage-summary-${{ github.sha }}" }
       - name: Characterization tests pass on the unchanged code
