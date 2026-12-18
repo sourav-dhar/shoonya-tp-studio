@@ -21,7 +21,10 @@
 - Every job has `timeout-minutes`. Playwright `retries: process.env.CI ? 1 : 0`. A test that passed only on retry fails its job on `pull_request` events (flaky gate) and is listed in the job summary.
 - Ports: preview API 8010, preview web 3010, Mailpit 8025; Playwright static servers 4173 (mocked bundle `build/`) and 4174 (real bundle `build-real/`).
 - Seeded accounts use addresses on `preview.shoonya.invalid` and passwords that exist only in `scripts/seed/accounts.local-ci-only.json`. The seed refuses to run unless `SHOONYA_ALLOW_SEED=1`, (`DEBUG` or `ENV` in `dev`, `test`, `ci`), `PROD_SECURITY` off, and no user outside `@preview.shoonya.invalid` exists.
-- Fixed time: the newest seeded timestamp is `2026-12-12T09:00:00Z` (the seed anchor); visual tests freeze the browser clock at `2026-12-15T10:00:00+05:30`; new Playwright projects use `timezoneId: "Asia/Kolkata"` and `locale: "en-IN"`.
+- Fixed time: the newest seeded timestamp is `2026-12-12T09:00:00Z` (the seed anchor). One constant `FIXED_NOW = "2026-12-15T10:00:00+05:30"` (`e2e/support/clock.js`, 3.0-4a) is applied with `page.clock.setFixedTime(FIXED_NOW)` in `discover.js`, in every page `mockApi` serves in role mode, and in the visual specs: screens build request bodies from `new Date()` (for example `PerformanceAnalytics.jsx:160-205`, `MyProgress.jsx:46`), so strict fixtures recorded on one day would answer 501 on another. Playwright projects use `timezoneId: "Asia/Kolkata"` and `locale: "en-IN"`.
+- Backend version (P-12, D14 pending): `ops/ci/core-ref` holds one full backend commit sha. The `e2e-real` job (unless a manual dispatch passes `core_ref`), the preview (built from a separate clone at `../backend-preview` checked out at that sha, never the owner's `backend-repo` checkout) and the fixture recorder all use it. Bumping it is its own small PR that re-records the fixtures.
+- Visual and axe roles (D15 pending, default): roles **5 and 1** (the live server has a role-5 superuser owner and no role-6 user); views only role 6 may open use roles 6 and 1. Role 6 stays covered by Jest and mocked e2e. Wherever this plan says "roles 6 and 1" for screenshots or axe, read "roles 5 and 1" until the owner decides.
+- Session size: each task, or each half of a split task (3.0-3a/b, 3.0-4a/b, 3.0-6a/b, 3.0-8a/b), is one session and one PR; estimates include about 1.5 hours of fixed overhead (plan check, a CI visual run, preview `--reset`, up to three review rounds, about 20 minutes of CI).
 - Releases: tag `frontend-<YYYYMMDD-HHMM, UTC>-<7-char sha>`; assets `<tag>.tar.gz`, `SHA256SUMS`, `SHA256SUMS.sig`; signature namespace `shoonya-frontend-release`, signer principal `frontend-release`.
 - No server address, hostname, real email address, SSH key path or secret in any committed file, commit message or PR body. Owner-only values are typed by the owner in their own terminal.
 
@@ -30,7 +33,7 @@
 1. **The seed pointed at a database that is not throwaway** (someone runs it through the live compose wrapper): it must refuse and change nothing. Test: 3.0-3 `test_seed.sh` case `refuses when a non-seed user exists` (plus the `ENV` and `PROD_SECURITY` cases).
 2. **A release visible before all its assets are uploaded:** the server must neither alert nor swap; it deploys on a later tick. Tests: 3.0-7 publishes as a draft first; 3.0-8 `test_release_with_missing_assets_waits_quietly`.
 3. **Annotators with the old app open during a swap** request lazy chunks that the new build does not contain; they must still load. Test: 3.0-8 `test_previous_static_assets_are_carried_forward`.
-4. **Visual baselines written on macOS** (different font rasterisation) would fail every CI run. Visual projects skip outside Linux and baselines are only written in the Playwright Linux image. Test: 3.0-6 `visual-update.sh refuses to write baselines outside the container` (in `scripts/tests/visual-update.test.sh`).
+4. **Visual baselines written anywhere but CI** (macOS fonts, or the Linux image on the owner's Apple-silicon Mac, which is arm64) would fail every CI run on amd64. Baselines are written only by the CI job `visual-update` (amd64, Playwright image) and downloaded by `scripts/visual-update.sh --update`. Tests: 3.0-6b `visual-update.sh refuses to write baselines outside the container` and `--inside refuses on a machine that is not x86_64` (in `scripts/tests/visual-update.test.sh`).
 5. **Dates rendered in a different time zone or locale** on a UTC runner than on the owner's machine. Test: 3.0-6 `the browser clock, time zone and locale are fixed` in `e2e/visual.spec.js`.
 
 ## File map
@@ -41,15 +44,21 @@
 | 3.0-2 | `ops/preview/compose.preview.yml`, `ops/preview/preview.env`, `ops/preview/healthcheck.py`, `scripts/preview.sh`, `scripts/tests/preview.test.sh` | `.gitignore`, `docs/handoff/PREVIEW.md` |
 | 3.0-3 | `scripts/seed/seed_preview.py`, `scripts/seed/seed_rows.py`, `scripts/seed/accounts.local-ci-only.json`, `scripts/seed/verify_seed.py`, `scripts/seed/run-seed.sh`, `scripts/seed/test_seed.sh` | `scripts/preview.sh`, `scripts/tests/preview.test.sh`, `docs/handoff/PREVIEW.md` |
 | 3.0-4 | `e2e/support/{requestKey,shape,session}.js` (+ tests), `e2e/routes.js`, `e2e/support/routes.test.js`, `scripts/fixtures/{discover,record,sanitise}.js` (+ test), `e2e/fixtures/requests.json`, `e2e/fixtures/real/*`, `e2e/roles-smoke.spec.js` | `e2e/support/mockApi.js`, `package.json`, `docs/handoff/TESTING.md` |
-| 3.0-5 | `ops/ci/compose.ci.yml`, `e2e-real/support/{accounts,login}.js`, `e2e-real/{login,projects,contract}.spec.js`, `scripts/e2e-real.sh` | `playwright.config.js`, `.github/workflows/ci.yml`, `package.json`, `.gitignore`, `docs/handoff/TESTING.md`, `docs/handoff/test-baseline.json` |
+| 3.0-5 | `e2e-real/support/{accounts,login}.js`, `e2e-real/{login,projects,contract}.spec.js`, `scripts/e2e-real.sh` | `playwright.config.js`, `.github/workflows/ci.yml`, `package.json`, `.gitignore`, `docs/handoff/TESTING.md`, `docs/handoff/test-baseline.json` |
 | 3.0-6 | `e2e/support/{visual,layout,ratchet}.js` (+ ratchet test), `e2e/{visual,a11y-routes,layout-routes}.spec.js`, `e2e/{a11y,layout}-baseline.json`, `e2e/__screenshots__/**`, `scripts/visual-update.sh`, `scripts/tests/visual-update.test.sh`, `scripts/visual/gallery.js` (+ test), `scripts/ci/check-ratchet-growth.js` | `playwright.config.js`, `.github/workflows/ci.yml`, `package.json`, `.gitignore`, `docs/handoff/TESTING.md`, `docs/handoff/test-baseline.json` |
 | 3.0-7 | `.github/workflows/release.yml`, `scripts/release/{package,sign,verify}.sh`, `scripts/release/release.test.sh`, `ops/release/allowed_signers`, `docs/handoff/RELEASE.md` | `.github/workflows/ci.yml` (runs the release test), `docs/handoff/DECISIONS.md` |
 | 3.0-8 (backend repo) | `deploy/linode/frontend-puller.sh`, `deploy/linode/frontend-puller{,-failed}.service`, `deploy/linode/frontend-puller.timer`, `deploy/linode/frontend-release.allowed_signers`, `deploy/linode/tests/{frontend-puller.test.sh,make-fake-release.sh}`, `.github/workflows/deploy-scripts.yml` | `docker-compose-linode.yml`, `deploy/linode/Caddyfile`, `docs/DEPLOY_LINODE.md`, `FORK_NOTES.md` |
 | 3.0-9 | `ops/github/branch-protection-frontend.json`, `ops/github/branch-protection-core.json`, `docs/handoff/sessions/<date>-3.0-9.md` | `docs/handoff/{README,TESTING,PREVIEW,RELEASE,PHASE3-STATUS,DECISIONS,KNOWN-ISSUES}.md` |
 
+Review additions to the map: 3.0-1 also creates `scripts/ci/{coverage,check-coverage,characterization,check-characterization}.js` (+ tests), `docs/handoff/coverage-baseline.json`, and deletes the upstream `.github/workflows/build-release-{demo,develop2,prod}.yaml`; 3.0-2 creates `ops/ci/core-ref`; 3.0-4a creates `e2e/support/clock.js`; 3.0-6b creates `scripts/ci/check-baseline-scope.js` (+ test) and the `visual-update` job in `ci.yml`; 3.0-7 creates `e2e-release/{playwright.config.js,smoke.spec.js}` and `ops/github/release-environment.json`.
+
 ## Order, and why it differs from the spec's list
 
 The spec lists (a) seed, (b) preview, (c) fixtures, (d) e2e-real, (e) visual, (f) CI hardening, (g) CD, (h) docs. This plan runs **(f) first** so every job added later inherits the timeouts, caches, check names, flaky gate and test-count ratchet; and **(b) before (a)** because the seed is tested inside the preview stack. Then (c), (d), (e), (g frontend), (g server), (h). Each task leaves CI green on its own.
+
+**Session splits (review of 2026-12-18).** Four tasks are too large for one session and ship as two PRs each, in this order: **3.0-3a** (Steps 1-3, and Step 4 for the organisations, users, workspaces and datasets, with their `verify_seed.py` checks) and **3.0-3b** (Step 4 for projects, tasks, annotations, notifications, bookmarks and scheduled mails, then Steps 5-9); **3.0-4a** (the pure modules: `requestKey`, `shape`, `sanitise`, `clock.js`, `routes.js` with `steps`, `session.js`, and their tests: Steps 1-2) and **3.0-4b** (`discover`, `record`, the recording, `mockApi` role mode, `roles-smoke`: Steps 3-7); **3.0-6a** (axe and layout ratchets: `ratchet.js`, `layout.js`, the two specs, their baselines and the growth check) and **3.0-6b** (visual: `visual.js`, `visual.spec.js`, `visual-update.sh`, the `visual` and `visual-update` jobs, gallery, baselines, scope check); **3.0-8a** (puller script, fake releases, tests, `deploy-scripts` CI: Steps 1-3 and 7) and **3.0-8b** (units, compose and Caddy, runbook, install and drills: Steps 4-6 and 8-10).
+
+**Review amendments.** Items marked "(review)" below were added after an independent review on 2026-12-18; where an amendment and an older step disagree, the amendment wins.
 
 ---
 
@@ -66,7 +75,9 @@ The spec lists (a) seed, (b) preview, (c) fixtures, (d) e2e-real, (e) visual, (f
 **Interfaces:**
 - Produces: `compareLint(baseline, current) -> { failures: string[], improvements: string[] }` and `baselineGrowth(masterBaseline, branchBaseline) -> string[]` in `scripts/lint/compare.js`; both baselines are `{ files: { [repoRelativePath]: { errors: number, warnings: number } } }`. CLI `node scripts/lint/check-lint-baseline.js [--update] [--against <git-ref>]` (exit 0 ok, 1 regression).
 - Produces: `flakyTests(report) -> Array<{ file, title, project }>` in `scripts/ci/flaky.js` (input: Playwright JSON reporter output). CLI `node scripts/ci/flaky-report.js <report.json> [--fail]`.
-- Produces: `countRegressions(baseline, actual) -> string[]` in `scripts/ci/test-counts.js`; counts are `{ jest?: number, playwright?: { [project]: number } }`; only keys present in `actual` are compared. CLI `node scripts/ci/check-test-counts.js --baseline <path | git-ref:path> [--jest <jest.json>] [--playwright <list.json>]`.
+- Produces: `countRegressions(baseline, actual) -> string[]` in `scripts/ci/test-counts.js`; counts are `{ jest?: number, playwright?: { [project]: number } }`; only keys present in `actual` are compared. CLI `node scripts/ci/check-test-counts.js --baseline <path | git-ref:path> [--jest <jest.json>] [--playwright <list.json>] [--exact docs/handoff/test-baseline.json]`; with `--exact`, it also fails when the branch's committed counts differ from the measured ones for the kinds and Playwright projects present in this run (review M8), so a PR that adds tests must bump the file.
+- Produces (review I8): `coverageRegressions(baseline, summary, tolerance = 0.1) -> string[]` in `scripts/ci/coverage.js` (Jest `json-summary` totals `lines`, `statements`, `functions`, `branches` in percent); CLI `node scripts/ci/check-coverage.js --baseline <path | git-ref:path> --summary coverage/coverage-summary.json [--update]`; `docs/handoff/coverage-baseline.json`.
+- Produces (review I12): `characterizationFiles(commits) -> string[]` in `scripts/ci/characterization.js` (Jest test files under `src/` added or modified by commits whose subject matches `^test\([^)]+\): pin `); CLI `node scripts/ci/check-characterization.js --base origin/master`: adds a temporary worktree of the base, copies those files into it, links `node_modules`, runs `npx jest --ci <files>` there, and fails unless they pass on the unchanged code. Failing-first tests for `fix:` items are not `pin` commits and are not checked.
 - Produces: `checkBudget(sizes, budget) -> string[]` in `scripts/bundle/budget.js`; `sizes = { mainJsGzip, totalJsGzip }` bytes; `budget = { mainJsGzipBytes, totalJsGzipBytes }`. CLI `node scripts/bundle/check-bundle-size.js <buildDir> [--print]`.
 - Produces: `scripts/handoff-check.sh [--quick]`; every line starts with `OK `, `WARN ` or `FAIL `; the last line is `handoff-check: READY` (exit 0) or `handoff-check: NOT READY (<n> failures)` (exit 1).
 - Produces: npm scripts `test:scripts` (`node --test "scripts/**/*.test.js"`), `lint:check`, `lint:baseline`, `bundle:check`. CI jobs `unit`, `lint`, `build` (artifact `preview-bundle`), `build-e2e` (artifact `e2e-bundle`, helper), `e2e-mocked`.
@@ -122,7 +133,9 @@ test("the committed baseline may not grow against master", () => {
 - [ ] **Step 11: Write the failing budget tests** in `scripts/bundle/budget.test.js`: `within budget passes` (`checkBudget({ mainJsGzip: 100, totalJsGzip: 500 }, { mainJsGzipBytes: 100, totalJsGzipBytes: 500 })` → `[]`); `main bundle over budget fails` (101 → `["main.js gzip 101 B > budget 100 B"]`); `all js over budget fails` (501 → `["all js gzip 501 B > budget 500 B"]`). Run → FAIL. Implement `budget.js` and `check-bundle-size.js` (gzip level 9 via `zlib.gzipSync` of every `static/js/*.js`; main is `/^main\.[0-9a-f]+\.js$/`; prints both sizes; `--print` prints only). Run → pass.
 - [ ] **Step 12: Measure and record the budget.** `CI=false DISABLE_ESLINT_PLUGIN=true GENERATE_SOURCEMAP=false PUBLIC_URL=/ REACT_APP_BASE_URL=http://localhost:8010 npx react-scripts build && node scripts/bundle/check-bundle-size.js build --print` → two lines `main.js gzip: <m> B` and `all js gzip: <t> B` (an older local build measured main at about 942,000 B). Write `scripts/bundle/budget.json` as `{ "mainJsGzipBytes": ceil(m * 1.02), "totalJsGzipBytes": ceil(t * 1.02), "measuredAt": "<short sha>" }`. Rule (into `TESTING.md`): a task that legitimately grows the bundle raises the budget in its PR and adds a line to `DECISIONS.md`. Then `npm run bundle:check` → `bundle: OK`.
 - [ ] **Step 13: Commit.** `git add scripts/ci scripts/bundle docs/handoff/test-baseline.json package.json && git commit -m "ci(3.0-1): flaky report, test-count ratchet and bundle budget"`
-- [ ] **Step 14: Write the failing handoff-check test** `scripts/tests/handoff-check.test.sh` (bash 3.2-compatible). It does not depend on how CI checked out this repo: it builds a fixture in a temp dir (a bare `origin.git`, a clone with one commit on `master` containing a copy of `scripts/handoff-check.sh` and a minimal `docs/handoff/PHASE3-STATUS.md` with a `NEXT:` line, and an empty `node_modules/`), runs the copy with `--quick`, and asserts:
+- [ ] **Step 13a (review I8): Coverage ratchet.** Tests first in `scripts/ci/coverage.test.js`: `a drop beyond the tolerance fails` (`{ lines: 50 }` vs `{ lines: 49.8 }` → `["lines 50% -> 49.8%"]`), `a drop within 0.1 passes`, `a rise is reported as an improvement`. Implement; record the baseline with `npm run test:ci -- --coverage --coverageReporters=json-summary && node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json --update`. Commit `ci(3.0-1): coverage reported with a no-regression rule`.
+- [ ] **Step 13b (review I12): Characterization check.** Tests first in `scripts/ci/characterization.test.js`: `only pin commits are collected` (commits `test(3a-1): pin header`, `fix(3a-3): brand link`, `style(3a-3b): bar` → the first commit's `src/**/*.test.jsx` files only), `non-Jest files are ignored` (`e2e/x.spec.js`). Prove the gate: on a scratch branch add a `test(x): pin` commit whose test fails on `master` → the CLI exits 1; undo. Commit `ci(3.0-1): characterization tests must pass on the unchanged code`.
+- [ ] **Step 14: Write the failing handoff-check test** `scripts/tests/handoff-check.test.sh` (bash 3.2-compatible; every `git commit` in it passes `-c user.name=handoff-test -c user.email=handoff-test@example.invalid`, because CI runners have no git identity: review M6). It does not depend on how CI checked out this repo: it builds a fixture in a temp dir (a bare `origin.git`, a clone with one commit on `master` containing a copy of `scripts/handoff-check.sh` and a minimal `docs/handoff/PHASE3-STATUS.md` with a `NEXT:` line, and an empty `node_modules/`), runs the copy with `--quick`, and asserts:
   - `clean master is READY`: `scripts/handoff-check.sh --quick` exits 0, last line `handoff-check: READY`, contains `OK on branch master`.
   - `a dirty tree is NOT READY`: after `touch dirty.txt` → exit 1, a line `FAIL working tree has uncommitted changes: dirty.txt`.
   - `a phase3 branch is accepted`: after `git checkout -q -b phase3/x` (and removing `dirty.txt`) → `OK on branch phase3/x`.
@@ -140,8 +153,8 @@ on:
   workflow_dispatch:
     inputs:
       core_ref:
-        description: Backend (shoonya-tp-core) ref for e2e-real
-        default: master
+        description: Backend (shoonya-tp-core) ref for e2e-real; empty means the sha in ops/ci/core-ref
+        default: ""
 permissions:
   contents: read
 concurrency:
@@ -159,11 +172,18 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
-      - run: mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json
+      - run: mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json --coverage --coverageReporters=json-summary
       - run: npm run test:scripts
       - run: bash scripts/tests/handoff-check.test.sh
       - name: Test count may only grow
-        run: node scripts/ci/check-test-counts.js --baseline origin/master:docs/handoff/test-baseline.json --jest reports/jest.json
+        run: node scripts/ci/check-test-counts.js --baseline origin/master:docs/handoff/test-baseline.json --jest reports/jest.json --exact docs/handoff/test-baseline.json
+      - name: Coverage may not drop
+        run: node scripts/ci/check-coverage.js --baseline origin/master:docs/handoff/coverage-baseline.json --summary coverage/coverage-summary.json
+      - name: Characterization tests pass on the unchanged code
+        if: github.event_name == 'pull_request'
+        run: node scripts/ci/check-characterization.js --base origin/master
+      - name: Playwright's list parses (it loads no Node unit tests)
+        run: npx playwright test --list --reporter=json --project=desktop --project=mobile > reports/pw-list.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list.json','utf8'))"
 
   lint:
     name: lint
@@ -185,12 +205,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - uses: actions/cache@v4
+      - run: npm ci --legacy-peer-deps
+      - uses: actions/cache@v4   # after npm ci, which deletes node_modules (review M3)
         with:
           path: node_modules/.cache
           key: cra-preview-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: cra-preview-${{ hashFiles('package-lock.json') }}-
-      - run: npm ci --legacy-peer-deps
       - name: Production build for previews (API at the preview port)
         run: npx react-scripts build
         env:
@@ -212,12 +232,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
       - uses: actions/cache@v4
         with:
           path: node_modules/.cache
           key: cra-e2e-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
           restore-keys: cra-e2e-${{ hashFiles('package-lock.json') }}-
-      - run: npm ci --legacy-peer-deps
       - run: npm run build:e2e
         env: { CI: false, DISABLE_ESLINT_PLUGIN: true, NODE_OPTIONS: --max_old_space_size=4096 }
       - uses: actions/upload-artifact@v4
@@ -255,20 +275,20 @@ jobs:
         with: { name: e2e-mocked-report, path: playwright-report/, retention-days: 7 }
 ```
 
-  In `playwright.config.js`: `retries: process.env.CI ? 1 : 0`; CI reporter `[["github"], ["html", { open: "never" }], ["json", { outputFile: "reports/pw-results.json" }]]`. `.gitignore` adds `reports/`, `build-real/`, `ops/preview/.state/`, `visual-gallery/`. `TESTING.md`: a "CI jobs" table (job, what it runs, required yes/no, typical time) and the rules "lint baseline only shrinks", "test counts only grow", "flaky fails a PR".
+  In `playwright.config.js`: `retries: process.env.CI ? 1 : 0`; CI reporter `[["github"], ["html", { open: "never" }], ["json", { outputFile: "reports/pw-results.json" }]]`; **every project gets `testMatch: /.*\.spec\.js$/`** (review B4: without it Playwright loads the Node unit tests that 3.0-4 and 3.0-6 put under `e2e/support/`, and `--list --reporter=json` stops being valid JSON, which breaks the count ratchet). `.gitignore` adds `reports/`, `build-real/`, `ops/preview/.state/`, `visual-gallery/`, `coverage/`. Delete the upstream `.github/workflows/build-release-{demo,develop2,prod}.yaml` (AI4Bharat's Azure deploys, skipped here by a repository condition; `DECISIONS.md` P-28). `TESTING.md`: a "CI jobs" table (job, what it runs, required yes/no, typical time) and the rules "lint baseline only shrinks", "test counts only grow", "coverage may not drop", "flaky fails a PR" with the two exceptions of review M17 (one re-run allowed for an infrastructure failure, named in the PR; a pre-existing flaky test found by an unrelated task is quarantined with `test.fixme`, a `KNOWN-ISSUES.md` row and an owning card, never silently skipped).
 - [ ] **Step 17: Verify on the PR.** Push (controller), then `gh pr checks <n> --repo sourav-dhar/shoonya-tp-studio` → `unit`, `lint`, `build`, `build-e2e`, `e2e-mocked` all `pass`; the `build` job summary shows both bundle sizes. `git diff --stat origin/master...HEAD -- src` prints nothing.
-- [ ] **Step 18: Commit.** `git add scripts/handoff-check.sh scripts/tests/handoff-check.test.sh .github/workflows/ci.yml playwright.config.js .gitignore docs/handoff/TESTING.md && git commit -m "ci(3.0-1): required job names, timeouts, caches, flaky gate and the handoff check"`
+- [ ] **Step 18: Commit.** `git rm .github/workflows/build-release-demo.yaml .github/workflows/build-release-develop2.yaml .github/workflows/build-release-prod.yaml && git add scripts/handoff-check.sh scripts/tests/handoff-check.test.sh .github/workflows/ci.yml playwright.config.js .gitignore docs/handoff/TESTING.md && git commit -m "ci(3.0-1): required job names, timeouts, caches, flaky gate and the handoff check"`
 
 ---
 
 ### Task 3.0-2: Preview stack (backend in Docker, frontend dev server, one command)
 
 **Files:**
-- Create: `ops/preview/compose.preview.yml`, `ops/preview/preview.env`, `ops/preview/healthcheck.py`, `scripts/preview.sh`, `scripts/tests/preview.test.sh`
+- Create: `ops/preview/compose.preview.yml`, `ops/preview/preview.env`, `ops/preview/healthcheck.py`, `scripts/preview.sh`, `scripts/tests/preview.test.sh`, `ops/ci/core-ref` (review B2: one line, the full sha of the backend commit the whole pipeline uses; initial value: `git -C ../backend-repo rev-parse origin/master` at the time of this task, confirmed with the owner as D14)
 - Modify: `.gitignore` (already has `ops/preview/.state/` from 3.0-1), `docs/handoff/PREVIEW.md`
 
 **Interfaces:**
-- Produces: `scripts/preview.sh [up|down|status|logs [service]] [--reset] [--build] [--no-frontend] [--bundle <dir>] [--pr <number>]`. Env: `CORE_DIR` (default: the `backend-repo` checkout next to this repo), `PREVIEW_API_PORT` (8010), `PREVIEW_WEB_PORT` (3010), `PREVIEW_MAIL_PORT` (8025), `PREVIEW_DRY_RUN=1` (print each command, run nothing). Exit codes: 0 ok, 2 usage, 3 backend checkout missing, 4 Docker not running, 5 a port is taken, 6 health timeout.
+- Produces: `scripts/preview.sh [up|down|status|logs [service]] [--reset] [--build] [--no-frontend] [--bundle <dir>] [--pr <number>] [--ci-env]`. Env: `CORE_DIR` (default `../backend-preview`: a **separate clone** of `sourav-dhar/shoonya-tp-core` that `up` creates with `git clone` on first use, then `git fetch` and `git checkout --detach $(cat ops/ci/core-ref)`; never the owner's `backend-repo` checkout; review B2), `PREVIEW_API_PORT` (8010), `PREVIEW_WEB_PORT` (3010), `PREVIEW_MAIL_PORT` (8025), `PREVIEW_DRY_RUN=1` (print each command, run nothing). `--ci-env` adds `ops/ci/compose.ci.yml` (`ENV=ci`, DEBUG off, as CI runs; used when recording fixtures, review M18). After building, `up` writes the clone's HEAD to `ops/preview/.state/core-sha` and the environment (`dev` or `ci`) to `ops/preview/.state/env`. Exit codes: 0 ok, 2 usage, 3 backend clone cannot be created, 4 Docker not running, 5 a port is taken, 6 health timeout, 7 the backend clone has local changes (`git status --porcelain` not empty).
 - Produces: compose project `shoonya-preview`, services `db`, `redis`, `mailpit`, `web`, `celery`; image `shoonya-core:preview`; named volume `pgdata`; `scripts/seed` mounted read-only at `/seed` in `web` and `celery`. State directory `ops/preview/.state/` (`frontend.pid`, `frontend.log`; `manifest.json` from 3.0-3).
 - Produces: API health = `GET http://localhost:8010/users/account/me/fetch/` answers `401` when anonymous (the language list is authenticated on this backend, so it is not used).
 
@@ -278,6 +298,9 @@ jobs:
   - `--bundle serves a build`: `up --bundle /tmp/b` prints `npx serve -s /tmp/b -l 3010` and no `npm start`.
   - `--pr downloads the CI bundle`: `up --pr 12` prints a `gh pr view 12 --repo sourav-dhar/shoonya-tp-studio --json headRefName` line and a `gh run download` line with `-n preview-bundle`.
   - `a missing backend checkout is reported`: `CORE_DIR=/nonexistent` → exit 3, message `backend checkout not found at /nonexistent (set CORE_DIR)`.
+  - `up builds the pinned backend` (review B2): with a fake `ops/ci/core-ref` of `abc...`, output contains `git -C <CORE_DIR> checkout --detach abc...` before the first `docker compose ... up`.
+  - `a dirty backend clone is refused` (review B2): a `CORE_DIR` fixture with an uncommitted file → exit 7, message names the file.
+  - `--pr uses only a successful run` (review M7): the `gh run list` line contains `--status success`.
   - `unknown command prints usage`: `scripts/preview.sh fly` → exit 2.
   Run `bash scripts/tests/preview.test.sh` → FAIL (script missing).
 - [ ] **Step 2: Pin the mail catcher.** `docker pull axllent/mailpit:latest && docker inspect --format '{{index .RepoDigests 0}}' axllent/mailpit:latest` → prints `axllent/mailpit@sha256:<digest>`; that string is the `mailpit` image below.
@@ -290,7 +313,7 @@ name: shoonya-preview
 x-backend: &backend
   image: shoonya-core:preview
   build:
-    context: ${CORE_DIR:-../../../backend-repo}/backend
+    context: ${CORE_DIR:-../../../backend-preview}/backend   # the pinned clone, never the owner's checkout
   env_file: preview.env
   volumes:
     - ../../scripts/seed:/seed:ro
@@ -317,14 +340,14 @@ services:
     healthcheck: { test: ["CMD", "python", "/ops/healthcheck.py"], interval: 5s, retries: 60 }
   celery:
     <<: *backend
-    command: celery -A shoonya_backend.celery worker -Q default,functions --concurrency=2 --loglevel=info
+    command: celery -A shoonya_backend.celery worker -Q default,functions,reports --concurrency=2 --loglevel=info   # reports: seven report-mail tasks (review I2)
 volumes:
   pgdata:
 ```
 
   `ops/preview/healthcheck.py`: opens `http://127.0.0.1:8000/users/account/me/fetch/` with a 3 s timeout; exit 0 on HTTP 401, 1 otherwise. `ops/preview/preview.env` (header comment "Preview and CI only. Dummy values; never used on a server."): `ENV=dev`, `SECRET_KEY=preview-only-dummy-secret-key-0123456789abcdef`, `SECRET_KEY_RESET_PASSWORD=preview-only-dummy-reset-key-0123456789abcdef`, `DB_HOST=db`, `DB_PORT=5432`, `DB_NAME=main`, `DB_USER=preview`, `DB_PASSWORD=preview-only-password`, `CELERY_BROKER_URL=redis://redis:6379`, `REDIS_HOST=redis`, `REDIS_PORT=6379`, `DEFAULT_CELERY_LOCK_TIMEOUT=60`, `LOGGING=false`, `EXPORT_DIR=/tmp/exports`, `EMAIL_HOST=mailpit`, `EMAIL_PORT=1025`, `EMAIL_USE_TLS=false`, `EMAIL_USE_SSL=false`, `DEFAULT_FROM_EMAIL=preview@preview.shoonya.invalid`, `DOMAIN=localhost:3010`, `API_URL=http://localhost:8010`, `FRONTEND_URL=http://localhost:3010`, `FRONTEND_URL_FOR_RESET_PASSWORD=http://localhost:3010`, `SEED_FRONTEND_URL=http://localhost:3010`, and the throttle overrides `LOGIN_THROTTLE_MINUTE=10000/min`, `LOGIN_THROTTLE_HOUR=100000/hour`, `SIGNUP_THROTTLE_MINUTE=10000/min`, `PASSWORD_CHANGE_THROTTLE_MINUTE=1000/min`, `PASSWORD_CHANGE_THROTTLE_HOUR=10000/hour`, `EMAIL_CHANGE_THROTTLE_MINUTE=1000/min`, `EMAIL_CHANGE_THROTTLE_HOUR=10000/hour` (the backend allows 10 logins per minute per address; every role login in the tests and the recorder counts, and the re-auth dialogs call the same endpoint).
-- [ ] **Step 4: Implement `scripts/preview.sh`** (bash 3.2: no associative arrays, no `readlink -f`, no `timeout`). `up`: check `CORE_DIR/backend` (exit 3), `docker info` (exit 4: "start Docker Desktop: open -a Docker"), ports 8010/3010/8025 free unless already ours (`lsof -iTCP:<p> -sTCP:LISTEN`, exit 5 naming the port), `--reset` first runs `down -v`, `--build` adds `--build` to the first `up`; then the sequence from Step 1; waits up to 180 s for the health URL (exit 6, prints `docker compose ... logs --tail 50 web`); frontend: dev server in the background (`nohup env REACT_APP_BASE_URL=... PORT=... BROWSER=none npm start > ops/preview/.state/frontend.log 2>&1 &`, pid to `frontend.pid`), or `npx serve -s <dir> -l 3010` for `--bundle`, or for `--pr <n>`: `gh pr view <n> --repo sourav-dhar/shoonya-tp-studio --json headRefName`, newest CI run for that branch (`gh run list --repo ... --workflow CI --branch <ref> --limit 1 --json databaseId`), `gh run download <id> --repo ... -n preview-bundle -D ops/preview/.state/bundle-pr<n>`, then serve it; waits for `http://localhost:3010` (dev server compile can take 60-120 s). Prints the summary block (`Preview ready`, App, API, Mail URLs). `down`: kill the pid if alive, `docker compose ... down --remove-orphans`. `status`: `docker compose ... ps` plus the frontend pid state. `logs`: `docker compose ... logs --tail 200 [service]`.
-- [ ] **Step 5: Run** `bash scripts/tests/preview.test.sh` → `PASS 6/6`.
+- [ ] **Step 4: Implement `scripts/preview.sh`** (bash 3.2: no associative arrays, no `readlink -f`, no `timeout`). `up`: check `CORE_DIR/backend` (exit 3), `docker info` (exit 4: "start Docker Desktop: open -a Docker"), ports 8010/3010/8025 free unless already ours (`lsof -iTCP:<p> -sTCP:LISTEN`, exit 5 naming the port), `--reset` first runs `down -v`, `--build` adds `--build` to the first `up`; then the sequence from Step 1; waits up to 180 s for the health URL (exit 6, prints `docker compose ... logs --tail 50 web`); frontend: dev server in the background (`nohup env REACT_APP_BASE_URL=... PORT=... BROWSER=none npm start > ops/preview/.state/frontend.log 2>&1 &`, pid to `frontend.pid`), or `npx serve -s <dir> -l 3010` for `--bundle`, or for `--pr <n>`: `gh pr view <n> --repo sourav-dhar/shoonya-tp-studio --json headRefName`, newest successful CI run for that branch (`gh run list --repo ... --workflow CI --branch <ref> --status success --limit 1 --json databaseId`), `gh run download <id> --repo ... -n preview-bundle -D ops/preview/.state/bundle-pr<n>`, then serve it; waits for `http://localhost:3010` (dev server compile can take 60-120 s). Prints the summary block (`Preview ready`, App, API, Mail URLs). `down`: kill the pid if alive, `docker compose ... down --remove-orphans`. `status`: `docker compose ... ps` plus the frontend pid state. `logs`: `docker compose ... logs --tail 200 [service]`.
+- [ ] **Step 5: Run** `bash scripts/tests/preview.test.sh` → `PASS 9/9`.
 - [ ] **Step 6: Run it for real** (first image build takes several minutes). `scripts/preview.sh up --build` → ends with:
 
 ```
@@ -337,7 +360,7 @@ Preview ready
 
   Then `curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8010/users/account/me/fetch/` → `401`. `docker ps --format '{{.Names}}' | grep -c '^shoonya-preview-'` → `5`. The landing page opens at `http://localhost:3010`.
 - [ ] **Step 7: Check stop and reset.** `scripts/preview.sh down` → `docker compose -p shoonya-preview ps -q | wc -l` → `0`, `lsof -iTCP:3010 -sTCP:LISTEN` prints nothing, `docker volume ls -q | grep -c shoonya-preview_pgdata` → `1` (data kept). `scripts/preview.sh up --reset` → the volume is recreated (its `CreatedAt` in `docker volume inspect` is new). The older local stack, if running, is untouched (`docker ps` still lists its containers).
-- [ ] **Step 8: Docs and commit.** `PREVIEW.md`: prerequisites (Docker Desktop running, the backend checkout next to this repo, Node), the commands, ports, what `--reset` deletes, how to see mail at `:8025`, troubleshooting (port taken, health timeout, first build time). `git add ops/preview scripts/preview.sh scripts/tests/preview.test.sh docs/handoff/PREVIEW.md && git commit -m "chore(3.0-2): one-command preview stack for the backend and the frontend"`
+- [ ] **Step 8: Docs and commit.** `PREVIEW.md`: prerequisites (Docker Desktop running, network access for the first clone of the backend into `../backend-preview`, Node), the commands, ports, what `--reset` deletes, how to see mail at `:8025`, troubleshooting (port taken, health timeout, first build time, a dirty backend clone). `git add ops/preview ops/ci/core-ref scripts/preview.sh scripts/tests/preview.test.sh docs/handoff/PREVIEW.md && git commit -m "chore(3.0-2): one-command preview stack for the backend and the frontend"`
 
 ---
 
@@ -364,16 +387,17 @@ Preview ready
 | `reviewer` | 2 | Kokborok, English | annotator and reviewer on `qa-published`, reviewer on `translation-review`, `audit-supercheck`; 2 notifications |
 | `superchecker` | 3 | Kokborok | super-checker on `audit-supercheck` |
 | `manager` | 4 | Bengali | manager of `kok-text`; 1 notification; one daily scheduled mail (workspace level) |
-| `owner` | 5 | English, Kokborok | creator of the main organisation; 50 notifications (10 unread); bookmarks two projects; one weekly scheduled mail (organisation level) |
+| `owner` | 5 | English, Kokborok | creator of the main organisation; **superuser** (`is_superuser=True`, `is_staff=True`), mirroring the live owner (review I5); 50 notifications (10 unread); bookmarks two projects; one weekly scheduled mail (organisation level); the role-5 account of `signInAs` and of the visual and axe runs |
+| `owner_plain` | 5 | English | member of the main organisation, not its creator, **not** a superuser (review I5): shows what a plain role-5 owner sees |
 | `admin` | 6 | English | no notifications (empty state) |
 | `frozen` | 1 | Kokborok | in `frozen_users` of `kok-text` and `qa-published` |
 | `inactive` | 1 | Kokborok | `is_active=False` (login answers "User is inactive.") |
 | `unverified` | 1 | Kokborok | pending email change (`unverified_email` set) |
 | `nolang` | 1 | none | member of nothing; target of add-member flows |
-| `photo` | 1 | Bengali | `profile_photo` = `http://localhost:8010/static/admin/img/icon-yes.svg` (served by Django in DEBUG) |
+| `photo` | 1 | Bengali | `profile_photo` = `<SEED_FRONTEND_URL>/logo192.png` (a file in `public/`, served by the frontend in every mode; a Django static URL works only with DEBUG on, review M18) |
 | `invited` | 1 | none | `has_accepted_invite=False`, pending `Invite` with code `seedinvite0001` |
 
-Every user: `is_approved=True` (the login refuses unapproved users), `has_accepted_invite=True` unless noted, `invited_by=None` (the model defaults it to user id 1), `organization` = main (neighbour for `neighbour_owner`).
+Every user: `is_approved=True` (the login refuses unapproved users), `has_accepted_invite=True` unless noted, `invited_by=None` (the model defaults it to user id 1), `organization` = main (neighbour for `neighbour_owner`), `is_superuser=False` and `is_staff=False` except `owner`.
 
 | Workspace key | Name | Notes |
 |---|---|---|
@@ -391,7 +415,7 @@ Every user: `is_approved=True` (the login refuses unapproved users), `has_accept
 | `kok-qa` | QuestionAnswer | 60 | question, answer, some with context |
 | `kok-qa-derived` | QuestionAnswer | 10 | `parent_instance_id` = `kok-qa` |
 | `kok-summaries` | Summarization | 20 | |
-| `mixed-audit` | TextAudit | 30 | mixed scripts, digits, a replacement character, one 2,000-character row, one duplicate pair |
+| `mixed-audit` | TextAudit | 30 | mixed scripts (5 rows in Chakma script, Unicode block U+11100, review I5), digits, a replacement character, one 2,000-character row, one duplicate pair |
 | `empty-sentences` | SentenceText | 0 | empty state |
 | `speech` | SpeechConversation | 5 | audio URLs on `https://media.preview.shoonya.invalid/` (never fetched in tests) |
 | `ocr-docs` | OCRDocument | 5 | image URLs on the same placeholder host |
@@ -412,9 +436,9 @@ Every user: `is_approved=True` (the login refuses unapproved users), `has_accept
 | `ocr` | OCR transcription (seed) | OCRTranscriptionEditing | bengali-text, ocr-docs | 1, published | annotators: annotator |
 | `neighbour` | Neighbour project (seed) | MonolingualTranslation | neighbour, neighbour-sentences | 1, published | annotators: neighbour_owner |
 
-Annotations (anchor-dated, spread over 2026-08-15 to 2026-12-12): `qa-published` tasks 1-20 `labeled` (task `annotated`), 21-25 `draft`, 26-28 `skipped`, 29-35 assigned without annotation, the rest unassigned; `translation-review` 60 labeled, of which reviewer annotations are `accepted` 20, `accepted_with_minor_changes` 10, `accepted_with_major_changes` 5, `to_be_revised` 5 (task `reviewed` where accepted); `audit-supercheck` 30 labeled, 30 reviewed `accepted`, super-check `validated` 10, `validated_with_changes` 5, `rejected` 5 (task `super_checked` where validated). Notifications as in the account table, titles `"<project id>-<text>"`, `on_click` `<SEED_FRONTEND_URL>/#/projects/<id>`, read ones with `seen_json = { "<user id>": true }`. Bookmarks: annotator→`qa-published`, owner→`qa-published` and `translation-review`.
+Annotations (anchor-dated, spread over 2026-08-15 to 2026-12-12): `qa-published` tasks 1-20 `labeled` (task `annotated`), 21-25 `draft`, 26-28 `skipped`, 29-35 assigned without annotation, the rest unassigned; `translation-review` 60 labeled, of which reviewer annotations are `accepted` 20, `accepted_with_minor_changes` 10, `accepted_with_major_changes` 5, `to_be_revised` 5 (task `reviewed` where accepted); `audit-supercheck` 30 labeled, 30 reviewed `accepted`, super-check `validated` 10, `validated_with_changes` 5, `rejected` 5 (task `super_checked` where validated). Every reviewed and super-checked task gets `correct_annotation` set the way the review and super-check views set it (`projects/views.py:3897-3936`; review I5). Notifications as in the account table, titles `"<project id>-<text>"`, `on_click` `<SEED_FRONTEND_URL>/#/projects/<id>`, read ones with `seen_json = { "<user id>": true }`. Bookmarks: annotator→`qa-published`, owner→`qa-published` and `translation-review`.
 
-- [ ] **Step 1: Write the accounts file** exactly as specified (13 keys). Add it to `PREVIEW.md` by reference only (the doc prints emails and roles, and says "passwords: see `scripts/seed/accounts.local-ci-only.json`").
+- [ ] **Step 1: Write the accounts file** exactly as specified (14 keys). Add it to `PREVIEW.md` by reference only (the doc prints emails and roles, and says "passwords: see `scripts/seed/accounts.local-ci-only.json`").
 - [ ] **Step 2: Write the failing seed test** `scripts/seed/test_seed.sh` (needs `scripts/preview.sh up --reset --no-frontend --no-seed`; `C="docker compose -p shoonya-preview -f ops/preview/compose.preview.yml"`; `RUN='python manage.py shell -c "import runpy; runpy.run_path(\"/seed/seed_preview.py\", run_name=\"__main__\")"'`):
   - `refuses without SHOONYA_ALLOW_SEED`: `$C exec -T web sh -c "$RUN"` → exit 3, output contains `refusing to seed: SHOONYA_ALLOW_SEED is not 1`.
   - `refuses outside dev, test or ci`: `$C exec -T -e SHOONYA_ALLOW_SEED=1 -e ENV=prod web ...` → exit 4, `refusing to seed: not a dev, test or ci environment`.
@@ -435,8 +459,8 @@ Annotations (anchor-dated, spread over 2026-08-15 to 2026-12-12): `qa-published`
   - The manifest is printed last, keys sorted (`json.dumps(..., sort_keys=True)`).
 - [ ] **Step 5: Implement `verify_seed.py`** with one named check per line of the tables above (counts per entity, account flags, frozen membership, archived states, `en-kok-pairs` has at least 1,000 rows, annotations span at least 3 calendar months, no seeded timestamp later than anchor + 1 day, notification totals and unread counts, bookmarks 3, scheduled mails 2, pending invites 1). Output `verify: OK (<n> checks)` or each failure and exit 1.
 - [ ] **Step 6: Run** `bash scripts/seed/test_seed.sh` → `PASS 6/6`.
-- [ ] **Step 7: Wire it into the preview.** `scripts/preview.sh up` runs `scripts/seed/run-seed.sh ops/preview/compose.preview.yml` after `up -d --wait web celery` (skip with `--no-seed`), then prints the accounts table; `scripts/preview.sh seed` reruns it; `scripts/preview.sh accounts` prints it (read with `node -e`, columns role, key, email, password). Update the dry-run tests (`up --reset` now shows `scripts/seed/run-seed.sh`) → `PASS 7/7`.
-- [ ] **Step 8: Walk it.** `scripts/preview.sh up --reset` → the summary ends with the 13 accounts. Log in at `http://localhost:3010` as `owner`: the project list shows the 10 non-archived main-organisation projects, never "Neighbour project (seed)"; as `annotator`: "Kokborok QA review (seed)" is listed first (bookmarked); the notifications bell shows unread items. Open `/#/projects/<qa-published id>` as owner, then the Reports and Analytics tabs, and Admin > Annotation Details for one labelled task: none answers 500 (`scripts/preview.sh logs web | grep -c " 500 "` → `0`). Any page that fails goes to `KNOWN-ISSUES.md` with the traceback's last line.
+- [ ] **Step 7: Wire it into the preview.** `scripts/preview.sh up` runs `scripts/seed/run-seed.sh ops/preview/compose.preview.yml` after `up -d --wait web celery` (skip with `--no-seed`), then prints the accounts table; `scripts/preview.sh seed` reruns it; `scripts/preview.sh accounts` prints it (read with `node -e`, columns role, key, email, password). Update the dry-run tests (`up --reset` now shows `scripts/seed/run-seed.sh`; add `seed exit 6 explains itself`: the message says a user outside `@preview.shoonya.invalid` exists, often from an invite sent during a preview, and to run `scripts/preview.sh up --reset`) → `PASS 11/11`.
+- [ ] **Step 8: Walk it.** `scripts/preview.sh up --reset` → the summary ends with the 14 accounts. Log in at `http://localhost:3010` as `owner`: the project list shows the 10 non-archived main-organisation projects, never "Neighbour project (seed)"; as `annotator`: "Kokborok QA review (seed)" is listed first (bookmarked); the notifications bell shows unread items. Open `/#/projects/<qa-published id>` as owner, then the Reports and Analytics tabs, and Admin > Annotation Details for one labelled task: none answers 500 (`scripts/preview.sh logs web | grep -c " 500 "` → `0`). Any page that fails goes to `KNOWN-ISSUES.md` with the traceback's last line.
 - [ ] **Step 9: Commit.** `git add scripts/seed scripts/preview.sh scripts/tests/preview.test.sh docs/handoff/PREVIEW.md && git commit -m "chore(3.0-3): guarded, idempotent preview seed with one account per role"`
 
 ---
@@ -447,19 +471,21 @@ Annotations (anchor-dated, spread over 2026-08-15 to 2026-12-12): `qa-published`
 - Create: `e2e/support/requestKey.js`, `e2e/support/requestKey.test.js`, `e2e/support/shape.js`, `e2e/support/shape.test.js`, `e2e/support/session.js`, `e2e/routes.js`, `e2e/support/routes.test.js`
 - Create: `scripts/fixtures/discover.js`, `scripts/fixtures/record.js`, `scripts/fixtures/sanitise.js`, `scripts/fixtures/sanitise.test.js`
 - Create: `e2e/fixtures/requests.json`, `e2e/fixtures/real/role-1.json` to `role-6.json`, `e2e/fixtures/real/manifest.json`, `e2e/fixtures/real/meta.json`, `e2e/roles-smoke.spec.js`
+- Create (review): `e2e/support/clock.js` (`FIXED_NOW`, `fixClock(page)`), `ops/ci/compose.ci.yml` (moved here from 3.0-5 so fixtures are recorded with `ENV=ci`, DEBUG off, as CI runs: review M18)
 - Modify: `e2e/support/mockApi.js`, `package.json` (`test:scripts` also runs `e2e/support/**/*.test.js`; `fixtures:discover`, `fixtures:record`), `docs/handoff/TESTING.md`
 
 **Interfaces:**
-- Consumes: the seeded preview (3.0-3), `scripts/seed/accounts.local-ci-only.json`, `ops/preview/.state/manifest.json`.
+- Consumes: the seeded preview (3.0-3), `scripts/seed/accounts.local-ci-only.json`, `ops/preview/.state/manifest.json`, `ops/preview/.state/{core-sha,env}` and `ops/ci/core-ref` (3.0-2).
+- Produces (review I4): `FIXED_NOW = "2026-12-15T10:00:00+05:30"` and `fixClock(page)` (`page.clock.setFixedTime(new Date(FIXED_NOW))`) in `e2e/support/clock.js`; `discover.js`, `mockApi` in role mode and the visual specs call it before the first navigation.
 - Produces: `requestKey({ method, url, body }) -> string` = `"<METHOD> <pathname>"` + (`"?" + query params sorted by name then value`, when any) + (`" #" + first 10 hex of sha1(canonical JSON body)`, when a JSON body exists); host ignored. Canonical JSON = keys sorted recursively.
 - Produces: `shapeOf(value) -> Shape` and `diffShapes(expected, actual, path = "$") -> string[]` in `e2e/support/shape.js`. Shapes: `"string" | "number" | "boolean" | "null" | { array: Shape | null } | { object: { [key]: Shape } } | { union: Shape[] }`; an array's element shape merges all elements (objects: union of keys; differing primitives: a sorted `union`).
-- Produces: `mockApi(page, opts) -> Promise<MockHandle>` in `e2e/support/mockApi.js`. `opts = { login?: "ok"|"fail"|"noMessage"|"networkError", session?: "valid"|"expired", role?: 1|2|3|4|5|6, strict?: boolean (default true when role is set), overrides?: { [key]: { status?, body?, delayMs? } | (req) => ({ status, body }) } }`. Without `role` the behaviour is byte-for-byte today's (role 5 `ME`, `[]` for GET, `{}` otherwise), so existing specs do not change. Override lookup: exact `requestKey`, then `"<METHOD> <pathname>"` ignoring query and body, then keys ending in `*` as prefixes. `MockHandle = { calls: Array<{ method, key, url, body }>, unmatched: string[], expectNoUnmatched(): void }`; an unmatched request in strict mode answers `501 { "mockApi": "no fixture", "key": <key> }`.
+- Produces: `mockApi(page, opts) -> Promise<MockHandle>` in `e2e/support/mockApi.js`. `opts = { login?: "ok"|"fail"|"noMessage"|"networkError", session?: "valid"|"expired", role?: 1|2|3|4|5|6, strict?: boolean (default true when role is set), overrides?: { [key]: { status?, body?, delayMs? } | (req) => ({ status, body }) } }`. Without `role` the behaviour is byte-for-byte today's (role 5 `ME`, `[]` for GET, `{}` otherwise), so existing specs do not change; with `role` it calls `fixClock(page)` first (review I4). Override lookup: exact `requestKey`, then `"<METHOD> <pathname>"` ignoring query and body, then keys ending in `*` as prefixes. `MockHandle = { calls: Array<{ method, key, url, body }>, unmatched: string[], expectNoUnmatched(): void }`; an unmatched request in strict mode answers `501 { "mockApi": "no fixture", "key": <key> }`.
 - Produces: `signInAs(page, role, { route = "/projects" } = {})` in `e2e/support/session.js`: plants `shoonya_access_token`, `shoonya_refresh_token` and `email_id` (the role's seed email) once per tab (same `sessionStorage` guard as `e2e/session.spec.js`), then `page.goto("/#" + route)`. Role-to-account map: 1 `annotator`, 2 `reviewer`, 3 `superchecker`, 4 `manager`, 5 `owner`, 6 `admin`.
-- Produces: `e2e/routes.js` exporting `ROUTES` and `resolvePath(route, manifest, role) -> string`. Entry: `{ id, path, roles = [6, 1], ready?: { role?, name?, text? }, dense?: boolean, visual?: { maxDiffPixels?, mask?: string[], reason: string } }`; `path` placeholders `{projects.qa-published}` (manifest dot path) and `{self}` (the role's own user id).
-- Produces: fixture files. `role-N.json` = `{ "<requestKey>": { "status": number, "body": any } }`, keys sorted, two-space JSON; `manifest.json` = the seed manifest; `meta.json` = `{ "coreRef": "<backend sha>", "seedVersion": 1 }` (no timestamps, so re-recording is byte-identical). `requests.json` = sorted array of `{ key, method, path, body?, roles: number[], readOnly: boolean, note? }`.
+- Produces: `e2e/routes.js` exporting `ROUTES`, `resolvePath(route, manifest, role) -> string` and `runSteps(page, route) -> Promise<void>`. Entry: `{ id, path, roles = [5, 1] (D15 default; `[6, 1]` for views only role 6 may open: `datasets-automate`, `create-dataset-and-project`), widths?: Array<1440 | 390> (default both), tab?: string, steps?: Step[], ready?: { role?, name?, text? }, dense?: boolean, visual?: { maxDiffPixels?, mask?: string[], reason: string } }`; `path` placeholders `{projects.qa-published}` (manifest dot path) and `{self}` (the role's own user id). Review I10, interaction states: `Step = { click: { role, name } } | { fill: { label, value } } | { press: string } | { waitFor: { role?, name?, text? } }`; `tab: "X"` is shorthand for `steps: [{ click: { role: "tab", name: "X" } }]`. `runSteps` performs them after the first `waitForStable`, then waits again; `discover.js` and the 3.0-6 specs call it, so a view can be an open menu, popover, dialog, snackbar or panel.
+- Produces: fixture files. `role-N.json` = `{ "<requestKey>": { "status": number, "body": any } }`, keys sorted, two-space JSON; `manifest.json` = the seed manifest; `meta.json` = `{ "coreRef": "<the sha in ops/ci/core-ref>", "seedVersion": 1 }` (no timestamps, so re-recording is byte-identical). `requests.json` = sorted array of `{ key, method, path, body?, roles: number[], readOnly: boolean, note? }`.
 - Produces: CLIs `node scripts/fixtures/discover.js [--api http://localhost:8010] [--web http://localhost:3010]` and `node scripts/fixtures/record.js [--api http://localhost:8010]`.
 
-The 24 base views in `e2e/routes.js` (ids are permanent; tab views are added by the cards that restyle them):
+The 24 base views in `e2e/routes.js` (ids are permanent; tab and interaction-state views are added by the cards that restyle them):
 
 | id | path | id | path |
 |---|---|---|---|
@@ -481,13 +507,13 @@ The 24 base views in `e2e/routes.js` (ids are permanent; tab views are added by 
 - [ ] **Step 1: Write the failing unit tests** (Node test runner):
   - `e2e/support/requestKey.test.js`: `query parameters are sorted` (`GET http://api.test/projects/projects_list/optimized/?project_type=A&archived_projects=false` → `GET /projects/projects_list/optimized/?archived_projects=false&project_type=A`); `the host is ignored` (same key for `http://localhost:8010/...`); `a JSON body adds a stable hash` (`{b:1,a:2}` and `{a:2,b:1}` give the same key, and the key ends in ` #` plus 10 hex characters); `no body, no hash`.
   - `e2e/support/shape.test.js`: `identical shapes have no diff`; `a missing key is reported` (`{a:1}` vs `{}` → `["$.a: expected number, live missing"]`); `a type change is reported` (`{a:1}` vs `{a:"1"}` → `["$.a: expected number, live string"]`); `array elements are merged` (`[{a:1},{b:"x"}]` → `{ array: { object: { a: "number", b: "string" } } }`); `an empty array is compatible with any array`.
-  - `scripts/fixtures/sanitise.test.js`: `the API origin becomes http://api.test`; `JWT strings are masked` (`"eyJa.eyJb.c"` → `"<jwt>"`); `a timestamp after the anchor plus one day becomes the anchor and is reported`.
-  - `e2e/support/routes.test.js`: `ids are unique`; `every placeholder resolves against e2e/fixtures/real/manifest.json` (skipped with a message until the manifest exists; it exists after Step 5); `{self} resolves to the role's own id`.
+  - `scripts/fixtures/sanitise.test.js`: `the API origin becomes http://api.test`; `the seed frontend origin becomes root-relative` (`http://localhost:3010/logo192.png` → `/logo192.png`, `http://localhost:3010/#/projects/7` → `/#/projects/7`, so the photo and notification links work on any port); `JWT strings are masked` (`"eyJa.eyJb.c"` → `"<jwt>"`); `a timestamp after the anchor plus one day becomes the anchor and is reported`.
+  - `e2e/support/routes.test.js`: `ids are unique`; `every placeholder resolves against e2e/fixtures/real/manifest.json` (skipped with a message until the manifest exists; it exists after Step 5); `{self} resolves to the role's own id`; `tab expands to one click step`; `every step has exactly one action`; `a view whose path has no step needs no tab`.
   Run `npm run test:scripts` → these FAIL.
 - [ ] **Step 2: Implement** `requestKey.js`, `shape.js`, `sanitise.js` (`sanitise(body, { apiOrigin, anchor }) -> { body, warnings: string[] }`) and `routes.js` (`resolvePath`). Run → pass.
-- [ ] **Step 3: Implement `discover.js`.** Playwright `chromium.launch()`; for roles 1-6: log in through `POST <api>/users/auth/jwt/create` with the role's account, plant the tokens with `addInitScript`, visit every `ROUTES` entry resolved for that role, wait for `networkidle` plus 1 s, collect every request to the API origin (method, URL, `postData`). Merge into `requests.json`: union of roles per key; `readOnly` defaults to `method === "GET"`, and to `true` for POSTs whose path contains one of `get_analytics`, `user_analytics`, `cumulative_tasks_count`, `periodical_tasks_count`, `performance_analytics_data`, `get_data_items`, `project_analytics`, `quality_reports`; other mutations get `readOnly: false` and `note: "mutation: not recorded; tests give an override"`. Never flip an existing entry's `readOnly`.
-- [ ] **Step 4: Implement `record.js`.** For roles 1-6: log in, replay every `readOnly` request listed for that role with `Authorization: JWT <access>`, store `{ status, body }` after `sanitise`; skip non-JSON with a warning; write the six role files, copy the seed manifest, write `meta.json` (`coreRef` from `git -C <CORE_DIR> rev-parse HEAD`).
-- [ ] **Step 5: Record against a fresh seed.** `scripts/preview.sh up --reset && npm run fixtures:discover && npm run fixtures:record` → prints per role `recorded <n> responses`; no warnings about timestamps (if any appear, fix the seed so it sets that timestamp, then rerun). Run `npm run fixtures:record` again → `git status --porcelain e2e/fixtures` prints nothing (deterministic).
+- [ ] **Step 3: Implement `discover.js`.** Playwright `chromium.launch()`; for roles 1-6: log in through `POST <api>/users/auth/jwt/create` with the role's account, plant the tokens with `addInitScript`, call `fixClock(page)`, visit every `ROUTES` entry resolved for that role, wait for `networkidle` plus 1 s, run its steps (`runSteps`), wait again, collect every request to the API origin (method, URL, `postData`). Merge into `requests.json`: union of roles per key; `readOnly` defaults to `method === "GET"`, and to `true` for POSTs whose path contains one of `get_analytics`, `user_analytics`, `cumulative_tasks_count`, `periodical_tasks_count`, `performance_analytics_data`, `get_data_items`, `project_analytics`, `quality_reports`; other mutations get `readOnly: false` and `note: "mutation: not recorded; tests give an override"`. Never flip an existing entry's `readOnly`.
+- [ ] **Step 4: Implement `record.js`.** First it refuses (exit 1, message naming the problem) unless `ops/preview/.state/core-sha` equals `ops/ci/core-ref`, `git -C <CORE_DIR> status --porcelain` is empty and `ops/preview/.state/env` is `ci` (review B2, M18). Then for roles 1-6: log in, replay every `readOnly` request listed for that role with `Authorization: JWT <access>`, store `{ status, body }` after `sanitise`; skip non-JSON with a warning; write the six role files, copy the seed manifest, write `meta.json` (`coreRef` = the pin).
+- [ ] **Step 5: Record against a fresh seed.** `scripts/preview.sh up --reset --ci-env && npm run fixtures:discover && npm run fixtures:record` → prints per role `recorded <n> responses`; no warnings about timestamps (if any appear, fix the seed so it sets that timestamp, then rerun). Run `npm run fixtures:record` again → `git status --porcelain e2e/fixtures` prints nothing (deterministic).
 - [ ] **Step 6: Extend `mockApi`.** Keep the legacy path untouched; add the role mode as specified. Write `e2e/roles-smoke.spec.js` first:
 
 ```js
@@ -515,14 +541,14 @@ test("the legacy mode still answers role 5 and empty lists", async ({ page }) =>
 ```
 
   Run before implementing (`npm run build:e2e && npx playwright test e2e/roles-smoke.spec.js --project=desktop`) → FAIL (`mockApi` ignores `role`); implement; run → `7 passed`. Then the whole mocked suite `npx playwright test --project=desktop --project=mobile` → all pass (legacy specs unchanged).
-- [ ] **Step 7: Document and commit.** `TESTING.md`, section "Fixtures": what is recorded, when to re-record (a card that adds a view or changes the requests a screen makes; a contract failure), the exact refresh sequence (`scripts/preview.sh up --reset`, `npm run fixtures:discover`, `npm run fixtures:record`, review `git diff e2e/fixtures`), and the rule that mutation responses are written in each test as `overrides`. Bump `docs/handoff/test-baseline.json` (`desktop` +7, `mobile` +7). `git add e2e/support e2e/routes.js e2e/fixtures e2e/roles-smoke.spec.js scripts/fixtures package.json docs/handoff && git commit -m "test(3.0-4): role-aware fixtures recorded from the seeded backend"`
+- [ ] **Step 7: Document and commit.** `TESTING.md`, section "Fixtures": what is recorded, when to re-record (a card that adds a view or changes the requests a screen makes; a contract failure), the exact refresh sequence (`scripts/preview.sh up --reset`, `npm run fixtures:discover`, `npm run fixtures:record`, review `git diff e2e/fixtures`), and the rule that mutation responses are written in each test as `overrides`. Bump `docs/handoff/test-baseline.json` (`desktop` +7, `mobile` +7). `git add e2e/support e2e/routes.js e2e/fixtures e2e/roles-smoke.spec.js scripts/fixtures ops/ci/compose.ci.yml package.json docs/handoff && git commit -m "test(3.0-4): role-aware fixtures recorded from the seeded backend"`
 
 ---
 
 ### Task 3.0-5: The `e2e-real` job and the contract test
 
 **Files:**
-- Create: `ops/ci/compose.ci.yml`, `e2e-real/support/accounts.js`, `e2e-real/support/login.js`, `e2e-real/login.spec.js`, `e2e-real/projects.spec.js`, `e2e-real/contract.spec.js`, `scripts/e2e-real.sh`
+- Create: `e2e-real/support/accounts.js`, `e2e-real/support/login.js`, `e2e-real/login.spec.js`, `e2e-real/projects.spec.js`, `e2e-real/contract.spec.js`, `scripts/e2e-real.sh`
 - Modify: `playwright.config.js`, `.github/workflows/ci.yml`, `package.json` (`e2e:real`), `docs/handoff/TESTING.md`, `docs/handoff/test-baseline.json`
 
 **Interfaces:**
@@ -530,15 +556,15 @@ test("the legacy mode still answers role 5 and empty lists", async ({ page }) =>
 - Produces: `E2E_REAL=1` switches `playwright.config.js` to webServer `npx serve -s build-real -l 4174`, baseURL `http://localhost:4174`, `workers: 1`, `trace: "retain-on-failure"`, `timezoneId: "Asia/Kolkata"`, `locale: "en-IN"`, and two projects: `contract` (`testDir: "e2e-real"`, `testMatch: /contract\.spec\.js/`) and `real` (`testDir: "e2e-real"`, `testIgnore: /contract\.spec\.js/`, `dependencies: ["contract"]`). Without `E2E_REAL` nothing changes.
 - Produces: `account(key) -> { email, password, role }` and `manifest() -> object` (path `process.env.SEED_MANIFEST || "ops/preview/.state/manifest.json"`) in `e2e-real/support/accounts.js`; `loginViaUi(page, key)` and `apiToken(request, key) -> Promise<string>` in `e2e-real/support/login.js`.
 - Produces: `scripts/e2e-real.sh [--rebuild] [playwright args]`: builds `build-real` (`BUILD_PATH=build-real REACT_APP_BASE_URL=http://localhost:${PREVIEW_API_PORT:-8010}`, plus the CI build env of 3.0-1) when missing or with `--rebuild`, checks the API health (`401` from `/users/account/me/fetch/`; otherwise "start the preview: scripts/preview.sh up"), runs `E2E_REAL=1 npx playwright test "$@"`.
-- Produces: CI job `e2e-real`; workflow input `core_ref` (default `master`).
+- Produces: CI job `e2e-real`; workflow input `core_ref` (default empty: the sha in `ops/ci/core-ref`; review B2).
 
 - [ ] **Step 1: Write the specs first** (they pin today's behaviour on the seeded backend):
   - `e2e-real/login.spec.js`: for each of `annotator` 1, `reviewer` 2, `superchecker` 3, `manager` 4, `owner` 5, `admin` 6: `"<key> (role <n>) logs in and lands on the project list"` → `loginViaUi`, `await expect(page).toHaveURL(/#\/projects$/)`, and for annotator, reviewer and owner `await expect(page.getByText("Kokborok QA review (seed)")).toBeVisible()`. Plus `an inactive account is refused with the server's message` (`inactive` → `getByText("User is inactive.")` visible, URL still `#/`) and `a wrong password shows the server's message` (`Incorrect email or password.`).
   - `e2e-real/projects.spec.js`: `the owner sees no project of another organisation` (list contains "Kokborok QA review (seed)", never "Neighbour project (seed)"); `an annotator sees a published project they belong to` ("Kokborok QA review (seed)" visible).
-  - `e2e-real/contract.spec.js`: one test per role, `"role <n> fixtures match the live response shapes"`: log in with `apiToken`, replay every key in `e2e/fixtures/real/role-<n>.json` (method and path from the key, body from `e2e/fixtures/requests.json`), collect `"<key>: status <a> -> <b>"` and `diffShapes(shapeOf(fixture.body), shapeOf(live), key + " $")`, then `expect(diffs).toEqual([])`.
-- [ ] **Step 2: Run them locally** against the preview: `scripts/preview.sh up --reset && scripts/e2e-real.sh` → FAIL before the config switch exists (`No tests found` or webServer error); implement the config switch, `accounts.js`, `login.js`, `scripts/e2e-real.sh`; run → `contract` 6 passed, `real` 10 passed.
+  - `e2e-real/contract.spec.js`, first (review B2): `fixtures come from the pinned backend and this seed`: `e2e/fixtures/real/meta.json` `coreRef` equals `ops/ci/core-ref`, and the live seed manifest (`SEED_MANIFEST`) deep-equals `e2e/fixtures/real/manifest.json` (ids shift after any rolled-back seed run, because Postgres sequences are not transactional, so a mismatch means "re-record", not "flaky"). Then one test per role, `"role <n> fixtures match the live response shapes"`: log in with `apiToken`, replay every key in `e2e/fixtures/real/role-<n>.json` (method and path from the key, body from `e2e/fixtures/requests.json`), collect `"<key>: status <a> -> <b>"` and `diffShapes(shapeOf(fixture.body), shapeOf(live), key + " $")`, then `expect(diffs).toEqual([])`.
+- [ ] **Step 2: Run them locally** against the preview: `scripts/preview.sh up --reset && scripts/e2e-real.sh` → FAIL before the config switch exists (`No tests found` or webServer error); implement the config switch, `accounts.js`, `login.js`, `scripts/e2e-real.sh`; run → `contract` 7 passed, `real` 10 passed.
 - [ ] **Step 3: Prove the contract catches drift, then undo.** Delete one key from the first object of any `role-6.json` body, rerun `scripts/e2e-real.sh --project=contract` → FAIL with `$...<key>: expected missing, live <type>`; `git checkout e2e/fixtures` → pass.
-- [ ] **Step 4: Write `ops/ci/compose.ci.yml`** (override): for `web` and `celery`, `pull_policy: never` and `environment: { ENV: ci, ALLOWED_HOSTS: "localhost,127.0.0.1,web,testserver" }` (with `ENV=ci` Django runs with `DEBUG` off, like the server; the seed guard accepts `ci`).
+- [ ] **Step 4: Check `ops/ci/compose.ci.yml`** (created in 3.0-4b; override): for `web` and `celery`, `pull_policy: never` and `environment: { ENV: ci, ALLOWED_HOSTS: "localhost,127.0.0.1,web,testserver" }` (with `ENV=ci` Django runs with `DEBUG` off, like the server; the seed guard accepts `ci`).
 - [ ] **Step 5: Add the job to `ci.yml`.** Migrations run in the background while Node and the browser install, to stay near 12 minutes of job time (about 17 minutes wall time from push including `build`; the first run with a cold image cache takes longer):
 
 ```yaml
@@ -549,12 +575,14 @@ test("the legacy mode still answers role 5 and empty lists", async ({ page }) =>
     timeout-minutes: 25
     env:
       CI: true
-      CORE_REF: ${{ inputs.core_ref || 'master' }}
+      CORE_REF: ${{ inputs.core_ref }}   # empty: read ops/ci/core-ref below (review B2)
       CORE_DIR: ${{ github.workspace }}/core
       SEED_MANIFEST: ${{ github.workspace }}/ops/preview/.state/manifest.json
       DC: docker compose -p shoonya-preview -f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml
     steps:
       - uses: actions/checkout@v4
+      - name: Backend version
+        run: echo "CORE_REF=${CORE_REF:-$(cat ops/ci/core-ref)}" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with: { repository: sourav-dhar/shoonya-tp-core, ref: "${{ env.CORE_REF }}", path: core }
       - run: echo "Backend ${CORE_REF} = $(git -C core rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -598,7 +626,7 @@ test("the legacy mode still answers role 5 and empty lists", async ({ page }) =>
         run: $DC down -v
 ```
 
-  (`scripts/seed/run-seed.sh` must pass every compose file it gets with `-f`; its `-p shoonya-preview` matches `DC`.) Bump `docs/handoff/test-baseline.json` with `"contract": 6, "real": 10`, and add a count check to the job (`--playwright` from `E2E_REAL=1 npx playwright test --list --reporter=json`).
+  (`scripts/seed/run-seed.sh` must pass every compose file it gets with `-f`; its `-p shoonya-preview` matches `DC`.) Bump `docs/handoff/test-baseline.json` with `"contract": 7, "real": 10`, and add a count check to the job (`--playwright` from `E2E_REAL=1 npx playwright test --list --reporter=json`).
 - [ ] **Step 6: Verify on the PR.** `gh pr checks <n> --repo sourav-dhar/shoonya-tp-studio` → `e2e-real` passes; `gh run view <run-id> --repo sourav-dhar/shoonya-tp-studio --json jobs --jq '.jobs[] | select(.name=="e2e-real") | [.startedAt,.completedAt]'` shows at most about 12 minutes with a warm cache. Re-run the workflow with `gh workflow run CI --repo sourav-dhar/shoonya-tp-studio --ref <branch> -f core_ref=<backend sha>` → the summary names that sha.
 - [ ] **Step 7: Commit.** `git add ops/ci e2e-real scripts/e2e-real.sh playwright.config.js .github/workflows/ci.yml package.json docs/handoff && git commit -m "test(3.0-5): real-backend CI job, login per role and the fixture contract"`
 
@@ -608,25 +636,26 @@ test("the legacy mode still answers role 5 and empty lists", async ({ page }) =>
 
 **Files:**
 - Create: `e2e/support/visual.js`, `e2e/support/layout.js`, `e2e/support/ratchet.js`, `e2e/support/ratchet.test.js`, `e2e/visual.spec.js`, `e2e/a11y-routes.spec.js`, `e2e/layout-routes.spec.js`, `e2e/a11y-baseline.json`, `e2e/layout-baseline.json`, `e2e/__screenshots__/visual-1440/*.png`, `e2e/__screenshots__/visual-390/*.png`
-- Create: `scripts/visual-update.sh`, `scripts/tests/visual-update.test.sh`, `scripts/visual/gallery.js`, `scripts/visual/gallery.test.js`, `scripts/ci/check-ratchet-growth.js`
-- Modify: `playwright.config.js`, `.github/workflows/ci.yml` (job `visual`; `lint` also runs the ratchet-growth check), `package.json` (`e2e:visual`), `docs/handoff/TESTING.md`, `docs/handoff/test-baseline.json`
+- Create: `scripts/visual-update.sh`, `scripts/tests/visual-update.test.sh`, `scripts/visual/gallery.js`, `scripts/visual/gallery.test.js`, `scripts/ci/check-ratchet-growth.js`, `scripts/ci/check-baseline-scope.js`, `scripts/ci/check-baseline-scope.test.js`
+- Modify: `playwright.config.js`, `.github/workflows/ci.yml` (jobs `visual` and `visual-update`, input `visual_update`; `lint` also runs the ratchet-growth check), `package.json` (`e2e:visual`), `docs/handoff/TESTING.md`, `docs/handoff/test-baseline.json`
 
 **Interfaces:**
-- Consumes: `ROUTES`, `resolvePath`, `mockApi` role mode, `signInAs` (3.0-4).
-- Produces: `preparePage(page)` in `e2e/support/visual.js`: `page.clock.setFixedTime(new Date("2026-12-15T10:00:00+05:30"))`, `page.emulateMedia({ reducedMotion: "reduce" })`, and after navigation a style tag `*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}`. `waitForStable(page, route)`: the route's `ready` locator when given, `document.fonts.ready`, `networkidle`, and `.MuiCircularProgress-root` count 0.
+- Consumes: `ROUTES`, `resolvePath`, `runSteps`, `fixClock`, `mockApi` role mode, `signInAs` (3.0-4).
+- Produces: `preparePage(page)` in `e2e/support/visual.js`: `fixClock(page)` (`FIXED_NOW`, 3.0-4a), `page.emulateMedia({ reducedMotion: "reduce" })`, and after navigation a style tag `*,*::before,*::after{transition:none!important;animation:none!important;caret-color:transparent!important}`. `waitForStable(page, route)`: the route's `ready` locator when given, `document.fonts.ready`, `networkidle`, and `.MuiCircularProgress-root` count 0; then `runSteps(page, route)` and the same waits again.
 - Produces: `horizontalOverflow(page, width) -> number` (the existing calculation from `e2e/responsive.spec.js`, moved here), `setRootFontSize(page, px)`, `expectInViewport(locator, width)` in `e2e/support/layout.js`.
-- Produces: `ratchet(baseline, key, actualIds) -> { added: string[], fixed: string[] }` in `e2e/support/ratchet.js`. Baseline files: `e2e/a11y-baseline.json` and `e2e/layout-baseline.json`, both `{ "<routeId>|role<r>[|<check>]": ["<id>", ...] }`. `RATCHET_WRITE=1` makes the two specs write the current results instead of asserting (used here once, and by a task to remove entries it fixed).
-- Produces: `node scripts/ci/check-ratchet-growth.js <file>... --against <ref>` (fails when any key gains an id compared with `<ref>`, reusing the logic of `baselineGrowth`).
-- Produces: Playwright projects `visual-1440` (Desktop Chrome, viewport 1440×900, `deviceScaleFactor: 1`) and `visual-390` (viewport 390×844, `deviceScaleFactor: 1`, `isMobile: true`, `hasTouch: true`), both `testMatch: /visual\.spec\.js/`, `timezoneId: "Asia/Kolkata"`, `locale: "en-IN"`; `desktop` and `mobile` gain `testIgnore` for `visual.spec.js`; config `snapshotPathTemplate: "{testDir}/__screenshots__/{projectName}/{arg}{ext}"` and `expect.toHaveScreenshot: { maxDiffPixels: 0, threshold: 0.1, animations: "disabled", caret: "hide", scale: "css" }`. Screenshot name `<routeId>--role<r>.png`.
-- Produces: `scripts/visual-update.sh [--check | --update <grep pattern> | --update-all]`: re-executes itself as `bash scripts/visual-update.sh --inside <mode>` in `mcr.microsoft.com/playwright:v1.66.0-noble` (`docker run --rm --ipc=host -v "$PWD":/work -v /work/node_modules -w /work ...`; the anonymous volume keeps the container's Linux `node_modules` away from the host's), where it runs `npm ci --legacy-peer-deps`, `npm run build:e2e`, then `npx playwright test --project=visual-1440 --project=visual-390` with `-g <pattern> --update-snapshots`, or `--update-snapshots` for `--update-all`, or nothing for `--check`. It refuses `--update` without a pattern (exit 2), and `--inside` refuses to run unless `/.dockerenv` exists (exit 3), so baselines are never written on a Mac.
+- Produces (review I12): `ratchet(baseline, key, actual) -> { added: string[], fixed: string[] }` in `e2e/support/ratchet.js`, where `actual` is `{ [ruleId]: count }` (axe: nodes per rule; layout: `{ overflow: 1 }`); `added` lists `"<rule>: <before> -> <after>"` for every rule whose count grew (so a second instance of an existing violation fails), `fixed` every rule whose count dropped. Baseline files `e2e/a11y-baseline.json` and `e2e/layout-baseline.json`, both `{ "<routeId>|role<r>[|<check>]": { "<rule id>": count } }`. `RATCHET_WRITE=1` makes the two specs write the current results instead of asserting (used here once, and by a task to remove entries it fixed).
+- Produces: `node scripts/ci/check-ratchet-growth.js <file>... --against <ref>` (fails when any key's rule count grows compared with `<ref>`; a new key with any count is growth).
+- Produces: Playwright projects `visual-1440` (Desktop Chrome, viewport 1440×900, `deviceScaleFactor: 1`) and `visual-390` (viewport 390×844, `deviceScaleFactor: 1`, `isMobile: true`, `hasTouch: true`), both `testMatch: /visual\.spec\.js/`, `timezoneId: "Asia/Kolkata"`, `locale: "en-IN"`; `desktop` and `mobile` gain `testIgnore` for `visual.spec.js`; config `snapshotPathTemplate: "{testDir}/__screenshots__/{projectName}/{arg}{ext}"` and `expect.toHaveScreenshot: { maxDiffPixels: 0, threshold: 0.1, animations: "disabled", caret: "hide", scale: "css" }`. Screenshot name `<routeId>--role<r>.png`; a view with `widths` is shot only at those widths.
+- Produces (review B1): baselines are written **only in CI on amd64**. `ci.yml`'s `workflow_dispatch` gains the input `visual_update` (a `-g` pattern, or `all`); the job `visual-update` runs only when it is set, in `mcr.microsoft.com/playwright:v1.66.0-noble` on `ubuntu-latest` (amd64), runs `npx playwright test --project=visual-1440 --project=visual-390 --update-snapshots` (with `-g <pattern>` unless `all`) and uploads the changed and new PNGs (`git status --porcelain e2e/__screenshots__`) as artifact `visual-baselines`. `scripts/visual-update.sh [--check [--platform linux/amd64] | --update <pattern> | --update-all]`: `--update`/`--update-all` require a pushed branch with no unpushed commits, run `gh workflow run CI --repo sourav-dhar/shoonya-tp-studio --ref <branch> -f visual_update=<pattern|all>`, wait with `gh run watch`, then `gh run download <id> --repo ... -n visual-baselines` into `e2e/__screenshots__/` and print the changed files; `--check` (debugging only; CI is the authority) re-executes itself as `bash scripts/visual-update.sh --inside check` in the same image with `docker run --platform linux/amd64 --rm --ipc=host -v "$PWD":/work -v /work/node_modules -w /work ...` (emulated, slow on Apple silicon). `--update` without a pattern is refused (exit 2); `--inside` refuses unless `/.dockerenv` exists (exit 3) and unless `uname -m` is `x86_64` (exit 4; `VISUAL_UNAME_M` overrides it for the test), so no baseline is ever rendered on arm64 or macOS.
+- Produces (review I12): `node scripts/ci/check-baseline-scope.js --body <file> --changed <file>`: the PR body declares `Visual-views: <id>, <id>` (or `none`, or `all` for the theme-level cards 3a-2b and 3a-6); the check fails when a changed or new PNG's view id (the part before `--role`) is not declared. The `visual` job runs it on `pull_request` with `github.event.pull_request.body`.
 - Produces: `node scripts/visual/gallery.js --results reports/pw-results.json --changed <file listing changed PNGs> --out visual-gallery` → `visual-gallery/index.html` (expected, actual and diff side by side for every failed screenshot; the new image of every changed baseline) and `visual-gallery/COMMENT.md` (`| View | Role | Width | Status |`, status `changed` or `failed`).
-- Produces: CI job `visual`.
+- Produces: CI jobs `visual` and `visual-update`.
 
-- [ ] **Step 1: Write the failing tests.** `e2e/support/ratchet.test.js`: `a new violation is added` (`ratchet({"a|role1": ["x"]}, "a|role1", ["x","y"])` → `{ added: ["y"], fixed: [] }`); `a fixed violation is reported` (`["x"]` baseline, `[]` actual → `{ added: [], fixed: ["x"] }`); `a key missing from the baseline means none allowed`. `scripts/visual/gallery.test.js`: `a failed screenshot appears with its three images` (results JSON with one unexpected test and attachments `expected`, `actual`, `diff`) and `a changed baseline appears as changed` (from the changed-files list). `scripts/tests/visual-update.test.sh`: `--update without a pattern is refused` (exit 2); `visual-update.sh refuses to write baselines outside the container` (`bash scripts/visual-update.sh --inside --update projects` on the host → exit 3, message `visual baselines are written only inside the Playwright Linux image`); `the container command is built correctly` (with `VISUAL_DRY_RUN=1`, `--update projects` prints a `docker run` line containing `mcr.microsoft.com/playwright:v1.66.0-noble`, `-v /work/node_modules` and `-g projects`). Run → FAIL. Implement `ratchet.js`, `gallery.js`, `visual-update.sh`; run → pass.
-- [ ] **Step 2: Write `e2e/visual.spec.js`** with first test `the browser clock, time zone and locale are fixed` (after `preparePage` and `page.goto("/#/")`: `page.evaluate(() => [new Date().toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language])` equals `["2026-12-15T04:30:00.000Z", "Asia/Kolkata", "en-IN"]`), then one test per `ROUTES` entry and role, named `"<id> as role <r>"`: `test.skip(process.platform !== "linux", "visual baselines are Linux-only: scripts/visual-update.sh")`, `mockApi(page, { role })`, `preparePage`, `signInAs`, `waitForStable`, `await expect(page).toHaveScreenshot(\`${route.id}--role${role}.png\`, { fullPage: true, ...route.visual })`, then `api.expectNoUnmatched()`.
-- [ ] **Step 3: Write the axe and layout specs.** `e2e/a11y-routes.spec.js` (desktop project): per route and role 1 and 6, `"<id> as role <r> has no new axe violations"`: analyse with tags `wcag2a`, `wcag2aa`; `const { added, fixed } = ratchet(baseline, key, uniqueSortedIds)`; `expect(added, "new violations").toEqual([])`; `expect(fixed, "fixed: remove them from e2e/a11y-baseline.json").toEqual([])`. `e2e/layout-routes.spec.js`: in the `mobile` project (360 px) `"<id> as role <r> fits 360px"` with key `<id>|role<r>|360` and id `overflow` when `horizontalOverflow(page, 360) > 0`; in the `desktop` project, for routes with `dense: true`, `"<id> as role <r> survives a 20px and a 32px root"` with keys `|root20` and `|root32` (id `overflow` when the page scrolls sideways at that root size). Both ratcheted the same way.
-- [ ] **Step 4: Record the starting baselines.** `npm run build:e2e && RATCHET_WRITE=1 npx playwright test e2e/a11y-routes.spec.js e2e/layout-routes.spec.js --project=desktop --project=mobile` → writes both files; print a summary for the PR body (`node -e` count of keys with violations and the five most frequent rule ids). Then without `RATCHET_WRITE` → all pass.
-- [ ] **Step 5: Record the visual baselines** (Linux image only): `scripts/visual-update.sh --update-all` → 96 PNGs written (24 views × 2 roles × 2 widths). Check `du -sh e2e/__screenshots__`: if above 25 MB, switch the default to `fullPage: false` with a 2,400 px tall `clip` and record that in `DECISIONS.md` (D10 assumed about 90 files). Then `scripts/visual-update.sh --check` twice → `98 passed` both times (48 views and the clock test in each of the two projects), proving the screenshots are stable.
+- [ ] **Step 1: Write the failing tests.** `e2e/support/ratchet.test.js`: `a new rule is added` (`ratchet({"a|role1": {"x": 1}}, "a|role1", {"x": 1, "y": 2})` → `{ added: ["y: 0 -> 2"], fixed: [] }`); `a second instance of an existing rule is added` (`{"x": 1}` → `{"x": 2}` → `added: ["x: 1 -> 2"]`); `a fixed violation is reported` (`{"x": 1}` baseline, `{}` actual → `fixed: ["x: 1 -> 0"]`); `a key missing from the baseline means none allowed`. `scripts/visual/gallery.test.js`: `a failed screenshot appears with its three images` (results JSON with one unexpected test and attachments `expected`, `actual`, `diff`) and `a changed baseline appears as changed` (from the changed-files list). `scripts/ci/check-baseline-scope.test.js`: `an undeclared view fails` (body `Visual-views: projects`, changed `admin--role5.png` → exit 1 naming `admin`), `declared views pass`, `none with a changed PNG fails`, `all passes`. `scripts/tests/visual-update.test.sh`: `--update without a pattern is refused` (exit 2); `visual-update.sh refuses to write baselines outside the container` (`bash scripts/visual-update.sh --inside --update projects` on the host → exit 3, message `visual baselines are written only inside the Playwright Linux image`); `--inside refuses on a machine that is not x86_64` (`/.dockerenv` faked with `VISUAL_DOCKERENV=<tmp file>`, `VISUAL_UNAME_M=aarch64` → exit 4); `--update dispatches the CI job` (with `VISUAL_DRY_RUN=1`, `--update projects` prints a `gh workflow run CI` line containing `-f visual_update=projects` and a `gh run download` line containing `-n visual-baselines`); `--check runs amd64` (dry run prints a `docker run` line containing `--platform linux/amd64`, `mcr.microsoft.com/playwright:v1.66.0-noble` and `-v /work/node_modules`). Run → FAIL. Implement `ratchet.js`, `gallery.js`, `check-baseline-scope.js`, `visual-update.sh`; run → pass.
+- [ ] **Step 2: Write `e2e/visual.spec.js`** with first test `the browser clock, time zone and locale are fixed` (after `preparePage` and `page.goto("/#/")`: `page.evaluate(() => [new Date().toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone, navigator.language])` equals `["2026-12-15T04:30:00.000Z", "Asia/Kolkata", "en-IN"]`), then one test per `ROUTES` entry, role and width, named `"<id> as role <r>"`: `test.skip(process.platform !== "linux" || process.arch !== "x64", "visual baselines are rendered on linux/amd64 only: scripts/visual-update.sh")`, `mockApi(page, { role })`, `preparePage`, `signInAs`, `waitForStable` (which runs the steps), `await expect(page).toHaveScreenshot(\`${route.id}--role${role}.png\`, { fullPage: true, ...route.visual })`, then `api.expectNoUnmatched()`.
+- [ ] **Step 3: Write the axe and layout specs** (3.0-6a). `e2e/a11y-routes.spec.js` (desktop project): per route and each of its roles (default 5 and 1, D15), after `waitForStable` (steps included), `"<id> as role <r> has no new axe violations"`: analyse with tags `wcag2a`, `wcag2aa`; build `{ ruleId: nodes.length }`; `const { added, fixed } = ratchet(baseline, key, counts)`; `expect(added, "new violations").toEqual([])`; `expect(fixed, "fixed: remove them from e2e/a11y-baseline.json").toEqual([])`. `e2e/layout-routes.spec.js`: in the `mobile` project (360 px) `"<id> as role <r> fits 360px"` with key `<id>|role<r>|360` and `{ overflow: 1 }` when `horizontalOverflow(page, 360) > 0`; in the `desktop` project, for routes with `dense: true`, `"<id> as role <r> survives a 20px and a 32px root"` with keys `|root20` and `|root32`. Both ratcheted the same way.
+- [ ] **Step 4: Record the starting baselines** (3.0-6a). `npm run build:e2e && RATCHET_WRITE=1 npx playwright test e2e/a11y-routes.spec.js e2e/layout-routes.spec.js --project=desktop --project=mobile` → writes both files; print a summary for the PR body (`node -e` count of keys with violations and the five most frequent rule ids). Then without `RATCHET_WRITE` → all pass.
+- [ ] **Step 5: Record the visual baselines in CI** (3.0-6b). The controller pushes the branch; then `scripts/visual-update.sh --update-all` → the `visual-update` run writes 96 PNGs (24 views × 2 roles × 2 widths) and the script copies them into `e2e/__screenshots__/`. Check `du -sh e2e/__screenshots__`: if above 25 MB, switch the default to `fullPage: false` with a 2,400 px tall `clip` and record that in `DECISIONS.md`. Commit, push, and the PR's `visual` job passes twice in a row (re-run it once), proving the screenshots are stable on CI.
 - [ ] **Step 6: Add the `visual` job and the ratchet check.**
 
 ```yaml
@@ -654,16 +683,50 @@ test("the legacy mode still answers role 5 and empty lists", async ({ page }) =>
           git diff --name-only origin/master...HEAD -- e2e/__screenshots__ > reports/changed-baselines.txt || true
           node scripts/visual/gallery.js --results reports/pw-results.json --changed reports/changed-baselines.txt --out visual-gallery
           cat visual-gallery/COMMENT.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Only the declared views changed (review I12)
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env: { PR_BODY: "${{ github.event.pull_request.body }}" }
+        run: |
+          printf '%s' "$PR_BODY" > reports/pr-body.txt
+          node scripts/ci/check-baseline-scope.js --body reports/pr-body.txt --changed reports/changed-baselines.txt
       - if: always()
         run: node scripts/ci/flaky-report.js reports/pw-results.json ${{ github.event_name == 'pull_request' && '--fail' || '' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: visual-gallery, path: "visual-gallery/\nplaywright-report/", retention-days: 14 }
+
+  visual-update:            # review B1: the only place baselines are written (amd64)
+    name: visual-update
+    if: github.event_name == 'workflow_dispatch' && inputs.visual_update != ''
+    needs: build-e2e
+    runs-on: ubuntu-latest
+    container: { image: "mcr.microsoft.com/playwright:v1.66.0-noble", options: --ipc=host }
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - uses: actions/download-artifact@v4
+        with: { name: e2e-bundle, path: build }
+      - shell: bash
+        env: { PATTERN: "${{ inputs.visual_update }}" }
+        run: |
+          if [ "$PATTERN" = all ]; then G=(); else G=(-g "$PATTERN"); fi
+          npx playwright test --project=visual-1440 --project=visual-390 --update-snapshots "${G[@]}"
+          git status --porcelain --untracked-files=all e2e/__screenshots__ | awk '{print $2}' > changed.txt
+          test -s changed.txt && tar -cf visual-baselines.tar -T changed.txt   # repo-relative paths
+      - uses: actions/upload-artifact@v4
+        with: { name: visual-baselines, path: visual-baselines.tar, retention-days: 3 }
 ```
 
+  `ci.yml`'s `workflow_dispatch` gains the input `visual_update: { description: "-g pattern or all: write visual baselines", default: "" }`. `scripts/visual-update.sh` unpacks `visual-baselines.tar` at the repository root.
+
   In `lint`, add `node scripts/ci/check-ratchet-growth.js e2e/a11y-baseline.json e2e/layout-baseline.json --against origin/master`. In `e2e-mocked`, the new a11y, layout and roles specs already run (they are in the `desktop` and `mobile` projects). Bump `test-baseline.json` with the new `desktop`, `mobile`, `visual-1440` and `visual-390` counts printed by `--list`.
-- [ ] **Step 7: Prove the visual gate, then undo (locally, nothing committed).** Append `body{letter-spacing:.01em}` to `src/index.css`, run `scripts/visual-update.sh --check` → 96 failures; run `node scripts/visual/gallery.js` on the result → `visual-gallery/COMMENT.md` lists 96 `failed` rows; `git checkout src/index.css` → `--check` passes again and `git status --porcelain src` prints nothing. Document in `TESTING.md` "Visual baselines": the Linux-only rule, `--check` before pushing, `--update '<ids>'` for the views the card names, never `--update-all` except in theme-level tasks (3a-2b, 3a-6), how to read the gallery, and that the PR's file view shows changed PNGs side by side for review.
-- [ ] **Step 8: Commit.** `git add e2e scripts/visual-update.sh scripts/tests/visual-update.test.sh scripts/visual scripts/ci/check-ratchet-growth.js playwright.config.js .github/workflows/ci.yml package.json docs/handoff && git commit -m "test(3.0-6): visual baselines, axe on every route, 360px and large-text checks"`
+- [ ] **Step 7: Prove the visual gate in CI, then undo.** On a throwaway branch `phase3/3.0-6b-gate-probe` (pushed by the controller, deleted after), append `body{letter-spacing:.01em}` to `src/index.css` → the `visual` job reports 96 failures and `visual-gallery/COMMENT.md` lists 96 `failed` rows; delete the branch. On this task's branch `git status --porcelain src` prints nothing. Document in `TESTING.md` "Visual baselines": baselines are written only by the `visual-update` CI job (amd64), `scripts/visual-update.sh --update '<ids>'` for the views the card names, `--update-all` only in theme-level tasks (3a-2b, 3a-6), `--check --platform linux/amd64` locally for debugging only, the `Visual-views:` line every PR body carries, how to read the gallery, and that the PR's file view shows changed PNGs side by side for review.
+- [ ] **Step 8: Commit.** `git add e2e scripts/visual-update.sh scripts/tests/visual-update.test.sh scripts/visual scripts/ci/check-ratchet-growth.js scripts/ci/check-baseline-scope.js scripts/ci/check-baseline-scope.test.js playwright.config.js .github/workflows/ci.yml package.json docs/handoff && git commit -m "test(3.0-6): visual baselines, axe on every route, 360px and large-text checks"`
 
 ---
 
