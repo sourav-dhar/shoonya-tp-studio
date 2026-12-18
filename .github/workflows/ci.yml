@@ -22,6 +22,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
+      - name: A pull request run is a merge commit (BASE_REF is its first parent)
+        if: github.event_name == 'pull_request'
+        run: |
+          [ "$(git rev-list --parents -n1 HEAD | wc -w)" -eq 3 ]
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
@@ -41,6 +45,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
+      - name: A pull request run is a merge commit (BASE_REF is its first parent)
+        if: github.event_name == 'pull_request'
+        run: |
+          [ "$(git rev-list --parents -n1 HEAD | wc -w)" -eq 3 ]
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
@@ -112,6 +120,10 @@ jobs:
         run: echo "build-e2e ended with '${{ needs.build-e2e.result }}'" && exit 1
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
+      - name: A pull request run is a merge commit (BASE_REF is its first parent)
+        if: github.event_name == 'pull_request'
+        run: |
+          [ "$(git rev-list --parents -n1 HEAD | wc -w)" -eq 3 ]
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
@@ -124,7 +136,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - id: e2e
         name: Playwright (the projects in package.json config.pwProjects)
-        run: npx playwright test $(node scripts/ci/pw-projects.js flags)
+        run: |
+          PW_FLAGS=$(node scripts/ci/pw-projects.js flags)
+          npx playwright test $PW_FLAGS
       - name: Flaky tests
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: node scripts/ci/flaky-report.js reports/pw-results.json --base "$BASE_REF" ${{ github.event_name == 'pull_request' && '--fail' || '' }}
@@ -132,8 +146,11 @@ jobs:
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: |
           mkdir -p reports
-          npx playwright test --list --reporter=json $(node scripts/ci/pw-projects.js flags) > reports/pw-list.json
-          node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --projects "$(node scripts/ci/pw-projects.js csv)" --playwright reports/pw-list.json --playwright-results reports/pw-results.json --exact docs/handoff/test-baseline.json
+          # Assigned on their own lines so that a failing helper (an empty project list) stops the step.
+          PW_FLAGS=$(node scripts/ci/pw-projects.js flags)
+          PW_CSV=$(node scripts/ci/pw-projects.js csv)
+          npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list.json
+          node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --projects "$PW_CSV" --playwright reports/pw-list.json --playwright-results reports/pw-results.json --exact docs/handoff/test-baseline.json
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
