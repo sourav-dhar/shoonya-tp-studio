@@ -46,8 +46,11 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   compares each with `origin/master`'s copy (a total that falls, or a skipped count that rises, fails) **and** checks
   that the branch's copy equals the measurement, so a PR that adds, removes or skips a test runs `npm run
   counts:update` (after a Playwright run also `npm run counts:update-skipped`) and commits the file. Escape hatches
-  are commit trailers in the PR's own commits, visible in the PR: `Test-count-decrease: <reason>` (a total falls),
+  are commit trailers in the PR's own commits (those in `<base>..HEAD` without merge commits; in a pull-request run `<base>` is `HEAD^1`), visible in the PR: `Test-count-decrease: <reason>` (a total falls),
   `Test-skip: <reason>` (a skipped count rises); with the trailer the finding becomes a `::warning::`.
+  The Playwright projects CI runs and counts are `package.json` `config.pwProjects` (one list for the run, the
+  `--list`, the count check and the `counts:*` scripts); adding a project means adding it there, then `npm run
+  counts:update`. Dropping a project the base runs needs `Test-count-decrease:`; `PW_PROJECTS` is ignored in Actions.
 - **The lint baseline only shrinks.** `scripts/lint/eslint-baseline.json` holds, per file under `src/` and per ESLint
   rule, the errors, the warnings and the `eslint-disable` suppressions of the security rules (`no-eval`,
   `no-implied-eval`, `no-new-func`, `no-script-url`, `react/no-danger`, `no-restricted-properties`). `npm run
