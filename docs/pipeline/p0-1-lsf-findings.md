@@ -1,7 +1,7 @@
 # P0-1 findings: generated annotation forms in the vendored Label Studio 1.4.0
 
 Spike, 2026-12-18. Status: measured, not a feature. The code is test-only (`e2e/customSchema.spec.js`,
-`e2e/customSchemaCsp.spec.js`, `e2e/support/customSchemaFixtures.js`); no application file changed.
+`e2e/customSchema.csp.spec.js`, `e2e/support/customSchemaFixtures.js`); no application file changed.
 
 ## Method
 
@@ -105,9 +105,16 @@ Spike, 2026-12-18. Status: measured, not a feature. The code is test-only (`e2e/
 
 ## Reproduce
 
+Always with `CI=1`: without it Playwright reuses whatever already listens on ports 4173/4174 (another session's build) instead of serving this one.
+
 ```
 npm run build:e2e
-npx playwright test e2e/customSchema.spec.js --project=desktop
-npx playwright test --project=csp
+CI=1 npx playwright test e2e/customSchema.spec.js --project=desktop
+CI=1 npx playwright test --project=csp
 npx playwright show-report        # screenshots: keep-drop-form, review-form, form-360
 ```
+
+## Limits of the timing assertions
+
+The measured render times are in the table above; the assertions in `e2e/customSchema.spec.js` are looser on purpose: the 50,000-character
+document must show its text within 10 s (the card wanted under 3 s on CI; the bound is loose so the spec does not flake on a slow runner) and a 20,000-character document may cost at most 3 s more than a one-line one.
