@@ -11,7 +11,9 @@ export class DeallocateTaskById extends API {
     this.payload = {
       // task_ids: Array.isArray(taskId) ? taskId.map(id => parseInt(id)) : [parseInt(taskId)],
 
-      task_ids: taskId.split(',').map(i => parseInt(i)),
+      // only whole numbers (a stray comma or a word is dropped, not sent as null). The caller names no person: for a
+      // project owner or manager the backend deallocates the tasks of whoever holds them, anybody else gives back their own.
+      task_ids: String(taskId).split(',').map(i => parseInt(i.trim(), 10)).filter(Number.isInteger),
     };
     const baseEndpoint = `${super.apiEndPointAuto()}/${ENDPOINTS.getProjects}${projectId}/`;
 

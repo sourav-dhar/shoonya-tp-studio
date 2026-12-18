@@ -55,7 +55,7 @@ function AnnotationDetails() {
         const apiObj = new FetchUserByIdAPI(userId);
         return fetch(apiObj.apiEndPoint(), apiObj.getHeaders())
             .then(res => res.json())
-            .then(res => res?.email);
+            .then(res => res?.email ?? res?.username); // owners get the e-mail, the others only the user name
     };
 
     const getProjectId = async (taskId) => {
