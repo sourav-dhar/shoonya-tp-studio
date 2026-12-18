@@ -73,4 +73,105 @@ const reviewChain = [
   annotationOf(13, { completed_by: 1, annotation_type: 3, annotation_status: "unvalidated", parent_annotation: 12 }),
 ];
 
-module.exports = { PAYLOAD, ME, projectOf, taskOf, conversationData, annotationOf, reviewChain };
+// ---- Translation projects (voice spike, V0-1) --------------------------------------------------------------
+// The three label configs below are copies of backend/projects/label_studio_jsx_files/translation/*.jsx
+// (the ones with a TextArea). They are what the backend serves as `project.label_config` for these types.
+const TRANSLATION_CONFIGS = {
+  MonolingualTranslation: `<View>
+  <Style>.ant-input { font-size: large; }</Style>
+  <View style="font-size: large; display: grid; grid-template: auto/1fr 1fr; column-gap: 1em">
+    <Header size="3" value="Source sentence"/>
+    <Header size="3" value="$output_language translation"/>
+    <Text name="input_text" value="$input_text"/>
+    <TextArea name="output_text" toName="input_text" rows="5" transcription="true" showSubmitButton="true" maxSubmissions="1" editable="false" required="true"/>
+  </View>
+</View>`,
+  TranslationEditing: `<View>
+  <Style>.ant-input { font-size: large; }</Style>
+  <View style="font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em">
+    <Header size="3" value="Source sentence"/>
+    <Header size="3" value="$output_language translation"/>
+    <Header size="3" value="Machine translation"/>
+    <Text name="input_text" value="$input_text"/>
+    <TextArea name="output_text" toName="input_text" value="$machine_translation" rows="5" transcription="true" showSubmitButton="true" maxSubmissions="1" editable="false" required="true"/>
+    <Text name="machine_translation" value="$machine_translation"/>
+  </View>
+</View>`,
+  ContextualTranslationEditing: `<View>
+  <Style>.ant-input { font-size: large; }</Style>
+  <View style="font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em">
+    <Header size="3" value="Source sentence"/>
+    <Header size="3" value="$output_language translation"/>
+    <Header size="3" value="Machine translation"/>
+    <Text name="input_text" value="$input_text"/>
+    <TextArea name="output_text" toName="input_text" value="$machine_translation" rows="5" transcription="true" showSubmitButton="true" maxSubmissions="1" editable="false" required="true"/>
+    <Text name="machine_translation" value="$machine_translation"/>
+  </View>
+  <View style="font-size: large; display: grid; grid-template: auto; column-gap: 1em">
+    <Header size="3" value="Context"/>
+    <Text name="context" value="$context"/>
+  </View>
+</View>`,
+};
+
+// The signed-in annotator of the translation screens: role 1, so Label Studio shows Submit/Update.
+// (The default account of mockApi has role 5 and gets a read-only screen.)
+const ANNOTATOR = { ...ME, role: 1 };
+
+/** A translation project of `type` (a key of TRANSLATION_CONFIGS) with the config the backend serves. */
+const translationProject = (type, extra = {}) =>
+  projectOf(type, {
+    label_config: TRANSLATION_CONFIGS[type],
+    tgt_language: "Bengali",
+    annotators: [ANNOTATOR],
+    annotation_reviewers: [ANNOTATOR],
+    review_supercheckers: [ANNOTATOR],
+    ...extra,
+  });
+
+/** A translation task (id 5 unless `extra.id`). `machine_translation` pre-fills TranslationEditing types. */
+const translationTask = ({ output_language = "Bengali", machine_translation = "", ...rest } = {}, extra = {}) =>
+  taskOf(
+    {
+      input_text: "Hello, how are you?",
+      output_language,
+      machine_translation,
+      context: "A greeting between friends.",
+      ...rest,
+    },
+    { annotation_users: [ANNOTATOR.id], review_user: ANNOTATOR.id, super_check_user: ANNOTATOR.id, ...extra }
+  );
+
+/**
+ * An annotation by the annotator (user 1) that holds one translation line, as Label Studio serialises it:
+ * { id, from_name: "output_text", to_name: "input_text", type: "textarea", value: { text: [text] } }.
+ */
+const annotationWithText = (id, text, extra = {}) =>
+  annotationOf(id, {
+    completed_by: ANNOTATOR.id,
+    result: [
+      {
+        id: `res-${id}`,
+        from_name: "output_text",
+        to_name: "input_text",
+        type: "textarea",
+        value: { text: [text] },
+      },
+    ],
+    ...extra,
+  });
+
+module.exports = {
+  PAYLOAD,
+  ME,
+  ANNOTATOR,
+  TRANSLATION_CONFIGS,
+  projectOf,
+  taskOf,
+  conversationData,
+  annotationOf,
+  reviewChain,
+  translationProject,
+  translationTask,
+  annotationWithText,
+};
