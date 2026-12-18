@@ -1,4 +1,4 @@
-import { openSafeUrl, safeHttpUrl } from "./safeUrl";
+import { openSafeUrl, safeAppPath, safeHttpUrl } from "./safeUrl";
 
 describe("safeHttpUrl", () => {
   it("accepts http and https URLs and returns the normalised href", () => {
@@ -93,4 +93,34 @@ describe("openSafeUrl", () => {
       expect(openSpy).not.toHaveBeenCalled();
     }
   );
+});
+
+describe("safeAppPath", () => {
+  it.each(["/projects/12", "/projects/12/task/5?x=1#top", "/", "/progress/3", "/a%20b"])("keeps %j", (path) => {
+    expect(safeAppPath(path)).toBe(path);
+  });
+
+  it.each([
+    "javascript:alert(1)",
+    " javascript:alert(1)",
+    "JaVaScRiPt:alert(1)",
+    "data:text/html,x",
+    "vbscript:x",
+    "https://evil.test/",
+    "http://evil.test/",
+    "//evil.test/x",
+    "/\\evil.test/x",
+    "\\\\evil.test",
+    "/\t/evil.test",
+    "/\n/evil.test",
+    "projects/12",
+    "",
+    "   ",
+    null,
+    undefined,
+    {},
+    42,
+  ])("replaces %j with the home path", (value) => {
+    expect(safeAppPath(value)).toBe("/");
+  });
 });

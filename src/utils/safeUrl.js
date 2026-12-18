@@ -27,3 +27,15 @@ export const openSafeUrl = (value) => {
   window.open(href, "_blank", "noopener,noreferrer");
   return true;
 };
+
+/**
+ * A path inside this app taken from data (for example a notification's `on_click`): it must start with a single
+ * "/" and contain no backslash, whitespace or control character. Anything else (an absolute URL, a
+ * protocol-relative "//host", "javascript:") becomes "/". react-router's Link and navigate() would otherwise
+ * follow an absolute URL out of the app.
+ */
+export const safeAppPath = (value) => {
+  if (typeof value !== "string") return "/";
+  // eslint-disable-next-line no-control-regex
+  return /^\/(?![\/\\])[^\\\s\u0000-\u001f]*$/.test(value) ? value : "/";
+};
