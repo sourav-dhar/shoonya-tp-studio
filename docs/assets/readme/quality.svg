@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 520" width="1000" height="520" role="img" aria-labelledby="t d">
+<title id="t">Quality pipeline</title>
+<desc id="d">A pulse travels from left to right through four gates, ESLint, Jest, Playwright end-to-end tests and a Content-Security-Policy enforcement run, opening each gate in turn and ending in a check mark. The first two gates form the unit job and the last two the e2e job of the CI workflow.</desc>
+<defs></defs>
+<style>
+  text { font-family: ui-sans-serif, system-ui, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .pop { transform-box: fill-box; transform-origin: 50% 50%; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
+    .door { transform-box: fill-box; transform-origin: top; }
+    @keyframes door0 { 0%, 0.5% { transform: scaleY(1); } 3.8%, 93% { transform: scaleY(.08); } 98%, 100% { transform: scaleY(1); } }
+@keyframes door1 { 0%, 17.8% { transform: scaleY(1); } 23.8%, 93% { transform: scaleY(.08); } 98%, 100% { transform: scaleY(1); } }
+@keyframes door2 { 0%, 37.8% { transform: scaleY(1); } 43.8%, 93% { transform: scaleY(.08); } 98%, 100% { transform: scaleY(1); } }
+@keyframes door3 { 0%, 57.8% { transform: scaleY(1); } 63.8%, 93% { transform: scaleY(.08); } 98%, 100% { transform: scaleY(1); } }
+
+    .tok { offset-distance: 0%; animation: run 10s linear infinite; }
+    @keyframes run { 0% { offset-distance: 0%; opacity: 0; } 2% { opacity: 1; } 80% { offset-distance: 100%; opacity: 1; } 84%, 100% { offset-distance: 100%; opacity: 0; } }
+    .ok { animation: tick 10s linear infinite; transform-box: fill-box; transform-origin: center; }
+    @keyframes tick { 0%, 78% { opacity: .35; transform: scale(.92); } 84%, 94% { opacity: 1; transform: scale(1.08); } 100% { opacity: .35; transform: scale(.92); } }
+  </style>
+<rect width="1000" height="520" rx="20" fill="#0F4C3A"/><svg x="0" y="0" width="1000" height="520" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" opacity="0.55"><path d="M39 43 C39 44 38 44 38 45 C37 45 36 45 35 45 C34 44 33 44 32 44 C31 43 31 42 30 42 C29 41 29 40 29 39 C28 39 29 38 29 37 C29 37 30 36 31 36 C31 35 32 35 33 35 C34 35 35 36 36 36 C37 37 38 38 38 38 C39 39 39 40 39 40 C39 41 40 42 39 43Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.7"/><path d="M46 49 C45 50 43 51 41 51 C40 51 38 51 36 50 C34 50 32 49 31 48 C29 47 28 45 27 44 C26 42 25 40 25 39 C25 37 25 36 26 35 C27 33 28 32 30 31 C31 31 33 31 35 31 C37 32 39 34 40 35 C42 36 43 37 44 39 C45 40 46 42 46 44 C46 45 47 47 46 49Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.7"/><path d="M52 56 C50 57 47 57 44 58 C41 58 39 58 36 57 C33 56 30 54 28 52 C26 50 24 47 23 45 C22 42 20 39 20 37 C20 34 22 31 23 29 C25 28 27 26 30 26 C32 25 36 27 38 28 C41 29 43 32 45 33 C48 35 51 37 52 40 C54 42 55 46 55 48 C54 51 54 54 52 56Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.7"/><path d="M56 63 C53 65 49 65 46 65 C42 65 38 65 35 63 C31 62 27 59 25 56 C22 52 20 48 19 45 C17 41 15 36 16 32 C16 29 19 25 22 24 C24 22 28 21 32 21 C35 21 39 24 42 26 C46 27 49 29 52 32 C55 35 60 39 61 43 C63 46 62 51 61 55 C60 58 58 61 56 63Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.7"/><path d="M58 71 C55 73 50 74 46 73 C41 73 36 72 32 69 C28 67 24 62 21 58 C18 53 15 48 14 43 C12 38 11 31 13 27 C14 23 19 20 23 19 C27 17 31 17 35 17 C39 18 44 20 48 22 C52 24 58 27 61 31 C65 35 68 42 69 47 C69 52 67 57 66 61 C64 65 61 69 58 71Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.7"/><path d="M85 74 C85 75 85 76 85 77 C85 78 84 78 84 79 C84 80 83 80 83 80 C82 81 82 80 81 80 C80 80 80 80 79 80 C78 79 78 78 78 77 C77 77 77 76 77 75 C77 74 78 74 78 73 C78 73 79 72 79 72 C80 72 80 71 81 71 C82 71 82 72 83 72 C84 73 84 74 85 74Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.7"/><path d="M87 73 C87 75 87 76 87 78 C87 79 86 81 86 82 C85 83 84 84 83 84 C81 85 80 84 79 84 C78 84 76 83 75 82 C74 81 73 79 73 77 C72 76 72 74 73 73 C73 71 74 70 75 69 C75 68 76 67 77 66 C78 66 80 65 81 65 C82 66 84 67 85 69 C85 70 86 72 87 73Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.7"/><path d="M90 72 C90 75 90 77 90 80 C89 82 88 85 87 86 C86 88 84 89 82 89 C80 90 77 90 75 90 C73 89 71 87 69 85 C68 83 68 79 68 77 C67 74 68 71 68 69 C69 67 70 65 71 63 C72 61 73 59 75 58 C77 57 80 58 82 59 C84 60 85 63 87 65 C88 67 89 70 90 72Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.7"/><path d="M115 80 C113 88 104 95 96 99 C88 103 77 102 67 102 C58 102 48 102 39 99 C30 96 22 90 15 83 C9 77 1 70 -2 62 C-4 54 -3 46 -0 38 C2 31 6 22 12 17 C19 12 30 8 39 8 C48 8 59 15 68 19 C77 23 85 28 91 34 C98 39 103 46 107 54 C111 62 117 73 115 80Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.4"/><path d="M128 73 C126 83 117 91 109 99 C101 106 92 114 80 118 C69 121 55 121 41 120 C28 118 12 115 1 108 C-9 100 -18 87 -20 76 C-22 66 -14 55 -11 45 C-8 35 -7 25 -1 17 C6 9 16 2 27 -3 C39 -7 55 -12 68 -9 C80 -7 94 3 103 12 C112 20 117 31 121 42 C126 52 131 64 128 73Z" fill="none" stroke="#2FA37A" stroke-width="1" vector-effect="non-scaling-stroke" opacity="0.4"/></svg><g opacity="0.6" fill="none" stroke-width="1.2"><path d="M0 12H8M1000 12H992M0 24H8M1000 24H992M0 36H8M1000 36H992M0 48H8M1000 48H992M0 60H8M1000 60H992M0 84H8M1000 84H992M0 96H8M1000 96H992M0 108H8M1000 108H992M0 120H8M1000 120H992M0 132H8M1000 132H992M0 156H8M1000 156H992M0 168H8M1000 168H992M0 180H8M1000 180H992M0 192H8M1000 192H992M0 204H8M1000 204H992M0 228H8M1000 228H992M0 240H8M1000 240H992M0 252H8M1000 252H992M0 264H8M1000 264H992M0 276H8M1000 276H992M0 300H8M1000 300H992M0 312H8M1000 312H992M0 324H8M1000 324H992M0 336H8M1000 336H992M0 348H8M1000 348H992M0 372H8M1000 372H992M0 384H8M1000 384H992M0 396H8M1000 396H992M0 408H8M1000 408H992M0 420H8M1000 420H992M0 444H8M1000 444H992M0 456H8M1000 456H992M0 468H8M1000 468H992M0 480H8M1000 480H992M0 492H8M1000 492H992M0 516H8M1000 516H992" stroke="#2FA37A"/><path d="M0 0H18M1000 0H982M0 72H18M1000 72H982M0 144H18M1000 144H982M0 216H18M1000 216H982M0 288H18M1000 288H982M0 360H18M1000 360H982M0 432H18M1000 432H982M0 504H18M1000 504H982" stroke="#E6A532"/></g><text x="60" y="64" font-size="30" font-weight="800" fill="#FFFFFF" text-anchor="start" letter-spacing="-0.8">Four gates before a change merges</text><text x="60" y="92" font-size="15" font-weight="400" fill="#E9F4F2" text-anchor="start">Everything here is in .github/workflows/ci.yml and package.json today.</text>
+<path d="M40 138H960" stroke="#2FA37A" stroke-width="2.5" stroke-dasharray="3 7" stroke-linecap="round"/>
+<rect x="46" y="160" width="208" height="140" rx="8" fill="#0A3629" stroke="#E9F4F2" stroke-width="1.5"/>
+<text x="60" y="186" font-size="11" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2.2">GATE 1</text>
+<text x="60" y="212" font-size="19" font-weight="700" fill="#FFFFFF" text-anchor="start">ESLint</text>
+<text x="60" y="238" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">unsafe sinks fail lint:</text>
+<text x="60" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">no-eval, no-new-func,</text>
+<text x="60" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">no innerHTML, no-danger</text>
+<rect class="door" style="animation:door0 10s linear infinite;transform-box:fill-box;transform-origin:top" x="38" y="126" width="8" height="174" rx="3" fill="#E6A532"/>
+<rect x="276" y="160" width="208" height="140" rx="8" fill="#0A3629" stroke="#E9F4F2" stroke-width="1.5"/>
+<text x="290" y="186" font-size="11" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2.2">GATE 2</text>
+<text x="290" y="212" font-size="19" font-weight="700" fill="#FFFFFF" text-anchor="start">Jest</text>
+<text x="290" y="238" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">unit and integration</text>
+<text x="290" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">tests, and a test that</text>
+<text x="290" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">keeps the lint rules on</text>
+<rect class="door" style="animation:door1 10s linear infinite;transform-box:fill-box;transform-origin:top" x="268" y="126" width="8" height="174" rx="3" fill="#E6A532"/>
+<rect x="506" y="160" width="208" height="140" rx="8" fill="#0A3629" stroke="#E9F4F2" stroke-width="1.5"/>
+<text x="520" y="186" font-size="11" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2.2">GATE 3</text>
+<text x="520" y="212" font-size="19" font-weight="700" fill="#FFFFFF" text-anchor="start">Playwright</text>
+<text x="520" y="238" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">production build, mocked</text>
+<text x="520" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">API, desktop + 360 px:</text>
+<text x="520" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">axe, XSS, privacy, session</text>
+<rect class="door" style="animation:door2 10s linear infinite;transform-box:fill-box;transform-origin:top" x="498" y="126" width="8" height="174" rx="3" fill="#E6A532"/>
+<rect x="736" y="160" width="208" height="140" rx="8" fill="#0A3629" stroke="#E9F4F2" stroke-width="1.5"/>
+<text x="750" y="186" font-size="11" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2.2">GATE 4</text>
+<text x="750" y="212" font-size="19" font-weight="700" fill="#FFFFFF" text-anchor="start">Strict CSP run</text>
+<text x="750" y="238" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">same build, script-src</text>
+<text x="750" y="256" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">'self': public pages, main</text>
+<text x="750" y="274" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">signed-in pages, task screens</text>
+<rect class="door" style="animation:door3 10s linear infinite;transform-box:fill-box;transform-origin:top" x="728" y="126" width="8" height="174" rx="3" fill="#E6A532"/>
+<path d="M60 318V326H480V318" fill="none" stroke="#E6A532" stroke-width="1.5"/><text x="270" y="348" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">job: unit</text>
+<path d="M520 318V326H940V318" fill="none" stroke="#E6A532" stroke-width="1.5"/><text x="730" y="348" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="middle">job: e2e</text>
+<text x="270" y="374" font-size="12" font-weight="400" fill="#E9F4F2" text-anchor="middle">Node 22, npm ci, on every pull request and push to master</text>
+<text x="730" y="374" font-size="12" font-weight="400" fill="#E9F4F2" text-anchor="middle">e2e builds with a mock API host (no backend needed), then runs</text>
+<text x="730" y="392" font-size="12" font-weight="400" fill="#E9F4F2" text-anchor="middle">the desktop and mobile projects, then the CSP project</text>
+<circle class="tok" r="7" fill="#E6A532" stroke="#0B1F1A" stroke-width="1.5" style="offset-path:path('M40 138H960')"/>
+<g class="ok"><circle cx="975" cy="138" r="20" fill="#0F4C3A" stroke="#E6A532" stroke-width="2.5"/><path d="M965 139L972 146L986 130" fill="none" stroke="#E6A532" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="60" y="436" width="880" height="62" rx="4" fill="#0A3629" stroke="#2FA37A" stroke-width="1"/>
+<text x="78" y="472" font-size="11.5" font-weight="700" fill="#E6A532" text-anchor="start" letter-spacing="2">ALSO IN THE REPO</text>
+<text x="252" y="462" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">e2e/csp.spec.js covers the public pages, the main signed-in pages and the task screens,</text>
+<text x="252" y="480" font-size="11.5" font-weight="400" fill="#E9F4F2" text-anchor="start">and fails on any CSP violation, console CSP error or page error.</text>
+</svg>
