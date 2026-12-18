@@ -77,3 +77,23 @@ test("the committed counts must equal the measured ones", () => {
     ["jest: committed 522, measured 525", "playwright voice-desktop: committed none, measured 4"]
   );
 });
+
+const { withProjects } = require("./test-counts");
+
+test("a listed project with no tests counts as 0 and is a regression", () => {
+  const actual = withProjects({ playwright: { desktop: 82 } }, ["desktop", "csp"]);
+  assert.deepEqual(actual.playwright, { desktop: 82, csp: 0 });
+  assert.deepEqual(countRegressions({ playwright: { desktop: 82, csp: 30 } }, actual), ["playwright csp: 30 -> 0"]);
+  assert.deepEqual(countMismatches({ playwright: { desktop: 82, csp: 30 } }, actual), [
+    "playwright csp: committed 30, measured 0",
+  ]);
+});
+
+test("listed projects are also seeded in the skipped counts when those were measured", () => {
+  const actual = withProjects({ playwright: { desktop: 82 }, skipped: { playwright: { desktop: 1 } } }, ["desktop", "csp"]);
+  assert.deepEqual(actual.skipped.playwright, { desktop: 1, csp: 0 });
+});
+
+test("kinds that were not measured are not invented by the project list", () => {
+  assert.deepEqual(withProjects({ jest: 5 }, ["desktop"]), { jest: 5 });
+});

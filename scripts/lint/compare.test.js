@@ -89,3 +89,43 @@ test("a renamed file keeps its entry", () => {
   );
   assert.deepEqual(growth, []);
 });
+
+test("an inline eslint config that turns a security rule off is counted as hidden", () => {
+  // Normal pass: the file looks clean (the comment switched the rule off). Strict pass (inline config ignored): the
+  // rule reports.
+  const normal = [{ filePath: "/r/src/a.js", messages: [], suppressedMessages: [] }];
+  const strict = [
+    {
+      filePath: "/r/src/a.js",
+      messages: [
+        { ruleId: "no-eval", severity: 2 },
+        { ruleId: "no-restricted-properties", severity: 2 },
+      ],
+    },
+  ];
+  assert.deepEqual(
+    summarize(normal, "/r", strict),
+    f({ "src/a.js": { "no-eval": c(0, 0, 1), "no-restricted-properties": c(0, 0, 1) } })
+  );
+});
+
+test("a security problem that already shows in the normal pass is not counted as hidden", () => {
+  const msg = { ruleId: "no-eval", severity: 2 };
+  const normal = [{ filePath: "/r/src/a.js", messages: [msg], suppressedMessages: [] }];
+  const strict = [{ filePath: "/r/src/a.js", messages: [msg] }];
+  assert.deepEqual(summarize(normal, "/r", strict), f({ "src/a.js": { "no-eval": c(1, 0, 0) } }));
+});
+
+test("a disable comment is counted once: as hidden, not twice", () => {
+  const normal = [
+    { filePath: "/r/src/a.js", messages: [], suppressedMessages: [{ ruleId: "no-restricted-properties" }] },
+  ];
+  const strict = [{ filePath: "/r/src/a.js", messages: [{ ruleId: "no-restricted-properties", severity: 2 }] }];
+  assert.deepEqual(summarize(normal, "/r", strict), f({ "src/a.js": { "no-restricted-properties": c(0, 0, 1) } }));
+});
+
+test("a non-security rule switched off inline is not counted", () => {
+  const normal = [{ filePath: "/r/src/a.js", messages: [], suppressedMessages: [] }];
+  const strict = [{ filePath: "/r/src/a.js", messages: [{ ruleId: "eqeqeq", severity: 2 }] }];
+  assert.deepEqual(summarize(normal, "/r", strict), f({}));
+});
