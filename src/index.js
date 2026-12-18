@@ -12,11 +12,15 @@ import {Provider} from 'react-redux';
 import store from './redux/store/store';
 import axiosInstance from './utils/API_Instance/API_Instance';
 import { installPrivacyGuard } from './utils/privacyGuard';
+import { installSessionExpiryHandlers } from './utils/sessionExpiry';
 
 const legacyTheme = createLegacyTheme();
 
 // Stops the bundled transliteration library from logging typed text to AI4Bharat's backend (see utils/privacyGuard.js).
 installPrivacyGuard({ axiosInstances: [axiosInstance] });
+
+// Any 401 from our API (an expired or invalid token) ends the session and returns to the landing page.
+installSessionExpiryHandlers({ axiosInstances: [axiosInstance] });
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

@@ -9,6 +9,8 @@ import LanguageDetail from "./LanguageDetail";
 import JoinPanel from "./JoinPanel";
 import KeyButton from "./KeyButton";
 import LoginSheet from "./LoginSheet";
+import CustomizedSnackbars from "../../component/common/Snackbar";
+import { consumeSessionExpiredNotice } from "../../../../utils/sessionExpiry";
 import Masthead from "./Masthead";
 import OnboardingSteps from "./OnboardingSteps";
 import PlatformSection from "./PlatformSection";
@@ -130,6 +132,12 @@ export default function Landing() {
   const [interacted, setInteracted] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
+  // Set when an expired session sent the visitor back here (see utils/sessionExpiry.js).
+  const [expiredNotice, setExpiredNotice] = useState({ open: false, message: "" });
+  useEffect(() => {
+    const message = consumeSessionExpiredNotice();
+    if (message) setExpiredNotice({ open: true, message });
+  }, []);
 
   const plateRef = useRef(null);
   const slotRef = useRef(null);
@@ -488,6 +496,15 @@ export default function Landing() {
 
         <LoginSheet open={loginOpen} onClose={() => setLoginOpen(false)} />
         <JoinPanel open={joinOpen} onClose={() => setJoinOpen(false)} />
+        <CustomizedSnackbars
+          open={expiredNotice.open}
+          handleClose={() =>
+            setExpiredNotice((current) => ({ ...current, open: false }))
+          }
+          anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
+          variant="info"
+          message={expiredNotice.message}
+        />
       </Box>
     </ThemeProvider>
   );

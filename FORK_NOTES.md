@@ -36,6 +36,18 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 - Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) are still requested by the vendored Label Studio build
   and by `@ai4bharat/indic-transliterate` (the visitor's IP address and browser only).
 
+- **Expired sessions**: the backend's access token lasts one day and there is no refresh route. Any 401 from our API
+  (redux API layer, other direct axios calls, the Label Studio axios instance, raw `fetch`) now ends the session like
+  "Log out" (`src/utils/sessionExpiry.js`, installed in `src/index.js`): tokens and other stored session keys are
+  cleared, the redux store is reset and the visitor goes to the landing page (`/#/`) with a "Your session expired,
+  please log in again." notice. Sign-in, password-reset and invite calls and other hosts' 401s are ignored, and nothing
+  happens when nobody is signed in, so a failed login cannot loop. The `LOGOUT` constant was missing from
+  `redux/constants.js`, so `Logout()` never reset the store; it is defined now. The Label Studio instance no longer
+  calls the nonexistent `users/auth/jwt/verify` and `refresh` routes.
+
+## Still pointing at AI4Bharat
+- Glossary features call `https://glossary-api.ai4bharat.org` (`src/redux/actions/api/Glossary/*`).
+
 ## Design system: Language Atlas
 - The landing page (`/`) and the three auth pages (forgot password, confirm password, sign up) use the
   Language Atlas: one deep-forest "survey sheet" with ticked margins, contour lines, ochre labels and vermilion

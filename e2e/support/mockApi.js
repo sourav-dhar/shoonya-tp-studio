@@ -18,8 +18,9 @@ const json = (route, status, body) =>
 /**
  * Intercepts every request to http://api.test so the e2e suite needs no backend.
  * `login` picks the outcome of POST /users/auth/jwt/create.
+ * `session: "expired"` makes every other call answer 401 like an expired access token.
  */
-async function mockApi(page, { login = "ok" } = {}) {
+async function mockApi(page, { login = "ok", session = "valid" } = {}) {
   await page.route(`${API}/**`, async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
@@ -50,6 +51,13 @@ async function mockApi(page, { login = "ok" } = {}) {
         default:
           throw new Error(`Unknown login mode: ${login}`);
       }
+    }
+
+    if (session === "expired") {
+      return json(route, 401, {
+        detail: "Given token not valid for any token type",
+        code: "token_not_valid",
+      });
     }
 
     if (method === "GET" && pathname === "/users/account/me/fetch/") {
