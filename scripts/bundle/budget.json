@@ -1,0 +1,14 @@
+{
+  "budget": {
+    "mainJsGzip": 962193,
+    "totalCssGzip": 97255,
+    "totalJsGzip": 2562848
+  },
+  "headroomPercent": 2,
+  "measured": {
+    "mainJsGzip": 943326,
+    "totalCssGzip": 95348,
+    "totalJsGzip": 2512596
+  },
+  "node": "v22.24.0"
+}
