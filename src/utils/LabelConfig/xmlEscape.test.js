@@ -18,10 +18,14 @@ describe("escapeXml", () => {
     expect(escapeXml(false)).toBe("false");
   });
 
-  it("keeps line breaks and tabs inside attribute values as character references", () => {
-    const doc = parse(`<a v="${escapeXml("l1\nl2\r\n\tx")}"/>`);
+  it("turns tabs and line breaks into one space each, as an XML parser did with the old unescaped output", () => {
+    const text = "l1\nl2\r\nl3\rl4\tx";
+    const doc = parse(`<a v="${escapeXml(text)}"/>`);
     expect(doc.getElementsByTagName("parsererror")).toHaveLength(0);
-    expect(doc.documentElement.getAttribute("v")).toBe("l1\nl2\r\n\tx");
+    expect(doc.documentElement.getAttribute("v")).toBe("l1 l2 l3 l4 x");
+    // Same text, written raw into the attribute the way the generators used to: identical result.
+    expect(parse(`<a v="${text}"/>`).documentElement.getAttribute("v")).toBe("l1 l2 l3 l4 x");
+    expect(escapeXml(text)).toBe("l1 l2 l3 l4 x");
   });
 
   it("drops characters that are not allowed in XML 1.0 so one bad byte cannot break the whole config", () => {

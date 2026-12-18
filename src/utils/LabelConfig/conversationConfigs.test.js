@@ -16,6 +16,9 @@ const HOSTILE = [
   `$image_url`,
 ];
 
+// Tabs and line breaks inside an attribute value come out as single spaces (what the XML parser always did).
+const asAttribute = (text) => text.replace(/\r\n|[\t\n\r]/g, " ");
+
 const parse = (xml) => new DOMParser().parseFromString(xml, "text/xml");
 
 const elementNames = (doc) =>
@@ -85,14 +88,14 @@ describe("ConversationTranslation label config", () => {
 
   it.each(HOSTILE)("keeps %j as plain text in every value", (bad) => {
     const doc = parse(generateLabelConfig(taskFor(bad)));
-    expect(byName(doc, "Text", "dialog_0_0")[0].getAttribute("value")).toBe(bad);
-    expect(byName(doc, "Text", "speaker_0")[0].getAttribute("value")).toBe(`${bad} (${bad})`);
-    expect(byName(doc, "Text", "output_speaker_0")[0].getAttribute("value")).toBe(`${bad} (${bad})`);
-    expect(byName(doc, "TextArea", "output_0_0")[0].getAttribute("value")).toBe(bad);
-    expect(byName(doc, "Text", "language")[0].getAttribute("value")).toBe(bad);
+    expect(byName(doc, "Text", "dialog_0_0")[0].getAttribute("value")).toBe(asAttribute(bad));
+    expect(byName(doc, "Text", "speaker_0")[0].getAttribute("value")).toBe(asAttribute(`${bad} (${bad})`));
+    expect(byName(doc, "Text", "output_speaker_0")[0].getAttribute("value")).toBe(asAttribute(`${bad} (${bad})`));
+    expect(byName(doc, "TextArea", "output_0_0")[0].getAttribute("value")).toBe(asAttribute(bad));
+    expect(byName(doc, "Text", "language")[0].getAttribute("value")).toBe(asAttribute(bad));
     // A hostile data key (a dataset column name) is data as well: it ends up in name attributes.
-    expect(byName(doc, "Text", bad)[0].getAttribute("value")).toBe("value for a hostile key");
-    expect(byName(doc, "Text", `${bad}_label`)).toHaveLength(1);
+    expect(byName(doc, "Text", asAttribute(bad))[0].getAttribute("value")).toBe("value for a hostile key");
+    expect(byName(doc, "Text", asAttribute(`${bad}_label`))).toHaveLength(1);
   });
 
   it("keeps the element count the data implies (no injected extras)", () => {
@@ -176,12 +179,12 @@ describe("ConversationVerification label config", () => {
 
   it.each(HOSTILE)("keeps %j as plain text in every value", (bad) => {
     const doc = parse(conversationVerificationLabelConfig(taskFor(bad)));
-    expect(byName(doc, "Text", "dialog_0_0")[0].getAttribute("value")).toBe(bad);
-    expect(byName(doc, "Text", "speaker_0")[0].getAttribute("value")).toBe(`${bad} (${bad})`);
-    expect(byName(doc, "Text", "output_speaker_0")[0].getAttribute("value")).toBe(`${bad} (${bad})`);
-    expect(byName(doc, "TextArea", "output_0_0")[0].getAttribute("value")).toBe(bad);
-    expect(byName(doc, "Text", "language")[0].getAttribute("value")).toBe(bad);
-    expect(byName(doc, "Text", bad)[0].getAttribute("value")).toBe("value for a hostile key");
+    expect(byName(doc, "Text", "dialog_0_0")[0].getAttribute("value")).toBe(asAttribute(bad));
+    expect(byName(doc, "Text", "speaker_0")[0].getAttribute("value")).toBe(asAttribute(`${bad} (${bad})`));
+    expect(byName(doc, "Text", "output_speaker_0")[0].getAttribute("value")).toBe(asAttribute(`${bad} (${bad})`));
+    expect(byName(doc, "TextArea", "output_0_0")[0].getAttribute("value")).toBe(asAttribute(bad));
+    expect(byName(doc, "Text", "language")[0].getAttribute("value")).toBe(asAttribute(bad));
+    expect(byName(doc, "Text", asAttribute(bad))[0].getAttribute("value")).toBe("value for a hostile key");
   });
 
   it("is unchanged for ordinary data", () => {

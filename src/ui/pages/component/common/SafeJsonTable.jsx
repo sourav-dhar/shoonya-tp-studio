@@ -36,7 +36,7 @@ const CSS = {
   },
 };
 
-const NBSP = " ";
+const NBSP = "\u00a0";
 const SUFFIX = NBSP + NBSP;
 const INDENT = 3;
 // Some cells of the library ended with two plain spaces before </td>; kept so the DOM text is identical.

@@ -5,8 +5,9 @@
 // injects elements of its own (stored XSS).
 //
 // - & < > " ' become entities.
-// - Tab, newline and carriage return become character references: inside an attribute an XML parser
-//   normalises raw ones to spaces, which would change the text.
+// - Tab, newline and carriage return (CRLF counts once) become one space each. Inside an attribute an XML
+//   parser always turned raw ones into spaces; doing it here keeps the config identical to what Label Studio
+//   saw before the escaping existed.
 // - Characters that XML 1.0 forbids (most control characters, lone surrogates, U+FFFE, U+FFFF) are
 //   dropped, because a single one makes the whole config unparseable.
 // eslint-disable-next-line no-control-regex
@@ -21,13 +22,11 @@ const REPLACEMENTS = {
   ">": "&gt;",
   '"': "&quot;",
   "'": "&apos;",
-  "\t": "&#9;",
-  "\n": "&#10;",
-  "\r": "&#13;",
 };
 
 export const escapeXml = (value) =>
   String(value)
     .replace(CONTROL_CHARS, "")
     .replace(SURROGATES, keepPairs)
-    .replace(/[&<>"'\t\n\r]/g, (ch) => REPLACEMENTS[ch]);
+    .replace(/\r\n|[\t\n\r]/g, " ")
+    .replace(/[&<>"']/g, (ch) => REPLACEMENTS[ch]);
