@@ -59,7 +59,6 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { VOICE_LAB } from "../../../../voice/lab/flags";
 import SpikeProbe from "../../../../voice/lab/SpikeProbe";
 
 const filterAnnotations = (
@@ -1571,7 +1570,8 @@ useEffect(() => {
           </Grid>
         </div>
       )}
-      {VOICE_LAB && <SpikeProbe rootRef={rootRef} labelConfig={labelConfig} />}
+      {/* The literal comparison lets the bundler drop the probe from normal builds (see voice/lab/flags.js). */}
+      {process.env.REACT_APP_VOICE_LAB === "1" && <SpikeProbe rootRef={rootRef} labelConfig={labelConfig} />}
       <div data-voice-scope>
       <Box sx={{ border: "1px solid rgb(224 224 224)" }}>
         <div
