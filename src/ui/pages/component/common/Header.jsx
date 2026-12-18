@@ -50,6 +50,7 @@ import Modal from "./Modal";
 import Transliteration from "../../container/Transliteration/Transliteration";
 import CustomizedSnackbars from "../common/Snackbar";
 import userRole from "../../../../utils/UserMappedByRole/Roles";
+import { safeAppPath } from "../../../../utils/safeUrl";
 import NotificationAPI from "../../../../redux/actions/api/Notification/Notification";
 import UpdateUIPrefsAPI from "../../../../redux/actions/api/UserManagement/UpdateUIPrefs";
 
@@ -259,6 +260,7 @@ const handleRTLChange = (event) => {
 
   if (event.target.checked) {
     localStorage.setItem("rtl", true);
+    // eslint-disable-next-line no-restricted-properties -- fixed CSS string, no data
     style.innerHTML = `
       input, textarea {
         direction: rtl;
@@ -275,6 +277,7 @@ const handleRTLChange = (event) => {
     `;
   } else {
     localStorage.setItem("rtl", false);
+    // eslint-disable-next-line no-restricted-properties -- fixed CSS string, no data
     style.innerHTML = `
       input, textarea {
         direction: ltr;
@@ -1106,7 +1109,7 @@ const handleRTLChange = (event) => {
                               cursor: "pointer",
                               textDecoration: "none",
                             }}
-                            to={notification.on_click}
+                            to={safeAppPath(notification.on_click)}
                           >
                             <div
                               style={{

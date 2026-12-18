@@ -139,6 +139,12 @@ const MembersTable = (props) => {
     const timer = setTimeout(applyResponsiveMode, 100);
     return () => clearTimeout(timer);
   }, []);
+  // Since backend wave 5 a person who does not run the project gets slim member records (id, username, first
+  // and last name only): no email, role, phone. Show those columns only when the records carry them.
+  const hasField = (field) =>
+    !dataSource || dataSource.length === 0 || dataSource.some((member) => member && member[field] !== undefined);
+  const showEmail = hasField("email");
+  const showRole = hasField("role");
   const columns = [
     {
       name: "Name",
@@ -189,8 +195,10 @@ const MembersTable = (props) => {
      
   ];
   
+  if (!showEmail) columns.splice(columns.findIndex((c) => c.name === "Email"), 1);
+  if (!showRole) columns.splice(columns.findIndex((c) => c.name === "Role"), 1);
   if(showInvitedBy){
-      columns.splice(3, 0, {
+      columns.splice(columns.findIndex((c) => c.name === "Actions"), 0, {
         name: "Invited By",
         label: "Invited By",
         options: {
@@ -411,8 +419,8 @@ const MembersTable = (props) => {
 
           return [
             el.username,
-            el.email,
-            userRole ? userRole : el.role,
+            ...(showEmail ? [el.email] : []),
+            ...(showRole ? [userRole ? userRole : el.role] : []),
             ...(showInvitedBy ? [el.invited_by] : []),
 
             <>  

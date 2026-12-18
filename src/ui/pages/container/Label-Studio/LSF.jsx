@@ -29,7 +29,8 @@ import generateLabelConfig from "../../../../utils/LabelConfig/ConversationTrans
 import conversationVerificationLabelConfig from "../../../../utils/LabelConfig/ConversationVerification";
 // import keymap from "@label-studio/keymap";
 import keymap from "./keymap";
-import {JsonTable} from 'react-json-to-html';
+import JsonTable from "../../component/common/SafeJsonTable";
+import { openSafeUrl } from "../../../../utils/safeUrl";
 import {
   getProjectsandTasks,
   postAnnotation,
@@ -1547,7 +1548,7 @@ useEffect(() => {
             <Tooltip title="Show Parent Image">
                 <Button
                   type="default"
-                  onClick={() => {window.open(parentMetadata.image_url, "_blank")}}
+                  onClick={() => {openSafeUrl(parentMetadata.image_url)}}
                   style={{
                     minWidth: "160px",
                     border: "1px solid #e6e6e6",

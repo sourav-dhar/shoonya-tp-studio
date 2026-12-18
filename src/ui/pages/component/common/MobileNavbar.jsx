@@ -28,6 +28,7 @@ import NotificationPatchAPI from "../../../../redux/actions/api/Notification/Not
 import Tooltip from "@mui/material/Tooltip";
 import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
 import NotificationsOffIcon from "@mui/icons-material/NotificationsOff";
+import { safeAppPath } from "../../../../utils/safeUrl";
 
 function MobileNavbar(props) {
   const { loggedInUserData, appSettings, userSettings, tabs, appInfo } = props;
@@ -368,7 +369,7 @@ function MobileNavbar(props) {
                         cursor: "pointer",
                       }}
                       onClick={() => {
-                        navigate(notification.on_click);
+                        navigate(safeAppPath(notification.on_click));
                       }}
                     >
                       <Typography variant="body1" style={{ fontWeight: 700, fontSize: "1.2rem" }}>
@@ -430,7 +431,7 @@ function MobileNavbar(props) {
                         cursor: "pointer",
                       }}
                       onClick={() => {
-                        navigate(notification.on_click);
+                        navigate(safeAppPath(notification.on_click));
                       }}
                     >
                       <Typography variant="body1" style={{ fontWeight: 700, fontSize: "1.2rem" }}>

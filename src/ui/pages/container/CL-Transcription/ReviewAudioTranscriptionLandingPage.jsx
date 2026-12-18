@@ -51,7 +51,7 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
 import LightTooltip from "../../component/common/Tooltip"
 import configs from '../../../../config/config';
-import { AUDIO_URL_MAPPINGS, isPublicAudioUrl } from '../../../../utils/audioUrlMappings';
+import { resolveAudioRequest } from '../../../../utils/audioUrlMappings';
 import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
 import CloseIcon from "@mui/icons-material/Close";
@@ -400,15 +400,12 @@ const ReviewAudioTranscriptionLandingPage = () => {
       setWaveSurfer(true);
     }
     const audioUrl = String(resp?.data?.audio_url);
-    const mapping = AUDIO_URL_MAPPINGS.find((m) => audioUrl.includes(m.sourcePrefix));
-    const fetchAudioData = await fetch(
-      mapping
-        ? audioUrl.replace(mapping.sourcePrefix, `${configs.BASE_URL_AUTO}/task/get_audio_file/?audio_url=${mapping.audioUrlParam}`)
-        : audioUrl,
-      {
-        method: "GET",
-        headers: isPublicAudioUrl(audioUrl) ? {} : ProjectObj.getHeaders().headers
-      })
+    // The token goes only to the backend proxy, never to the raw audio_url (utils/audioUrlMappings.js).
+    const audioRequest = resolveAudioRequest(audioUrl, ProjectObj.getHeaders().headers);
+    const fetchAudioData = await fetch(audioRequest.url, {
+      method: "GET",
+      headers: audioRequest.headers,
+    })
     if (!fetchAudioData.ok){
       setAudioURL(resp?.data?.audio_url)
     }else{

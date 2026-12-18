@@ -113,6 +113,7 @@ ProjectDetails,
   }
 
   if (enableRTL_Typing) {
+    // eslint-disable-next-line no-restricted-properties -- fixed CSS string, no data
     style.innerHTML = `
       /* Base RTL styling */
       input, textarea {
@@ -138,6 +139,7 @@ ProjectDetails,
       }
     `;
   } else {
+    // eslint-disable-next-line no-restricted-properties -- fixed CSS string, no data
     style.innerHTML = `
       input, textarea {
         direction: ltr;
