@@ -18,7 +18,7 @@ import  DeallocationAnnotatorsAndReviewersAPI from "../../../../redux/actions/ap
 import CustomizedSnackbars from "../../component/common/Snackbar";
 import TextField from "@mui/material/TextField";
 import LoginAPI from "../../../../redux/actions/api/UserManagement/Login";
-import { DeallocateTaskById } from "../../../../redux/actions/api/ProjectDetails/DeallocationAnnotatorsAndReviewers";
+import { DeallocateTaskById, parseTaskIds } from "../../../../redux/actions/api/ProjectDetails/DeallocationAnnotatorsAndReviewers";
 import { Tab, Tabs } from "@mui/material";
 import Tooltip from "@mui/material/Tooltip";
 import userRole from "../../../../utils/UserMappedByRole/Roles";
@@ -124,6 +124,14 @@ export default function DeallocationAnnotatorsAndReviewers() {
 
   const handleSubmit = () => {
     setAnchorEl(null);
+    // task ids that are not a clean list of whole numbers are refused before anything is asked or sent
+    if (dealocateTasksBy === "taskId") {
+      const { error } = parseTaskIds(dataIds);
+      if (error) {
+        setSnackbarInfo({ open: true, message: error, variant: "error" });
+        return;
+      }
+    }
     setOpenDialog(true);
   };
 
@@ -165,6 +173,10 @@ export default function DeallocationAnnotatorsAndReviewers() {
 
     if(dealocateTasksBy === "taskId"){
       const projectObj = new DeallocateTaskById(id, dataIds, userLevel,reviewerssUser,reviewStatus);
+      if (projectObj.error) {
+        setSnackbarInfo({ open: true, message: projectObj.error, variant: "error" });
+        return;
+      }
       const res = await fetch(projectObj.apiEndPoint(), {
         method: "POST",
         body: JSON.stringify(projectObj.getBody()),

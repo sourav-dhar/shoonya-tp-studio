@@ -42,6 +42,11 @@ import CustomizedSnackbars from "../../component/common/Snackbar";
 import SearchIcon from "@mui/icons-material/Search";
 import SearchPopup from "./SearchPopup";
 import { snakeToTitleCase } from "../../../../utils/utils";
+import {
+  REVIEW_ANNOTATOR_COLUMN,
+  annotatorOfTask,
+  hasAnnotatorColumn,
+} from "../../../../utils/reviewTaskAnnotator";
 import ColumnList from "../common/ColumnList";
 import Spinner from "../../component/common/Spinner";
 import FindAndReplaceDialog from "../../component/common/FindAndReplaceDialog";
@@ -440,10 +445,11 @@ const TaskTable = (props) => {
   useEffect(() => {
     if (taskList?.length > 0 && taskList[0]?.data) {
       const data = taskList.map((el) => {
-        const email = props.type === "review" ? el.annotator_mail : "";
+        // the annotator of a task in the review list, by user name (the e-mail address is for project editors only)
+        const showAnnotator = props.type === "review" && hasAnnotatorColumn(taskList[0]);
         let row = [
           el.id,
-          ...(!!email ? [el.annotator_mail] : []),
+          ...(showAnnotator ? [annotatorOfTask(el)] : []),
         ];
         row.push(
           ...Object.keys(el.data)
@@ -520,10 +526,11 @@ const TaskTable = (props) => {
       // let colList = ["id"];
       // colList.push(...Object.keys(taskList[0].data).filter(el => !excludeCols.includes(el) && !el.includes("_json")));
 
-      const annotatorEmail = taskList[0]?.hasOwnProperty("annotator_mail");
-      const email =
-        props.type === "review" && annotatorEmail ? "Annotator Email" : "";
-      let colList = ["id", ...(!!email ? [email] : [])];
+      const annotatorColumn =
+        props.type === "review" && hasAnnotatorColumn(taskList[0])
+          ? REVIEW_ANNOTATOR_COLUMN
+          : "";
+      let colList = ["id", ...(!!annotatorColumn ? [annotatorColumn] : [])];
       colList.push(
         ...Object.keys(taskList[0].data).filter(
           (el) => !excludeCols.includes(el)
