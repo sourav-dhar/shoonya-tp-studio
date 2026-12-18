@@ -1,3 +1,5 @@
+// Must stay the first import: see utils/regeneratorGlobal.js (strict CSP, no eval).
+import { installRegeneratorGlobal } from './utils/regeneratorGlobal';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './ui/theme/fonts';
@@ -13,6 +15,8 @@ import store from './redux/store/store';
 import axiosInstance from './utils/API_Instance/API_Instance';
 import { installPrivacyGuard } from './utils/privacyGuard';
 import { installSessionExpiryHandlers } from './utils/sessionExpiry';
+
+installRegeneratorGlobal();
 
 const legacyTheme = createLegacyTheme();
 
