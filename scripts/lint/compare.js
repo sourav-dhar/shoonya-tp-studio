@@ -15,22 +15,47 @@ const KINDS = ["errors", "warnings", "suppressed"];
 const blank = () => ({ errors: 0, warnings: 0, suppressed: 0 });
 
 // ESLint results -> { files: { [repoPath]: { [ruleId]: { errors, warnings, suppressed } } } }; only files with a
-// non-zero count; `suppressed` counts only suppressions of SECURITY_RULES.
-function summarize(results, root) {
+// non-zero count.
+// `suppressed` counts security rules that are switched off by anything inside the file. Without `strictResults` that is
+// the `suppressedMessages` of SECURITY_RULES (disable comments). With `strictResults` (a second ESLint pass with
+// inline configuration ignored, `allowInlineConfig: false`) it is the messages of SECURITY_RULES that the strict pass
+// reports and the normal pass does not: this also catches `/* eslint no-eval: "off" */` and `/* eslint-disable */`.
+function summarize(results, root, strictResults = null) {
   const files = {};
+  const rel = (filePath) => path.relative(root, filePath).split(path.sep).join("/");
   const entry = (file, rule) => {
     files[file] = files[file] || {};
     files[file][rule] = files[file][rule] || blank();
     return files[file][rule];
   };
+  const normalSecurity = {}; // `${file}\0${rule}` -> count in the normal pass
   for (const r of results) {
-    const file = path.relative(root, r.filePath).split(path.sep).join("/");
+    const file = rel(r.filePath);
     for (const m of r.messages || []) {
       const rule = m.ruleId === null || m.ruleId === undefined ? "(parse)" : m.ruleId;
       entry(file, rule)[m.severity === 2 ? "errors" : "warnings"] += 1;
+      if (SECURITY_RULES.includes(rule)) normalSecurity[`${file}\0${rule}`] = (normalSecurity[`${file}\0${rule}`] || 0) + 1;
     }
-    for (const m of r.suppressedMessages || []) {
-      if (SECURITY_RULES.includes(m.ruleId)) entry(file, m.ruleId).suppressed += 1;
+    if (!strictResults) {
+      for (const m of r.suppressedMessages || []) {
+        if (SECURITY_RULES.includes(m.ruleId)) entry(file, m.ruleId).suppressed += 1;
+      }
+    }
+  }
+  if (strictResults) {
+    const strictCount = {};
+    for (const r of strictResults) {
+      const file = rel(r.filePath);
+      for (const m of r.messages || []) {
+        if (SECURITY_RULES.includes(m.ruleId)) strictCount[`${file}\0${m.ruleId}`] = (strictCount[`${file}\0${m.ruleId}`] || 0) + 1;
+      }
+    }
+    for (const [key, n] of Object.entries(strictCount)) {
+      const hidden = n - (normalSecurity[key] || 0);
+      if (hidden > 0) {
+        const [file, rule] = key.split("\0");
+        entry(file, rule).suppressed = hidden;
+      }
     }
   }
   return { files };

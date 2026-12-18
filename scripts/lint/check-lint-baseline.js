@@ -12,6 +12,7 @@ const lib = require("../ci/lib");
 
 const ROOT = lib.ROOT;
 const BASELINE = "scripts/lint/eslint-baseline.json";
+const EXTENSIONS = [".js", ".jsx", ".mjs", ".cjs"];
 
 function args(argv) {
   const out = { update: false, against: null };
@@ -41,18 +42,15 @@ function table(rows, findings) {
 
 async function main() {
   const opts = args(process.argv.slice(2));
-  const eslint = new ESLint({ cwd: ROOT, extensions: [".js", ".jsx"] });
-  const current = summarize(await eslint.lintFiles(["src"]), ROOT);
+  // Two passes: the normal one, and one that ignores inline configuration, so a `/* eslint no-eval: "off" */` or
+  // `/* eslint-disable */` in a file cannot hide a security rule from the ratchet.
+  const normal = await new ESLint({ cwd: ROOT, extensions: EXTENSIONS }).lintFiles(["src"]);
+  const strict = await new ESLint({ cwd: ROOT, extensions: EXTENSIONS, allowInlineConfig: false }).lintFiles(["src"]);
+  const current = summarize(normal, ROOT, strict);
   const t = totals(current);
 
   if (opts.update) {
-    let sha = "unknown";
-    try {
-      sha = lib.git(["rev-parse", "--short", "HEAD"]).trim();
-    } catch (_) {
-      /* not a git checkout */
-    }
-    lib.writeJsonSorted(path.join(ROOT, BASELINE), { generatedFrom: sha, totals: t, files: current.files });
+    lib.writeJsonSorted(path.join(ROOT, BASELINE), { totals: t, files: current.files });
     console.log(
       `lint baseline written: ${t.files} files with problems, ${t.errors} errors, ${t.warnings} warnings, ${t.suppressedSecurity} security suppressions`
     );
