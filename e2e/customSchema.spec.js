@@ -243,6 +243,19 @@ test.describe("translation correctness form", () => {
     expect(a.q_is_correct.value.choices).toEqual(["has_errors"]);
   });
 
+  test("typing the option hotkeys inside the corrected-translation box does not change the choice", async ({ page }) => {
+    await openScreen(page, { xml: F.TRANSLATION_XML, data: data() });
+    await page.locator("body").click({ position: { x: 5, y: 300 } });
+    await page.keyboard.press("e");
+    const corrected = page.locator("textarea").first();
+    await corrected.fill("");
+    await corrected.click();
+    await page.keyboard.type("c e w 1 2");
+    await expect(corrected).toHaveValue("c e w 1 2");
+    expect(await checked(radio(page, "Has errors"))).toBe(true);
+    await expect(corrected).toBeVisible(); // the view did not hide: the hotkeys did not switch the choice
+  });
+
   test("a hidden pre-filled text box: is it in the result?", async ({ page }) => {
     const posts = await openScreen(page, { xml: F.TRANSLATION_XML, data: data() });
     await radio(page, "Correct").click();
