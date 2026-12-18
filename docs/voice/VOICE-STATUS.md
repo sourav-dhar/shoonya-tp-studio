@@ -1,6 +1,6 @@
 # Voice status
 
-NEXT: V0-2 (docs/voice/tasks/V0-2.md); V0-1 is in review
+NEXT: V0-2 device run by the owner (docs/voice/device-checklist.md); V0-1 and V0-2 are in review
 
 Read order for a voice session: `docs/handoff/README.md`, this file (the `NEXT:` line), the newest session note, the
 task's card in `docs/voice/tasks/<id>.md`, the spec sections the card cites (`docs/voice/voice-design-spec.md`), then
@@ -8,8 +8,8 @@ task's card in `docs/voice/tasks/<id>.md`, the spec sections the card cites (`do
 
 | Task | Title | Repo | Depends on | State | Branch | PR | Merged sha | Released | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| V0-1 | Spike: LS field hook | frontend | none | in-review | voice/v0-1-lsf-hook-spike | | | | findings: `docs/voice/spike-v0-1.md` |
-| V0-2 | Spike: capture lab, devices | frontend | V0-1 | todo | voice/v0-2-device-lab | | | | D-V4 at the end |
+| V0-1 | Spike: LS field hook | frontend | none | in-review | voice/v0-1-lsf-hook-spike | #12 | | | findings: `docs/voice/spike-v0-1.md` |
+| V0-2 | Spike: capture lab, devices | frontend | V0-1 | in-review | voice/v0-2-device-lab | | | | lab and automated tests done; phone matrix open (`docs/voice/spike-v0-2-devices.md`); D-V4 at the end |
 | V1-B0 | Backend tests in CI | backend | none | todo | voice/v1-b0-backend-ci | | | | |
 | V1-B1 | `assist` app: models and additive migrations | backend | V1-B0 | todo | voice/v1-b1-assist-models | | | | |
 | V1-B2 | Policy, consent and project-settings API | backend | V1-B1 | todo | voice/v1-b2-policy-consent-api | | | | D-V1 |
