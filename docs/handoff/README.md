@@ -1,0 +1,155 @@
+# Phase 3 handoff: start here
+
+Phase 3 restyles the logged-in app (shell, profile, projects, workspaces, organisation, admin, datasets, analytics)
+to the Language Atlas design system without changing behaviour. The annotation screens (Label Studio, audio, OCR,
+CL-transcription) are phases 4 and 5 and are out of scope. The design is binding:
+`docs/superpowers/specs/2026-12-18-phase3-design.md`.
+
+Every session starts here, works on exactly one task, and ends by updating the files listed in "End of session".
+
+## Read order
+
+| # | File | Why |
+|---|---|---|
+| 1 | `docs/handoff/README.md` (this file) | rules and procedure |
+| 2 | `docs/handoff/PHASE3-STATUS.md` | the `NEXT` pointer, the state of every task, open owner decisions |
+| 3 | the newest file in `docs/handoff/sessions/` | what the last session did and how to resume it |
+| 4 | the task's card: `docs/superpowers/plans/phase3/stage-3.0-pipeline.md` (stage 3.0) or `stage-3a.md` ... `stage-3d.md` | scope, tests to write first, acceptance |
+| 5 | `docs/handoff/KNOWN-ISSUES.md` and `docs/handoff/DECISIONS.md` | traps and decisions that apply to the task |
+| 6 | `docs/handoff/TESTING.md`, `docs/handoff/PREVIEW.md` | how to run each test layer, how to preview |
+| 7 | `docs/handoff/phase3-inventory.md` (only the sections the card cites) | facts about the code |
+| 8 | the private file `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md` (outside git) | only when the task touches the live server, secrets or accounts |
+
+## Five-minute resume
+
+1. `cd /Users/sourav/Workspace/shoonya/frontend-repo && git checkout master && git pull --ff-only origin master`
+2. Read `PHASE3-STATUS.md`: the `NEXT` line names the task id and its card.
+3. Read the newest session note. If its task is not `merged`, resume that task's branch instead of starting a new one.
+4. Run `scripts/handoff-check.sh` (exists from task 3.0-1; before that run `git status` and `npm run test:ci`).
+   Expected last line: `handoff-check: READY`. Any `FAIL` line is fixed before work starts.
+5. Read the task card and the decisions it lists. If the card needs an owner decision that is still open, ask for it
+   first (see "Asking the owner").
+
+## The per-task session procedure
+
+One task = one fresh session = one branch = one pull request.
+
+1. **Fresh session.** Start a new conversation. Paste: "Resume Shoonya phase 3. Read `docs/handoff/README.md` in
+   `/Users/sourav/Workspace/shoonya/frontend-repo` and do the NEXT task." Do not continue a long conversation from an
+   earlier task: context from it is stale by design; the handoff files carry what matters.
+2. **Check the repo.** Run the five-minute resume above.
+3. **Branch.** `git checkout -b phase3/<task-id>-<slug> master`, for example `phase3/3a-5-feedback-primitives` or
+   `phase3/3.0-1-ci-hardening`. Backend tasks use the same name in the backend repo.
+4. **Write the task's own plan.** An Opus subagent at extra-high effort writes
+   `docs/superpowers/plans/phase3/tasks/<task-id>.md` from the card with the `superpowers:writing-plans` skill,
+   against the code as it is now (earlier tasks will have changed it). Stage 3.0 tasks are already planned step by
+   step in `stage-3.0-pipeline.md`: no extra plan is written for them. Commit the plan as the branch's first commit.
+5. **Characterize first (P1).** Commit the characterization tests listed on the card. They must pass on the
+   unchanged code. Commit message `test(<task-id>): pin <screen> behaviour`.
+6. **Implement.** Sonnet subagents at high effort execute the plan task by task (`superpowers:subagent-driven-development`).
+   Restyle commits (`style:`) never change a characterization test. A logic bug is a separate `fix:` commit whose
+   failing test is committed (or shown failing in the commit body) before the fix.
+7. **Run every layer locally** (see `TESTING.md`): unit, lint, mocked e2e, visual (in the Playwright container),
+   and the real-backend specs against the preview stack.
+8. **Preview.** `scripts/preview.sh up`, walk the card's preview checklist yourself, take the screenshots the PR
+   needs.
+9. **Independent review.** An Opus subagent at extra-high effort reviews the branch against the card (fresh context:
+   give it the card, the diff and the design, not your conclusions). Fix what it finds; at most three review rounds,
+   then stop and report what is left.
+10. **Pull request.** The controller session pushes and opens the PR with
+    `gh pr create --repo sourav-dhar/shoonya-tp-studio --base master`. The PR body lists: the card id, the
+    characterization tests, each `fix:` with its test, the visual baselines changed (ids), the preview checklist
+    result, and screenshots (the changed baseline PNGs render in the PR's file view).
+11. **Owner go.** Ask the owner (template below). Merge only after "merge" (or a standing instruction for the stage).
+12. **End of session** (always, even when the task is not finished): update `PHASE3-STATUS.md` (state, branch, PR,
+    merged sha, `NEXT`), add decisions to `DECISIONS.md`, new traps to `KNOWN-ISSUES.md`, write
+    `docs/handoff/sessions/YYYY-MM-DD-<task-id>.md` from `sessions/TEMPLATE.md`, bump
+    `docs/handoff/test-baseline.json` to the new test counts, and hand the controller the memory pointer text from
+    `CLAUDE-MEMORY-POINTER.md` if it changed.
+
+## Model rule
+
+- Planning and review (a task's own plan, independent reviews before a PR, this handoff set): **Opus at extra-high
+  effort** (`model: "opus"`, `effort: "xhigh"`).
+- Execution (commands, builds, edits, tests, seeding, copying files, drafting PR text the owner already approved):
+  **Sonnet at high effort** (`model: "sonnet"`, `effort: "high"`).
+- Reading PR comments and chat replies goes to a Sonnet-high subagent that returns every new message in full.
+- The controller (main session) dispatches and decides; it does not do bulk execution itself.
+
+## Branches and commits
+
+- Branch from `master`, one task per branch, never reuse a merged branch. Stage files explicitly
+  (`git add <path> ...`), never `git add -A` or `git add .`.
+- Commit subjects: `test(<id>): ...` (characterization), `style(<id>): ...` (restyle), `fix(<id>): ...` (logic fix
+  with its test), `ci(<id>): ...`, `docs(<id>): ...`, `chore(<id>): ...`.
+- A commit that edits a characterization test carries a body line `Characterization-change: <reason>` (for example
+  `Characterization-change: D4 unifies desktop and mobile navigation`).
+- End every commit message with a `Co-Authored-By:` trailer naming the model that made it (execution sessions:
+  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`).
+- Never push to `master`, never force-push a branch with an open review, never open a PR from a subagent: the
+  controller does that after review.
+
+## How to run each test layer
+
+| Layer | Command | Arrives with |
+|---|---|---|
+| Unit and integration (Jest) | `npm run test:ci` | exists |
+| Script tests (Node test runner) | `npm run test:scripts` | 3.0-1 |
+| Lint against the baseline | `npm run lint:check` | 3.0-1 |
+| Mocked e2e (desktop, mobile) | `npm run build:e2e && npm run e2e` | exists; role fixtures 3.0-4 |
+| Visual (Linux container only) | `scripts/visual-update.sh --check` | 3.0-6 |
+| Axe on every route, 360 px, 20/32 px root | part of `npm run e2e` | 3.0-6 |
+| Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | 3.0-5 |
+| Bundle budget | `npm run build && npm run bundle:check` | 3.0-1 |
+| Repo state | `scripts/handoff-check.sh` | 3.0-1 |
+
+Details, baselines and how to refresh fixtures: `TESTING.md`.
+
+## How to preview
+
+`scripts/preview.sh up` (arrives with 3.0-2 and 3.0-3) starts the backend from `../backend-repo` in Docker, migrates,
+seeds, starts the frontend at `http://localhost:3010` and prints the seeded accounts (one per role, throwaway local
+passwords). `scripts/preview.sh up --pr <number>` serves a pull request's CI bundle instead of the dev server.
+`--reset` rebuilds the data, `down` stops everything. Full guide and what each seeded account shows: `PREVIEW.md`.
+
+## Asking the owner for a go
+
+Keep it short and concrete. Template:
+
+> **<task id> <title> is ready for your go.** PR: <link>. CI: all green (<n> checks). What changed: <one line>.
+> Visual baselines changed: <ids>. Logic fixes: <list or "none">. Preview: `scripts/preview.sh up --pr <n>`, then
+> log in as <account> and <what to click>; you should see <what>. Reply "merge" to merge, or tell me what to change.
+
+Open decisions (D-numbers) are asked one at a time, with the default and its consequence, at the task that needs
+them (see `PHASE3-STATUS.md`).
+
+## Updating status
+
+`PHASE3-STATUS.md` is the single status table. States: `todo`, `planning`, `in-progress`, `in-review`, `merged`,
+`released`, `blocked`. Update the row when the state changes and move the `NEXT` pointer when a task merges. At the
+end of a stage, after the release is pulled by the server and the live smoke check passes, set the stage's rows to
+`released` with the release tag.
+
+## Public and private: what never goes into this repository
+
+Both fork repositories are **public**. No file in them, no commit message, PR body or issue may contain:
+
+- the server's address or hostnames, SSH user names, SSH key paths, firewall ids, cloud project or bucket ids;
+- any email address of a real person or mailbox (the seed uses placeholders on the reserved `.invalid` domain);
+- secrets of any kind (passwords, tokens, signing keys, app passwords).
+
+Those facts live only in `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md`, outside git. Docs here point to it
+by path and never copy from it. Commands that need a private value read it from a file or prompt for it; the owner
+types secrets in their own terminal, never in chat.
+
+## Traps for agents (read once)
+
+- A bare `gh` command in this checkout resolves to AI4Bharat's upstream repository. Always pass
+  `--repo sourav-dhar/shoonya-tp-studio` (frontend) or `--repo sourav-dhar/shoonya-tp-core` (backend), and
+  `--base master` for PRs.
+- In the backend repo a directory `deploy/linode` and a branch `deploy/linode` share a name: use
+  `refs/heads/<branch>` in git commands that could be ambiguous.
+- Ports: the preview uses 8010 (API), 3010 (web), 8025 (mail). An older manual local stack uses 8001 and 3100; never
+  stop or reset it.
+- `docker-compose-local.yml` in the backend uses fixed container names and a bind-mounted database directory with the
+  owner's local test data: the preview never uses it (see `DECISIONS.md` P-1).
