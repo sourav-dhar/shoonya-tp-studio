@@ -98,6 +98,19 @@ function withProjects(actual, projects) {
   return out;
 }
 
+// Projects the base ran and counted that this branch's project list no longer runs ("narrowing"): each needs the
+// Test-count-decrease trailer, like a fall in a total.
+function droppedProjects(baseProjects, projects, baseCounts) {
+  const out = [];
+  for (const p of baseProjects) {
+    if (!projects.includes(p)) {
+      const n = baseCounts && baseCounts.playwright && p in baseCounts.playwright ? baseCounts.playwright[p] : "?";
+      out.push(`playwright ${p}: ${n} -> not run`);
+    }
+  }
+  return out;
+}
+
 // Merges measured kinds into a counts object; unmeasured kinds are kept, a measured kind replaces the old one.
 function mergeCounts(existing, actual) {
   const out = JSON.parse(JSON.stringify(existing || {}));
@@ -129,6 +142,7 @@ module.exports = {
   skipGrowth,
   countMismatches,
   withProjects,
+  droppedProjects,
   mergeCounts,
   compact,
 };

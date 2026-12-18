@@ -4,7 +4,10 @@
 //   node scripts/ci/pw-projects.js csv     ->  desktop,mobile,csp
 // A project added to a run must be added here, so the run, the --list and the count ratchet always agree.
 function projectList(env, pkg) {
-  const raw = env.PW_PROJECTS || (pkg.config && pkg.config.pwProjects) || "";
+  // In GitHub Actions the list comes only from package.json: PW_PROJECTS (set by any step or script a PR runs) is
+  // ignored, and the count ratchet compares the list with the base's.
+  const override = env.GITHUB_ACTIONS === "true" ? "" : env.PW_PROJECTS;
+  const raw = override || (pkg.config && pkg.config.pwProjects) || "";
   const list = raw.split(",").map((s) => s.trim()).filter(Boolean);
   if (!list.length) throw new Error("no Playwright projects (set config.pwProjects in package.json)");
   return list;

@@ -18,6 +18,7 @@ function repo(pkg) {
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(pkg));
   git("add", "-A");
   git("commit", "-q", "-m", "base");
+  git("branch", "base");
   return { dir, git };
 }
 
@@ -36,7 +37,7 @@ function run(dir, ...args) {
 }
 
 const WITH_LIST = { config: { pwProjects: "desktop,mobile,csp" } };
-const base = "master:docs/handoff/test-baseline.json";
+const base = "base:docs/handoff/test-baseline.json";
 
 test("narrowing the project list needs a Test-count-decrease trailer", () => {
   const { dir, git } = repo(WITH_LIST);

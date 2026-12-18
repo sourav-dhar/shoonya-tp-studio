@@ -3,7 +3,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
-const ROOT = path.resolve(__dirname, "..", "..");
+// CI_REPO_ROOT points the scripts at another checkout (their own tests use a temporary repository).
+const ROOT = process.env.CI_REPO_ROOT || path.resolve(__dirname, "..", "..");
 
 function git(args, { cwd = ROOT } = {}) {
   return execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });

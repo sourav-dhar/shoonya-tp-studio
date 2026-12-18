@@ -22,6 +22,24 @@ const readJson = (file) => {
   return JSON.parse(text);
 };
 
+function projectsOf(opts) {
+  if (!("projects" in opts)) return null;
+  const list = String(opts.projects).split(",").map((s) => s.trim()).filter(Boolean);
+  if (!list.length) throw new Error("--projects is empty: no Playwright project would be counted");
+  return list;
+}
+
+// The project list the base ref runs (package.json config.pwProjects), or null when the base has none (first run).
+function baseProjectList(ref) {
+  try {
+    const pkg = JSON.parse(lib.git(["show", `${ref}:package.json`]));
+    const raw = pkg.config && pkg.config.pwProjects;
+    return raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function measure(opts) {
   const actual = {};
   if (opts.jest) {
@@ -34,7 +52,8 @@ function measure(opts) {
     actual.skipped = { ...(actual.skipped || {}), playwright: tc.playwrightSkipped(readJson(opts["playwright-results"])) };
   }
   // Every project the job runs is counted, even one that lost all its tests (then it is 0, not missing).
-  return opts.projects ? tc.withProjects(actual, opts.projects.split(",").filter(Boolean)) : actual;
+  const projects = projectsOf(opts);
+  return projects ? tc.withProjects(actual, projects) : actual;
 }
 
 function summaryTable(master, committed, actual) {
@@ -87,6 +106,12 @@ function main() {
     if (ref && !reasons.length) console.log(`(allow with a ${trailerName}: <reason> trailer in a commit of this branch)`);
   };
   judge(tc.countRegressions(master, actual), "Test-count-decrease");
+  const projects = projectsOf(opts);
+  if (projects && ref) {
+    const baseList = baseProjectList(ref);
+    if (baseList) judge(tc.droppedProjects(baseList, projects, master), "Test-count-decrease");
+    else console.log(`test counts: no project list on ${ref} yet (first run)`);
+  }
   judge(tc.skipGrowth(master, actual), "Test-skip");
 
   let committed = master;
