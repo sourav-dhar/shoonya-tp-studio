@@ -11,6 +11,7 @@ token or user data.
 | `languages.svg` | Languages map: the 14 landing-page plots and the 7 Bengali dialects | `infographics.mjs` |
 | `architecture.svg` | What runs where (browser app, REST API, AI4Bharat services) | `infographics.mjs` |
 | `quality.svg` | Quality pipeline (four gates that open as a pulse passes) | `infographics.mjs` |
+| `pipeline-narrow.svg`, `languages-narrow.svg`, `architecture-narrow.svg`, `quality-narrow.svg` | Stacked 440-unit-wide variants with larger type, shown on screens up to 600 px wide through `<picture><source media="(max-width: 600px)">` | `narrow.mjs` |
 | `design-palette.svg` | The Language Atlas palette | `infographics.mjs` |
 | `tour-landing.gif`, `tour-login.gif`, `tour-signup.gif`, `tour-mobile.gif` | Screen recordings of the real app | `record-gifs.js` |
 
@@ -23,6 +24,7 @@ into `lib.mjs`). The plot silhouettes and contour rings are read at build time f
 ```bash
 node scripts/readme-assets/hero.mjs
 node scripts/readme-assets/infographics.mjs
+node scripts/readme-assets/narrow.mjs
 ```
 
 - **Animation** is CSS keyframes inside each SVG (including `offset-path` for the travelling dots). There is no
@@ -36,20 +38,22 @@ node scripts/readme-assets/infographics.mjs
   from the Fontsource packages in `node_modules` (SIL OFL 1.1). The Bengali dialect names in the map are display labels
   and need checking with native speakers, like the landing page's own native names.
 
+  Use a virtual environment outside the repository (never create one inside it):
+
   ```bash
-  python3 -m venv .venv-readme && .venv-readme/bin/pip install uharfbuzz fonttools brotli
-  .venv-readme/bin/python scripts/readme-assets/native-paths.py      # only when a name changes
+  python3 -m venv ~/.venvs/readme-assets && ~/.venvs/readme-assets/bin/pip install uharfbuzz fonttools brotli
+  ~/.venvs/readme-assets/bin/python scripts/readme-assets/native-paths.py      # only when a name changes; run from the repo root
   ```
 
 Versions used: Node v26.13.1; Python 3.15.2, uharfbuzz 0.57.0, fontTools 4.69.1.
 
-Checked by screenshotting each SVG in Playwright Chromium at 900 px and 360 px wide, in light and dark colour schemes.
+Checked by screenshotting each SVG in Playwright Chromium at 900 px and 360 px wide, in light and dark colour schemes, and again with a wide fallback font (DejaVu Sans substituted for the system stack, which is wider than Helvetica, Arial or Liberation Sans) to catch text that would overflow on systems without the first-choice fonts. The "all native names await review by native speakers" caveat applies to every Bengali-script label in these files, including the dialect names.
 
 ## GIFs
 
 Recorded with Playwright's `recordVideo` against a local production build (`npm run build:e2e`, served with `serve`),
 with the repo's own mocked API (`e2e/support/mockApi.js`) answering every request to `http://api.test`. Project names are
-invented. The text typed into the forms is a made-up address on the reserved `.invalid` domain and a throwaway
+invented (one mock project is labelled Sylheti: the front end offers Sylheti as a language, while the backend's dialect support is separate and still pending). The text typed into the forms is a made-up address on the reserved `.invalid` domain and a throwaway
 password. The pointer is drawn by a small overlay script (the recorder does not capture the OS cursor).
 
 ```bash
@@ -71,10 +75,8 @@ Scripted scenarios (viewport 1200 x 700, and 360 x 740 with touch for the phone)
 
 Conversion (in `record-gifs.js`): ffmpeg two-pass palette (`palettegen` with `stats_mode=diff`, then `paletteuse` with no
 dithering and `diff_mode=rectangle`), 10 fps and 800 px wide for the desktop GIFs (8 fps and 320 px for the phone), 24 to
-40 colours, then `gifsicle -O3 --lossy=90` (`170` for the phone). Tool versions: ffmpeg 9.1, gifsicle 1.100,
-`@playwright/test` 1.66.0 with its bundled Chromium. The committed `tour-signup.gif` was additionally cut to its first
-118 frames (`gifsicle 'x.gif' '#0-117'`), and `tour-mobile.gif` starts after the entrance animation to stay under the size
-budget. Frame timing varies by a few frames between runs.
+36 colours, then `gifsicle -O3 --lossy=110` to `120` (`170` for the phone). The last frame is held for 1.8 s (`tpad`) so the loop does not restart before the final state can be read. Tool versions: ffmpeg 9.1, gifsicle 1.100,
+`@playwright/test` 1.66.0 with its bundled Chromium. `tour-mobile.gif` starts after the entrance animation to stay under the size budget. Frame timing varies by a few frames between runs.
 
 Sizes at commit time: see `git ls-files -s docs/assets/readme` or `ls -l`; each GIF is under 1.8 MB.
 

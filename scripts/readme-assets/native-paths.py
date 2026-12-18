@@ -9,8 +9,8 @@ render the same everywhere. The outlines come from the same fonts the app self-h
 Both are SIL OFL 1.1 (Fontsource packages in node_modules). Shaping is done by HarfBuzz, so
 conjuncts (for example the ষ্ণ in বিষ্ণুপ্রিয়া) are correct.
 
-Setup (once, outside the repo):  python3 -m venv /tmp/venv && /tmp/venv/bin/pip install uharfbuzz fonttools brotli
-Run from the repository root:    /tmp/venv/bin/python scripts/readme-assets/native-paths.py
+Setup (once, a venv OUTSIDE the repo):  python3 -m venv ~/.venvs/readme-assets && ~/.venvs/readme-assets/bin/pip install uharfbuzz fonttools brotli
+Run from the repository root:           ~/.venvs/readme-assets/bin/python scripts/readme-assets/native-paths.py
 """
 import io
 import json

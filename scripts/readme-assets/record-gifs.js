@@ -26,7 +26,8 @@ const DEMO_EMAIL = ["annotator", "preview.shoonya.invalid"].join("@"); // a made
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// ---- invented data -------------------------------------------------------------------------------------------
+// ---- invented data (nothing here comes from a server; the Sylheti project is only a label in the mock list: the
+// front end offers Sylheti as a language, the backend's dialect support is separate and still pending) -------------------------------------------------------------------------------------------
 const row = (id, title, type, stage, lang) => ({
   id,
   title,
@@ -41,7 +42,7 @@ const row = (id, title, type, stage, lang) => ({
   description: "",
 });
 const PROJECTS = [
-  row(1, "Kokborok question-answer review", "ConversationTranslation", 1, "Kokborok"),
+  row(1, "Kokborok question-answer review", "QuestionAnswerEditing", 1, "Kokborok"),
   row(2, "English to Kokborok word pairs", "MonolingualTranslation", 1, "Kokborok"),
   row(3, "Bengali to Sylheti sentences", "TranslationEditing", 2, "Sylheti"),
   row(4, "Chakma proverbs", "TranslationEditing", 3, "Chakma"),
@@ -202,9 +203,9 @@ const SCENARIOS = {
     await sleep(300);
     await actor.click(page.getByRole("dialog").getByRole("button", { name: /^Log in$/ }), 700);
     await page.waitForURL(/#\/projects/);
-    await sleep(2300);
-    await actor.hover(page.getByRole("button", { name: "View" }).nth(1), 900);
-    await sleep(900);
+    await sleep(1800);
+    await actor.hover(page.getByRole("button", { name: "View" }).nth(1), 800);
+    await sleep(500);
     return finish(rec, "login", { startAt, length: (Date.now() - rec.t0) / 1000 - startAt });
   },
 
@@ -218,26 +219,26 @@ const SCENARIOS = {
     await sleep(600);
     const startAt = (Date.now() - rec.t0) / 1000;
     await actor.glide(400, 400, 300);
-    await actor.click(page.getByRole("button", { name: "Join a language" }), 600);
-    await sleep(1700);
+    await actor.click(page.getByRole("button", { name: "Join a language" }), 500);
+    await sleep(1200);
     await actor.click(page.getByRole("dialog").getByRole("button", { name: "Close" }), 500);
     await sleep(300);
     await page.goto(`${BASE}/#/invite/demo-code`);
     await page.getByRole("heading", { level: 1, name: "Create new account" }).waitFor();
     await sleep(500);
-    await actor.click(page.getByRole("button", { name: "Create account" }), 600);
-    await sleep(1300);
-    await actor.click(page.getByLabel("Email"), 400);
-    await actor.type(page.getByLabel("Email"), DEMO_EMAIL, 22);
+    await actor.click(page.getByRole("button", { name: "Create account" }), 500);
+    await sleep(1100);
+    await actor.click(page.getByLabel("Email"), 350);
+    await actor.type(page.getByLabel("Email"), DEMO_EMAIL, 14);
     await page.getByLabel("Username").focus();
-    await page.keyboard.type("Demo annotator", { delay: 22 });
+    await page.keyboard.type("Demo annotator", { delay: 14 });
     await page.getByLabel("Password", { exact: true }).focus();
-    await page.keyboard.type("Str0ng!pass", { delay: 22 });
+    await page.keyboard.type("Str0ng!pass", { delay: 14 });
     await page.getByLabel("Confirm password").focus();
-    await page.keyboard.type("different", { delay: 22 });
-    await actor.click(page.getByRole("button", { name: "Create account" }), 600);
-    await sleep(1800);
-    return finish(rec, "signup", { startAt, length: Math.min(11.8, (Date.now() - rec.t0) / 1000 - startAt) });
+    await page.keyboard.type("different", { delay: 14 });
+    await actor.click(page.getByRole("button", { name: "Create account" }), 500);
+    await sleep(900);
+    return finish(rec, "signup", { startAt, length: (Date.now() - rec.t0) / 1000 - startAt });
   },
 
   // Phone, 360 x 740: scroll the sheet, open a plot, open the login sheet.
@@ -261,11 +262,12 @@ const SCENARIOS = {
 };
 
 // ---- video to GIF: two-pass palette ----------------------------------------------------------------------------
-function toGif({ file, startAt, length }, name, { width, fps = 10, colors = 40, lossy = 90 }) {
+function toGif({ file, startAt, length }, name, { width, fps = 10, colors = 40, lossy = 90, hold = 1.8 }) {
   const palette = path.join(TMP, `${name}-palette.png`);
   const out = path.join(OUT, `tour-${name}.gif`);
   const base = ["-v", "error", "-y", "-ss", startAt.toFixed(2), "-t", String(length), "-i", file];
-  const filters = `fps=${fps},scale=${width}:-1:flags=lanczos`;
+  // The last frame is held for `hold` seconds so the loop does not restart before the final state can be read.
+  const filters = `fps=${fps},scale=${width}:-1:flags=lanczos,tpad=stop_mode=clone:stop_duration=${hold}`;
   let r = spawnSync("ffmpeg", [...base, "-vf", `${filters},palettegen=max_colors=${colors}:stats_mode=diff`, palette], { stdio: "inherit" });
   if (r.status) throw new Error("palettegen failed");
   r = spawnSync(
@@ -281,9 +283,9 @@ function toGif({ file, startAt, length }, name, { width, fps = 10, colors = 40, 
 }
 
 const GIF_SETTINGS = {
-  landing: { width: 800 },
-  login: { width: 800 },
-  signup: { width: 800 },
+  landing: { width: 800, colors: 36, lossy: 120 },
+  login: { width: 800, colors: 36, lossy: 110 },
+  signup: { width: 800, colors: 36, lossy: 110 },
   mobile: { width: 320, fps: 8, colors: 24, lossy: 170 }, // a 360 px viewport, scaled down to keep the GIF small
 };
 
