@@ -1,8 +1,8 @@
 {
   "jest": 530,
   "playwright": {
-    "csp": 30,
-    "desktop": 82,
+    "csp": 31,
+    "desktop": 111,
     "mobile": 61
   },
   "skipped": {

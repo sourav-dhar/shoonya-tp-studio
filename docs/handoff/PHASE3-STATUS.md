@@ -32,7 +32,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-7 | Release: build and smoke test, sign and publish in the `release` environment | 3.0-1b | todo | `phase3/3.0-7-release` | | | | D13, D17; owner creates the environment and key (parked item P7) |
 | 3.0-8a | Puller script, tests, script CI (backend repo) | 3.0-7 | todo | `phase3/3.0-8a-frontend-puller` (backend) | | | | |
 | 3.0-8b | Units, Caddy, runbook, install and drills (backend repo) | 3.0-8a, backend PR #3 | todo | `phase3/3.0-8b-puller-install` (backend) | | | | install needs the owner's go |
-| 3.0-9 | Branch protection, final handoff docs | 3.0-1a to 3.0-8b | todo | `phase3/3.0-9-close-stage` | | | | applies D8 |
+| 3.0-9 | Branch protection, final handoff docs | 3.0-1a to 3.0-8b | todo | `phase3/3.0-9-close-stage` | | | | applies D8; also list the backend repo's new `backend-tests` check (pipeline card P1-0) as required in `ops/github/branch-protection-core.json` |
 
 ## Stage 3a: shell, profile, shared pieces (`stage-3a.md`)
 
