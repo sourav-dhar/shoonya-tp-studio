@@ -46,6 +46,7 @@ import {
 } from "../../../../redux/actions/api/LSFAPI/LSFAPI";
 import fetchAudioBlobUrl from "../../../../utils/fetchAudioBlobUrl";
 import JsonTable from "../../component/common/SafeJsonTable";
+import { openSafeUrl } from "../../../../utils/safeUrl";
 import { useParams, useNavigate } from "react-router-dom";
 import useFullPageLoader from "../../../../hooks/useFullPageLoader";
 
@@ -1507,7 +1508,7 @@ useEffect(() => {
           <Tooltip title="Show Parent Image">
               <Button
                 type="default"
-                onClick={() => {window.open(parentMetadata.image_url, "_blank")}}
+                onClick={() => {openSafeUrl(parentMetadata.image_url)}}
                 style={{
                   minWidth: "160px",
                   border: "1px solid #e6e6e6",

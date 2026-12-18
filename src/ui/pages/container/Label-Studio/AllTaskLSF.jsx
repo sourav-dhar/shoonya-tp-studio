@@ -13,6 +13,7 @@ import LightTooltip from "../../component/common/Tooltip";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
 import JsonTable from "../../component/common/SafeJsonTable";
+import { openSafeUrl } from "../../../../utils/safeUrl";
 import {
   getProjectsandTasks,
   postAnnotation,
@@ -577,7 +578,7 @@ useEffect(() => {
             <Tooltip title="Show Parent Image">
                 <Button
                   type="default"
-                  onClick={() => {window.open(parentMetadata.image_url, "_blank")}}
+                  onClick={() => {openSafeUrl(parentMetadata.image_url)}}
                   style={{
                     minWidth: "160px",
                     border: "1px solid #e6e6e6",
