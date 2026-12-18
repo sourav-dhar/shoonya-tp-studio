@@ -33,7 +33,10 @@ Shoonya TP Studio is the browser app of a self-hosted platform for building clea
 
 This repository holds the **front end only**. The API it talks to is a separate project (`shoonya-tp-core`, a fork of AI4Bharat's Shoonya-Backend).
 
-<img src="docs/assets/readme/pipeline.svg" alt="Annotation pipeline in five stations: Collect, Translate and edit, Review, Super-check, Export. A pulse travels left to right and lights each station. Under the stations: the owner or manager sets up collection and export, an Annotator translates and edits, a Reviewer reviews, a Super Checker does the final check. The app labels project stages Annotation, Review and Supercheck." width="100%">
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/readme/pipeline-narrow.svg">
+  <img src="docs/assets/readme/pipeline.svg" alt="Annotation pipeline in five stations: Collect, Translate and edit, Review, Super-check, Export. A pulse travels left to right and lights each station. Under the stations: the owner or manager sets up collection and export, an Annotator translates and edits, a Reviewer reviews, a Super Checker does the final check. The app labels project stages Annotation, Review and Supercheck." width="100%">
+</picture>
 
 | Who | What they do in the app |
 |---|---|
@@ -48,7 +51,10 @@ A hosted instance exists for the project's own annotators; ask the maintainers i
 
 ## The languages
 
-<img src="docs/assets/readme/languages.svg" alt="A survey sheet of languages. Top: fourteen plots for the languages of Tripura, Kokborok filled vermilion because it has datasets, the others pale because they are open for their first annotators. Kokborok, Chakma and Bishnupriya are lettered in their own scripts. Bottom: written Bengali connected to seven dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh and Dhakaiya." width="100%">
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/readme/languages-narrow.svg">
+  <img src="docs/assets/readme/languages.svg" alt="A survey sheet of languages. Top: fourteen plots for the languages of Tripura, Kokborok filled vermilion because it has datasets, the others pale because they are open for their first annotators. Kokborok, Chakma and Bishnupriya are lettered in their own scripts. Bottom: written Bengali connected to seven dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh and Dhakaiya." width="100%">
+</picture>
 
 The fourteen plots are the landing page's own data (`src/ui/pages/container/Landing/landingData.js`). Kokborok is the one language with datasets today; every other plot is an invitation to be the first annotators. The seven Bengali dialects are language options in the app's language lists and OCR pickers (`src/utils/LanguageCode.js`); they have no datasets yet, and the landing page does not show them.
 
@@ -97,7 +103,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 | Languages | Kokborok, thirteen other Tripura languages and seven Bengali dialects in the language lists and OCR pickers | Shipped |
 | Data | Export a project as CSV, TSV or JSON | Shipped |
 | Safety | Stored-XSS hardening, a Content-Security-Policy-ready build, session expiry handling, a privacy guard | Shipped |
-| Quality | Jest, Playwright (desktop and 360 px phone), axe accessibility checks, CSP enforcement run | Shipped |
+| Quality | Jest, Playwright (desktop and 360 px phone), axe accessibility checks, a run under a strict `script-src` policy | Shipped |
 | Design | Language Atlas tokens, self-hosted fonts, applied to the landing and auth pages | Shipped |
 | Design | Restyle of the whole logged-in interior to the Atlas tokens (Phase 3) | **Planned** |
 | Annotation | Restyle of the annotation screens, Label Studio, audio and OCR (Phases 4 and 5) | **Planned** |
@@ -112,7 +118,10 @@ Recorded from a local production build against the repo's mocked API (the same o
 
 ## Architecture
 
-<img src="docs/assets/readme/architecture.svg" alt="Architecture. A browser panel holds React 18 with MUI 5 and Redux, a hash router, the Language Atlas pages, the app interior, the vendored Label Studio front end for task screens, and request guards, built and tested to run under a strict script-src self Content-Security-Policy. It calls a separate Django REST API, shoonya-tp-core, over HTTPS with a JWT header. A dashed box lists the AI4Bharat services still called from the browser and the calls that are blocked." width="100%">
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/readme/architecture-narrow.svg">
+  <img src="docs/assets/readme/architecture.svg" alt="Architecture. A browser panel holds React 18 with MUI 5 and Redux, a hash router, the Language Atlas pages, the app interior, the vendored Label Studio front end for task screens, and request guards, built and tested to run under a strict script-src self Content-Security-Policy. It calls a separate Django REST API, shoonya-tp-core, over HTTPS with a JWT header. A dashed box lists the AI4Bharat services still called from the browser and the calls that are blocked." width="100%">
+</picture>
 
 - The app is a Create React App build: static files that any file server can host. Routes use `HashRouter`, so they look like `/#/projects`.
 - The API address is fixed at build time by `REACT_APP_BASE_URL` (default `http://localhost:8000`, `src/config/config.js`). Requests carry the access token in an `Authorization: JWT …` header.
@@ -148,7 +157,10 @@ All four are self-hosted; the landing and sign-in pages request no third-party f
 
 ## Quality pipeline
 
-<img src="docs/assets/readme/quality.svg" alt="Four gates before a change merges. A pulse passes through ESLint with security rules as errors, Jest unit and integration tests, Playwright end-to-end tests on a production build with a mocked API, and a Content-Security-Policy enforcement run, and ends in a check mark. The first two gates are the unit job and the last two the e2e job of the CI workflow." width="100%">
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/assets/readme/quality-narrow.svg">
+  <img src="docs/assets/readme/quality.svg" alt="Four gates before a change merges. A pulse passes through ESLint with security rules as errors, Jest unit and integration tests, Playwright end-to-end tests on a production build with a mocked API, and a run under a strict script-src self policy, and ends in a check mark. The first two gates are the unit job and the last two the e2e job of the CI workflow." width="100%">
+</picture>
 
 [`.github/workflows/ci.yml`](.github/workflows/ci.yml) runs on every pull request and every push to `master`, on Node 22, with read-only permissions and `npm ci --legacy-peer-deps`:
 
