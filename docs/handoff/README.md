@@ -19,6 +19,30 @@ Every session starts here, works on exactly one task, and ends by updating the f
 | 6 | `docs/handoff/TESTING.md`, `docs/handoff/PREVIEW.md` | how to run each test layer, how to preview |
 | 7 | `docs/handoff/phase3-inventory.md` (only the sections the card cites) | facts about the code |
 | 8 | the private file `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md` (outside git) | only when the task touches the live server, secrets or accounts |
+| 9 | `/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` (outside git) | questions the owner postponed; do not re-ask a parked item before its "revisit when" |
+
+## Handoff files
+
+| File | Holds | Updated |
+|---|---|---|
+| `README.md` | this entry point: rules, procedure, commands | when a rule changes |
+| `PHASE3-STATUS.md` | one row per task, the `NEXT:` line, open owner decisions | every state change |
+| `DECISIONS.md` | owner decisions `D<n>`, design decisions, planner decisions `P-<n>` | every decision |
+| `KNOWN-ISSUES.md` | issues `K-<n>` and the design trap list, each with its owning card | every new trap or fix |
+| `TESTING.md` | layers, CI jobs, ratchets, fixtures, views, real-backend rules and reserved entities | when the pipeline changes |
+| `PREVIEW.md` | preview commands, accounts, seeded data, troubleshooting | when the stack or seed changes |
+| `RELEASE.md` | releases, signing, rollback (created by 3.0-7) | when release handling changes |
+| `sessions/TEMPLATE.md`, `sessions/<date>-<task>.md` | one note per session | end of every session |
+| `CLAUDE-MEMORY-POINTER.md` | the exact text a Claude session stores in its memory | when the entry point or rules change |
+| `phase3-inventory.md` | the code survey (facts; its corrections section wins) | not edited except corrections |
+| `test-baseline.json` | test counts that may only grow (created by 3.0-1) | every PR that adds tests |
+
+Plans: `docs/superpowers/plans/phase3/stage-3.0-pipeline.md` (9 tasks, step by step), `stage-3a.md` (11 cards and
+the shared-piece contracts), `stage-3b.md` (13 cards and the rules for every screen card), `stage-3c.md` (7),
+`stage-3d.md` (11); per-task plans in `tasks/<task-id>.md` (written by each task's session).
+
+**Names.** `D<n>` owner decisions, `P-<n>` planner decisions, `P1`-`P7` the design's principles, `K-<n>` known issues,
+"parked item P<n>" the owner's postponed items in `PARKED-ITEMS.md`.
 
 ## Five-minute resume
 
@@ -40,10 +64,13 @@ One task = one fresh session = one branch = one pull request.
 2. **Check the repo.** Run the five-minute resume above.
 3. **Branch.** `git checkout -b phase3/<task-id>-<slug> master`, for example `phase3/3a-5-feedback-primitives` or
    `phase3/3.0-1-ci-hardening`. Backend tasks use the same name in the backend repo.
-4. **Write the task's own plan.** An Opus subagent at extra-high effort writes
+4. **Write the task's own plan.** Set the task's row to `planning`. An Opus subagent at extra-high effort writes
    `docs/superpowers/plans/phase3/tasks/<task-id>.md` from the card with the `superpowers:writing-plans` skill,
-   against the code as it is now (earlier tasks will have changed it). Stage 3.0 tasks are already planned step by
-   step in `stage-3.0-pipeline.md`: no extra plan is written for them. Commit the plan as the branch's first commit.
+   against the code as it is now (earlier tasks will have changed it): it re-checks every file, line number and
+   request the card names, and says where the code disagrees with the card. Stage 3.0 tasks are already planned step
+   by step in `stage-3.0-pipeline.md`: no extra plan is written for them. Commit the plan as the branch's first commit
+   (`docs(<task-id>): task plan`), then set the row to `in-progress`. If an owner decision the card lists is still
+   open, ask it now (one at a time).
 5. **Characterize first (P1).** Commit the characterization tests listed on the card. They must pass on the
    unchanged code. Commit message `test(<task-id>): pin <screen> behaviour`.
 6. **Implement.** Sonnet subagents at high effort execute the plan task by task (`superpowers:subagent-driven-development`).
@@ -76,6 +103,13 @@ One task = one fresh session = one branch = one pull request.
 - Reading PR comments and chat replies goes to a Sonnet-high subagent that returns every new message in full.
 - The controller (main session) dispatches and decides; it does not do bulk execution itself.
 
+## Claude memory
+
+A new conversation finds this project through one memory entry. Its exact text is in `CLAUDE-MEMORY-POINTER.md`;
+the controller stores it (or checks it is current) at the start of a session and updates both when the entry point
+or a rule here changes. The memory holds only the pointer and rules, never task state (that lives in
+`PHASE3-STATUS.md`) and never private facts.
+
 ## Branches and commits
 
 - Branch from `master`, one task per branch, never reuse a merged branch. Stage files explicitly
@@ -84,8 +118,10 @@ One task = one fresh session = one branch = one pull request.
   with its test), `ci(<id>): ...`, `docs(<id>): ...`, `chore(<id>): ...`.
 - A commit that edits a characterization test carries a body line `Characterization-change: <reason>` (for example
   `Characterization-change: D4 unifies desktop and mobile navigation`).
-- End every commit message with a `Co-Authored-By:` trailer naming the model that made it (execution sessions:
-  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`).
+- End every commit message with a `Co-Authored-By:` trailer naming the model that made it (execution:
+  `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; planning and review:
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; `DECISIONS.md` P-27).
+- Commit each document or logical change on its own; never batch unrelated files.
 - Never push to `master`, never force-push a branch with an open review, never open a PR from a subagent: the
   controller does that after review.
 
@@ -126,9 +162,11 @@ them (see `PHASE3-STATUS.md`).
 ## Updating status
 
 `PHASE3-STATUS.md` is the single status table. States: `todo`, `planning`, `in-progress`, `in-review`, `merged`,
-`released`, `blocked`. Update the row when the state changes and move the `NEXT` pointer when a task merges. At the
-end of a stage, after the release is pulled by the server and the live smoke check passes, set the stage's rows to
-`released` with the release tag.
+`released`, `blocked`. Update the row when the state changes (branch, PR number, merged short sha) and move the
+`NEXT:` line when a task merges: it stays one line starting with `NEXT:` because `scripts/handoff-check.sh` prints it.
+At the end of a stage, after the release is pulled by the server and the live smoke check passes, set the stage's rows
+to `released` with the release tag. Status edits go in the task's own branch (last commit before the PR) or, after a
+merge, in a small `docs(<task-id>): status` PR.
 
 ## Public and private: what never goes into this repository
 
@@ -138,9 +176,18 @@ Both fork repositories are **public**. No file in them, no commit message, PR bo
 - any email address of a real person or mailbox (the seed uses placeholders on the reserved `.invalid` domain);
 - secrets of any kind (passwords, tokens, signing keys, app passwords).
 
-Those facts live only in `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md`, outside git. Docs here point to it
-by path and never copy from it. Commands that need a private value read it from a file or prompt for it; the owner
-types secrets in their own terminal, never in chat.
+Those facts live only in `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md`, outside git. Read it to know what is
+private; docs here point to it by path and never copy from it. Commands that need a private value read it from a file
+or prompt for it; the owner types secrets in their own terminal, never in chat. Before every commit, search the
+staged diff (`git diff --cached`) for IP addresses, host names, `@` addresses, key paths and cloud ids; the only
+addresses allowed are the commit trailer's and the seed's `.invalid` ones.
+
+## Parked items
+
+The owner has postponed some questions on purpose (transliteration suggestions, native-speaker checks, uptime
+monitor, custom domain, upgrades, phases 4-5 and others). They are listed with defaults and "revisit when" in
+`/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` (outside git). Parked item P6 is the D1-D12 list here: ask each
+only at its task. Do not re-ask a parked item early; if a task is blocked by one, mark the row `blocked` and say why.
 
 ## Traps for agents (read once)
 
