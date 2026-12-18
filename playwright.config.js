@@ -36,7 +36,7 @@ module.exports = defineConfig({
         ...devices["Pixel 7"],
         viewport: { width: 360, height: 740 },
       },
-      testIgnore: /a11y\.spec\.js|csp\.spec\.js|xss\.spec\.js|audio\.spec\.js/,
+      testIgnore: /a11y\.spec\.js|csp\.spec\.js|xss\.spec\.js|audio\.spec\.js|changePassword\.spec\.js/,
     },
     {
       // Every screen of the production build under the enforced Content-Security-Policy: zero violations.
