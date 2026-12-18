@@ -58,7 +58,8 @@ the shared-piece contracts), `stage-3b.md` (13 cards and the rules for every scr
 
 One task = one fresh session = one branch = one pull request.
 
-1. **Fresh session.** Start a new conversation. Paste: "Resume Shoonya phase 3. Read `docs/handoff/README.md` in
+1. **Fresh session.** Start a new conversation in `/Users/sourav/Workspace` (Claude's memory for this project is keyed
+   by that directory: `CLAUDE-MEMORY-POINTER.md`). Paste: "Resume Shoonya phase 3. Read `docs/handoff/README.md` in
    `/Users/sourav/Workspace/shoonya/frontend-repo` and do the NEXT task." Do not continue a long conversation from an
    earlier task: context from it is stale by design; the handoff files carry what matters.
 2. **Check the repo.** Run the five-minute resume above.
@@ -76,8 +77,9 @@ One task = one fresh session = one branch = one pull request.
 6. **Implement.** Sonnet subagents at high effort execute the plan task by task (`superpowers:subagent-driven-development`).
    Restyle commits (`style:`) never change a characterization test. A logic bug is a separate `fix:` commit whose
    failing test is committed (or shown failing in the commit body) before the fix.
-7. **Run every layer locally** (see `TESTING.md`): unit, lint, mocked e2e, visual (in the Playwright container),
-   and the real-backend specs against the preview stack.
+7. **Run every layer** (see `TESTING.md`): unit, lint, mocked e2e and the real-backend specs locally against the
+   preview stack; visual runs in CI only (amd64): after the controller pushes the branch,
+   `scripts/visual-update.sh --update '<view ids the card names>'` writes the baselines in CI and downloads them.
 8. **Preview.** `scripts/preview.sh up`, walk the card's preview checklist yourself, take the screenshots the PR
    needs.
 9. **Independent review.** An Opus subagent at extra-high effort reviews the branch against the card (fresh context:
@@ -85,8 +87,10 @@ One task = one fresh session = one branch = one pull request.
    then stop and report what is left.
 10. **Pull request.** The controller session pushes and opens the PR with
     `gh pr create --repo sourav-dhar/shoonya-tp-studio --base master`. The PR body lists: the card id, the
-    characterization tests, each `fix:` with its test, the visual baselines changed (ids), the preview checklist
-    result, and screenshots (the changed baseline PNGs render in the PR's file view).
+    characterization tests, each `fix:` with its test, a line `Visual-views: <ids>` (or `none`; CI fails on any other
+    changed baseline), the preview checklist result, and screenshots (the changed baseline PNGs render in the PR's file
+    view). Session estimates already include this overhead (about 1.5 hours); if the task's plan exceeds 6 hours,
+    split the card before coding and record the split.
 11. **Owner go.** Ask the owner (template below). Merge only after "merge" (or a standing instruction for the stage).
 12. **End of session** (always, even when the task is not finished): update `PHASE3-STATUS.md` (state, branch, PR,
     merged sha, `NEXT`), add decisions to `DECISIONS.md`, new traps to `KNOWN-ISSUES.md`, write
@@ -133,17 +137,20 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
 | Script tests (Node test runner) | `npm run test:scripts` | 3.0-1 |
 | Lint against the baseline | `npm run lint:check` | 3.0-1 |
 | Mocked e2e (desktop, mobile) | `npm run build:e2e && npm run e2e` | exists; role fixtures 3.0-4 |
-| Visual (Linux container only) | `scripts/visual-update.sh --check` | 3.0-6 |
+| Visual (CI, amd64, authoritative) | CI job `visual`; write baselines with `scripts/visual-update.sh --update '<ids>'`; local debugging only: `--check --platform linux/amd64` | 3.0-6b |
 | Axe on every route, 360 px, 20/32 px root | part of `npm run e2e` | 3.0-6 |
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | 3.0-5 |
 | Bundle budget | `npm run build && npm run bundle:check` | 3.0-1 |
+| Coverage, characterization check | part of the `unit` job (`check-coverage.js`, `check-characterization.js`) | 3.0-1 |
+| Release smoke (no network) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7 |
 | Repo state | `scripts/handoff-check.sh` | 3.0-1 |
 
 Details, baselines and how to refresh fixtures: `TESTING.md`.
 
 ## How to preview
 
-`scripts/preview.sh up` (arrives with 3.0-2 and 3.0-3) starts the backend from `../backend-repo` in Docker, migrates,
+`scripts/preview.sh up` (arrives with 3.0-2 and 3.0-3) starts the backend in Docker from a separate clone at
+`../backend-preview`, checked out at the pinned sha in `ops/ci/core-ref` (never the owner's `backend-repo`), migrates,
 seeds, starts the frontend at `http://localhost:3010` and prints the seeded accounts (one per role, throwaway local
 passwords). `scripts/preview.sh up --pr <number>` serves a pull request's CI bundle instead of the dev server.
 `--reset` rebuilds the data, `down` stops everything. Full guide and what each seeded account shows: `PREVIEW.md`.
@@ -165,8 +172,9 @@ them (see `PHASE3-STATUS.md`).
 `released`, `blocked`. Update the row when the state changes (branch, PR number, merged short sha) and move the
 `NEXT:` line when a task merges: it stays one line starting with `NEXT:` because `scripts/handoff-check.sh` prints it.
 At the end of a stage, after the release is pulled by the server and the live smoke check passes, set the stage's rows
-to `released` with the release tag. Status edits go in the task's own branch (last commit before the PR) or, after a
-merge, in a small `docs(<task-id>): status` PR.
+to `released` with the release tag. Status edits go in the task's own branch (last commit before the PR). Do not open
+status-only PRs (each runs the full pipeline, about 20 minutes): the next task's branch records the previous task's
+merged sha and state in its first commit (`docs(<task-id>): status after <previous id>`).
 
 ## Closing a stage (3a, 3b, 3c, 3d)
 
@@ -177,8 +185,10 @@ After the last card of a stage merges (definition of done, item 9):
    every in-scope route, 360 px and large text).
 3. The literal scan of `stage-3b.md` ("Literals gone") over all of the stage's files prints only exceptions named in
    their PRs (goal 1).
-4. The server has deployed the newest release: the controller checks the puller's `status` on the server following
-   the private file (3.0-8 runbook); public docs name only the release tag.
+4. Release (D13 default: once per stage): with the owner's go, the controller dispatches
+   `gh workflow run release.yml --repo sourav-dhar/shoonya-tp-studio --ref master -f dry_run=false` (it refuses unless
+   every required check is green on that commit), then checks within about five minutes that the server deployed the
+   tag (the puller's `status`, following the private file and the 3.0-8 runbook); public docs name only the tag.
 5. Live smoke check: the owner logs in on the live app and opens one screen per card of the stage from a short list the
    controller gives (agents do not hold live passwords). Anything wrong: roll back with the puller and open a
    `KNOWN-ISSUES.md` row.
@@ -216,3 +226,9 @@ only at its task. Do not re-ask a parked item early; if a task is blocked by one
   stop or reset it.
 - `docker-compose-local.yml` in the backend uses fixed container names and a bind-mounted database directory with the
   owner's local test data: the preview never uses it (see `DECISIONS.md` P-1).
+- The preview's backend is the clone `../backend-preview` at `ops/ci/core-ref`; never build from or change the owner's
+  `backend-repo` checkout for a preview. Bumping the pin is its own PR that re-records fixtures.
+- Previews and tests invite only `@preview.shoonya.invalid` addresses; anything else makes the next seed refuse
+  (`scripts/preview.sh up --reset` recovers).
+- Pending owner decisions (all D-numbers) are applied with their defaults until answered: check `PHASE3-STATUS.md`
+  before a task that names one.
