@@ -238,7 +238,7 @@ test.describe("contract: the hook on the real Label Studio build", () => {
     await expect.poll(() => posts.length).toBe(1);
     await page.waitForURL(/#\/projects\/1\/task\/6$/);
     expect(next[0].current_task_id).toBe(5);
-    await expect(page.getByText("Second sentence.")).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText("Second sentence.").first()).toBeVisible({ timeout: 20000 });
     expect(await page.evaluate(() => window.__sameDocument)).toBe(true);
     expect(await oldField.evaluate((element) => element.isConnected)).toBe(false); // Label Studio re-created the field
     await expect(page.locator(SHAPE_A)).toHaveValue("");

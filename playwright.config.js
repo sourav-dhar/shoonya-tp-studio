@@ -36,7 +36,8 @@ module.exports = defineConfig({
         ...devices["Pixel 7"],
         viewport: { width: 360, height: 740 },
       },
-      testIgnore: /a11y\.spec\.js|csp\.spec\.js|xss\.spec\.js|audio\.spec\.js|changePassword\.spec\.js/,
+      // voice-lsf-contract runs on the desktop project only: Label Studio's own phone layout is phase 4-5 work.
+      testIgnore: /a11y\.spec\.js|csp\.spec\.js|xss\.spec\.js|audio\.spec\.js|changePassword\.spec\.js|voice-lsf-contract\.spec\.js/,
     },
     {
       // Every screen of the production build under the enforced Content-Security-Policy: zero violations.

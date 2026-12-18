@@ -59,6 +59,8 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
+import { VOICE_LAB } from "../../../../voice/lab/flags";
+import SpikeProbe from "../../../../voice/lab/SpikeProbe";
 
 const filterAnnotations = (
   annotations,
@@ -1569,6 +1571,8 @@ useEffect(() => {
           </Grid>
         </div>
       )}
+      {VOICE_LAB && <SpikeProbe rootRef={rootRef} labelConfig={labelConfig} />}
+      <div data-voice-scope>
       <Box sx={{ border: "1px solid rgb(224 224 224)" }}>
         <div
           className={`label-studio-root ${
@@ -1594,6 +1598,7 @@ useEffect(() => {
           {tagSuggestionList}
         </Popover>
       </Box>
+      </div>
       {parentMetadata !== undefined &&
       <>
         <div style={{textAlign:"center", display:"flex", justifyContent:"center"}}>
