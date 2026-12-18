@@ -1,6 +1,6 @@
 # Voice status
 
-NEXT: V0-1 (docs/voice/tasks/V0-1.md)
+NEXT: V0-2 (docs/voice/tasks/V0-2.md); V0-1 is in review
 
 Read order for a voice session: `docs/handoff/README.md`, this file (the `NEXT:` line), the newest session note, the
 task's card in `docs/voice/tasks/<id>.md`, the spec sections the card cites (`docs/voice/voice-design-spec.md`), then
