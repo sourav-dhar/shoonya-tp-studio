@@ -225,9 +225,9 @@ function architecture() {
     body.push(text(b, x + 14, y + 49, { size: 11.5, fill: C.paper }));
   });
   body.push(rect(62, 424, 538, 90, { fill: "none", stroke: C.ochre, sw: 1.2, rx: 6, dash: "5 4" }));
-  body.push(text("CSP-READY", 78, 449, { size: 11.5, weight: 800, fill: C.ochre, ls: 2 }));
-  body.push(text("script-src 'self': no inline script, no eval. Task data is escaped or rendered as", 78, 471, { size: 12.5, fill: C.paper }));
-  body.push(text("text nodes. Audio, OCR and conversation screens run inside the same policy.", 78, 489, { size: 12.5, fill: C.paper }));
+  body.push(text("TESTED UNDER A STRICT CSP", 78, 449, { size: 11.5, weight: 800, fill: C.ochre, ls: 2 }));
+  body.push(text("script-src 'self', no inline script, no eval, in the e2e suite. The deployment", 78, 471, { size: 12.5, fill: C.paper }));
+  body.push(text("enforces the base directives; the script policy is being rolled out.", 78, 489, { size: 12.5, fill: C.paper }));
   // API
   body.push(rect(720, 150, 240, 150, { fill: C.deep, stroke: C.paper, sw: 1.5, rx: 10 }));
   body.push(text("REST API", 740, 178, { size: 12, weight: 800, fill: C.ochre, ls: 2.5 }));
@@ -267,7 +267,7 @@ function architecture() {
     w: W,
     h: H,
     title: "Architecture: what runs where",
-    desc: "A browser panel containing React, MUI and Redux, a hash router, the Language Atlas pages, the app interior, the embedded Label Studio front-end and request guards. It calls a separate Django REST API over HTTPS with a JWT header. A dashed box shows the AI4Bharat services still called from the browser.",
+    desc: "A browser panel containing React, MUI and Redux, a hash router, the Language Atlas pages, the app interior, the embedded Label Studio front-end and request guards, tested under a strict script-src self policy. It calls a separate Django REST API over HTTPS with a JWT header. A dashed box shows the AI4Bharat services still called from the browser.",
     css,
     body: sheet(W, H, body.join("\n")),
   });
@@ -277,37 +277,38 @@ function architecture() {
 // 4. Quality pipeline
 function quality() {
   const W = 1000;
-  const H = 500;
+  const H = 520;
   const gates = [
-    { x: 150, k: "GATE 1", name: "ESLint", lines: ["security rules are errors:", "no-eval, no-new-func,", "no innerHTML, react/no-danger"], job: "unit" },
-    { x: 380, k: "GATE 2", name: "Jest", lines: ["unit and integration tests,", "a scan for unsafe sinks,", "contrast pairs of the tokens"], job: "unit" },
-    { x: 610, k: "GATE 3", name: "Playwright", lines: ["production build, mocked API,", "desktop and 360 px phone:", "axe, XSS, privacy, session"], job: "e2e" },
-    { x: 840, k: "GATE 4", name: "CSP enforcement", lines: ["the same build behind", "script-src 'self': zero", "violations on every screen"], job: "e2e" },
+    { x: 150, k: "GATE 1", name: "ESLint", lines: ["unsafe sinks fail lint:", "no-eval, no-new-func,", "no innerHTML, no-danger"], job: "unit" },
+    { x: 380, k: "GATE 2", name: "Jest", lines: ["unit and integration", "tests, and a test that", "keeps the lint rules on"], job: "unit" },
+    { x: 610, k: "GATE 3", name: "Playwright", lines: ["production build, mocked", "API, desktop + 360 px:", "axe, XSS, privacy, session"], job: "e2e" },
+    { x: 840, k: "GATE 4", name: "Strict CSP run", lines: ["same build, script-src", "'self': public pages, main", "signed-in pages, task screens"], job: "e2e" },
   ];
   const cycle = 10;
   const tx = (x) => ((x - 40) / 920) * 8;
   const body = [];
   body.push(title("Four gates before a change merges", "Everything here is in .github/workflows/ci.yml and package.json today."));
-  const gy = 150;
-  const gh = 150;
+  const gy = 160;
+  const gh = 140;
   // rail
-  body.push(`<path d="M40 ${gy + gh / 2}H960" stroke="${C.contour}" stroke-width="2.5" stroke-dasharray="3 7" stroke-linecap="round"/>`);
+  const ry = gy - 22; // the pulse runs along a rail above the cards, never over their text
+  body.push(`<path d="M40 ${ry}H960" stroke="${C.contour}" stroke-width="2.5" stroke-dasharray="3 7" stroke-linecap="round"/>`);
   let kf = "";
   gates.forEach((g, i) => {
-    const open = tx(g.x - 104);
+    const open = tx(g.x - 112);
     const o = ((open - 0.2) / cycle) * 100;
     const o2 = ((open + 0.4) / cycle) * 100;
-    kf += `@keyframes door${i} { 0%, ${o.toFixed(1)}% { transform: scaleY(1); } ${o2.toFixed(1)}%, 93% { transform: scaleY(.08); } 98%, 100% { transform: scaleY(1); } }\n`;
-    body.push(rect(g.x - 100, gy, 200, gh, { fill: C.deep, stroke: C.paper, sw: 1.5, rx: 8 }));
-    body.push(text(g.k, g.x - 84, gy + 26, { size: 11, weight: 800, fill: C.ochre, ls: 2.2 }));
-    body.push(text(g.name, g.x - 84, gy + 52, { size: 19, weight: 700, fill: C.white }));
-    g.lines.forEach((l, j) => body.push(text(l, g.x - 84, gy + 78 + j * 18, { size: 12, fill: C.paper })));
+    kf += `@keyframes door${i} { 0%, ${Math.max(0.5, o).toFixed(1)}% { transform: scaleY(1); } ${o2.toFixed(1)}%, 93% { transform: scaleY(.08); } 98%, 100% { transform: scaleY(1); } }\n`;
+    body.push(rect(g.x - 104, gy, 208, gh, { fill: C.deep, stroke: C.paper, sw: 1.5, rx: 8 }));
+    body.push(text(g.k, g.x - 90, gy + 26, { size: 11, weight: 800, fill: C.ochre, ls: 2.2 }));
+    body.push(text(g.name, g.x - 90, gy + 52, { size: 19, weight: 700, fill: C.white }));
+    g.lines.forEach((l, j) => body.push(text(l, g.x - 90, gy + 78 + j * 18, { size: 11.5, fill: C.paper })));
     // the door on the entry side
-    body.push(`<rect class="door" style="animation:door${i} ${cycle}s linear infinite;transform-box:fill-box;transform-origin:top" x="${g.x - 108}" y="${gy - 8}" width="8" height="${gh + 16}" rx="3" fill="${C.ochre}"/>`);
+    body.push(`<rect class="door" style="animation:door${i} ${cycle}s linear infinite;transform-box:fill-box;transform-origin:top" x="${g.x - 112}" y="${ry - 12}" width="8" height="${gh + 34}" rx="3" fill="${C.ochre}"/>`);
   });
   // job brackets
   const bracket = (x1, x2, label) => {
-    const y = gy + gh + 28;
+    const y = gy + gh + 26;
     return (
       `<path d="M${x1} ${y - 8}V${y}H${x2}V${y - 8}" fill="none" stroke="${C.ochre}" stroke-width="1.5"/>` +
       text(label, (x1 + x2) / 2, y + 22, { size: 13, weight: 700, fill: C.white, anchor: "middle" })
@@ -319,11 +320,12 @@ function quality() {
   body.push(text("e2e builds with a mock API host (no backend needed), then runs", 730, gy + gh + 74, { size: 12, fill: C.paper, anchor: "middle" }));
   body.push(text("the desktop and mobile projects, then the CSP project", 730, gy + gh + 92, { size: 12, fill: C.paper, anchor: "middle" }));
   // trigger and result
-  body.push(`<circle class="tok" r="7" fill="${C.ochre}" stroke="${C.ink}" stroke-width="1.5" style="offset-path:path('M40 ${gy + gh / 2}H960')"/>`);
-  body.push(`<g class="ok"><circle cx="975" cy="${gy + gh / 2}" r="20" fill="${C.forest}" stroke="${C.ochre}" stroke-width="2.5"/><path d="M965 ${gy + gh / 2 + 1}L972 ${gy + gh / 2 + 8}L986 ${gy + gh / 2 - 8}" fill="none" stroke="${C.ochre}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>`);
-  body.push(rect(60, 424, 880, 48, { fill: C.deep, stroke: C.contour, sw: 1, rx: 4 }));
-  body.push(text("ALSO IN THE REPO", 78, 453, { size: 11.5, weight: 700, fill: C.ochre, ls: 2 }));
-  body.push(text("e2e/csp.spec.js drives every screen, including the Label Studio task screens, and fails on any CSP violation or page error.", 252, 453, { size: 11.5, fill: C.paper }));
+  body.push(`<circle class="tok" r="7" fill="${C.ochre}" stroke="${C.ink}" stroke-width="1.5" style="offset-path:path('M40 ${ry}H960')"/>`);
+  body.push(`<g class="ok"><circle cx="975" cy="${ry}" r="20" fill="${C.forest}" stroke="${C.ochre}" stroke-width="2.5"/><path d="M965 ${ry + 1}L972 ${ry + 8}L986 ${ry - 8}" fill="none" stroke="${C.ochre}" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>`);
+  body.push(rect(60, 436, 880, 62, { fill: C.deep, stroke: C.contour, sw: 1, rx: 4 }));
+  body.push(text("ALSO IN THE REPO", 78, 472, { size: 11.5, weight: 700, fill: C.ochre, ls: 2 }));
+  body.push(text("e2e/csp.spec.js covers the public pages, the main signed-in pages and the task screens,", 252, 462, { size: 11.5, fill: C.paper }));
+  body.push(text("and fails on any CSP violation, console CSP error or page error.", 252, 480, { size: 11.5, fill: C.paper }));
   const css = `
     .door { transform-box: fill-box; transform-origin: top; }
     ${kf}

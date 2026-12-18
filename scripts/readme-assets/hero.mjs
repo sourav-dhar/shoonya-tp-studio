@@ -102,9 +102,9 @@ function build(mode) {
     .join("\n");
 
   // Paths from written Bengali (B2) to two dialects, drawn beneath the labels.
-  const arc = (a, b) => `M${cols[a] + 38} ${rows[1] - 8} Q${(cols[a] + cols[b]) / 2} ${rows[1] - 52} ${cols[b] - 38} ${rows[1] - 8}`;
-  const p1 = arc(1, 2);
-  const p2 = arc(2, 3);
+  // Both dialects branch from written Bengali (column B): a short arc to Sylheti, a higher one over it to Noakhali.
+  const p1 = `M${cols[1] + 38} ${rows[1] - 8} Q${(cols[1] + cols[2]) / 2} ${rows[1] - 52} ${cols[2] - 38} ${rows[1] - 8}`;
+  const p2 = `M${cols[1] + 14} ${rows[1] - 40} Q${(cols[1] + cols[3]) / 2} ${rows[1] - 118} ${cols[3] - 14} ${rows[1] - 40}`;
   const paths =
     `<path class="trace t1" d="${p1}" fill="none" stroke="${t.path}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7" pathLength="100"/>` +
     `<path class="trace t2" d="${p2}" fill="none" stroke="${t.path}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 7" pathLength="100"/>` +
