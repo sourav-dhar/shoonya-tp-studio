@@ -43,11 +43,11 @@ function TaskDetails() {
                     const users = await getTaskAssignedUsers(data);
                     setUsersDetails(users);
                     if(data['review_user'])
-                        data['review_user'] = `${data['review_user']} (${users[1]?.email})`;
+                        data['review_user'] = `${data['review_user']} (${users[1]?.email ?? users[1]?.username})`;
                     if(data['super_check_user'])
-                        data['super_check_user'] = `${data['super_check_user']} (${users[2]?.email})`;
+                        data['super_check_user'] = `${data['super_check_user']} (${users[2]?.email ?? users[2]?.username})`;
                     if(data['annotation_users']?.length)
-                        data['annotation_users'][0] = `${data['annotation_users'][0]} (${users[0]?.email})`;
+                        data['annotation_users'][0] = `${data['annotation_users'][0]} (${users[0]?.email ?? users[0]?.username})`;
                     setLoading(false);
                     setTaskDetails(data);
                 }
@@ -88,11 +88,11 @@ function TaskDetails() {
     useEffect(() => {
         if(usersDetails?.length && annotations) {
             if(annotations['annotator'] && annotations['annotator']['completed_by'] === usersDetails[0]?.id)
-                annotations['annotator']['completed_by'] = `${annotations['annotator']['completed_by']} (${usersDetails[0]?.email})`;
+                annotations['annotator']['completed_by'] = `${annotations['annotator']['completed_by']} (${usersDetails[0]?.email ?? usersDetails[0]?.username})`;
             if(annotations['reviewer'] && annotations['reviewer']['completed_by'] === usersDetails[1]?.id)
-                annotations['reviewer']['completed_by'] = `${annotations['reviewer']['completed_by']} (${usersDetails[1]?.email})`; 
+                annotations['reviewer']['completed_by'] = `${annotations['reviewer']['completed_by']} (${usersDetails[1]?.email ?? usersDetails[1]?.username})`; 
             if(annotations['super_checker'] && annotations['super_checker']['completed_by'] === usersDetails[2]?.id)
-                annotations['super_checker']['completed_by'] = `${annotations['super_checker']['completed_by']} (${usersDetails[2]?.email})`;
+                annotations['super_checker']['completed_by'] = `${annotations['super_checker']['completed_by']} (${usersDetails[2]?.email ?? usersDetails[2]?.username})`;
         };
     }, [usersDetails, annotations]);
 

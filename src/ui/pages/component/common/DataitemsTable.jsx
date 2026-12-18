@@ -345,7 +345,9 @@ const DataitemsTable = () => {
     count: totalDataitems,
     rowsPerPage: currentRowPerPage,
     page: currentPageNumber - 1,
-    rowsPerPageOptions: [10, 25, 50, 100, 200, 500, 1000, 2000, 4000, 8000],
+    // the backend serves at most 200 rows a page (CustomPagination.max_page_size); larger options showed 200 rows of
+    // a page that claimed 8000 and hid the rest
+    rowsPerPageOptions: [10, 25, 50, 100, 200],
     textLabels: {
       pagination: {
         next: "Next >",

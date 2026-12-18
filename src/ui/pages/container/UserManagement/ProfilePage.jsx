@@ -346,7 +346,7 @@ const ProfilePage = () => {
           <Grid item xs={12} sm={12} md={12} lg={12} xl={12} sx={{ p: 2 }}>
             <Paper variant="outlined" sx={{ minWidth: 275, borderRadius: "5px", backgroundColor: 'ButtonHighlight', textAlign: 'center' }}>
               <CardContent>
-                <Typography variant="h4">{userDetails.organization.title}</Typography>
+                <Typography variant="h4">{userDetails.organization?.title}</Typography>
               </CardContent>
             </Paper>
           </Grid>
@@ -379,7 +379,7 @@ const ProfilePage = () => {
                       </IconButton>
                   </label>
                   <Typography variant="h3" sx={{ alignSelf: 'center', mb: 2 }}>
-                    {UserMappedByRole(userDetails.role).element}
+                    {UserMappedByRole(userDetails.role)?.element}
                   </Typography>
 
                 </Card>
@@ -390,14 +390,14 @@ const ProfilePage = () => {
                   {userDetails.username}
                 </Typography>
                 <Card style={{ alignSelf: 'center', border: "none", boxShadow: "none", alignItems: "center", textAlign: 'center' }}>
-                  <Typography variant="body1" sx={{ display: "flex", gap: "5px", alignItems: "center" }}>
+                  {userDetails.email && <Typography variant="body1" sx={{ display: "flex", gap: "5px", alignItems: "center" }}>
                     <MailOutlineIcon />{userDetails.email}
-                  </Typography>
+                  </Typography>}
                   {userDetails.phone && <Typography variant="body1" sx={{ alignItems: "center", alignSelf: 'center' }}>
                     <PhoneOutlinedIcon />{userDetails.phone}
                   </Typography>}
                 </Card>
-                {userDetails.languages.length > 0 && (
+                {userDetails.languages?.length > 0 && (
                   <Typography variant="body1" sx={{ display: "flex", gap: "5px", alignItems: "center", alignSelf: 'center', textAlign: 'center' }}>Languages:
                     {userDetails.languages.map
                       (lang => <Chip label={lang} variant="outlined" sx={{ ml: 1 }}></Chip>
@@ -413,7 +413,7 @@ const ProfilePage = () => {
                           control={<Switch color="primary" />}
                           label="Daily Mails"
                           labelPlacement="start"
-                          checked={userDetails.enable_mail}
+                          checked={Boolean(userDetails.enable_mail)}
                           onChange={handleEmailToggle}
                         />
                       </Tooltip>
