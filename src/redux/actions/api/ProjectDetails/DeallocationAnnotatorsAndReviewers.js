@@ -2,19 +2,42 @@ import API from "../../../api";
 import ENDPOINTS from "../../../../config/apiendpoint";
 import constants from "../../../constants";
 
+/**
+ * The task ids typed on the Advanced Operation screen: whole numbers separated by commas. Every token must be plain
+ * ASCII digits; one that is not ("6.5", "1e3", "0x1F", "12 34", "-3", an empty piece) refuses the WHOLE input, because
+ * the request goes to the project-manager path of the backend and a number read from half a token ("6.5" read as 6)
+ * would deallocate a task nobody named. Returns { ids, error }; `error` is a message for the person, null when fine.
+ */
+export const parseTaskIds = (text) => {
+  const raw = String(text ?? "").trim();
+  if (raw === "") {
+    return { ids: [], error: "Enter at least one task id." };
+  }
+  const ids = [];
+  for (const piece of raw.split(",")) {
+    const token = piece.trim();
+    if (!/^\d+$/.test(token) || !Number.isSafeInteger(Number(token))) {
+      return {
+        ids: [],
+        error: `Task ids must be whole numbers separated by commas. "${token}" is not a task id, nothing was sent.`,
+      };
+    }
+    ids.push(Number(token));
+  }
+  return { ids, error: null };
+};
+
 export class DeallocateTaskById extends API {
   constructor(projectId, taskId, selectedUser, timeout = 2000) {
     super("POST", timeout, false);
     this.projectId = projectId;
 
-    console.log(taskId);
-    this.payload = {
-      // task_ids: Array.isArray(taskId) ? taskId.map(id => parseInt(id)) : [parseInt(taskId)],
-
-      // only whole numbers (a stray comma or a word is dropped, not sent as null). The caller names no person: for a
-      // project owner or manager the backend deallocates the tasks of whoever holds them, anybody else gives back their own.
-      task_ids: String(taskId).split(',').map(i => parseInt(i.trim(), 10)).filter(Number.isInteger),
-    };
+    // The caller names no person: for a project owner or manager the backend deallocates the tasks of whoever holds
+    // them, anybody else gives back their own. Input that is not a clean list of whole numbers is never sent (see
+    // `parseTaskIds`): `this.error` holds the message and the screen shows it.
+    const { ids, error } = parseTaskIds(taskId);
+    this.error = error;
+    this.payload = { task_ids: ids };
     const baseEndpoint = `${super.apiEndPointAuto()}/${ENDPOINTS.getProjects}${projectId}/`;
 
     const endpointMap = {
