@@ -202,7 +202,7 @@ is empty in the preview, record it in `KNOWN-ISSUES.md` rather than faking data.
 |---|---|---|
 | `BasicDatasetSettings.test.jsx` | `saving puts D instances/<id>/` | exact body |
 | `DatasetSettings.test.jsx` | `upload posts FormData { dataset, filetype, deduplicate }` | multipart fields; `deduplicate` follows the "Delete Duplicate Records" switch |
-| | `accepted types come from accepted_filetypes/` | (3a-2a already pins the close icon) |
+| | `accepted types come from accepted_filetypes/` | (3a-2a's `the close icon closes the upload modal` stays; if moving to `AppDialog` changes how it finds the button, edit it with `Characterization-change: 3d-3 moves the upload into AppDialog`) |
 | `DownloadDataSetButton.test.jsx` | `each format requests download/?export_type=` | CSV, JSON, TSV; a blob link is clicked |
 | `DeleteDataItems.test.jsx`, `DeduplicateDataItems.test.jsx` | `re-authenticates then posts today's request` / `wrong password alerts (today)` | `dataitems/<ids>/delete_data_items/`; `remove_duplicates_from_dataset_instance/?deduplicate_fields_list=` |
 

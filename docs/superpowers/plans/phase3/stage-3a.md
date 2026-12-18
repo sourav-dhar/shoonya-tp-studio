@@ -187,7 +187,8 @@ user in the same PR.
 |---|---|---|
 | `src/ui/navigation/navigation.test.js` | `links per role (D4)` (`test.each`) | 1, 2, 3: Projects, Analytics; 4: Workspaces, Projects, Datasets, Analytics; 5, 6: Organization, Projects, Datasets, Analytics, Admin (in this order) |
 | | `organization link uses the user's organisation` / `no organisation, no link` | `/my-organization/<org id>`; omitted when `organization` is null (today it falls back to id 1) |
-| `routeAccess.test.js` | `the access table` (`test.each`) | `/admin` 5, 6; `/workspaces`, `/workspaces/:id`, `/workspaces/:id/workspacesetting` 4, 5, 6; `/my-organization/:orgId` 5, 6; `/datasets`, `/datasets/:datasetId`, `/datasets/:datasetId/datasetsetting`, `/create-Dataset-Instance-Button` 4, 5, 6; `/datasets/automate` 6; `/projects/:id/projectsetting` 4, 5, 6; `/create-annotation-project/:id`, `/create-collection-project/:id` 4, 5, 6; everything else `null` |
+| `routeAccess.test.js` | `the access table` (`test.each`) | `/admin` 5, 6; `/workspaces`, `/workspaces/:id`, `/workspaces/:id/workspacesetting` 4, 5, 6; `/my-organization/:orgId` 5, 6; `/datasets`, `/datasets/:datasetId`, `/datasets/:datasetId/datasetsetting`, `/create-Dataset-Instance-Button` 4, 5, 6; `/datasets/automate` 6; `/datasets/create-dataset-and-project` 6 (Admin-only button; D1 removes the page in 3d-5); `/projects/:id/projectsetting` 4, 5, 6; `/create-annotation-project/:id`, `/create-collection-project/:id` 4, 5, 6; everything else `null` |
+| | `static paths win over :param paths` | `rolesFor("/datasets/automate")` and `rolesFor("/datasets/create-dataset-and-project")` return `[6]`, not the `/datasets/:datasetId` roles (rank like react-router's `matchRoutes`, not first match; `KNOWN-ISSUES.md` K-23) |
 | `RoleRoute.test.jsx` | `allowed role sees the page` / `other roles see Not available` / `unknown role shows the loader` | |
 | `Header.test.jsx`, `MobileNavbar.test.jsx` | updated role tests | both render `navLinksFor(user)` |
 | `e2e/route-guard.spec.js` (mocked) | `role 1 on /admin sees "Not available for your role"`; `role 6 on /admin sees the dashboard tabs`; `an unknown path shows "Page not found" signed in and signed out` | |
@@ -305,7 +306,7 @@ user in the same PR.
 
 **Files in scope.** `component/common/Snackbar.jsx` (40), `Spinner.jsx` (39), `Modal.jsx` (55), `Tooltip.jsx` (20), `TabPanel.jsx` (43), `Button.jsx` (9); new `PageLoader.jsx` (unless 3a-3 created it), `AppDialog.jsx`, `ReauthDialog.jsx`, `src/hooks/useReauth.js`; `ui/Layout.js` (replace the "Loading...." fallback with `PageLoader`).
 
-**Out of scope.** Adopting `ReauthDialog` in the eight screens (`TaskTable`, `SuperCheckerTasks`, `MembersTable`, `DeleteProjectTasks`, `DeallocationAnnotatorsAndReviewers`, `DeleteDataItems`, `DeduplicateDataItems`, `AdvancedOperation`, plus `Admin/EditProfile`'s `alert()`): each owning card does it (3b-3b, 3b-5, 3b-6, 3b-9a, 3b-9b, 3d-3, 3c-6). `FullPageLoader` (Label Studio only).
+**Out of scope.** Adopting `ReauthDialog` in the eleven screens with a Login-API re-auth (grep `window.alert`; the inventory listed eight): `TaskTable` (3b-3b), `SuperCheckerTasks` (3b-5), `MembersTable` (3b-6), `AdvancedOperation` (3b-9a), `DeleteProjectTasks` and `DeallocationAnnotatorsAndReviewers` (3b-9b), `Annotators` and `ManagersTable` (3c-2), `WorkspaceSetting` (3c-3), `DeleteDataItems` and `DeduplicateDataItems` (3d-3); plus `Admin/EditProfile`'s demotion `alert()` (3c-6). Each owning card does it. `FullPageLoader` (Label Studio only).
 
 **Characterization tests first.**
 
@@ -371,7 +372,7 @@ New tests for new pieces: `useReauth.test.js` (`posts the stored email and the t
 
 **Risks and traps.** Risk 1 and 12 (`FormControl padding: 24px` inflated toolbars and footers); trap: `tableTheme` FormControl padding; the dead `MUIDataTable*` keys fixed in 3a-2b now apply.
 
-**Preview checklist.** As `owner`: Projects table (11 rows, stage chips, footer pager), Workspaces table; Admin user table and a dataset's item table pick up the skin too. Tab into the table and through the pager.
+**Preview checklist.** As `owner`: Projects table (the 10 non-archived seeded projects, stage chips, footer pager), Workspaces table; Admin user table and a dataset's item table pick up the skin too. Tab into the table and through the pager.
 
 **Rollback.** Revert the PR.
 

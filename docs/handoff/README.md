@@ -62,7 +62,7 @@ One task = one fresh session = one branch = one pull request.
    `/Users/sourav/Workspace/shoonya/frontend-repo` and do the NEXT task." Do not continue a long conversation from an
    earlier task: context from it is stale by design; the handoff files carry what matters.
 2. **Check the repo.** Run the five-minute resume above.
-3. **Branch.** `git checkout -b phase3/<task-id>-<slug> master`, for example `phase3/3a-5-feedback-primitives` or
+3. **Branch.** `git checkout -b phase3/<task-id>-<slug> master`, for example `phase3/3a-5-feedback` or
    `phase3/3.0-1-ci-hardening`. Backend tasks use the same name in the backend repo.
 4. **Write the task's own plan.** Set the task's row to `planning`. An Opus subagent at extra-high effort writes
    `docs/superpowers/plans/phase3/tasks/<task-id>.md` from the card with the `superpowers:writing-plans` skill,
@@ -167,6 +167,22 @@ them (see `PHASE3-STATUS.md`).
 At the end of a stage, after the release is pulled by the server and the live smoke check passes, set the stage's rows
 to `released` with the release tag. Status edits go in the task's own branch (last commit before the PR) or, after a
 merge, in a small `docs(<task-id>): status` PR.
+
+## Closing a stage (3a, 3b, 3c, 3d)
+
+After the last card of a stage merges (definition of done, item 9):
+
+1. Every row of the stage is `merged`.
+2. `e2e/a11y-baseline.json` and `e2e/layout-baseline.json` hold no entry for the stage's views (goal 3: axe clean on
+   every in-scope route, 360 px and large text).
+3. The literal scan of `stage-3b.md` ("Literals gone") over all of the stage's files prints only exceptions named in
+   their PRs (goal 1).
+4. The server has deployed the newest release: the controller checks the puller's `status` on the server following
+   the private file (3.0-8 runbook); public docs name only the release tag.
+5. Live smoke check: the owner logs in on the live app and opens one screen per card of the stage from a short list the
+   controller gives (agents do not hold live passwords). Anything wrong: roll back with the puller and open a
+   `KNOWN-ISSUES.md` row.
+6. Set the stage's rows to `released` with the tag, write `sessions/<date>-<stage>-close.md`, move `NEXT:`.
 
 ## Public and private: what never goes into this repository
 
