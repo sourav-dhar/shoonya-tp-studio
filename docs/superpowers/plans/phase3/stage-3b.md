@@ -32,9 +32,15 @@ stage 3c starts), then 3b-9a, 3b-9b, then 3b-10a, 3b-10b.
 | Tab views | From 3b-2 on, a view can open a tab (`tab` field in `e2e/routes.js`). New views use roles 6 and 1 only (D10); other roles are pinned by Jest and mocked e2e. A new view must be axe clean and fit 360 px when the PR is opened (the ratchet-growth check fails on a new key with violations). Adding a view means re-recording fixtures (`TESTING.md`, "Fixtures"). |
 | Real backend | Mutation specs create their own uniquely named entities through the API or use the seed entities reserved in `TESTING.md`; they restore what they change. |
 | Near-duplicates | `TaskTable` and `SuperCheckerTasks` are restyled separately with the same shared pieces; no de-duplication in phase 3 (`DECISIONS.md` P-22). |
-| Literals gone (goal 1) | At PR time `grep -nE "#[0-9a-fA-F]{3,8}\b\|rgba?\(\|Roboto\|Rowdies" <the card's files>` prints nothing; any exception (for example a colour that is data) is named in the PR body with its reason. |
+| Literals gone (goal 1) | At PR time the literal scan below prints nothing for the card's files; any exception (for example a colour that is data) is named in the PR body with its reason. |
 | Keyboard path is a test | The card's "keyboard" acceptance line is a mocked e2e test (Tab, Enter, Escape, focus return) in the card's spec file, not only a preview step. |
 | Failure states | Each card pins what its main load does on a 500 and on an empty list today (`mockHttp` or `overrides`), and keeps it working: an error message or `EmptyState`, never a blank panel or a crash. |
+
+Literal scan (run from the repository root with the card's files as arguments):
+
+```bash
+grep -nE '#[0-9a-fA-F]{3,8}\b|rgba?\(|Roboto|Rowdies' <file> [<file> ...]
+```
 
 **Review focus for every screen card** (what tests most easily miss; the task plan's Review Focus starts from this
 list): a request that fails or answers empty; a field that is `null` in real data (organisation, language, workspace);
