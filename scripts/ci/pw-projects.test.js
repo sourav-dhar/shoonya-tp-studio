@@ -14,3 +14,9 @@ test("an empty list is an error", () => {
 test("flags are one --project per name", () => {
   assert.equal(flags(["desktop", "csp"]), "--project=desktop --project=csp");
 });
+
+test("PW_PROJECTS is ignored in GitHub Actions: code a PR runs cannot narrow the run through the environment", () => {
+  const pkg = { config: { pwProjects: "desktop,mobile,csp" } };
+  assert.deepEqual(projectList({ PW_PROJECTS: "desktop", GITHUB_ACTIONS: "true" }, pkg), ["desktop", "mobile", "csp"]);
+  assert.deepEqual(projectList({ PW_PROJECTS: "desktop" }, pkg), ["desktop"]);
+});

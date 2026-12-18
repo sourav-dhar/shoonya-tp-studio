@@ -97,3 +97,21 @@ test("listed projects are also seeded in the skipped counts when those were meas
 test("kinds that were not measured are not invented by the project list", () => {
   assert.deepEqual(withProjects({ jest: 5 }, ["desktop"]), { jest: 5 });
 });
+
+const { droppedProjects } = require("./test-counts");
+
+test("a base project missing from the run's list is reported as not run", () => {
+  assert.deepEqual(
+    droppedProjects(["desktop", "mobile", "csp"], ["desktop", "mobile"], { playwright: { csp: 30, desktop: 82 } }),
+    ["playwright csp: 30 -> not run"]
+  );
+});
+
+test("a project dropped from the list that the base never counted is still reported", () => {
+  assert.deepEqual(droppedProjects(["desktop", "csp"], ["desktop"], {}), ["playwright csp: ? -> not run"]);
+});
+
+test("adding a project or keeping the list is fine", () => {
+  assert.deepEqual(droppedProjects(["desktop"], ["desktop", "csp"], {}), []);
+  assert.deepEqual(droppedProjects(["desktop"], ["desktop"], {}), []);
+});
