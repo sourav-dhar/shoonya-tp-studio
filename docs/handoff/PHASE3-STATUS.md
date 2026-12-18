@@ -19,7 +19,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 
 | Task | Title | Depends on | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|---|
-| 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | todo | `phase3/3.0-1-ci-hardening` | | | | plan: `tasks/3.0-1.md` Part A (committed on the branch); split by P-32 |
+| 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | in-progress | `phase3/3.0-1-ci-hardening` | | | | plan: `tasks/3.0-1.md` Part A (committed on the branch); split by P-32 |
 | 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | todo | `phase3/3.0-1b-coverage-bundle-handoff` | | | | plan: `tasks/3.0-1.md` Part B |
 | 3.0-2 | Preview stack on the pinned backend clone | 3.0-1b | todo | `phase3/3.0-2-preview-stack` | | | | D14 before merge; creates `ops/ci/core-ref` |
 | 3.0-3a | Seed: guard, organisations, users, workspaces, datasets | 3.0-2 | todo | `phase3/3.0-3a-seed-entities` | | | | |
