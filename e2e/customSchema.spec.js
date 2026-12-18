@@ -360,6 +360,20 @@ test.describe("spans and numbers", () => {
     expect([...F.EMOJI_TEXT].slice(region.value.start, region.value.end).join("")).toBe("world");
   });
 
+  test("span offsets with word granularity", async ({ page }) => {
+    const xml = F.SPANS_XML.replace('<Text name="f_text" value="$f_text"/>', '<Text name="f_text" value="$f_text" granularity="word"/>');
+    const posts = await openScreen(page, { xml, data: F.spansData(F.EMOJI_TEXT) });
+    await page.getByText("Place", { exact: false }).first().click();
+    await selectWord(page, "world");
+    await submit(page);
+    await expect.poll(() => posts.length).toBe(1);
+    const region = answers(posts[0]).q_entities;
+    test.info().annotations.push({ type: "word-granularity-region", description: JSON.stringify(region.value) });
+    expect(region.value.text).toBe("world");
+    // FINDING: with granularity="word" the offsets are also code points (same value as with the default granularity).
+    expect([...F.EMOJI_TEXT].slice(region.value.start, region.value.end).join("")).toBe("world");
+  });
+
   test("span offsets after a Bengali conjunct and in Latin-script text", async ({ page }) => {
     const posts = await openScreen(page, { xml: F.SPANS_XML, data: F.spansData(`${F.BENGALI_ZWJ} ${F.KOKBOROK_LATIN}`) });
     await page.getByText("Person", { exact: false }).first().click();

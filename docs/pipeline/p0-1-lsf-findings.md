@@ -18,8 +18,8 @@ Spike, 2026-12-18. Status: measured, not a feature. The code is test-only (`e2e/
   specs never see the controls.
 - Each row below was run as a Playwright test; where the build differs from the spec, the test was first committed
   asserting the spec (red) and then rewritten to pin the observed behaviour with a `// FINDING:` comment.
-- Results: `customSchema.spec.js` 28 tests green on the desktop project; `customSchemaCsp.spec.js` 1 test green under
-  the enforced Content-Security-Policy; the whole e2e suite 202 tests (was 173): 171 passed, 31 skipped (the skips
+- Results: `customSchema.spec.js` 29 tests green on the desktop project; `customSchemaCsp.spec.js` 1 test green under
+  the enforced Content-Security-Policy; the whole e2e suite 203 tests (was 173): 172 passed, 31 skipped (the skips
   are the existing ones), none failed.
 
 ## The card's table
@@ -63,8 +63,8 @@ Spike, 2026-12-18. Status: measured, not a feature. The code is test-only (`e2e/
    points). `[...text].slice(14, 19)` gives `world`. Bengali text with a ZWJ conjunct and a Latin-script line give the same
    result (all BMP, no difference). Spec B.2 (`span_labels` normalised value), B.4 (`span_labels` row) and B.7 rule 3
    ("span offsets are converted from UTF-16 code units to code points") must say: offsets are already code points; do NOT
-   convert; check `record_text[start:end] == value.text` instead. `span_granularity: "word"` was not tested (only the
-   default `symbol`).
+   convert; check `record_text[start:end] == value.text` instead. `granularity="word"` on the `Text` gives the same
+   offsets (start 14, end 19) as the default `symbol`.
 2. **`<script>` and `<iframe>` in a Text value are replaced by `<ls-stub></ls-stub>`** before display
    (`lsf:tags/object/RichText/model.js`, `setRemoteValue`: `/<script\b.*?<\/script>/g` and `/<iframe\b.*?(?:\/>|<\/iframe>)/g`,
    single line only because `.` does not match a newline). The replacement is displayed as plain text, so it is
