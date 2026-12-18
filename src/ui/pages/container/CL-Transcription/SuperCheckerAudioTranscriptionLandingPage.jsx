@@ -10,7 +10,7 @@ import React, {
   useState,
   useRef,
 } from "react";
-import { IndicTransliterate } from "@ai4bharat/indic-transliterate";
+import XlitInput from "../../component/common/XlitInput";
 import TranscriptionRightPanel from "./TranscriptionRightPanel";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -1274,9 +1274,7 @@ useEffect(() => {
               }}
             >
               {stdTranscriptionSettings.enableTransliteration ? (
-                <IndicTransliterate
-                  customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                  apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
+                <XlitInput
                   lang={stdTranscriptionSettings.targetlang}
                   value={stdTranscription}
                   onChange={(e) => {

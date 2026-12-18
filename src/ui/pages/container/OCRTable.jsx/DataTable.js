@@ -1,8 +1,7 @@
 // Updated components/DataTable.js - Add drag-and-drop functionality
 import React, { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
-import { IndicTransliterate } from "@ai4bharat/indic-transliterate";
+import XlitInput from "../../component/common/XlitInput";
 import './DataTable.css';
-import configs from '../../../../config/config';
 
 const DataTable = ({ 
   data, 
@@ -448,9 +447,7 @@ setSelectedHeaders([]);
   const renderEditableCell = (rowIndex, columnId, value) => {
     if (enableTransliteration) {
       return (
-        <IndicTransliterate
-          customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-          apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
+        <XlitInput
           lang={ProjectDetails?.tgt_language}
           value={editValue}
           onChange={(e) => setEditValue(e.target.value)}
@@ -555,9 +552,7 @@ setSelectedHeaders([]);
     return (
       <div className="top-textarea-container">
         {enableTransliteration ? (
-          <IndicTransliterate
-            customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-            apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
+          <XlitInput
             lang={ProjectDetails?.tgt_language}
             value={activeValue}
             onChange={(e) => handleChange(e.target.value)}
