@@ -12,7 +12,7 @@ import conversationVerificationLabelConfig from "../../../../utils/LabelConfig/C
 import LightTooltip from "../../component/common/Tooltip";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
-import {JsonTable} from 'react-json-to-html';
+import JsonTable from "../../component/common/SafeJsonTable";
 import {
   getProjectsandTasks,
   postAnnotation,

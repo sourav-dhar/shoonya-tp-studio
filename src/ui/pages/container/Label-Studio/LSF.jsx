@@ -29,7 +29,7 @@ import generateLabelConfig from "../../../../utils/LabelConfig/ConversationTrans
 import conversationVerificationLabelConfig from "../../../../utils/LabelConfig/ConversationVerification";
 // import keymap from "@label-studio/keymap";
 import keymap from "./keymap";
-import {JsonTable} from 'react-json-to-html';
+import JsonTable from "../../component/common/SafeJsonTable";
 import {
   getProjectsandTasks,
   postAnnotation,

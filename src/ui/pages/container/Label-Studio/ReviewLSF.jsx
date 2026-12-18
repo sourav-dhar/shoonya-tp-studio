@@ -37,7 +37,7 @@ import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
 import LightTooltip from "../../component/common/Tooltip";
 import keymap from "./keymap";
-import {JsonTable} from 'react-json-to-html';
+import JsonTable from "../../component/common/SafeJsonTable";
 import {
   getProjectsandTasks,
   getNextProject,

@@ -45,7 +45,7 @@ import {
   patchSuperChecker,
 } from "../../../../redux/actions/api/LSFAPI/LSFAPI";
 import fetchAudioBlobUrl from "../../../../utils/fetchAudioBlobUrl";
-import {JsonTable} from 'react-json-to-html';
+import JsonTable from "../../component/common/SafeJsonTable";
 import { useParams, useNavigate } from "react-router-dom";
 import useFullPageLoader from "../../../../hooks/useFullPageLoader";
 
