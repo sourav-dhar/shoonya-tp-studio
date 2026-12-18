@@ -10,7 +10,7 @@ export GIT_CONFIG_NOSYSTEM=1
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-G() { git -c user.name=handoff-test -c user.email=handoff-test@example.invalid "$@"; }
+G() { git -c user.name=handoff-test -c user.email=handoff-test@example.invalid -c commit.gpgsign=false "$@"; }
 
 TOTAL=6
 PASSED=0
@@ -24,6 +24,7 @@ fixture() {
   D="$WORK/case$N"
   mkdir -p "$D"
   git init -q --bare "$D/origin.git"
+  git -C "$D/origin.git" symbolic-ref HEAD refs/heads/master
   git init -q "$D/repo"
   R="$D/repo"
   (
@@ -89,7 +90,7 @@ finish "a phase3 branch is accepted" $ok
 
 # 4
 fixture
-git clone -q "$D/origin.git" "$D/other" 2> /dev/null
+git clone -q -b master "$D/origin.git" "$D/other" 2> /dev/null
 (cd "$D/other" && printf 'more\n' > more.txt && git add more.txt && G commit -q -m "ahead" && git push -q origin HEAD:master 2> /dev/null)
 check
 ok=0
