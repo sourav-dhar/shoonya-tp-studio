@@ -18,7 +18,7 @@ file: D14 (backend pin) and D15 (screenshot and axe roles, default 5 and 1); see
 | Visual | the CI job `visual` (authoritative); locally only `scripts/visual-update.sh --check --platform linux/amd64` for debugging | screenshots equal the committed baselines | 3.0-6b |
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | login per role, critical flows, fixture contract | 3.0-5 |
 | Bundle budget | `npm run build:preview && npm run bundle:check` (advisory on a laptop: CI's Node 22 decides; `npm run bundle:update -- <sizes.json>` records the budget from the `bundle-sizes` artifact of a CI `build` run) | gzip of the main script, all scripts and all styles within `scripts/bundle/budget.json` | 3.0-1b |
-| Coverage | `npm run coverage:update` (runs Jest with coverage, about 10 s, and writes the floor) | lines, statements, functions and branches at or above `docs/handoff/coverage-baseline.json` | 3.0-1b |
+| Coverage | check: `npm run test:ci -- --coverage --coverageReporters=json-summary && node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json`; write the floor: `npm run coverage:update` (Jest with coverage, about 10 s) | lines, statements, functions and branches at or above `docs/handoff/coverage-baseline.json` | 3.0-1b |
 | Release smoke | `npx playwright test --config e2e-release/playwright.config.js` (after a production build) | the shipped bundle loads with no network | 3.0-7 |
 | Repository state | `scripts/handoff-check.sh` (`--quick` skips the counts); its own test: `npm run test:handoff` | clean tree, branch, up to date with `origin/master`, Node, counts, Docker, `NEXT:` line, newest session note | 3.0-1b |
 
@@ -81,7 +81,9 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   value (saved by its master run in the Actions cache `coverage-summary-<sha>`) is equally low or lower: then the PR
   only warns, because it does not lower coverage. A cache miss means the floor alone decides. The floor is only
   raised by `npm run coverage:update` (a rise of 0.2 points or more is reported as a notice, never forced); lowering it
-  against `origin/master`, or being under it, needs a `Coverage-drop: <reason>` trailer in a commit of the PR.
+  against `origin/master`, or being under it, needs a `Coverage-drop: <reason>` trailer in a commit of the PR. A
+  `Coverage-drop:` PR also runs `npm run coverage:update` and commits the new floor: otherwise the trailer only
+  silences the PR, and the `unit` job of the master push (no trailer there) goes red.
 - **Ratchets only shrink.** `e2e/a11y-baseline.json` and `e2e/layout-baseline.json` hold, per
   `<view>|role<r>[|check]`, a count per rule id. A rule whose count grows fails (a second instance of an existing
   violation counts); a fixed one makes the spec fail until its entry is lowered
@@ -96,7 +98,8 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   `npm run bundle:update`, carries a `Bundle-budget-raise: <reason>` trailer and adds a line to `DECISIONS.md`.
   `npm run bundle:check` on a laptop prints that its sizes are advisory (other zlib, other chunk ids).
 - **An open PR picks up these gates on its next run** (a pull-request run uses the merge commit's `ci.yml`). A PR that
-  does not touch `src/` builds and measures exactly what its base does, so it cannot fail them for its own sake.
+  makes no change to `src/`, the dependencies (`package-lock.json`), `.env` or `public/` builds and measures exactly
+  what its base does, so it cannot fail them for its own sake.
 - **No skipped or loosened test without a written reason** in the commit body and the PR.
 
 ## Characterization tests (P1)
@@ -106,7 +109,11 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   base commit (`check-characterization.js`), together with the snapshots of those tests and the test helpers
   (`src/test-utils/**`, `src/setupTests.js`, `__mocks__`) the branch changed, which come from the branch's HEAD. A pin
   commit may add only Jest tests, their snapshots, test helpers, `e2e/` files and `docs/handoff/test-baseline.json`;
-  any other file in it (app code) fails the check, and so does a pinned test that needs the PR's new app code.
+  any other file in it (app code) fails the check, and so does a pinned test that needs the PR's new app code. A run
+  must show every pinned test passed (none skipped, todo or missing: a file holding only `test.skip` is not a pin).
+  A pinned test or snapshot that a later commit of the branch changed also fails (running the pin commit's version
+  would prove nothing about what ships), unless a commit of the branch carries `Characterization-change: <reason>`
+  (non-empty); the check then prints a warning and runs the pin commit's version.
   Playwright pins are checked by the reviewer.
 - Restyle (`style:`) commits never edit them. A deliberate change (a decision such as D4, D9, D11, D18) carries the
   trailer `Characterization-change: <reason>` in that commit.

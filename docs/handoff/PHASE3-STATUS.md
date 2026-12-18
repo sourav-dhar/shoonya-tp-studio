@@ -2,7 +2,7 @@
 
 NEXT: task 3.0-1b (bundle budget, coverage floor, characterization and handoff checks): plan `docs/superpowers/plans/phase3/tasks/3.0-1b.md` on branch `phase3/3.0-1b-ci-budgets` (in review: PR #17).
 
-Updated 2026-12-18 by the 3.0-1b planning session. One row per task; update a row whenever its state changes and move
+Updated 2026-12-19 by the 3.0-1b session. One row per task; update a row whenever its state changes and move
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
 `NEXT:`). States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. "Inv." is the
 inventory's task id (section 5) each card covers; the 33 inventory tasks became 42 cards (splits explained at the top
