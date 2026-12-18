@@ -17,9 +17,10 @@ file: D14 (backend pin) and D15 (screenshot and axe roles, default 5 and 1); see
 | Mocked e2e (Playwright `desktop`, `mobile`, `csp`) | `npm run build:e2e && npx playwright test --project=desktop --project=mobile --project=csp` | flows against recorded fixtures, axe and layout ratchets | exists; role fixtures 3.0-4b, ratchets 3.0-6a |
 | Visual | the CI job `visual` (authoritative); locally only `scripts/visual-update.sh --check --platform linux/amd64` for debugging | screenshots equal the committed baselines | 3.0-6b |
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | login per role, critical flows, fixture contract | 3.0-5 |
-| Bundle budget | `npm run build && npm run bundle:check` | main and total gzip within `scripts/bundle/budget.json` | 3.0-1 |
+| Bundle budget | `npm run build:preview && npm run bundle:check` (advisory on a laptop: CI's Node 22 decides; `npm run bundle:update -- <sizes.json>` records the budget from the `bundle-sizes` artifact of a CI `build` run) | gzip of the main script, all scripts and all styles within `scripts/bundle/budget.json` | 3.0-1b |
+| Coverage | `npm run coverage:update` (runs Jest with coverage, about 10 s, and writes the floor) | lines, statements, functions and branches at or above `docs/handoff/coverage-baseline.json` | 3.0-1b |
 | Release smoke | `npx playwright test --config e2e-release/playwright.config.js` (after a production build) | the shipped bundle loads with no network | 3.0-7 |
-| Repository state | `scripts/handoff-check.sh` (`--quick` skips the counts) | clean tree, branch, Node, counts, `NEXT:` line | 3.0-1 |
+| Repository state | `scripts/handoff-check.sh` (`--quick` skips the counts); its own test: `npm run test:handoff` | clean tree, branch, up to date with `origin/master`, Node, counts, Docker, `NEXT:` line, newest session note | 3.0-1b |
 
 Playwright loads only `*.spec.js` (every project has `testMatch: /.*\.spec\.js$/`); Node unit tests that live under
 `e2e/support/` run with `npm run test:scripts` (P-31).
@@ -28,9 +29,9 @@ Playwright loads only `*.spec.js` (every project has `testMatch: /.*\.spec\.js$/
 
 | Job | Runs | Required check | Typical time |
 |---|---|---|---|
-| `unit` | Jest (`--json`), script tests (`npm run test:scripts`), the Jest test-count ratchet, "Playwright's list parses"; later: coverage, handoff-check test, the characterization check (PRs), release script test (3.0-7) | yes | about 1 min |
+| `unit` | Jest (`--json`, with coverage), script tests (`npm run test:scripts`), the Jest test-count ratchet, the coverage floor, the characterization check (PRs), the handoff-check test (`npm run test:handoff`), "Playwright's list parses"; later: release script test (3.0-7) | yes | about 1 to 1.5 min (1 m 12 s with the new gates) |
 | `lint` | `eslint --quiet` (security rules, no errors outside tests), then the lint ratchet against `origin/master`; later: axe and layout ratchet growth (3.0-6a) | yes | about 35 s to 1 min |
-| `build` | production bundle with `REACT_APP_BASE_URL=http://localhost:8010`, artifact `preview-bundle`; later: bundle size | yes | about 1.5 to 2 min |
+| `build` | production bundle (`npm run build:preview`: API at `http://localhost:8010`), artifact `preview-bundle`, the gzip bundle budget, artifact `bundle-sizes` | yes | about 2 min (1 m 52 s with the budget) |
 | `build-e2e` | the mocked-e2e bundle (`npm run build:e2e`), artifact `e2e-bundle` | no (helper) | about 1.5 to 2 min |
 | `e2e-mocked` | `needs: build-e2e` and fails itself when that job did not succeed; Playwright `desktop`, `mobile` and `csp`, one retry, the flaky report, the Playwright count ratchet | yes | about 4 min |
 | `visual` | `visual-1440` and `visual-390` in the Playwright image on amd64, gallery artifact `visual-gallery`, baseline scope check (PRs) | yes (3.0-6b) |
@@ -73,21 +74,39 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
 - **Older PRs after the ratchets land.** A branch cut before 3.0-1a merged has no `scripts/` ratchets: after
   rebasing run `npm run counts:update` (and `counts:update-skipped` if it skips tests) and `npm run lint:check`, fix
   any new problem in its new files, and commit the counts file.
-- **Coverage may not drop.** (3.0-1b) Jest's total lines, statements, functions and branches may not fall more than
-  0.1 point below `docs/handoff/coverage-baseline.json` on `origin/master`.
+- **Coverage stays above the floor.** `docs/handoff/coverage-baseline.json` holds, for lines, statements, functions and
+  branches, the measured percentage and the floor: measured minus 0.2 points (about 39 uncovered lines today). Jest's
+  coverage excludes the vendored Label Studio build (`jest.collectCoverageFrom` in `package.json`; instrumenting its
+  5.8 MB script hung Jest). A metric below its floor fails the `unit` job, unless the base commit's own measured
+  value (saved by its master run in the Actions cache `coverage-summary-<sha>`) is equally low or lower: then the PR
+  only warns, because it does not lower coverage. A cache miss means the floor alone decides. The floor is only
+  raised by `npm run coverage:update` (a rise of 0.2 points or more is reported as a notice, never forced); lowering it
+  against `origin/master`, or being under it, needs a `Coverage-drop: <reason>` trailer in a commit of the PR.
 - **Ratchets only shrink.** `e2e/a11y-baseline.json` and `e2e/layout-baseline.json` hold, per
   `<view>|role<r>[|check]`, a count per rule id. A rule whose count grows fails (a second instance of an existing
   violation counts); a fixed one makes the spec fail until its entry is lowered
   (`RATCHET_WRITE=1 npx playwright test e2e/a11y-routes.spec.js e2e/layout-routes.spec.js --project=desktop
   --project=mobile`, then review the diff: only decreases). A new view must have no entry.
-- **Bundle budget.** A task that legitimately grows the bundle raises `scripts/bundle/budget.json` in its PR and adds
-  a line to `DECISIONS.md`.
+- **Bundle budget.** `scripts/bundle/budget.json` holds the budget (measured plus 2 %, rounded up) of the gzip size
+  (level 9) of the main script, of all scripts and of all styles, recorded from the `build` job's own bytes
+  (Node 22): `gh run download <run id> --repo sourav-dhar/shoonya-tp-studio -n bundle-sizes` then `npm run
+  bundle:update -- bundle-sizes.json` (it refuses sizes measured with another Node major). Over budget fails the
+  `build` job, unless the base commit's measured sizes (cache `bundle-sizes-<sha>`) are equally big or bigger (then
+  a warning: the PR does not grow it). A PR that legitimately grows the bundle raises the budget with
+  `npm run bundle:update`, carries a `Bundle-budget-raise: <reason>` trailer and adds a line to `DECISIONS.md`.
+  `npm run bundle:check` on a laptop prints that its sizes are advisory (other zlib, other chunk ids).
+- **An open PR picks up these gates on its next run** (a pull-request run uses the merge commit's `ci.yml`). A PR that
+  does not touch `src/` builds and measures exactly what its base does, so it cannot fail them for its own sake.
 - **No skipped or loosened test without a written reason** in the commit body and the PR.
 
 ## Characterization tests (P1)
 
-- Written first, committed as `test(<id>): pin <screen> behaviour`, green on the unchanged code. CI proves it: the
-  Jest files of every `test(<id>): pin` commit are run against `origin/master`'s `src/` (`check-characterization.js`).
+- Written first, committed as `test(<id>): pin <screen> behaviour`, green on the unchanged code. CI proves it
+  (`unit` job, pull requests): the Jest files of every `test(<id>): pin` commit are run in a temporary worktree of the
+  base commit (`check-characterization.js`), together with the snapshots of those tests and the test helpers
+  (`src/test-utils/**`, `src/setupTests.js`, `__mocks__`) the branch changed, which come from the branch's HEAD. A pin
+  commit may add only Jest tests, their snapshots, test helpers, `e2e/` files and `docs/handoff/test-baseline.json`;
+  any other file in it (app code) fails the check, and so does a pinned test that needs the PR's new app code.
   Playwright pins are checked by the reviewer.
 - Restyle (`style:`) commits never edit them. A deliberate change (a decision such as D4, D9, D11, D18) carries the
   trailer `Characterization-change: <reason>` in that commit.
