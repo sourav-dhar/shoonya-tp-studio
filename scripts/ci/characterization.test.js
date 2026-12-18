@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { spawnSync, execFileSync } = require("node:child_process");
-const { pinPlan } = require("./characterization");
+const { pinPlan, pinnedRunOk, rewrittenPins, judgeRewrites } = require("./characterization");
 
 const A = "a".repeat(40);
 const Bsha = "b".repeat(40);
@@ -69,6 +69,65 @@ test("the last pin commit's version of a file is used", () => {
   assert.deepEqual(plan.jest, ["src/ui/Header.test.jsx"]);
 });
 
+// What Jest's JSON report must show for the pinned run: every file ran, every test passed, none skipped.
+const REPORT = { numTotalTestSuites: 2, numTotalTests: 5, numPassedTests: 5, numPendingTests: 0, numTodoTests: 0 };
+
+test("a run where every pinned test passed is accepted", () => {
+  assert.deepEqual(pinnedRunOk(REPORT, 2), { ok: true, reason: "" });
+});
+
+test("a pinned file with only skipped tests is not a pin", () => {
+  const r = pinnedRunOk({ ...REPORT, numPassedTests: 4, numPendingTests: 1 }, 2);
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /skipped/);
+});
+
+test("todo tests are not a pin", () => {
+  assert.equal(pinnedRunOk({ ...REPORT, numPassedTests: 4, numTodoTests: 1 }, 2).ok, false);
+});
+
+test("a run without any test is not a pin", () => {
+  const r = pinnedRunOk({ ...REPORT, numTotalTests: 0, numPassedTests: 0 }, 2);
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /no test/);
+});
+
+test("a failed test is not a pin", () => {
+  assert.equal(pinnedRunOk({ ...REPORT, numPassedTests: 4 }, 2).ok, false);
+});
+
+test("a run with fewer suites than pinned files is not a pin", () => {
+  const r = pinnedRunOk(REPORT, 3);
+  assert.equal(r.ok, false);
+  assert.match(r.reason, /3 test files/);
+});
+
+test("a pinned file rewritten after its pin commit is reported", () => {
+  const files = { [`${A}:src/a.test.js`]: "old", "HEAD:src/a.test.js": "new", [`${A}:src/b.test.js`]: "same", "HEAD:src/b.test.js": "same" };
+  const read = (sha, p) => (`${sha}:${p}` in files ? files[`${sha}:${p}`] : null);
+  const copy = [
+    { path: "src/a.test.js", sha: A },
+    { path: "src/b.test.js", sha: A },
+    { path: "src/helper.js", sha: "HEAD" },
+  ];
+  assert.deepEqual(rewrittenPins(copy, read), ["src/a.test.js changed after its pin commit aaaaaaa"]);
+});
+
+test("a pinned file deleted after its pin commit is reported", () => {
+  const read = (sha) => (sha === "HEAD" ? null : "x");
+  assert.deepEqual(rewrittenPins([{ path: "src/a.test.js", sha: A }], read), ["src/a.test.js changed after its pin commit aaaaaaa"]);
+});
+
+test("a rewrite fails without a Characterization-change reason and warns with one", () => {
+  const f = ["src/a.test.js changed after its pin commit aaaaaaa"];
+  assert.deepEqual(judgeRewrites(f, []), { failures: f, warnings: [] });
+  assert.deepEqual(judgeRewrites(f, [""]), { failures: f, warnings: [] });
+  assert.deepEqual(judgeRewrites(f, ["D4 unifies navigation"]), {
+    failures: [],
+    warnings: [`${f[0]} (Characterization-change: D4 unifies navigation)`],
+  });
+});
+
 // The CLI against a temporary repository (CI_REPO_ROOT).
 const CLI = path.join(__dirname, "check-characterization.js");
 
@@ -122,6 +181,40 @@ test("an unreadable base is an error", () => {
   try {
     const r = run(dir, "--base", "refs/nope/x");
     assert.equal(r.status, 2);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a pinned test rewritten by a later commit fails before running Jest", () => {
+  const { dir, git } = repo();
+  try {
+    fs.writeFileSync(path.join(dir, "src/app.test.js"), "test('a', () => { expect(1).toBe(1); });\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "test(x): pin app");
+    fs.writeFileSync(path.join(dir, "src/app.test.js"), "test('a', () => {});\n");
+    git("commit", "-q", "-am", "style(x): loosen the test");
+    const r = run(dir, "--base", "base");
+    assert.equal(r.status, 1, r.stderr);
+    assert.match(r.stdout, /src\/app\.test\.js changed after its pin commit/);
+    assert.match(r.stdout, /characterization: FAIL/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a Characterization-change trailer turns the rewrite into a warning (then Jest is needed: no node_modules is an error)", () => {
+  const { dir, git } = repo();
+  try {
+    fs.writeFileSync(path.join(dir, "src/app.test.js"), "test('a', () => { expect(1).toBe(1); });\n");
+    git("add", "-A");
+    git("commit", "-q", "-m", "test(x): pin app");
+    fs.writeFileSync(path.join(dir, "src/app.test.js"), "test('a', () => {});\n");
+    git("commit", "-q", "-am", "style(x): change the test\n\nCharacterization-change: D4 unifies navigation");
+    const r = run(dir, "--base", "base");
+    assert.match(r.stdout, /::warning::src\/app\.test\.js changed after its pin commit .*Characterization-change: D4 unifies navigation/);
+    assert.equal(r.status, 2, r.stdout + r.stderr);
+    assert.match(r.stderr, /node_modules/);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
