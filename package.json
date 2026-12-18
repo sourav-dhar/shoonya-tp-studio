@@ -82,6 +82,54 @@
     "extends": [
       "react-app",
       "react-app/jest"
+    ],
+    "ignorePatterns": [
+      "src/ui/pages/container/Label-Studio/lsf-build/**"
+    ],
+    "rules": {
+      "no-eval": "error",
+      "no-implied-eval": "error",
+      "no-new-func": "error",
+      "no-script-url": "error",
+      "react/no-danger": "error",
+      "no-restricted-properties": [
+        "error",
+        {
+          "property": "innerHTML",
+          "message": "Assigning or reading innerHTML turns text into markup. Use textContent or React elements, or disable this line with the reason the value cannot come from another user's data."
+        },
+        {
+          "property": "outerHTML",
+          "message": "Use textContent or React elements."
+        },
+        {
+          "property": "insertAdjacentHTML",
+          "message": "Use textContent or React elements."
+        },
+        {
+          "object": "document",
+          "property": "write",
+          "message": "document.write runs markup and script."
+        },
+        {
+          "object": "document",
+          "property": "writeln",
+          "message": "document.writeln runs markup and script."
+        }
+      ]
+    },
+    "overrides": [
+      {
+        "files": [
+          "**/*.test.js",
+          "**/*.test.jsx"
+        ],
+        "rules": {
+          "no-script-url": "off",
+          "no-restricted-properties": "off",
+          "no-eval": "off"
+        }
+      }
     ]
   },
   "browserslist": {

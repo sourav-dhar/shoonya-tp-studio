@@ -259,6 +259,7 @@ const handleRTLChange = (event) => {
 
   if (event.target.checked) {
     localStorage.setItem("rtl", true);
+    // eslint-disable-next-line no-restricted-properties -- fixed CSS string, no data
     style.innerHTML = `
       input, textarea {
         direction: rtl;
@@ -275,6 +276,7 @@ const handleRTLChange = (event) => {
     `;
   } else {
     localStorage.setItem("rtl", false);
+    // eslint-disable-next-line no-restricted-properties -- fixed CSS string, no data
     style.innerHTML = `
       input, textarea {
         direction: ltr;

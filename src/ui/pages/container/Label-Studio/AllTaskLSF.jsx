@@ -420,6 +420,7 @@ useEffect(() => {
   useEffect(() => {
     if (localStorage.getItem('rtl') === "true") {
       var style = document.createElement('style');
+      // eslint-disable-next-line no-restricted-properties -- fixed CSS string, no data
       style.innerHTML = 'input, textarea { direction: RTL; }'
       document.head.appendChild(style);
     }

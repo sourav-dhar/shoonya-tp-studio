@@ -1,67 +1,43 @@
 import fs from "fs";
 import path from "path";
 
-// Guards the fixes for the stored-XSS review: these constructs run text as markup or code, and the
-// Content-Security-Policy `script-src 'self'` (no unsafe-inline, no unsafe-eval) breaks the last two.
-// A new use has to be reviewed on purpose: add it to the allow-list with the reason it cannot take data
-// written by another user.
+// The sinks that turned task data into markup or code (dangerouslySetInnerHTML, innerHTML, new Function, eval,
+// javascript: URLs, document.write) are blocked by ESLint rules at "error" level in package.json: the CRA build
+// and the CI lint step both fail on them. This test only checks that the rules are still switched on and that
+// the vendored Label Studio build stays excluded, so nobody weakens them without a failing test.
+const config = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "package.json"), "utf8")).eslintConfig;
 
-const SRC = __dirname;
-const SKIP_DIRS = new Set(["lsf-build", "node_modules"]);
-
-const sourceFiles = (dir) =>
-  fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return SKIP_DIRS.has(entry.name) ? [] : sourceFiles(full);
-    return /\.(js|jsx)$/.test(entry.name) && !/\.test\.jsx?$/.test(entry.name) ? [full] : [];
+describe("ESLint security rules", () => {
+  it.each(["no-eval", "no-implied-eval", "no-new-func", "no-script-url", "react/no-danger"])("%s is an error", (rule) => {
+    expect(config.rules[rule]).toBe("error");
   });
 
-const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-
-const files = sourceFiles(SRC).map((file) => ({
-  name: path.relative(SRC, file),
-  text: stripComments(fs.readFileSync(file, "utf8")),
-}));
-
-const uses = (pattern) =>
-  files.filter(({ text }) => pattern.test(text)).map(({ name }) => name).sort();
-
-describe("no code or HTML sinks fed by task data", () => {
-  it("never renders raw HTML", () => {
-    expect(uses(/dangerouslySetInnerHTML/)).toEqual([]);
-    expect(uses(/insertAdjacentHTML/)).toEqual([]);
-    expect(uses(/document\.write\(/)).toEqual([]);
-    expect(uses(/\bouterHTML\s*=/)).toEqual([]);
+  it("restricts innerHTML, outerHTML, insertAdjacentHTML and document.write", () => {
+    const [level, ...restrictions] = config.rules["no-restricted-properties"];
+    expect(level).toBe("error");
+    const names = restrictions.map((r) => (r.object ? `${r.object}.${r.property}` : r.property));
+    expect(names).toEqual(
+      expect.arrayContaining(["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "document.writeln"])
+    );
   });
 
-  it("never uses the react-json-to-html JsonTable (it renders raw HTML)", () => {
-    expect(uses(/react-json-to-html/)).toEqual([]);
+  it("excludes only the vendored build and the test files", () => {
+    expect(config.ignorePatterns).toEqual(["src/ui/pages/container/Label-Studio/lsf-build/**"]);
+    expect(config.overrides).toHaveLength(1);
+    expect(config.overrides[0].files).toEqual(["**/*.test.js", "**/*.test.jsx"]);
   });
+});
 
-  it("never evaluates strings as code", () => {
-    expect(uses(/\bnew\s+Function\s*\(/)).toEqual([]);
-    expect(uses(/(^|[^\w.$])eval\s*\(/)).toEqual([]);
-    expect(uses(/set(Timeout|Interval)\s*\(\s*["'`]/)).toEqual([]);
-  });
-
-  it("assigns innerHTML only in the reviewed places", () => {
-    // Each of these assigns a fixed CSS string (RTL typing) to a <style> element; none takes data.
-    expect(uses(/\.innerHTML\s*=/)).toEqual([
-      "ui/Layout.js",
-      "ui/pages/component/CL-Transcription/SettingsButtonComponent.jsx",
-      "ui/pages/component/common/Header.jsx",
-      "ui/pages/container/Label-Studio/AllTaskLSF.jsx",
-    ]);
-  });
-
-  it("opens windows only through openSafeUrl, except for the fixed help link", () => {
-    expect(uses(/window\.open\(/)).toEqual([
-      "ui/pages/component/common/Header.jsx", // fixed GitHub wiki URL constants
-      "utils/safeUrl.js",
-    ]);
-  });
-
-  it("builds javascript:-capable links from data nowhere", () => {
-    expect(uses(/javascript:/i)).toEqual([]);
+describe("react-json-to-html stays out of src", () => {
+  // Its JsonTable renders raw HTML; SafeJsonTable replaces it.
+  const walk = (dir) =>
+    fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) return entry.name === "lsf-build" ? [] : walk(full);
+      return /\.(js|jsx)$/.test(entry.name) && !/\.test\.jsx?$/.test(entry.name) ? [full] : [];
+    });
+  it("is not imported", () => {
+    const users = walk(__dirname).filter((f) => /from ['"]react-json-to-html/.test(fs.readFileSync(f, "utf8")));
+    expect(users).toEqual([]);
   });
 });

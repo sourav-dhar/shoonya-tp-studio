@@ -299,7 +299,9 @@ const Timeline2 = ({ key, details, waveformSettings, repeatCount }) => {
 
     const onRegionUpdated = (region) => {
       if (currentSubsCopy.length > 0) {
+        // eslint-disable-next-line no-restricted-properties -- read only: region.content is the element wavesurfer built for the region
         if (region?.content?.innerHTML) {
+          // eslint-disable-next-line no-restricted-properties -- read only: wavesurfer 7 writes region content with textContent; the value is kept as text
           currentSubsCopy[region.id - 1].text = region?.content?.innerHTML;
         }
         currentSubsCopy[region.id - 1].start_time = DT.d2t(region.start);

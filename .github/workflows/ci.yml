@@ -19,6 +19,10 @@ jobs:
           node-version: 22
       - name: Install NPM packages
         run: npm ci --legacy-peer-deps
+      # Security rules (no eval / new Function / innerHTML / dangerouslySetInnerHTML / javascript: URLs) are
+      # ESLint errors; the vendored Label Studio build and test files are excluded in package.json.
+      - name: Lint (errors only)
+        run: npx eslint --quiet --ext .js,.jsx --ignore-pattern '**/*.test.js' --ignore-pattern '**/*.test.jsx' src
       - name: Run unit and integration tests
         run: npm run test:ci
 
