@@ -8,13 +8,13 @@
 
 **Tech Stack:** GitHub Actions (ubuntu-latest), Node 22 in CI, CRA 5 (`react-scripts` 5.0.1), Jest + Testing Library, Node's built-in test runner for script tests, Playwright 1.66.0 + `@axe-core/playwright` 4.14.1, ESLint 8.47.0 (`eslint-config-react-app`), Docker Compose v2, the backend's Python 3.7 image, Postgres 11, Redis 7, Mailpit, OpenSSH signatures, systemd, Caddy 2.
 
-**Spec:** `docs/superpowers/specs/2026-12-18-phase3-design.md` (sections "The pipeline", "Definition of done", D8, D10). Facts: `docs/handoff/phase3-inventory.md` (sections 4, 6, 7). Decisions taken while planning: `docs/handoff/DECISIONS.md` (P-1 to P-17).
+**Spec:** `docs/superpowers/specs/2026-12-18-phase3-design.md` (sections "The pipeline", "Definition of done", D8, D10). Facts: `docs/handoff/phase3-inventory.md` (sections 4, 6, 7). Decisions taken while planning: `docs/handoff/DECISIONS.md` (P-1 onwards; owner decisions pending from the review: D13-D19).
 
 ## Global Constraints
 
 - Stage 3.0 changes **no file under `src/`**. Every PR proves it: `git diff --stat origin/master...HEAD -- src` prints nothing.
 - One branch per task, `phase3/3.0-<n>-<slug>` from `master`. Tasks 3.0-1 to 3.0-7 and 3.0-9 are in `sourav-dhar/shoonya-tp-studio`; 3.0-8 is in `sourav-dhar/shoonya-tp-core`. Every `gh` call passes `--repo`.
-- CI installs with `npm ci --legacy-peer-deps` on Node 22; CRA builds run with `CI=false` and `DISABLE_ESLINT_PLUGIN=true` (lint has its own job). Workflow permissions are `contents: read`, except `release.yml` (`contents: write`).
+- CI installs with `npm ci --legacy-peer-deps` on Node 22; CRA builds run with `CI=false` and `DISABLE_ESLINT_PLUGIN=true` (lint has its own job). Workflow permissions are `contents: read`, except the `sign-publish` job of `release.yml` (`contents: write`, environment `release`).
 - Pinned versions (from `package-lock.json`): `@playwright/test` and `playwright-core` 1.66.0, `@axe-core/playwright` 4.14.1, `eslint` 8.47.0, `react-scripts` 5.0.1, `serve` 14.2.8. Playwright container image: `mcr.microsoft.com/playwright:v1.66.0-noble`.
 - Test counts only grow. Baseline at `master` `1d7f6acc`: Jest 194 tests in 13 suites; Playwright project `desktop` 59 tests, `mobile` 61 tests.
 - Required check names, exactly: `unit`, `lint`, `build`, `e2e-mocked`, `visual`, `e2e-real`.
@@ -730,76 +730,74 @@ test("the legacy mode still answers role 5 and empty lists", async ({ page }) =>
 
 ---
 
-### Task 3.0-7: Release workflow (build, package, sign, publish)
+### Task 3.0-7: Release workflow (build, smoke-test, package; sign and publish behind an environment)
 
 **Files:**
-- Create: `.github/workflows/release.yml`, `scripts/release/package.sh`, `scripts/release/sign.sh`, `scripts/release/verify.sh`, `scripts/release/release.test.sh`, `ops/release/allowed_signers`, `docs/handoff/RELEASE.md`
-- Modify: `.github/workflows/ci.yml` (`unit` runs `bash scripts/release/release.test.sh`), `docs/handoff/DECISIONS.md`
+- Create: `.github/workflows/release.yml`, `scripts/release/package.sh`, `scripts/release/sign.sh`, `scripts/release/verify.sh`, `scripts/release/release.test.sh`, `ops/release/allowed_signers`, `ops/github/release-environment.json`, `e2e-release/playwright.config.js`, `e2e-release/smoke.spec.js`, `docs/handoff/RELEASE.md`
+- Modify: `.github/workflows/ci.yml` (`unit` runs `bash scripts/release/release.test.sh` inside `ubuntu:24.04` when not already on Ubuntu), `docs/handoff/DECISIONS.md`
+
+**Review amendments built into this task (2026-12-18):** B3 (push access must not equal a production deploy: the signing key lives in a GitHub environment `release` that only `master` can use, and the job that holds it never runs `npm`); I1 (releases are cut **once per stage**, plus urgent fixes, by a manual dispatch from `master` after the stage-close checklist, not on every merge: D13 pending); I8 (the shipped bundle is smoke-tested before packaging); I13 (the two build values are repository **secrets**, masked in logs: D17 pending); M1, M2, M5.
 
 **Interfaces:**
-- Produces: `scripts/release/package.sh <build-dir> <tag> <out-dir>` → `<out-dir>/<tag>.tar.gz` (the build directory's contents at the archive root as `./...`, `--owner=0 --group=0 --numeric-owner --sort=name --mtime='2026-01-01 00:00Z'`) and `<out-dir>/SHA256SUMS` (one line `<sha256>  <tag>.tar.gz`).
+- Produces: `scripts/release/package.sh <build-dir> <tag> <out-dir>` → `<out-dir>/<tag>.tar.gz` (the build directory's contents at the archive root as `./...`, `--owner=0 --group=0 --numeric-owner --sort=name --mtime='2026-01-01 00:00Z'`; GNU tar: on macOS the test runs in `ubuntu:24.04`, review M1) and `<out-dir>/SHA256SUMS` (one line `<sha256>  <tag>.tar.gz`).
 - Produces: `scripts/release/sign.sh <out-dir>`: reads the private key only from env `RELEASE_SIGNING_KEY`, writes it to a `umask 077` temp file removed on exit, runs `ssh-keygen -Y sign -f <tmp> -n shoonya-frontend-release <out-dir>/SHA256SUMS` → `<out-dir>/SHA256SUMS.sig`.
 - Produces: `scripts/release/verify.sh <out-dir> <allowed_signers>`: `ssh-keygen -Y verify -f <allowed_signers> -I frontend-release -n shoonya-frontend-release -s SHA256SUMS.sig < SHA256SUMS`, then the checksum (`sha256sum -c`, or `shasum -a 256 -c` on macOS); prints `verify: OK` and exits 0 only when both pass. The server puller (3.0-8) performs the same two checks.
 - Produces: `ops/release/allowed_signers`, one line: `frontend-release namespaces="shoonya-frontend-release" ssh-ed25519 <public key> shoonya-frontend-release`.
-- Produces: GitHub Releases tagged `frontend-<YYYYMMDD-HHMM>-<sha7>` with the three assets, created as a draft, then published as latest; never a prerelease.
-- Consumes (owner-provided): secret `RELEASE_SIGNING_KEY`; repository variables `REACT_APP_BASE_URL`, `REACT_APP_JOIN_EMAIL`, `RELEASES_ENABLED`.
+- Produces: `e2e-release/smoke.spec.js` (own config, webServer `npx serve -s build -l 4175`): `the shipped bundle loads the landing page without the network`: `page.route("**/*")` lets only `localhost:4175` through and fulfils every other request (the live API origin included) with a stub `503`, then `page.goto("/#/")` shows the landing page's `h1` and no request left the machine.
+- Produces: GitHub Releases tagged `frontend-<YYYYMMDD-HHMM>-<sha7>` with the three assets, created as a draft, then published as latest; never a prerelease. Releases come only from `master`, by `workflow_dispatch` with `dry_run=false`, after the stage-close checklist (README) or for an urgent fix.
+- Consumes (owner-provided): the environment `release` (deployment branches: `master` only; optionally the owner as required reviewer) holding the secret `RELEASE_SIGNING_KEY`; repository secrets `REACT_APP_BASE_URL`, `REACT_APP_JOIN_EMAIL` (secrets, not variables, so Actions logs mask them; both still end up inside the public bundle, which every visitor downloads: D17).
 
-Why `ssh-keygen -Y` and not minisign (decision P-2): OpenSSH is already on the GitHub runner, the Ubuntu server and the owner's Mac, so nothing is downloaded or installed anywhere; ed25519 keys and the SSHSIG format are stable and documented; a namespace (`-n`) stops the key from being usable for anything but these releases. minisign would add a package on the server and a third-party binary in CI for the same guarantees.
+Why `ssh-keygen -Y` and not minisign (decision P-2): OpenSSH is already on the GitHub runner, the Ubuntu server and the owner's Mac, so nothing is downloaded or installed anywhere; ed25519 keys and the SSHSIG format are stable and documented; a namespace (`-n`) stops the key from being usable for anything but these releases.
 
-- [ ] **Step 1: Write the failing test** `scripts/release/release.test.sh` (bash, runs on macOS and Ubuntu): in a temp dir, generate two throwaway keys (`ssh-keygen -q -t ed25519 -N "" -f "$T/k1"`, same for `k2`) and an allowed_signers line for `k1`; build a fake `build/` (`index.html` containing `<div id="root">`, `static/js/main.abc1234.js`). Cases: `package, sign and verify succeed` (`RELEASE_SIGNING_KEY="$(cat "$T/k1")" scripts/release/sign.sh`, then `verify.sh` prints `verify: OK`); `a tampered archive fails` (append a byte to the tar.gz → exit non-zero); `a signature by another key fails` (sign with `k2`); `an edited SHA256SUMS fails`; `the archive holds only ./ paths` (`tar -tzf` lines all start with `./`); `the key never appears on disk after signing` (no file under `$TMPDIR` contains the private key's first line after `sign.sh` returns). Prints `PASS 6/6`. Run → FAIL.
-- [ ] **Step 2: Implement** the three scripts; run → `PASS 6/6`. Add `bash scripts/release/release.test.sh` to the `unit` job.
-- [ ] **Step 3: Owner step (blocking, in the owner's own terminal; nothing is pasted in chat except the public key).** Give the owner exactly:
+- [ ] **Step 1: Write the failing test** `scripts/release/release.test.sh` (bash; on macOS it re-runs itself in `docker run --rm -v "$PWD":/w -w /w ubuntu:24.04` because BSD tar has no `--sort=name`): in a temp dir, generate two throwaway keys (`ssh-keygen -q -t ed25519 -N "" -f "$T/k1"`, same for `k2`) and an allowed_signers line for `k1`; build a fake `build/` (`index.html` containing `<div id="root">`, `static/js/main.abc1234.js`). Cases: `package, sign and verify succeed`; `a tampered archive fails`; `a signature by another key fails`; `an edited SHA256SUMS fails`; `the archive holds only ./ paths`; `the key never appears on disk after signing` (no file under `$TMPDIR` contains the key's **last base64 line** before the `END` line, which is unique per key; the first lines are the same for every OpenSSH key: review M2). Prints `PASS 6/6`. Run → FAIL.
+- [ ] **Step 2: Implement** the three scripts; run → `PASS 6/6`. Add the test to the `unit` job.
+- [ ] **Step 3: Write the smoke test first** (`e2e-release/smoke.spec.js` as above) and run it against a local production build (`CI=false DISABLE_ESLINT_PLUGIN=true REACT_APP_BASE_URL=https://api.example.invalid npx react-scripts build && npx playwright test --config e2e-release/playwright.config.js`) → passes; with the route stub removed it would try `api.example.invalid` (proves the stub is needed).
+- [ ] **Step 4: Owner step (blocking, in the owner's own terminal; nothing is pasted in chat except the public key).** `ops/github/release-environment.json` = `{ "deployment_branch_policy": { "protected_branches": false, "custom_branch_policies": true } }` (the owner may add `"reviewers": [{ "type": "User", "id": <their user id> }]`). Give the owner exactly:
 
 ```bash
+gh api -X PUT repos/sourav-dhar/shoonya-tp-studio/environments/release --input ops/github/release-environment.json
+gh api -X POST repos/sourav-dhar/shoonya-tp-studio/environments/release/deployment-branch-policies -f name=master -f type=branch
 KEYDIR="$(mktemp -d)" && chmod 700 "$KEYDIR"
 ssh-keygen -t ed25519 -N "" -C "shoonya-frontend-release" -f "$KEYDIR/release_key"
-gh secret set RELEASE_SIGNING_KEY --repo sourav-dhar/shoonya-tp-studio < "$KEYDIR/release_key"
+gh secret set RELEASE_SIGNING_KEY --env release --repo sourav-dhar/shoonya-tp-studio < "$KEYDIR/release_key"
 cat "$KEYDIR/release_key.pub"          # PUBLIC part: safe to share; give this line to the session
 rm -f "$KEYDIR/release_key" && rm -rf "$KEYDIR"   # nothing else needs the private key; rotation = repeat these steps
-gh variable set REACT_APP_BASE_URL --repo sourav-dhar/shoonya-tp-studio     # prompts: type the live API URL (https://...)
-gh variable set REACT_APP_JOIN_EMAIL --repo sourav-dhar/shoonya-tp-studio   # prompts: type the bare project mailbox address
+gh secret set REACT_APP_BASE_URL --repo sourav-dhar/shoonya-tp-studio     # prompts: type the live API URL (https://...)
+gh secret set REACT_APP_JOIN_EMAIL --repo sourav-dhar/shoonya-tp-studio   # prompts: type the bare project mailbox address
 ```
 
-  (`RELEASES_ENABLED` is set to `true` only after 3.0-8 is installed on the server.) Verify without revealing values: `gh secret list --repo sourav-dhar/shoonya-tp-studio` lists `RELEASE_SIGNING_KEY`; `gh variable list --repo sourav-dhar/shoonya-tp-studio` lists the two variables. Commit the public line into `ops/release/allowed_signers`.
-- [ ] **Step 4: Write `.github/workflows/release.yml`.**
+  Verify without revealing values: `gh api repos/sourav-dhar/shoonya-tp-studio/environments/release/deployment-branch-policies --jq '[.branch_policies[].name]'` → `["master"]`; `gh secret list --env release --repo ...` lists `RELEASE_SIGNING_KEY`; `gh secret list --repo ...` lists the two build values. Commit the public line into `ops/release/allowed_signers`.
+- [ ] **Step 5: Write `.github/workflows/release.yml`.**
 
 ```yaml
 name: Release
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [master]
-  workflow_dispatch:
+  workflow_dispatch:          # once per stage (D13 default), or for an urgent fix; never on every merge
     inputs:
       dry_run: { description: "Build, sign and verify; publish nothing", type: boolean, default: true }
 permissions:
-  contents: write
+  contents: read
 concurrency: { group: release, cancel-in-progress: false }
 jobs:
-  release:
-    name: release
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (vars.RELEASES_ENABLED == 'true' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+  build:                      # no signing key here
+    name: build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-      DRY_RUN: ${{ (github.event_name == 'workflow_dispatch' && inputs.dry_run) || vars.RELEASES_ENABLED != 'true' }}
+    timeout-minutes: 25
+    outputs: { tag: "${{ steps.tag.outputs.tag }}" }
     steps:
+      - name: Only master can publish
+        if: ${{ !inputs.dry_run && github.ref != 'refs/heads/master' }}
+        run: echo "::error::dry_run=false is allowed only on master" && exit 1
       - uses: actions/checkout@v4
-        with: { ref: "${{ env.SHA }}" }
+      - name: Every required CI check passed on this commit
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" --paginate \
+            --jq '[.check_runs[] | select(.name | IN("unit","lint","build","e2e-mocked","visual","e2e-real")) | select(.conclusion == "success") | .name] | unique | length')
+          test "$ok" = 6 || { echo "::error::CI is not green on $GITHUB_SHA"; exit 1; }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --legacy-peer-deps
-      - name: Check configuration
-        env:
-          BASE_URL: ${{ vars.REACT_APP_BASE_URL }}
-          HAS_KEY: ${{ secrets.RELEASE_SIGNING_KEY != '' }}
-        run: |
-          case "$BASE_URL" in https://*) ;; *) echo "::error::Repository variable REACT_APP_BASE_URL must be set to an https URL"; exit 1;; esac
-          test "$HAS_KEY" = true || { echo "::error::Secret RELEASE_SIGNING_KEY is not set"; exit 1; }
       - name: Production build
         run: npx react-scripts build
         env:
@@ -808,35 +806,51 @@ jobs:
           GENERATE_SOURCEMAP: false
           PUBLIC_URL: /
           NODE_OPTIONS: --max_old_space_size=4096
-          REACT_APP_BASE_URL: ${{ vars.REACT_APP_BASE_URL }}
-          REACT_APP_JOIN_EMAIL: ${{ vars.REACT_APP_JOIN_EMAIL }}
-      - name: Package
-        run: |
-          TAG="frontend-$(date -u +%Y%m%d-%H%M)-${SHA::7}"
-          echo "TAG=$TAG" >> "$GITHUB_ENV"
-          scripts/release/package.sh build "$TAG" dist
+          REACT_APP_BASE_URL: ${{ secrets.REACT_APP_BASE_URL }}
+          REACT_APP_JOIN_EMAIL: ${{ secrets.REACT_APP_JOIN_EMAIL }}
+      - name: Smoke-test the shipped bundle (no network)
+        run: npx playwright install --with-deps chromium && npx playwright test --config e2e-release/playwright.config.js
+      - id: tag
+        run: echo "tag=frontend-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - run: scripts/release/package.sh build "${{ steps.tag.outputs.tag }}" dist
+      - uses: actions/upload-artifact@v4
+        with: { name: release-unsigned, path: dist, retention-days: 7 }
+
+  sign-publish:               # holds the key; never runs npm or repository code other than scripts/release
+    name: sign-publish
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release      # deployment branches: master only
+    permissions: { contents: write }
+    env: { TAG: "${{ needs.build.outputs.tag }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: "scripts/release\nops/release" }
+      - uses: actions/download-artifact@v4
+        with: { name: release-unsigned, path: dist }
       - name: Sign
         env: { RELEASE_SIGNING_KEY: "${{ secrets.RELEASE_SIGNING_KEY }}" }
         run: scripts/release/sign.sh dist
       - name: Verify with the committed public key
         run: scripts/release/verify.sh dist ops/release/allowed_signers
-      - if: env.DRY_RUN == 'true'
+      - if: inputs.dry_run
         uses: actions/upload-artifact@v4
         with: { name: release-dry-run, path: dist, retention-days: 7 }
       - name: Publish (draft first, then latest)
-        if: env.DRY_RUN != 'true'
+        if: ${{ !inputs.dry_run }}
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$SHA" --title "$TAG" --draft \
-            --notes "Frontend build of $SHA. Assets: archive, SHA256SUMS, SHA256SUMS.sig (ssh-keygen -Y, namespace shoonya-frontend-release)."
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$TAG" --draft \
+            --notes "Frontend build of $GITHUB_SHA. Assets: archive, SHA256SUMS, SHA256SUMS.sig (ssh-keygen -Y, namespace shoonya-frontend-release)."
           gh release upload "$TAG" "dist/$TAG.tar.gz" dist/SHA256SUMS dist/SHA256SUMS.sig --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 ```
 
-  (Check `gh release edit --help` on the runner's `gh` for `--latest`; if absent, drop it: a new non-draft release is latest by date.) The release notes never contain the API URL; the bundle itself does, which is unavoidable and public by nature (every visitor downloads it).
-- [ ] **Step 5: Dry run.** After merge (the workflow must be on `master` for `workflow_run`, but `workflow_dispatch` works from the branch): `gh workflow run release.yml --repo sourav-dhar/shoonya-tp-studio --ref <branch> -f dry_run=true`, then `gh run download <id> --repo sourav-dhar/shoonya-tp-studio -n release-dry-run -D /tmp/rel && scripts/release/verify.sh /tmp/rel ops/release/allowed_signers` → `verify: OK`. With `RELEASES_ENABLED` unset, a push to `master` shows the Release run as skipped, not failed.
-- [ ] **Step 6: `docs/handoff/RELEASE.md`:** what a release contains, how releases are triggered, the owner setup above, key rotation (repeat Step 3, then update `ops/release/allowed_signers` here and `deploy/linode/frontend-release.allowed_signers` in the backend in the same hour; releases signed by the old key stop deploying), how to publish a release by hand (`gh workflow run release.yml ... -f dry_run=false` with `RELEASES_ENABLED=true`), and that nothing in the notes may name the server.
-- [ ] **Step 7: Commit.** `git add .github/workflows/release.yml .github/workflows/ci.yml scripts/release ops/release docs/handoff && git commit -m "ci(3.0-7): signed frontend releases on GitHub after CI passes on master"`
+  (Check `gh release edit --help` on the runner's `gh` for `--latest`; if absent, drop it.) The release notes never contain the API URL; the bundle does, which is unavoidable (D17). If the owner ever chooses per-merge releases (D13 alternative), a `workflow_run` trigger returns with two guards: the run's `head_sha` must satisfy `git merge-base --is-ancestor <sha> origin/master`, and the puller must keep stage-boundary releases (`keep-<tag>` markers that retention never prunes).
+- [ ] **Step 6: Dry run (review M5).** `workflow_dispatch` works only once `release.yml` exists on the default branch, so merge this task first (nothing can publish: the environment and secrets may not exist yet, and `dry_run` defaults to true). Then `gh workflow run release.yml --repo sourav-dhar/shoonya-tp-studio --ref master -f dry_run=true`, `gh run download <id> --repo sourav-dhar/shoonya-tp-studio -n release-dry-run -D <tmp> && scripts/release/verify.sh <tmp> ops/release/allowed_signers` → `verify: OK`. Dispatching with `dry_run=false` from any other branch fails in the first step; the environment rejects it as well.
+- [ ] **Step 7: `docs/handoff/RELEASE.md`:** what a release contains; that releases are cut once per stage from `master` by the controller after the owner's go (README "Closing a stage") or for an urgent fix; the owner setup above (environment, secrets; parked item P7 now means "create the `release` environment and its key"); key rotation (repeat Step 4, then update `ops/release/allowed_signers` here and the server copy in the same hour); and that nothing in the notes may name the server.
+- [ ] **Step 8: Commit.** `git add .github/workflows/release.yml .github/workflows/ci.yml scripts/release ops/release ops/github/release-environment.json e2e-release docs/handoff && git commit -m "ci(3.0-7): signed frontend releases from master, key held in a protected environment"`
 
 ---
 
@@ -848,53 +862,62 @@ Repository `sourav-dhar/shoonya-tp-core`, branch `phase3/3.0-8-frontend-puller` 
 - Create: `deploy/linode/frontend-puller.sh`, `deploy/linode/frontend-puller.service`, `deploy/linode/frontend-puller-failed.service`, `deploy/linode/frontend-puller.timer`, `deploy/linode/frontend-release.allowed_signers` (same line as the frontend's `ops/release/allowed_signers`), `deploy/linode/tests/frontend-puller.test.sh`, `deploy/linode/tests/make-fake-release.sh`, `.github/workflows/deploy-scripts.yml`
 - Modify: `docker-compose-linode.yml` (Caddy mounts the releases directory), `deploy/linode/Caddyfile` (`root * /srv/frontend-releases/current`), `docs/DEPLOY_LINODE.md` (section "Frontend releases"), `FORK_NOTES.md`
 
+**Review amendments built into this task (2026-12-18, I9, M4):** directory moves use `mv -T`; the symlink temp name is unique; transient download failures retry quietly; tags older than `current` are refused outside `rollback`; only the previous build's own chunks are carried forward; crash and fetch alerts are rate-limited; `rollback` and `unskip` take the lock; incoming directories are cleaned and free disk is checked; the script and the allowed-signers file are installed to root-owned paths; Caddy restarts with `--no-deps`. Shellcheck runs with `-S warning` (backend `master` has an info-level SC2012 in `restore-test.sh:12`). Ships as 3.0-8a (Steps 1-3, 7) and 3.0-8b (Steps 4-6, 8-10).
+
 **Interfaces:**
-- Produces: `frontend-puller.sh [pull [--dry-run] | status | list | rollback [<tag>] | unskip <tag> | crash-alert]` (default `pull`).
-- Produces: layout `FRONTEND_RELEASES_DIR` (default `/opt/shoonya/frontend-releases`) with `releases/<tag>/` and a relative symlink `current -> releases/<tag>`; `FRONTEND_STATE_DIR` (default `/opt/shoonya/frontend-state`) with `history` (one tag per line, oldest first), `skip-<tag>`, `alerted-<tag>-<reason>`, `puller.lock`, `last-run-start`, `last-run-alerted`.
-- Produces: env overrides for tests: `FRONTEND_PULLER_API` (default `https://api.github.com/repos/sourav-dhar/shoonya-tp-studio/releases/latest`; tests use `file://`), `FRONTEND_ALLOWED_SIGNERS` (default `<script dir>/frontend-release.allowed_signers`), `FRONTEND_API_HOST` and `FRONTEND_APP_HOST` (default: the `API_HOST=` and `APP_HOST=` lines of `/opt/shoonya/.env.prod`), `FRONTEND_ALERT_CMD` (default `<script dir>/backup-alert.sh`), `FRONTEND_HTTP_CHECK` (`1`; tests `0` or a fake command in `FRONTEND_HTTP_CHECK_CMD`), `FRONTEND_KEEP` (`5`).
-- Produces: exit codes `0` deployed or nothing to do; `10` verification failed (alerted, tag skipped); `11` smoke check failed (alerted, skipped); `12` post-swap check failed, rolled back (alerted, skipped); `13` another run holds the lock (quiet); `14` release incomplete (quiet, retried next tick); `2` usage.
+- Produces: `frontend-puller.sh [pull [--dry-run] | status | list | rollback [<tag>] | unskip <tag> | crash-alert]` (default `pull`). `pull`, `rollback` and `unskip` all hold `flock` on `puller.lock`.
+- Produces: layout `FRONTEND_RELEASES_DIR` (default `/opt/shoonya/frontend-releases`) with `releases/<tag>/` and a relative symlink `current -> releases/<tag>`; `FRONTEND_STATE_DIR` (default `/opt/shoonya/frontend-state`) with `history` (one tag per line, oldest first), `skip-<tag>`, `failures-<tag>` (consecutive transient failures), `alerted-<tag>-<reason>`, `alerted-<reason>-<YYYYMMDD>` (daily rate limit), `last-success` (time of the last successful check), `puller.lock`, `last-run-start`, `last-run-alerted`.
+- Produces: installed paths (root-owned, written at install time from a reviewed commit, never run from the git checkout that `git pull` updates): `/usr/local/lib/shoonya/frontend-puller.sh` (0755) and `/etc/shoonya/frontend-release.allowed_signers` (0644). The units point there.
+- Produces: env overrides for tests: `FRONTEND_PULLER_API` (default `https://api.github.com/repos/sourav-dhar/shoonya-tp-studio/releases/latest`; tests use `file://`), `FRONTEND_ALLOWED_SIGNERS` (default `/etc/shoonya/frontend-release.allowed_signers`), `FRONTEND_API_HOST` and `FRONTEND_APP_HOST` (default: the `API_HOST=` and `APP_HOST=` lines of the server's env file, as the backend runbook names it), `FRONTEND_ALERT_CMD` (default the backend's `backup-alert.sh`), `FRONTEND_HTTP_CHECK` (`1`; tests `0` or a fake command in `FRONTEND_HTTP_CHECK_CMD`), `FRONTEND_KEEP` (`5`), `FRONTEND_MAX_FAILURES` (`6`, about 30 minutes), `FRONTEND_STALE_HOURS` (`24`), `FRONTEND_MIN_FREE_MB` (`200`).
+- Produces: exit codes `0` deployed or nothing to do; `10` verification failed (bad signature, bad listing, or checksum still wrong after `FRONTEND_MAX_FAILURES` tries: alerted, tag skipped); `11` smoke check failed (alerted, skipped); `12` post-swap check failed, rolled back (alerted, skipped); `13` another run holds the lock (quiet); `14` release incomplete (quiet, retried next tick); `15` transient download or checksum failure (quiet, retried next tick); `16` not enough free disk (alerted once a day); `17` the latest tag is older than `current` (logged, alerted once per tag, nothing deployed); `2` usage.
 - Produces: journal lines tagged `frontend-puller`.
 
 **The pull, in order (the algorithm the tests pin):**
-1. `flock -n` on `puller.lock`; busy → exit 13. Write `last-run-start`.
-2. Fetch the release JSON (`curl -fsSL --max-time 30`), parse with `python3` (tag, draft, prerelease, asset names and URLs). Draft or prerelease → log and exit 0.
+1. `flock -n` on `puller.lock`; busy → exit 13. Write `last-run-start`. Remove stale `current.new.*` links and `releases/.incoming-*` directories; set a trap that removes this run's temporary files on any exit.
+2. Fetch the release JSON (`curl -fsSL --max-time 30`), parse with `python3` (tag, draft, prerelease, asset names and URLs). A fetch failure is quiet (exit 15) unless `last-success` is older than `FRONTEND_STALE_HOURS`, then alert once a day. Draft or prerelease → log and exit 0. On success touch `last-success`.
 3. Tag must match `^frontend-[0-9]{8}-[0-9]{4}-[0-9a-f]{7}$` → otherwise alert, exit 10.
-4. `skip-<tag>` exists → exit 0. `current` already points at `releases/<tag>` → log `up to date`, exit 0.
+4. `skip-<tag>` exists → exit 0. `current` already points at `releases/<tag>` → log `up to date`, exit 0. The tag's date-time is older than `current`'s → exit 17 (a downgrade or replay is possible only through `rollback`).
 5. All three assets present (`<tag>.tar.gz`, `SHA256SUMS`, `SHA256SUMS.sig`) → otherwise exit 14 without alert.
-6. Download them into a fresh `$FRONTEND_STATE_DIR/incoming.<pid>/` (`curl -fsSL --retry 3 --max-time 300`; stale `incoming.*` older than an hour are removed first).
-7. Signature (`ssh-keygen -Y verify`, principal `frontend-release`, namespace `shoonya-frontend-release`) → fail: alert, `skip-<tag>`, exit 10.
-8. `SHA256SUMS` has exactly one line, naming `<tag>.tar.gz`; `sha256sum -c` → fail: alert, skip, exit 10.
+6. Free space in `FRONTEND_RELEASES_DIR` at least three times the archive size plus `FRONTEND_MIN_FREE_MB` → otherwise exit 16. Download into a fresh `$FRONTEND_STATE_DIR/incoming.<pid>/` (`curl -fsSL --retry 3 --max-time 300`). A download failure increments `failures-<tag>` and exits 15 quietly.
+7. Signature (`ssh-keygen -Y verify`, principal `frontend-release`, namespace `shoonya-frontend-release`) → fail: alert, `skip-<tag>`, exit 10 (a bad signature is never transient).
+8. `SHA256SUMS` has exactly one line, naming `<tag>.tar.gz`; `sha256sum -c` → fail: increment `failures-<tag>`, exit 15 quietly (a truncated download); at `FRONTEND_MAX_FAILURES` alert, skip, exit 10.
 9. Archive listing (`tar -tvzf`): every entry is a regular file or directory, starts with `./`, has no `..` component → otherwise alert, skip, exit 10.
 10. Extract into `releases/.incoming-<tag>` with `--no-same-owner --no-same-permissions`; `chmod -R u=rwX,go=rX`.
-11. Smoke: `index.html` at least 500 bytes, contains `<div id="root">` and `<title>Shoonya TP Studio</title>`, references `/static/js/main.` and that file exists; `asset-manifest.json` exists; total size between 1 MB and 200 MB; when the API host is known, some `static/js/*.js` contains `https://<API_HOST>` (catches a bundle built for another server) → fail: alert, skip, exit 11.
-12. Carry forward the live release's lazy chunks: `cp -a -l -n releases/<current>/static/. releases/.incoming-<tag>/static/` (hard links, never overwriting), so open tabs can still load their old chunks.
-13. `mv releases/.incoming-<tag> releases/<tag>`; swap: `ln -s releases/<tag> current.new && mv -T current.new current` (one `rename(2)`, atomic); append the tag to `history`.
+11. Smoke: `index.html` at least 500 bytes, contains `<div id="root">` and `<title>Shoonya TP Studio</title>`, references `/static/js/main.` and that file exists; `asset-manifest.json` exists; total size between 1 MB and 200 MB; when the API host is known, some `static/js/*.js` contains `https://<API_HOST>` → fail: alert, skip, exit 11.
+12. Carry forward only the live release's **own** chunks: the files listed in `releases/<current>/asset-manifest.json` (not everything under its `static/`, so chunks do not pile up across releases), hard-linked with `cp -a -l -n` into `releases/.incoming-<tag>/`, never overwriting.
+13. If `releases/<tag>` exists (a leftover, not `current`), delete it; `mv -T releases/.incoming-<tag> releases/<tag>` (with `-T` a leftover can never make `mv` nest the new build inside a served directory); swap: `ln -s releases/<tag> current.new.<pid> && mv -T current.new.<pid> current` (one `rename(2)`, atomic); append the tag to `history`; remove `failures-<tag>`.
 14. Post-swap check (when enabled): `curl -fsS --max-time 15 --resolve "<APP_HOST>:443:127.0.0.1" "https://<APP_HOST>/"`; its SHA-256 must equal that of `releases/<tag>/index.html` → otherwise swap back to the previous tag, skip, alert, exit 12.
-15. Retention: keep the newest `FRONTEND_KEEP` tags of `history` plus `current`; delete other directories in `releases/`.
+15. Retention: keep the newest `FRONTEND_KEEP` tags of `history` plus `current` plus any tag with a `keep-<tag>` marker; delete other directories in `releases/`.
 16. Log `deployed <tag>`, exit 0. `--dry-run` stops after step 11 in a temporary directory and prints `would deploy <tag>`.
 
-Alerts: `printf '%s\n' "<details>" | "$FRONTEND_ALERT_CMD" "Shoonya frontend deploy FAILED: <reason>"`, once per tag and reason (`alerted-<tag>-<reason>` marker), and `last-run-alerted` is touched. An alert that cannot be sent is logged and does not change the exit code. `rollback [<tag>]` swaps to the previous tag in `history` (or the named one, which must exist), writes `skip-<tag it rolled back from>` so the timer does not redeploy it, and sends an informational alert; a newer release deploys normally. `unskip <tag>` removes the marker. `crash-alert` (run by `frontend-puller-failed.service`) alerts "the puller crashed" unless `last-run-alerted` is newer than `last-run-start`.
+Alerts: `printf '%s\n' "<details>" | "$FRONTEND_ALERT_CMD" "Shoonya frontend deploy FAILED: <reason>"`, once per tag and reason (`alerted-<tag>-<reason>`), and for reasons without a tag (fetch stale, disk, crash) at most once per reason per day (`alerted-<reason>-<YYYYMMDD>`); `last-run-alerted` is touched. An alert that cannot be sent is logged and does not change the exit code. `rollback [<tag>]` (under the lock) swaps to the previous tag in `history` (or the named one, which must exist), writes `skip-<tag it rolled back from>`, and sends an informational alert; a newer release deploys normally. `unskip <tag>` (under the lock) removes the marker. `crash-alert` (run by `frontend-puller-failed.service`) alerts "the puller crashed" unless `last-run-alerted` is newer than `last-run-start`, at most once a day.
 
-- [ ] **Step 1: Write the fake-release maker** `deploy/linode/tests/make-fake-release.sh <dir> <tag> [--key <private key>] [--api-host <host>] [--no-marker] [--prerelease] [--draft] [--missing-sig] [--traversal] [--tamper] [--truncate]` → a fake build (markers, `static/js/main.<hash>.js` containing `https://<api host>`), the three assets signed with the given key, and `<dir>/latest.json` in the GitHub API shape with `file://` asset URLs.
+- [ ] **Step 1: Write the fake-release maker** `deploy/linode/tests/make-fake-release.sh <dir> <tag> [--key <private key>] [--api-host <host>] [--no-marker] [--prerelease] [--draft] [--missing-sig] [--traversal] [--tamper] [--truncate] [--chunks <n>]` → a fake build (markers, `static/js/main.<hash>.js` containing `https://<api host>`, `<n>` lazy chunks listed in `asset-manifest.json`), the three assets signed with the given key, and `<dir>/latest.json` in the GitHub API shape with `file://` asset URLs.
 - [ ] **Step 2: Write the failing test** `deploy/linode/tests/frontend-puller.test.sh` (each case a function in a fresh temp root; a throwaway signing key and its allowed_signers line are generated per run; `FRONTEND_ALERT_CMD` appends to `$T/alerts.log`; `FRONTEND_HTTP_CHECK=0` except where noted). Cases:
   1. `test_first_deploy_switches_current` → exit 0, `current` → `releases/<tag>`, `history` has the tag.
   2. `test_second_run_is_noop` → exit 0, output `up to date`, no new directory.
-  3. `test_bad_checksum_never_swaps_and_alerts_once` (`--tamper`, run twice) → exit 10 both times, `current` unchanged, exactly one line in `alerts.log`.
-  4. `test_bad_signature_never_swaps` (signed by another key) → exit 10, unchanged.
-  5. `test_truncated_download_never_swaps` (`--truncate`) → exit 10, unchanged.
+  3. `test_bad_checksum_retries_then_skips_and_alerts_once` (`--tamper`; `FRONTEND_MAX_FAILURES=2`, run three times) → exit 15, then 10, then 0 (skipped); `current` unchanged; exactly one line in `alerts.log`.
+  4. `test_bad_signature_never_swaps` (signed by another key) → exit 10 on the first run, skipped, alerted.
+  5. `test_truncated_download_retries_quietly` (`--truncate`, then the full asset) → exit 15 and no alert and no `skip-`; the next run deploys.
   6. `test_smoke_failure_never_swaps` (`--no-marker`) → exit 11, unchanged, no `releases/.incoming-*` left.
   7. `test_wrong_api_host_never_swaps` (`--api-host other.invalid`, puller expects `api.example.invalid`) → exit 11.
   8. `test_prerelease_and_draft_are_ignored` → exit 0, nothing downloaded.
   9. `test_release_with_missing_assets_waits_quietly` (`--missing-sig`) → exit 14, no alert; after the signature appears, the next run deploys.
   10. `test_path_traversal_archive_is_rejected` (`--traversal`) → exit 10, nothing extracted outside `releases/`.
-  11. `test_lock_held_exits_quietly` (hold `flock` in the background) → exit 13.
+  11. `test_lock_held_exits_quietly` (hold `flock` in the background) → exit 13; `rollback` and `unskip` also exit 13 while it is held.
   12. `test_rollback_switches_to_previous_and_skips_bad_tag` → `current` → previous tag, `skip-<bad>` exists, a later `pull` of the same latest exits 0 without swapping.
   13. `test_newer_release_after_rollback_deploys`.
-  14. `test_retention_keeps_five` (deploy seven releases) → five tag directories plus none extra.
-  15. `test_previous_static_assets_are_carried_forward` → the old `main.<hash>.js` exists in the new release and is a hard link (same inode).
+  14. `test_retention_keeps_five` (deploy seven releases) → five tag directories plus none extra; a `keep-<tag>` marker survives pruning.
+  15. `test_only_previous_manifest_chunks_are_carried_forward` (three releases with different chunks) → the third holds its own chunks and the second's (hard links, same inode), never the first's.
   16. `test_post_swap_http_failure_rolls_back` (`FRONTEND_HTTP_CHECK=1`, `FRONTEND_HTTP_CHECK_CMD` a script that prints a different body) → exit 12, `current` back on the previous tag.
-  Prints `PASS 16/16`. Run it in the server's OS: `docker run --rm -v "$PWD":/w -w /w ubuntu:24.04 bash -c 'apt-get update -qq && apt-get install -y -qq openssh-client curl python3 >/dev/null && bash deploy/linode/tests/frontend-puller.test.sh'` → FAIL (script missing).
-- [ ] **Step 3: Implement `frontend-puller.sh`** to the algorithm above (`set -euo pipefail`, GNU tools as on Ubuntu 24.04). Run the Docker command → `PASS 16/16`. `shellcheck deploy/linode/frontend-puller.sh deploy/linode/tests/*.sh` → no findings.
+  17. `test_stale_current_new_does_not_block` (a leftover `current.new.123` link) → deploys.
+  18. `test_leftover_release_dir_is_replaced_not_nested` (a leftover `releases/<tag>/`) → `releases/<tag>/.incoming-<tag>` never exists; `current` serves the new build.
+  19. `test_older_tag_is_refused` (latest tag dated before `current`) → exit 17, unchanged, one alert.
+  20. `test_low_disk_refuses` (`FRONTEND_MIN_FREE_MB` above the free space) → exit 16, nothing extracted.
+  21. `test_fetch_failure_is_quiet_until_stale` (unreachable API: first run exit 15 without alert; with `last-success` 25 hours old, one alert per day).
+  22. `test_incoming_is_cleaned_on_failure` (a smoke failure leaves no `releases/.incoming-*` and no `incoming.*`).
+  Prints `PASS 22/22`. Run it in the server's OS: `docker run --rm -v "$PWD":/w -w /w ubuntu:24.04 bash -c 'apt-get update -qq && apt-get install -y -qq openssh-client curl python3 util-linux >/dev/null && bash deploy/linode/tests/frontend-puller.test.sh'` → FAIL (script missing).
+- [ ] **Step 3: Implement `frontend-puller.sh`** to the algorithm above (`set -euo pipefail`, GNU tools as on Ubuntu 24.04). Run the Docker command → `PASS 22/22`. `shellcheck -S warning deploy/linode/frontend-puller.sh deploy/linode/tests/*.sh` → no findings.
 - [ ] **Step 4: Prove the Caddy symlink swap in a container** (the live Caddy bind-mounts a directory; a symlink swap is only visible inside the container when the mount is the parent directory, decision P-3). On Linux (on a Mac replace `mv -T` with `mv -h -f`):
 
 ```bash
@@ -903,17 +926,17 @@ echo A > $T/r/releases/a/index.html; echo B > $T/r/releases/b/index.html; ln -s 
 docker run -d --name caddy-swap -p 18080:80 -v $T/r:/srv/frontend-releases:ro caddy:2-alpine \
   caddy file-server --root /srv/frontend-releases/current --listen :80
 sleep 2; curl -s localhost:18080/
-ln -s releases/b $T/r/current.new && mv -T $T/r/current.new $T/r/current
+ln -s releases/b $T/r/current.new.$$ && mv -T $T/r/current.new.$$ $T/r/current
 curl -s localhost:18080/; docker rm -f caddy-swap
 ```
 
   Expected output: `A`, then `B`.
-- [ ] **Step 5: Units.** `frontend-puller.service`: `Type=oneshot`, `User=shoonya`, `Group=shoonya`, `ExecStart=/opt/shoonya/backend/deploy/linode/frontend-puller.sh pull`, `SuccessExitStatus=13 14`, `OnFailure=frontend-puller-failed.service`, `Nice=10`, `ProtectSystem=full`, `PrivateTmp=yes`, `NoNewPrivileges=yes`. `frontend-puller-failed.service`: oneshot `ExecStart=... crash-alert`. `frontend-puller.timer`: `OnBootSec=3min`, `OnUnitActiveSec=5min`, `RandomizedDelaySec=30`, `AccuracySec=30s`, `WantedBy=timers.target`. `systemd-analyze verify deploy/linode/frontend-puller*.service deploy/linode/frontend-puller.timer` (in an Ubuntu container) → no errors.
+- [ ] **Step 5: Units.** `frontend-puller.service`: `Type=oneshot`, `User=shoonya`, `Group=shoonya`, `ExecStart=/usr/local/lib/shoonya/frontend-puller.sh pull`, `Environment=FRONTEND_ALLOWED_SIGNERS=/etc/shoonya/frontend-release.allowed_signers`, `SuccessExitStatus=13 14 15 17`, `OnFailure=frontend-puller-failed.service`, `Nice=10`, `ProtectSystem=full`, `PrivateTmp=yes`, `NoNewPrivileges=yes`. `frontend-puller-failed.service`: oneshot `ExecStart=/usr/local/lib/shoonya/frontend-puller.sh crash-alert`. `frontend-puller.timer`: `OnBootSec=3min`, `OnUnitActiveSec=5min`, `RandomizedDelaySec=30`, `AccuracySec=30s`, `WantedBy=timers.target`. `systemd-analyze verify deploy/linode/frontend-puller*.service deploy/linode/frontend-puller.timer` (in an Ubuntu container) → no errors.
 - [ ] **Step 6: Compose and Caddy.** In `docker-compose-linode.yml`, replace the Caddy mount `${FRONTEND_DIR:-../frontend}:/srv/frontend:ro` with `${FRONTEND_RELEASES_DIR:-../frontend-releases}:/srv/frontend-releases:ro`; in the `Caddyfile`, `root * /srv/frontend` becomes `root * /srv/frontend-releases/current`. `docker run --rm -v "$PWD/deploy/linode/Caddyfile:/etc/caddy/Caddyfile:ro" -e APP_HOST=app.example.invalid -e API_HOST=api.example.invalid caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile` → `Valid configuration`.
-- [ ] **Step 7: CI for the scripts.** `.github/workflows/deploy-scripts.yml`: on `pull_request` and `push` to `master` with `paths: ["deploy/**", ".github/workflows/deploy-scripts.yml"]`, job `deploy-scripts` (`ubuntu-latest`, `timeout-minutes: 10`): `sudo apt-get install -y shellcheck`, `shellcheck deploy/linode/*.sh deploy/linode/tests/*.sh`, `bash deploy/linode/tests/frontend-puller.test.sh`.
-- [ ] **Step 8: Runbook.** `docs/DEPLOY_LINODE.md`, section "Frontend releases (pulled)": how it works, the layout, `status`, `list`, `rollback`, `unskip`, reading `journalctl -u frontend-puller.service`, what each alert means, the one-time migration below, and "the backend keeps its scripted deploy". Placeholders only (`<app host>`, `<server>`); no address, user or key path. `FORK_NOTES.md`: one line.
+- [ ] **Step 7: CI for the scripts.** `.github/workflows/deploy-scripts.yml`: on `pull_request` and `push` to `master` with `paths: ["deploy/**", ".github/workflows/deploy-scripts.yml"]`, job `deploy-scripts` (`ubuntu-latest`, `timeout-minutes: 10`): `sudo apt-get install -y shellcheck`, `shellcheck -S warning deploy/linode/*.sh deploy/linode/tests/*.sh`, `bash deploy/linode/tests/frontend-puller.test.sh`.
+- [ ] **Step 8: Runbook.** `docs/DEPLOY_LINODE.md`, section "Frontend releases (pulled)": how it works, the layout, the root-owned installed copies (and that upgrading the puller means re-running the install lines below from a reviewed commit), `status`, `list`, `rollback`, `unskip`, reading `journalctl -u frontend-puller.service`, what each alert and exit code means, the one-time migration below, and "the backend keeps its scripted deploy". Placeholders only (`<app host>`, `<server>`); no address, user or key path. `FORK_NOTES.md`: one line.
 - [ ] **Step 9: Commit** (backend repo): `git add deploy/linode/frontend-puller* deploy/linode/frontend-release.allowed_signers deploy/linode/tests .github/workflows/deploy-scripts.yml docker-compose-linode.yml deploy/linode/Caddyfile docs/DEPLOY_LINODE.md FORK_NOTES.md && git commit -m "Frontend releases: verified pull, atomic switch and rollback on the server"`
-- [ ] **Step 10: Install on the server (only after the owner's go; the controller runs it over SSH from the owner's machine, with the private facts from `PRIVATE-HANDOFF.md`).** Prerequisites checked first: backend PR #3 and this PR merged and pulled into `/opt/shoonya/backend`; `ls deploy/linode/backup-alert.sh` exists; at least one published release. Then, as the deploy user:
+- [ ] **Step 10: Install on the server (only after the owner's go; the controller runs it over SSH from the owner's machine, with the private facts from `PRIVATE-HANDOFF.md`).** Prerequisites checked first: backend PR #3 and this PR merged and pulled into the backend checkout on the server; `backup-alert.sh` exists; at least one published release. Then, as the deploy user (paths as in the backend runbook):
 
 ```bash
 cd /opt/shoonya
@@ -921,15 +944,17 @@ mkdir -p frontend-releases/releases frontend-state
 cp -a frontend frontend-releases/releases/frontend-00000000-0000-0000000   # the build that is live today
 ln -s releases/frontend-00000000-0000-0000000 frontend-releases/current
 echo frontend-00000000-0000-0000000 > frontend-state/history
-cd backend && deploy/linode/compose.sh up -d caddy                        # picks up the new mount and root
-curl -fsS -o /dev/null -w '%{http_code}\n' "https://<app host>/"         # expect 200: same site as before
-deploy/linode/frontend-puller.sh pull --dry-run                           # expect: would deploy frontend-...
+sudo install -o root -g root -m 0755 -D backend/deploy/linode/frontend-puller.sh /usr/local/lib/shoonya/frontend-puller.sh
+sudo install -o root -g root -m 0644 -D backend/deploy/linode/frontend-release.allowed_signers /etc/shoonya/frontend-release.allowed_signers
+cd backend && deploy/linode/compose.sh up -d --no-deps caddy               # only Caddy: never recreate web or celery here
+curl -fsS -o /dev/null -w '%{http_code}\n' "https://<app host>/"           # expect 200: same site as before
+/usr/local/lib/shoonya/frontend-puller.sh pull --dry-run                   # expect: would deploy frontend-...
 sudo cp deploy/linode/frontend-puller.service deploy/linode/frontend-puller-failed.service deploy/linode/frontend-puller.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now frontend-puller.timer
 sleep 240; journalctl -u frontend-puller.service -n 30 --no-pager           # expect: deployed frontend-...
 ```
 
-  Then the drills, each with expected output: `deploy/linode/frontend-puller.sh rollback` (site serves the previous build; `status` shows `skip-<tag>`), `deploy/linode/frontend-puller.sh unskip <tag>` (next tick redeploys), `echo "test" | deploy/linode/backup-alert.sh "Shoonya frontend puller test alert"` (the owner confirms the mail arrived). Finally the owner sets `gh variable set RELEASES_ENABLED --repo sourav-dhar/shoonya-tp-studio` to `true`; the next merge to `master` produces a release that the server deploys within about five minutes.
+  Then the drills, each with expected output: `/usr/local/lib/shoonya/frontend-puller.sh rollback` (site serves the previous build; `status` shows `skip-<tag>`), `... unskip <tag>` (next tick redeploys), a test alert through `backup-alert.sh` (the owner confirms the mail arrived). From then on a release reaches the server within about five minutes of the controller dispatching it (once per stage, D13).
 
 ---
 
@@ -960,7 +985,7 @@ sleep 240; journalctl -u frontend-puller.service -n 30 --no-pager           # ex
 ```
 
   `ops/github/branch-protection-core.json`: same shape, `checks` = the green backend checks from Step 1 plus `deploy-scripts`. `required_approving_review_count: 0` keeps "a pull request is required" without needing a second human; `enforce_admins: true` means the owner's account (which agents use through `gh`) cannot bypass the checks either. To merge in an emergency the owner temporarily runs `gh api -X DELETE repos/<repo>/branches/master/protection/enforce_admins`.
-- [ ] **Step 3: Ask the owner for D8** with the two files and their consequence ("every change to master needs a PR with these checks green; nobody, including your account, can push to master directly"). Only after "yes":
+- [ ] **Step 3: Apply D8** (asked at the start of stage 3.0, before 3.0-1, review M12; applied only now because the six checks must exist first). If the owner said no, skip this step and record it. Show the owner the two files and their consequence again ("every change to master needs a PR with these checks green; nobody, including your account, can push to master directly"). Only after "yes":
 
 ```bash
 gh api -X PUT repos/sourav-dhar/shoonya-tp-studio/branches/master/protection -H "Accept: application/vnd.github+json" --input ops/github/branch-protection-frontend.json
@@ -976,12 +1001,17 @@ gh api repos/sourav-dhar/shoonya-tp-studio/branches/master/protection --jq '[.re
 
 ## Owner actions and decisions for stage 3.0
 
+Pending decisions are asked one at a time; the default applies until the owner answers (`DECISIONS.md`).
+
 | What | When | Default or command |
 |---|---|---|
-| D10: commit screenshot baselines (PNG, roles 6 and 1, 1440 and 390 px, 96 files to start) | before 3.0-6 merges | yes (decision record in `DECISIONS.md`) |
-| Create the release signing key, set the secret and two variables | 3.0-7 Step 3 | the exact commands in that step, in the owner's terminal |
+| D8: branch protection on both forks | asked before 3.0-1 starts; applied in 3.0-9 Step 3 | yes, with the payloads in `ops/github/` |
+| D14: backend version for preview, recorder and `e2e-real` | before 3.0-2 merges | pin a full sha in `ops/ci/core-ref`; bump it by a small PR that re-records fixtures |
+| D15: roles for screenshots and axe | before 3.0-4b merges | roles 5 and 1 (6 and 1 for the two role-6-only views); role 6 covered by Jest and mocked e2e |
+| D10: commit screenshot baselines (PNG, two roles, 1440 and 390 px, 96 files to start, about 180 by the end of 3d) | before 3.0-6b merges | yes |
+| D13: release cadence | before 3.0-7 merges | once per stage (plus urgent fixes), dispatched from `master` after the stage-close checklist |
+| D17: the API hostname and project mailbox in public release assets and logs | before 3.0-7 merges | accept (every visitor receives both in the bundle), stored as repository secrets so logs mask them; revisit with the custom domain (parked item P4) |
+| Create the `release` environment, the signing key and the two build secrets | 3.0-7 Step 4 | the exact commands in that step, in the owner's terminal (parked item P7) |
 | Merge backend PR #3 (backups and the alert mail path) | before 3.0-8 Step 10 | owner's call |
-| Approve the server change (Caddy mount, puller units) and the one-time migration | 3.0-8 Step 10 | a short window; the site stays up except for a Caddy restart of a few seconds |
-| `RELEASES_ENABLED=true` | after 3.0-8 Step 10 | `gh variable set RELEASES_ENABLED --repo sourav-dhar/shoonya-tp-studio` |
-| D8: branch protection on both forks | 3.0-9 Step 3 | yes, with the payloads in `ops/github/` |
-| Backend ref for `e2e-real` | any time | default `master`; recommended: pin a sha once green (P-12) |
+| Approve the server change (Caddy mount, puller units, root-owned script) and the one-time migration | 3.0-8 Step 10 | a short window; the site stays up except for a Caddy restart of a few seconds |
+| D16: the `reports` Celery queue on the live server | before 3c-4a | add `reports` to the live default worker (`-Q default,reports`) in a small backend PR |
