@@ -162,11 +162,35 @@ git diff e2e/fixtures          # review: only the expected keys change
 Recording twice gives identical files. Mutation responses are never recorded. Bumping the backend pin is its own
 small PR: change `ops/ci/core-ref`, re-record, review the diff.
 
+**Safety (3.0-4a, P-61).** The repository is public and recorded bodies come from a live backend, so nothing is
+committed unless `scripts/fixtures/sanitise.js` finds nothing to report. It rewrites the harmless (the preview API
+origin becomes `http://api.test`, the preview web origin becomes root-relative, a timestamp later than the limit, which
+is `FIXED_NOW` plus one day for the recorder, becomes the seed anchor `2026-12-12T09:00:00Z`) and masks and **reports**
+the rest as findings of a kind (`jwt` outside `access`/`refresh`, `secret-key`, `password` of the P-49 format,
+`dummy-secret` (values of `ops/preview/preview.env`), `denylist`, `email` outside `@preview.shoonya.invalid`, `ip`,
+`home-path`, `origin` outside `http://api.test`). The recorder (3.0-4b1) refuses to write on any finding; a finding
+names a path and a kind, never the value. `node scripts/fixtures/scan.js [root]` (default `e2e/fixtures`) checks
+committed fixtures the same way and the test `committed fixtures contain no forbidden content` runs it in the `unit`
+job on every PR. `SHOONYA_FIXTURE_DENYLIST` names an optional file outside git (one literal per line, for example the
+live host) that is also masked and reported; nothing prints its content. A harmless public value that is flagged goes
+into `scripts/fixtures/allowed.json` with a reason in `_reasons` and is reviewed in its PR; a pattern is never
+weakened to get past a finding. Request classification (`scripts/fixtures/classify.js`, P-63): GET and HEAD and nine
+named analytics POSTs are replayed; the last path segment must match exactly (`send_`, `schedule_`, `project_export`,
+`project_publish` never do). Merging and writing `requests.json` is `scripts/fixtures/requests.js`; the request key and
+the response-shape diff are `e2e/support/requestKey.js` and `shape.js`. All of these are pure modules with Node tests in
+`npm run test:scripts`.
+
 ## Views, visual baselines, axe and layout (3.0-6a, 3.0-6b)
 
 `e2e/routes.js` lists the views: `id`, `path` (with `{manifest.keys}` and `{self}`), `roles` (default 5 and 1 under
 D15; 6 and 1 for the views only role 6 may open), `widths` (default 1440 and 390), `tab` or `steps` (clicks, fills,
 key presses, waits that open a tab, menu, popover, dialog or snackbar), `ready`, `dense`, `visual`. Ids are permanent.
+Helpers (3.0-4a): `rolesOf(route)` and `widthsOf(route)` apply the defaults, `stepsOf(route)` expands `tab` to a first
+`click` step and checks that every step has exactly one action, `resolvePath(route, manifest, role)` fills the placeholders
+from the seed manifest (an unknown one throws `route <id>: unknown placeholder {..}`), `runSteps(page, route)` performs
+the steps (the caller waits for the page to settle before and after). `e2e/support/roles.js` holds the role-to-account
+map and the D15 role constants (`SHOT_ROLES`, `ROLE6_SHOT_ROLES`), `clock.js` `FIXED_NOW` and `fixClock`, `session.js`
+`signInAs`.
 Screenshot name `<id>--role<r>.png` under `e2e/__screenshots__/visual-1440/` and `visual-390/`.
 
 - **Baselines are written only in CI on amd64** (P-11). `scripts/visual-update.sh --update '<id pattern>'` (or
