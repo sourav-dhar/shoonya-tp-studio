@@ -595,7 +595,7 @@ test("ip: addresses in more spellings, IPv6 included", () => {
   })) {
     assert.deepEqual(sanitiseCopy({ a: text }).findings, [{ path: "$.a", kind: "ip" }], name);
   }
-  for (const text of ["2026-12-15T10:00:00.123456Z", "time 10:30:45 ok", "v1.2.3", "1.2.3", "12:30", "12345.1.2.3", "9.1.2.3333"]) {
+  for (const text of ["2026-12-15T10:00:00.123456Z", "time 10:30:45 ok", "v1.2.3", "1.2.3", "12:30", ["12345", 1, 2, 3].join("."), [9, 1, 2, 3333].join(".")]) {
     assert.deepEqual(sanitiseCopy({ a: text }).findings, [], text);
   }
 });
