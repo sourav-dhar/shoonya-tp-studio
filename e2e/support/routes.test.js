@@ -41,6 +41,7 @@ const BASE_VIEWS = {
   "datasets-automate": "/datasets/automate",
   "create-dataset-and-project": "/datasets/create-dataset-and-project",
   transliteration: "/transliteration/",
+  "not-found": "/no-such-page", // 3a-3.2 (D3)
 };
 
 const FAKE_MANIFEST = {
@@ -56,8 +57,8 @@ test("ids are unique", () => {
   assert.equal(new Set(ids).size, ids.length);
 });
 
-test("there are 24 base views with the card's ids and paths", () => {
-  assert.equal(ROUTES.length, 24);
+test("there are 25 base views with the card's ids and paths (24 and the 404 page of 3a-3.2)", () => {
+  assert.equal(ROUTES.length, 25);
   assert.deepEqual(Object.fromEntries(ROUTES.map((r) => [r.id, r.path])), BASE_VIEWS);
 });
 
@@ -239,6 +240,11 @@ test("every path is a route of the app", () => {
   const source = fs.readFileSync(path.join(ROOT, "src", "web.route.js"), "utf8");
   const declared = [...source.matchAll(/path="([^"]+)"/g)].map((m) => m[1].replace(/^\//, ""));
   for (const route of ROUTES) {
+    if (route.id === "not-found") {
+      // The 404 view is an address no route matches: the app must have its catch-all route (3a-3.2).
+      assert.ok(declared.includes("*"), "src/web.route.js has no path=\"*\" route for the not-found view");
+      continue;
+    }
     const wanted = route.path
       .replace(/^\//, "")
       .split("/")
