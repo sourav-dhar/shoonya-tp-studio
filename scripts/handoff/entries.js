@@ -378,8 +378,10 @@ function applyOverlay(lines, table, prefix, e, columns, file) {
     line = replaceCell(line, columns.supersede, `**superseded by ${e.meta.superseded_by}.** ${c.text}`);
   }
   if (e.sections.Note) {
-    const c = rowCells(line)[columns.last];
-    line = replaceCell(line, columns.last, `${c.text} (note: ${escapeCell(e.sections.Note)})`);
+    // a few legacy rows have fewer cells than their header: the note goes to the row's own last cell
+    const cells = rowCells(line);
+    const c = cells[cells.length - 1];
+    line = replaceCell(line, cells.length - 1, `${c.text} (note: ${escapeCell(e.sections.Note)})`);
   }
   lines[at] = line;
 }
@@ -402,8 +404,8 @@ function renderDecisions({ legacyMarkdown, decisions }) {
     const m = e.meta;
     const s = e.sections;
     if (isOverlay(m)) {
-      if (m.id[0] === "D") applyOverlay(lines, tables.owner(), "D", e, { status: 4, asked_at: 3, supersede: 1, last: 4 }, file);
-      else applyOverlay(lines, tables.planner(), "P", e, { supersede: 2, last: 4 }, file);
+      if (m.id[0] === "D") applyOverlay(lines, tables.owner(), "D", e, { status: 4, asked_at: 3, supersede: 1 }, file);
+      else applyOverlay(lines, tables.planner(), "P", e, { supersede: 2 }, file);
     } else if (m.kind === "owner") {
       inserts.owner.push(rowLine([m.id, s.Question, s.Default, m.asked_at, m.status]));
     } else if (m.kind === "design") {
@@ -429,7 +431,7 @@ function renderIssues({ legacyMarkdown, issues }) {
   const added = [];
   for (const e of [...list].sort(entryOrder)) {
     const m = e.meta;
-    if (isOverlay(m)) applyOverlay(lines, table, "K", e, { where: 2, handled_by: 3, status: 4, supersede: 1, last: 4 }, file);
+    if (isOverlay(m)) applyOverlay(lines, table, "K", e, { where: 2, handled_by: 3, status: 4, supersede: 1 }, file);
     else added.push(rowLine([m.id, e.sections.Issue, m.where, m.handled_by, m.status]));
   }
   lines.splice(table.last + 1, 0, ...added);
