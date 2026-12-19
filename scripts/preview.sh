@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command preview of the frontend against a real backend (docs/handoff/PREVIEW.md).
-#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed]
+#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed] [--ci-env]
 #   scripts/preview.sh down | status | accounts | seed | logs [service]
 # The backend is built from a separate throwaway clone at the sha in ops/ci/core-ref and runs in the Docker Compose
 # project shoonya-preview on ports bound to 127.0.0.1. Throwaway data only; nothing here talks to a server.
@@ -26,6 +26,7 @@ options of up:
   --build           rebuild the backend image even when it already carries the pinned sha
   --no-frontend     do not start the dev server
   --no-seed         create only the bootstrap login of 3.0-2a (a superuser without an organisation), no seeded data
+  --ci-env          run the backend as CI does: ENV=ci, DEBUG off (ops/ci/compose.ci.yml); seed, logs, status and down then follow it
 
 environment:
   CORE_DIR (clone of the backend, default: next to the main checkout, backend-preview), PREVIEW_CORE_URL,
@@ -51,6 +52,7 @@ RESET=0
 BUILD=0
 NOFE=0
 NOSEED=0
+CIENV=0
 LOG_SERVICE=""
 case "$COMMAND" in
   up)
@@ -60,6 +62,7 @@ case "$COMMAND" in
         --build) BUILD=1 ;;
         --no-frontend) NOFE=1 ;;
         --no-seed) NOSEED=1 ;;
+        --ci-env) CIENV=1 ;;
         *) usage; exit 2 ;;
       esac
     done
@@ -103,6 +106,19 @@ esac
 STATE="ops/preview/.state"
 ACCOUNTS="$STATE/accounts.local.json"
 C="docker compose -p $PROJECT -f ops/preview/compose.preview.yml"
+# The environment: up runs dev unless --ci-env; seed, logs, status and down follow what the last up recorded.
+SEED_FILES="ops/preview/compose.preview.yml"
+if [ "$COMMAND" = up ]; then
+  if [ "$CIENV" = 1 ]; then ENV_NAME=ci; else ENV_NAME=dev; fi
+else
+  ENV_NAME="$(cat "$STATE/env" 2> /dev/null)"
+  [ "$ENV_NAME" = ci ] || ENV_NAME=dev
+fi
+if [ "$ENV_NAME" = ci ]; then
+  [ -f ops/ci/compose.ci.yml ] || die 2 "ops/ci/compose.ci.yml is missing"
+  C="$C -f ops/ci/compose.ci.yml"
+  SEED_FILES="$SEED_FILES ops/ci/compose.ci.yml"
+fi
 export PREVIEW_API_PORT="$API_PORT" PREVIEW_WEB_PORT="$WEB_PORT" PREVIEW_MAIL_PORT="$MAIL_PORT"
 
 # with_timeout <seconds> <command...>: runs a command quietly, kills it after the time (exit 124). bash 3.2 has no
@@ -211,7 +227,7 @@ seed_database() {
   local code
   run node scripts/seed/accounts-file.js ensure "$ACCOUNTS" --source seed ||
     die 10 "the accounts file $ACCOUNTS could not be prepared"
-  run env PREVIEW_PROJECT="$PROJECT" scripts/seed/run-seed.sh ops/preview/compose.preview.yml
+  run env PREVIEW_PROJECT="$PROJECT" scripts/seed/run-seed.sh $SEED_FILES
   code=$?
   if [ "$code" -ne 0 ]; then
     echo "the seed did not complete (exit $code); its output is in $STATE/seed.log" >&2
@@ -405,7 +421,7 @@ else
   umask 077
   mkdir -p "$STATE"
   echo "$PIN" > "$STATE/core-sha"
-  echo dev > "$STATE/env"
+  echo "$ENV_NAME" > "$STATE/env"
 fi
 
 # 5. The seed (or, with --no-seed, the bootstrap login). Passwords are generated once per database into the state file,
@@ -464,7 +480,7 @@ if [ "$NOFE" != 1 ]; then
 fi
 
 # 7. Summary.
-echo "Preview ready (backend $(echo "$PIN" | cut -c1-7), ENV dev, compose project $PROJECT)"
+echo "Preview ready (backend $(echo "$PIN" | cut -c1-7), ENV $ENV_NAME, compose project $PROJECT)"
 if [ "$NOFE" = 1 ]; then
   echo "  App:  not started (--no-frontend)"
 else
