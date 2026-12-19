@@ -1,8 +1,8 @@
 # Phase 3 status
 
-NEXT: review 3.0-3b2 (PR #34, branch `phase3/3.0-3b2-seed-notifications`) and the owner's go to merge; 3.0-2b may run in parallel (it also edits `preview.test.sh` and `PREVIEW.md`: keep both sides); then 3.0-4a.
+NEXT: review 3a-1.1 (the Jest kit, branch `phase3/3a-1.1-test-kit`) and the owner's go to merge; then 3a-1.2 (shell pins) on `phase3/3a-1.2-shell-pins`, which waits for 3a-1.1 on master; 3.0-3b2 is in review (PR #34, branch `phase3/3.0-3b2-seed-notifications`) and the rest of stage 3.0 runs in parallel (waves: `tasks/3a-overview.md`).
 
-Updated 2026-12-19 by the 3.0-3b2 execution session. One row per task; update a row whenever its state changes and move
+Updated 2026-12-19 by the 3a-1.1 and 3.0-3b2 execution sessions. One row per task; update a row whenever its state changes and move
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
 `NEXT:`). States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. "Inv." is the
 inventory's task id (section 5) each card covers; the 33 inventory tasks became 42 cards (splits explained at the top
@@ -42,17 +42,28 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 
 | Task | Title | Inv. | Depends on | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 3a-1 | Jest characterization kit, shell pinned | 3a-1 | 3.0 | todo | `phase3/3a-1-test-kit` | | | | |
-| 3a-2a | Remove MUI 4 | 3a-2 | 3a-1 | todo | `phase3/3a-2a-remove-mui4` | | | | |
-| 3a-2b | Theme foundation | 3a-2 | 3a-2a | todo | `phase3/3a-2b-theme-foundation` | | | | `--update-all` allowed |
-| 3a-3 | Navigation table, route guard, 404, error boundary | 3a-3 | 3a-2b | todo | `phase3/3a-3-nav-guard-errors` | | | | D3, D4, D7 |
-| 3a-3b | Desktop shell restyle | 3a-3 | 3a-3 | todo | `phase3/3a-3b-desktop-shell` | | | | |
-| 3a-4 | Mobile shell and notifications panel | 3a-4 | 3a-3b | todo | `phase3/3a-4-mobile-notifications` | | | | |
-| 3a-5 | Feedback primitives, re-auth dialog | 3a-5 | 3a-2b | todo | `phase3/3a-5-feedback` | | | | D9 |
-| 3a-6 | Table skin, role and stage chips | 3a-6 | 3a-2b, 3a-5 | todo | `phase3/3a-6-table-skin` | | | | `--update-all` allowed |
-| 3a-7 | Field primitives | 3a-7 | 3a-2b | todo | `phase3/3a-7-fields` | | | | |
-| 3a-8 | Profile and account | 3a-8 | 3a-3b, 3a-5, 3a-6, 3a-7 | todo | `phase3/3a-8-profile-account` | | | | D5 |
-| 3a-9 | Progress page, scheduled mails, date range | 3a-9 | 3a-3b, 3a-6, 3a-7 | todo | `phase3/3a-9-progress-dates` | | | | |
+| 3a-1.1 | Jest kit: `makeStore`, `renderWithProviders`, `userForRole` (captured `me` bodies), `mockHttp`, `setViewportWidth` | 3a-1 | 3.0-3b merged | in-review | `phase3/3a-1.1-test-kit` | #33 | | | plan: `tasks/3a-1.md` Part 3a-1.1; P-101 to P-104; no visible change; Jest 530 to 578; the `me` bodies were captured from a fresh seed (identical after a second fresh seed); two Landing/LoginSheet tests now use the render's own store |
+| 3a-1.2 | Shell pinned: Header, MobileNavbar, Layout, unknown route (tests only) | 3a-1 | 3a-1.1 on master | todo | `phase3/3a-1.2-shell-pins` | | | | plan: `tasks/3a-1.md` Part 3a-1.2; owes the `requestKey` agreement test once #30 merges (P-103); the characterization check runs pins against the base's code, so `makeStore` must be on `master` |
+| 3a-2a | Remove MUI 4 | 3a-2 | 3a-1.1 | todo | `phase3/3a-2a-remove-mui4` | | | | plan: `tasks/3a-2a.md` |
+| 3a-2b.1 | Theme cleanup: dead and duplicate keys, colour literals to `tokens.legacy`, typography pin | 3a-2 | 3a-2a | todo | `phase3/3a-2b.1-theme-cleanup` | | | | plan: `tasks/3a-2b.md` |
+| 3a-2b.2 | Operate values, `html.atlas-sheet` exception, DESIGN "Operate surfaces" | 3a-2 | 3a-2b.1 | todo | `phase3/3a-2b.2-operate-values` | | | | plan: `tasks/3a-2b.md`; `--update-all` allowed |
+| 3a-3.1 | Navigation table (D4), Help label (D7), brand link, modal close, menu keys | 3a-3 | 3a-1.2 | todo | `phase3/3a-3.1-nav-table` | | | | plan: `tasks/3a-3.md`; D4, D7 |
+| 3a-3.2 | Route guard, 404, not-available page, error boundary | 3a-3 | 3a-1.2 | todo | `phase3/3a-3.2-route-guard` | | | | plan: `tasks/3a-3.md`; D3 |
+| 3a-3b.1 | Layout frame: `PageHeader`, landmarks, skip link, sticky geometry, scroll-listener fix | 3a-3 | 3a-3.1, 3a-3.2, 3a-2b.2 | todo | `phase3/3a-3b.1-layout-frame` | | | | plan: `tasks/3a-3b.md` |
+| 3a-3b.2 | Desktop app bar and menus restyled, unique menu ids | 3a-3 | 3a-3b.1 | todo | `phase3/3a-3b.2-desktop-bar` | | | | plan: `tasks/3a-3b.md` |
+| 3a-4.1 | Notifications: `useNotifications`, panel, button, one request | 3a-4 | 3a-3b.2 | todo | `phase3/3a-4.1-notifications` | | | | plan: `tasks/3a-4.md` |
+| 3a-4.2 | Mobile bar and drawer restyle, `header.js` deleted | 3a-4 | 3a-4.1 | todo | `phase3/3a-4.2-mobile-shell` | | | | plan: `tasks/3a-4.md` |
+| 3a-5.1 | Feedback primitives: Snackbar, Spinner, `PageLoader`, Modal fixes, `TabPanel` | 3a-5 | 3a-2b.2 | todo | `phase3/3a-5.1-feedback` | | | | plan: `tasks/3a-5.md` |
+| 3a-5.2 | `AppDialog`, `useReauth`, `ReauthDialog` (new files only) | 3a-5 | 3a-2b.2 | todo | `phase3/3a-5.2-reauth-dialog` | | | | plan: `tasks/3a-5.md`; D9 |
+| 3a-6.1 | Chips: `tokens.chip`, `RoleChip`, `StageChip` | 3a-6 | 3a-2b.2 | todo | `phase3/3a-6.1-chips` | | | | plan: `tasks/3a-6.md` |
+| 3a-6.2 | Table skin, proof tables, jump-select label | 3a-6 | 3a-6.1, 3a-7 | todo | `phase3/3a-6.2-table-skin` | | | | plan: `tasks/3a-6.md`; `--update-all` allowed; 65 minutes, may split again |
+| 3a-7 | Field primitives | 3a-7 | 3a-2b.2 | todo | `phase3/3a-7-fields` | | | | plan: `tasks/3a-7.md` |
+| 3a-8.1 | Profile page and details | 3a-8 | 3a-3b.1, 3a-6.2, 3a-7 | todo | `phase3/3a-8.1-profile-page` | | | | plan: `tasks/3a-8.md` |
+| 3a-8.2 | Account forms: EditProfile kept (D5 revised), e-mail dialog, ChangePassword | 3a-8 | 3a-2a, 3a-3b.1, 3a-5.2, 3a-7 | todo | `phase3/3a-8.2-account-forms` | | | | plan: `tasks/3a-8.md`; D5 (default revised) |
+| 3a-9.1 | `DateRangeField`, used in MyProgress, scoped-CSS leak test | 3a-9 | 3a-2b.2 | todo | `phase3/3a-9.1-date-range` | | | | plan: `tasks/3a-9.md` |
+| 3a-9.2 | Progress page, recent tasks, scheduled mails | 3a-9 | 3a-9.1, 3a-3b.1, 3a-6.2, 3a-7 | todo | `phase3/3a-9.2-progress-mails` | | | | plan: `tasks/3a-9.md` |
+
+Parallel waves and the conflict map: `tasks/3a-overview.md`. The 11 cards ship as 21 PRs (P-102); a part longer than about 60 agent minutes splits at its task boundary.
 
 ## Stage 3b: projects (`stage-3b.md`)
 
