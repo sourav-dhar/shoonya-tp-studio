@@ -502,15 +502,37 @@ class SeedDatasets(unittest.TestCase):
         self.assertTrue(re.search("[A-Za-z]{3}", text[7]))
         # the source file itself names no control character: they are written as escapes (a literal U+202E in a public file
         # is flagged as hidden text)
-        with open(os.path.join(SEED_DIR, "seed_rows.py"), encoding="utf-8") as handle:
-            source = handle.read()
-        self.assertEqual([c for c in source if c in "\u200c\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"], [])
+        # (every file of the seed and of its tests, not only seed_rows.py: test_no_hidden_characters_in_any_seed_file)
         # all of it passes the tripwire and uses platform languages; the CSV round trip keeps every character
         for row in edge:
             self.assertEqual(rows.foreign_reference(row["text"]), [])
             self.assertIn(row["language"], rows.PLATFORM_LANGUAGES_USED)
         back = list(csv.DictReader(io.StringIO(rows.csv_text("edge-cases"), newline="")))
         self.assertEqual([r["text"] for r in back], [r["text"] for r in edge])
+
+    def test_no_hidden_characters_in_any_seed_file(self):
+        # zero-width and bidirectional control characters (and the byte-order mark) are written as escapes, never literally, in
+        # every python file of the seed and of its tests: a literal U+202E or U+200D in a public file is hidden text
+        hidden = re.compile("[\u202a-\u202e\u2066-\u2069\u200b-\u200f\u2060-\u2064\ufeff\u061c]")
+        names = sorted(
+            os.path.join(directory, name)
+            for directory in (SEED_DIR, HERE)
+            for name in os.listdir(directory)
+            if name.endswith(".py")
+        )
+        self.assertGreaterEqual(len(names), 12)
+        found = []
+        for path in names:
+            with open(path, encoding="utf-8") as handle:
+                for number, line in enumerate(handle, 1):
+                    for char in hidden.findall(line):
+                        found.append("%s:%d U+%04X" % (os.path.basename(path), number, ord(char)))
+        self.assertEqual(found, [])
+        # the check itself: every character of the class is caught, written here as escapes
+        for code in (0x202A, 0x202E, 0x2066, 0x2069, 0x200B, 0x200D, 0x200F, 0x2060, 0x2064, 0xFEFF, 0x061C):
+            self.assertIsNotNone(hidden.search("a" + chr(code) + "b"), hex(code))
+        for fine in ("a b", "\u2065", "\u200a", "\u2070", "\u061b"):
+            self.assertIsNone(hidden.search(fine), repr(fine))
 
     def test_qa_and_summaries(self):
         qa = rows.rows_for("kok-qa")
@@ -530,7 +552,7 @@ class SeedDatasets(unittest.TestCase):
     def test_csv_text_is_what_the_task_gets(self):
         # the CSV the seed uploads: header = the row keys, "\n" line ends, UTF-8, no BOM, sha256 of those bytes
         text = rows.csv_text("kok-sentences")
-        self.assertFalse(text.startswith("﻿"))
+        self.assertFalse(text.startswith("\ufeff"))
         self.assertEqual(rows.sha256_hex(text), hashlib.sha256(text.encode("utf-8")).hexdigest())
         digests = [rows.sha256_hex(rows.csv_text(d["key"])) for d in rows.DATASETS if d["rows"]]
         self.assertEqual(len(set(digests)), len(digests), "no two datasets share a file")

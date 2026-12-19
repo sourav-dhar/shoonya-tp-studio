@@ -342,6 +342,15 @@ class SeedGuards(unittest.TestCase):
                 ("a schedule of an unknown type", lambda t: t + "\nSCHEDULES[1]['project_type'] = 'NoSuchType'\n", "NoSuchType"),
                 ("a schedule that is not daily weekly or monthly", lambda t: t + "\nSCHEDULES[1]['schedule'] = 'Hourly'\n", "Hourly"),
                 ("enable_mail for an unknown person", lambda t: t + "\nENABLE_MAIL.append('ghost')\n", "ghost"),
+                ("the same owner notification twice", lambda t: t + "\nOWNER_NOTIFICATIONS[1] = dict(OWNER_NOTIFICATIONS[0])\n", "listed twice"),
+                ("a notification title over 200 characters", lambda t: t + "\n_TITLES['add_member'] += 'x' * 200\n", "over 200 characters"),
+                ("a schedule of an organisation that is not the person's", lambda t: t + "\nSCHEDULES[0]['scope'] = 'neighbour'\n", "is not the organisation of owner"),
+                ("a report level that is not 1 or 2", lambda t: t + "\nSCHEDULES[0]['level'] = 3\n", "report level 3"),
+                ("a Daily schedule with a day", lambda t: t + "\nSCHEDULES[2]['day'] = '3'\n", "the day must be a number"),
+                ("a Weekly schedule without a day", lambda t: t + "\nSCHEDULES[0]['day'] = None\n", "the day must be a number"),
+                ("a schedule whose enabled is not a boolean", lambda t: t + "\nSCHEDULES[0]['enabled'] = 'yes'\n", "enabled is not true or false"),
+                ("two schedules of one person and kind", lambda t: t + "\nSCHEDULES[1]['schedule'] = 'Weekly'\n", "two Weekly schedules"),
+                ("a schedule name naming another host", lambda t: t.replace('"Payment Report %s %s (seed)" % (user, schedule)', '"Payment Report %s %s https://example.invalid/x" % (user, schedule)', 1), "example.invalid"),
             ]
             for label, mutate, text in mutations:
                 with open(os.path.join(tmp, "work_rows.py"), "w", encoding="utf-8") as handle:

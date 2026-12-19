@@ -211,6 +211,8 @@ def validate_inbox(catalogue):
             refuse(7, "owner notification %d: %s" % (number, problem))
     for person, unread in work_rows.UNREAD.items():
         account = accounts.get(person)
+        # (an unknown account is also refused by the count check below, since it has no notifications: this check only names it
+        # better, so no test can tell a seed without it from one with it: an equivalent mutant, listed in seed-mutants.py)
         if account is None or account.get("source") != "seed":
             refuse(7, "the unread plan names %s, who is not a seeded account" % person)
         have = len(rows) if person == "owner" else work_rows.EXPECTED_NOTIFICATIONS["receivers"].get(person, 0)
