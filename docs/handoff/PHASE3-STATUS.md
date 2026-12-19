@@ -1,12 +1,12 @@
 # Phase 3 status
 
-NEXT: task 3.0-2a (preview stack on the pinned backend clone; D14 decided A; review, then the owner's go to merge): plan `docs/superpowers/plans/phase3/tasks/3.0-2.md` on branch `phase3/3.0-2-preview-stack`.
+NEXT: task 3.0-3a (seed: accounts and generated passwords, guards, organisations, users, workspaces, preview wiring): execute `docs/superpowers/plans/phase3/tasks/3.0-3a.md` Tasks 1-5 on branch `phase3/3.0-3a-seed-entities`; 3.0-2b may run in parallel.
 
-Updated 2026-12-19 by the 3.0-2a execution session. One row per task; update a row whenever its state changes and move
+Updated 2026-12-19 by the 3.0-3a planning session. One row per task; update a row whenever its state changes and move
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
 `NEXT:`). States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. "Inv." is the
 inventory's task id (section 5) each card covers; the 33 inventory tasks became 42 cards (splits explained at the top
-of each stage file and in `DECISIONS.md` P-18, P-19), and the 9 stage-3.0 tasks ship as 15 PRs (P-29, P-32, P-47). Estimates
+of each stage file and in `DECISIONS.md` P-18, P-19), and the 9 stage-3.0 tasks ship as 16 PRs (P-29, P-32, P-47, P-52). Estimates
 include about 1.5 hours of fixed overhead per session; a task plan over 6 hours splits its card first.
 
 ## Planning
@@ -21,10 +21,11 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 |---|---|---|---|---|---|---|---|---|
 | 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | merged | `phase3/3.0-1-ci-hardening` | #16 | `dd4206c2` | | plan: `tasks/3.0-1.md` Part A; split by P-32; review follow-ups K-53 to K-55 |
 | 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | merged | `phase3/3.0-1b-ci-budgets` | #17 | `e1892de0` | | plan: `tasks/3.0-1b.md` (committed on the branch; replaces `tasks/3.0-1.md` Part B); P-41 to P-45 |
-| 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | in-review | `phase3/3.0-2-preview-stack` | #18 | | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 decided A; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
+| 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | merged | `phase3/3.0-2-preview-stack` | #18 | `e132a920` | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 decided A; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
 | 3.0-2b | Preview: `--bundle`, `--pr`, `--ci-env` (`ops/ci/compose.ci.yml`) | 3.0-2a | todo | `phase3/3.0-2b-preview-bundles` | | | | plan: `tasks/3.0-2.md` Task 5 |
-| 3.0-3a | Seed: guard, organisations, users, workspaces, datasets | 3.0-2a | todo | `phase3/3.0-3a-seed-entities` | | | | adds the `scripts/seed` mount; decides the bootstrap login and where seed passwords live (P-46) |
-| 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a | todo | `phase3/3.0-3b-seed-work` | | | | |
+| 3.0-3a | Seed: accounts and generated passwords, guards, organisations, users, workspaces, `preview.sh` wiring | 3.0-2a | planning | `phase3/3.0-3a-seed-entities` | | | | plan: `tasks/3.0-3a.md` Tasks 1-5 (committed on the branch); P-49 to P-53; seed replaces the bootstrap login in `up` (`--no-seed` keeps it); passwords generated per database into the git-ignored state file |
+| 3.0-3a2 | Seed: datasets and rows (through the real upload task) | 3.0-3a | todo | `phase3/3.0-3a2-seed-datasets` | | | | plan: `tasks/3.0-3a.md` Task 6; split by P-52 |
+| 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a2 | todo | `phase3/3.0-3b-seed-work` | | | | |
 | 3.0-4a | Fixture modules: requestKey, shape, sanitise, clock, routes with steps, session | 3.0-3b | todo | `phase3/3.0-4a-fixture-modules` | | | | |
 | 3.0-4b | Discover, record (pinned, `ENV=ci`), mockApi role mode | 3.0-4a, 3.0-2b | todo | `phase3/3.0-4b-fixtures` | | | | D15 before merge |
 | 3.0-5 | `e2e-real` job and contract test | 3.0-4b | todo | `phase3/3.0-5-e2e-real` | | | | |
@@ -98,6 +99,10 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3d-8 | Transliteration page | 3d-8 | 3a-5, frontend PR #4 decided | todo | `phase3/3d-8-transliteration` | | | | D12 |
 
 ## Owner decisions (D8 and D14 decided, the rest pending)
+
+**Owner instruction, 2026-12-19:** the restyle cards of stage 3a may start once 3.0-3a and 3.0-3b are merged (with the
+split of P-52 that includes 3.0-3a2, which 3.0-3b needs anyway); the rest of stage 3.0 (3.0-2b, 3.0-4a onwards) runs
+in parallel with them.
 
 Asked one at a time, at the task named, with the default and its consequence (`README.md`, "Asking the owner for a
 go"). The default applies in the plans until the owner answers. Full text and outcomes: `DECISIONS.md`.
