@@ -132,10 +132,10 @@ MAIL_PORT="${PREVIEW_MAIL_PORT:-8025}"
 HEALTH_TIMEOUT="${PREVIEW_HEALTH_TIMEOUT:-180}"
 WEB_TIMEOUT="${PREVIEW_WEB_TIMEOUT:-240}"
 CORE_URL="${PREVIEW_CORE_URL:-https://github.com/sourav-dhar/shoonya-tp-core.git}"
-case "$PROJECT" in
-  shoonya-preview*) ;;
-  *) die 2 "PREVIEW_PROJECT must start with shoonya-preview (down -v on another compose project would delete its data)" ;;
-esac
+# One word: a value with a space or a shell character would word-split into compose arguments ($C is unquoted).
+PROJECT_RE='^shoonya-preview[A-Za-z0-9_-]*$'
+[[ "$PROJECT" =~ $PROJECT_RE ]] ||
+  die 2 "PREVIEW_PROJECT must start with shoonya-preview and hold only letters, digits, - and _ (down -v on another compose project would delete its data)"
 STATE="ops/preview/.state"
 ACCOUNTS="$STATE/accounts.local.json"
 C="docker compose -p $PROJECT -f ops/preview/compose.preview.yml"
@@ -148,23 +148,30 @@ else
   [ "$ENV_NAME" = ci ] || ENV_NAME=dev
 fi
 if [ "$ENV_NAME" = ci ]; then
-  [ -f ops/ci/compose.ci.yml ] || die 2 "ops/ci/compose.ci.yml is missing"
-  C="$C -f ops/ci/compose.ci.yml"
-  SEED_FILES="$SEED_FILES ops/ci/compose.ci.yml"
+  if [ -f ops/ci/compose.ci.yml ]; then
+    C="$C -f ops/ci/compose.ci.yml"
+    SEED_FILES="$SEED_FILES ops/ci/compose.ci.yml"
+  else
+    # down, status and logs must still reach a stack that was started with the override (a checkout without it)
+    case "$COMMAND" in
+      down | status | logs) echo "warning: ops/ci/compose.ci.yml is missing; using only ops/preview/compose.preview.yml" >&2 ;;
+      *) die 2 "ops/ci/compose.ci.yml is missing" ;;
+    esac
+  fi
 fi
 export PREVIEW_API_PORT="$API_PORT" PREVIEW_WEB_PORT="$WEB_PORT" PREVIEW_MAIL_PORT="$MAIL_PORT"
 
 # check_bundle <abs dir> (exit 2 when it is not one): a bundle is served only when it is a build for this preview's API (the plain build calls
 # localhost:8000, an e2e bundle calls http://api.test, a hand-built one could call any host).
 check_bundle() {
-  local js f name="${2:-$1}"
-  [ -f "$1/index.html" ] || die 2 "$name is not a built bundle (no index.html): build it with npm run build:preview"
+  local js f label="${2:-the bundle in $1}"
+  [ -f "$1/index.html" ] || die 2 "$label is not a built bundle (no index.html): build it with npm run build:preview"
   js=""
   for f in "$1"/static/js/main.*.js; do
     [ -f "$f" ] && { js="$f"; break; }
   done
   if [ -z "$js" ] || ! grep -q -F "\"http://localhost:$API_PORT\"" "$js"; then
-    die 2 "the bundle in $name was not built for http://localhost:$API_PORT (npm run build:preview builds for 8010; another API port needs REACT_APP_BASE_URL=http://localhost:<port>)"
+    die 2 "$label was not built for http://localhost:$API_PORT (npm run build:preview builds for 8010; another API port needs REACT_APP_BASE_URL=http://localhost:<port>)"
   fi
 }
 [ -z "$BUNDLE" ] || check_bundle "$BUNDLE"
@@ -357,40 +364,50 @@ fi
 # copy is reused while the newest run is the same.
 REPO_SLUG="sourav-dhar/shoonya-tp-studio" # a bare gh resolves to the upstream repository, never to this fork
 fetch_pr_bundle() {
-  local dir="$STATE/bundle-pr$PR" info head_ref head_sha cross runs run_id run_sha err tab
+  local dir="$STATE/bundle-pr$PR" info head_sha cross runs run_id run_sha err tab
   tab="$(printf '\t')"
   command -v gh > /dev/null 2>&1 || die 2 "--pr needs the GitHub CLI: brew install gh, then gh auth login"
   if [ "$DRY" = 1 ]; then
     echo "+ gh pr view $PR --repo $REPO_SLUG --json headRefName,headRefOid,isCrossRepository --jq <head branch, head sha, cross-repository>"
-    echo "+ gh run list --repo $REPO_SLUG --workflow CI --branch <head branch of PR $PR> --status success --limit 1 --json databaseId,headSha --jq <run id, head sha>"
+    echo "+ gh run list --repo $REPO_SLUG --workflow CI --commit <head sha of PR $PR> --status success --limit 1 --json databaseId,headSha --jq <run id, head sha>"
     echo "+ gh run download <run id> --repo $REPO_SLUG -n preview-bundle -D $dir.tmp"
     BUNDLE="$(pwd)/$dir"
     PR_LABEL="PR $PR: CI run <run id>"
     return 0
   fi
+  umask 077
   mkdir -p "$STATE"
   err="$(mktemp)"
   info="$(gh pr view "$PR" --repo "$REPO_SLUG" --json headRefName,headRefOid,isCrossRepository \
     --jq '[.headRefName, .headRefOid, (.isCrossRepository|tostring)] | @tsv' 2> "$err")" ||
     { cat "$err" >&2; rm -f "$err"; die 3 "cannot read PR $PR in $REPO_SLUG (gh auth status?)"; }
-  IFS="$tab" read -r head_ref head_sha cross <<< "$info"
+  IFS="$tab" read -r _ head_sha cross <<< "$info"
   [ "$cross" = false ] ||
     { rm -f "$err"; die 2 "PR $PR comes from another repository: --pr serves only branches of $REPO_SLUG (download and inspect it yourself, then use --bundle)"; }
-  runs="$(gh run list --repo "$REPO_SLUG" --workflow CI --branch "$head_ref" --status success --limit 1 \
+  # By commit, never by branch name: a pull request from a fork can use the same branch name, and its run is not
+  # this PR's code.
+  runs="$(gh run list --repo "$REPO_SLUG" --workflow CI --commit "$head_sha" --status success --limit 1 \
     --json databaseId,headSha --jq '.[] | [(.databaseId|tostring), .headSha] | @tsv' 2> "$err")" ||
     { cat "$err" >&2; rm -f "$err"; die 3 "cannot list the CI runs of PR $PR (gh auth status?)"; }
-  [ -n "$runs" ] || { rm -f "$err"; die 3 "no successful CI run for PR $PR yet (gh pr checks $PR --repo $REPO_SLUG)"; }
+  [ -n "$runs" ] ||
+    { rm -f "$err"; die 3 "no successful CI run for the head of PR $PR ($(echo "$head_sha" | cut -c1-7)) yet (gh pr checks $PR --repo $REPO_SLUG)"; }
   IFS="$tab" read -r run_id run_sha <<< "$runs"
   [[ "$run_id" =~ ^[0-9]+$ ]] || { rm -f "$err"; die 3 "cannot read the CI run of PR $PR (got: $runs)"; }
-  if [ "$run_sha" != "$head_sha" ]; then
-    echo "warning: the newest successful run is for $(echo "$run_sha" | cut -c1-7), the PR head is $(echo "$head_sha" | cut -c1-7)" >&2
-  fi
+  [ "$run_sha" = "$head_sha" ] ||
+    { rm -f "$err"; die 3 "the CI run $run_id is for $(echo "$run_sha" | cut -c1-7), not for the head of PR $PR ($(echo "$head_sha" | cut -c1-7))"; }
   if [ -f "$dir/index.html" ] && [ "$(cat "$dir.run" 2> /dev/null)" = "$run_id" ]; then
+    # a kept bundle was checked for the API port of that day: check it again for this one
+    (check_bundle "$(pwd)/$dir" "the kept bundle of CI run $run_id in $dir") || { rm -f "$err"; exit 2; }
     echo "reusing the bundle of CI run $run_id"
   else
     rm -rf "$dir.tmp"
     gh run download "$run_id" --repo "$REPO_SLUG" -n preview-bundle -D "$dir.tmp" 2> "$err" ||
       { cat "$err" >&2; rm -rf "$dir.tmp" "$err"; die 3 "the preview-bundle of CI run $run_id could not be downloaded (artifacts are kept 14 days; for a new one: gh run rerun $run_id --repo $REPO_SLUG)"; }
+    # an artifact is untrusted data: no symbolic links and no special files (a link could point outside the directory)
+    if find "$dir.tmp" \( -type l -o \( ! -type f ! -type d \) \) | grep -q .; then
+      rm -rf "$dir.tmp" "$err"
+      die 3 "the preview-bundle of CI run $run_id holds a link or special file: refusing it"
+    fi
     (check_bundle "$(pwd)/$dir.tmp" "the bundle of CI run $run_id") || { rm -rf "$dir.tmp" "$err"; exit 2; }
     rm -rf "$dir"
     mv "$dir.tmp" "$dir"
@@ -579,10 +596,10 @@ if [ "$NOFE" != 1 ]; then
     fi
   elif [ -n "$BUNDLE" ]; then
     if [ "$DRY" = 1 ]; then
-      echo "+ nohup node_modules/.bin/serve -s $BUNDLE -l tcp://127.0.0.1:$WEB_PORT -n --no-port-switching > $STATE/frontend.log 2>&1 &"
+      echo "+ NO_UPDATE_CHECK=1 nohup node_modules/.bin/serve -s $BUNDLE -l tcp://127.0.0.1:$WEB_PORT -n --no-port-switching > $STATE/frontend.log 2>&1 &"
     else
       # 127.0.0.1 only (serve -l <port> would listen on every interface); no clipboard; a taken port fails.
-      nohup node_modules/.bin/serve -s "$BUNDLE" -l "tcp://127.0.0.1:$WEB_PORT" -n --no-port-switching > "$STATE/frontend.log" 2>&1 &
+      NO_UPDATE_CHECK=1 nohup node_modules/.bin/serve -s "$BUNDLE" -l "tcp://127.0.0.1:$WEB_PORT" -n --no-port-switching > "$STATE/frontend.log" 2>&1 &
       echo $! > "$STATE/frontend.pid"
       process_started "$!" >> "$STATE/frontend.pid"
       echo "$FRONT_MODE" > "$STATE/frontend.mode"
@@ -590,11 +607,11 @@ if [ "$NOFE" != 1 ]; then
   else
     [ -d node_modules ] || die 2 "node_modules is missing: run npm ci --legacy-peer-deps first"
     if [ "$DRY" = 1 ]; then
-      echo "+ nohup env REACT_APP_BASE_URL=http://localhost:$API_PORT REACT_APP_APIGW_BASE_URL=http://localhost:$API_PORT PORT=$WEB_PORT BROWSER=none npm start > $STATE/frontend.log 2>&1 &"
+      echo "+ nohup env REACT_APP_BASE_URL=http://localhost:$API_PORT REACT_APP_APIGW_BASE_URL=http://localhost:$API_PORT PORT=$WEB_PORT HOST=127.0.0.1 BROWSER=none npm start > $STATE/frontend.log 2>&1 &"
     else
       # Both API variables are set explicitly: a value from the caller's shell or .env.local must not send any request
       # (or the throwaway token) to another host; src/config/config.js reads both.
-      nohup env REACT_APP_BASE_URL="http://localhost:$API_PORT" REACT_APP_APIGW_BASE_URL="http://localhost:$API_PORT" PORT="$WEB_PORT" BROWSER=none npm start > "$STATE/frontend.log" 2>&1 &
+      nohup env REACT_APP_BASE_URL="http://localhost:$API_PORT" REACT_APP_APIGW_BASE_URL="http://localhost:$API_PORT" PORT="$WEB_PORT" HOST=127.0.0.1 BROWSER=none npm start > "$STATE/frontend.log" 2>&1 &
       echo $! > "$STATE/frontend.pid"
       process_started "$!" >> "$STATE/frontend.pid"
       echo "$FRONT_MODE" > "$STATE/frontend.mode"

@@ -907,6 +907,7 @@ finish "down, status and logs still work when the CI override is gone" $ok
 
 # 43
 fixture; ok=0
+# shellcheck disable=SC2016  # a literal $( in a name on purpose
 for name in "shoonya-preview -f /tmp/evil.yml" "shoonya-preview;x" 'shoonya-preview$(x)'; do
   pv PREVIEW_DRY_RUN=1 PREVIEW_PROJECT="$name" up --no-frontend
   expect_code 2 || ok=1
