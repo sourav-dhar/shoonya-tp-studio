@@ -142,6 +142,15 @@ test("the brand is a click target, not a link (today), and goes to the projects"
   await waitFor(() => expect(meCalls().length).toBe(1));
 });
 
+test("the brand is a real link to the projects", async () => {
+  http = shellHttp(userForRole(5));
+  renderWithProviders(<Header />, { role: 5 });
+  const banner = await screen.findByRole("banner");
+  // MemoryRouter hrefs carry no "#"; the HashRouter of the app turns this into #/projects
+  expect(within(banner).getByRole("link", { name: /Shoonya/ })).toHaveAttribute("href", "/projects");
+  await waitFor(() => expect(meCalls().length).toBe(1));
+});
+
 test("the organisation link uses the user's organisation, and is left out without one (D4)", async () => {
   http = shellHttp(userForRole(5));
   const { unmount } = renderWithProviders(<Header />, { role: 5 });
