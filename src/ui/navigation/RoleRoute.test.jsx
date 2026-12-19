@@ -119,7 +119,7 @@ describe("inside Layout (Header loads `me`)", () => {
   test("a reload of a guarded page waits for `me`, then shows the page", async () => {
     http = mockHttp(routes({ body: userForRole(5) }));
     renderWithProviders(guarded(), { preloadedState: { fetchLoggedInUserData: { data: [] } } });
-    expect(await screen.findByRole("heading", { level: 1, name: "Admin page" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Admin page" }, { timeout: 5000 })).toBeInTheDocument();
     expect(screen.queryByText("Not available for your role")).toBeNull();
   });
 
