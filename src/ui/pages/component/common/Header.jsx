@@ -49,7 +49,7 @@ import Logout from "../../../../redux/actions/UserManagement/Logout";
 import Modal from "./Modal";
 import Transliteration from "../../container/Transliteration/Transliteration";
 import CustomizedSnackbars from "../common/Snackbar";
-import userRole from "../../../../utils/UserMappedByRole/Roles";
+import { drawerLinksFor, navLinksFor } from "../../../navigation/navigation";
 import { safeAppPath } from "../../../../utils/safeUrl";
 import NotificationAPI from "../../../../redux/actions/api/Notification/Notification";
 import UpdateUIPrefsAPI from "../../../../redux/actions/api/UserManagement/UpdateUIPrefs";
@@ -347,324 +347,23 @@ const handleRTLChange = (event) => {
         !notification?.seen_json[loggedInUserData.id]
     );
 
-  const renderTabs = () => {
-    if (
-      userRole.Annotator === loggedInUserData?.role ||
-      userRole.Reviewer === loggedInUserData?.role ||
-      userRole.SuperChecker === loggedInUserData?.role
-    ) {
-      return (
-        <Grid
-          container
-          direction="row"
-          sx={{ width: "fit-content", gap: "5px" }}
+  // One table for both layouts (D4): the desktop bar renders navLinksFor in a row, the mobile drawer renders the same
+  // links through `tabs` (with its fallback while the role is unknown).
+  const renderNavLinks = (links) =>
+    links.map((link) => (
+      <Typography key={link.id} variant="body1">
+        <NavLink
+          to={link.to}
+          className={({ isActive }) =>
+            isActive ? classes.highlightedMenu : classes.headerMenu
+          }
         >
-          <Typography variant="body1">
-            <NavLink
-              to="/projects"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Projects
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Analytics
-            </NavLink>
-          </Typography>
-        </Grid>
-      );
-    } else if (userRole.WorkspaceManager === loggedInUserData?.role) {
-      return (
-        <Grid
-          container
-          direction="row"
-          sx={{ width: "fit-content", gap: "5px" }}
-        >
-          <Typography variant="body1">
-            <NavLink
-              to="/workspaces"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Workspaces
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/projects"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Projects
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Analytics
-            </NavLink>
-          </Typography>
-        </Grid>
-      );
-    } else if (userRole.OrganizationOwner === loggedInUserData?.role) {
-      return (
-        <Grid
-          container
-          direction="row"
-          sx={{ width: "fit-content", gap: "5px" }}
-        >
-          <Typography variant="body1">
-            <NavLink
-              to={
-                loggedInUserData && loggedInUserData.organization
-                  ? `/my-organization/${loggedInUserData.organization.id}`
-                  : `/my-organization/1`
-              }
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Organization
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/projects"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Projects
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/datasets"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Datasets
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Analytics
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/admin"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Admin
-            </NavLink>
-          </Typography>
-        </Grid>
-      );
-    } else if (userRole.Admin === loggedInUserData?.role) {
-      return (
-        <Grid
-          container
-          direction="row"
-          sx={{ width: "fit-content", gap: "5px" }}
-        >
-          <Typography variant="body1">
-            <NavLink
-              to={
-                loggedInUserData && loggedInUserData.organization
-                  ? `/my-organization/${loggedInUserData.organization.id}`
-                  : `/my-organization/1`
-              }
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Organization
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/projects"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Projects
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/datasets"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Datasets
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Analytics
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/admin"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Admin
-            </NavLink>
-          </Typography>
-        </Grid>
-      );
-    } 
-    else {
-      return null;
-    }
-  };
-
-  const tabs = [
-    // Organization tab - only shown for Organization Owners and Admins
-    (userRole.OrganizationOwner === loggedInUserData?.role ||
-      userRole.Admin === loggedInUserData?.role) ? (
-       <Typography key="organization" variant="body1">
-         <NavLink
-           to={
-             loggedInUserData && loggedInUserData?.organization
-               ? `/my-organization/${loggedInUserData?.organization.id}`
-               : `/my-organization/1`
-           }
-           className={({ isActive }) =>
-             isActive ? classes.highlightedMenu : classes.headerMenu
-           }
-           activeClassName={classes.highlightedMenu}
-         >
-           Organization
-         </NavLink>
-       </Typography>
-     ) : null,
-   
-     // Workspaces tab - only shown for Workspace Managers
-     (userRole.WorkspaceManager === loggedInUserData?.role) ? (
-       <Typography key="workspaces" variant="body1">
-         <NavLink
-           to="/workspaces"
-           className={({ isActive }) =>
-             isActive ? classes.highlightedMenu : classes.headerMenu
-           }
-           activeClassName={classes.highlightedMenu}
-         >
-           Workspaces
-         </NavLink>
-       </Typography>
-     ) : null,
-   
-     // Projects tab - shown for all roles
-     <Typography key="projects" variant="body1">
-       <NavLink
-         to="/projects"
-         className={({ isActive }) =>
-           isActive ? classes.highlightedMenu : classes.headerMenu
-         }
-         activeClassName={classes.highlightedMenu}
-       >
-         Projects
-       </NavLink>
-     </Typography>,
-   
-     // Datasets tab - only shown for Workspace Managers, Organization Owners, and Admins
-     (userRole.WorkspaceManager === loggedInUserData?.role ||
-      userRole.OrganizationOwner === loggedInUserData?.role ||
-      userRole.Admin === loggedInUserData?.role) ? (
-       <Typography key="datasets" variant="body1">
-         <NavLink
-           to="/datasets"
-           className={({ isActive }) =>
-             isActive ? classes.highlightedMenu : classes.headerMenu
-           }
-           activeClassName={classes.highlightedMenu}
-         >
-           Datasets
-         </NavLink>
-       </Typography>
-     ) : null,
-   
-     // Analytics tab - shown for all roles
-     <Typography key="analytics" variant="body1">
-       <NavLink
-         to="/analytics"
-         className={({ isActive }) =>
-           isActive ? classes.highlightedMenu : classes.headerMenu
-         }
-         activeClassName={classes.highlightedMenu}
-       >
-         Analytics
-       </NavLink>
-     </Typography>,
-   
-     // Admin tab - only shown for Admins
-     (userRole.Admin === loggedInUserData?.role) ? (
-       <Typography key="admin" variant="body1">
-         <NavLink
-           to="/admin"
-           className={({ isActive }) =>
-             isActive ? classes.highlightedMenu : classes.headerMenu
-           }
-           activeClassName={classes.highlightedMenu}
-         >
-           Admin
-         </NavLink>
-       </Typography>
-     ) : null,
-   ];
-   
-   // Filter out null values
-   const filteredTabs = tabs.filter(tab => tab !== null);
-   
+          {link.label}
+        </NavLink>
+      </Typography>
+    ));
+  const navTabs = renderNavLinks(navLinksFor(loggedInUserData));
+  const drawerTabs = renderNavLinks(drawerLinksFor(loggedInUserData));
 
   const userSettings = [
     {
@@ -735,7 +434,7 @@ const handleRTLChange = (event) => {
   ];
   const helpMenu = [
     {
-      name: "Help",
+      name: "Shoonya (AI4Bharat) FAQ",
       onclick: () => {
         const url = "https://github.com/AI4Bharat/Shoonya/wiki/Shoonya-FAQ";
         window.open(url, "_blank");
@@ -750,7 +449,7 @@ const handleRTLChange = (event) => {
 
   const appInfo = [
     {
-      name: "Help",
+      name: "Shoonya (AI4Bharat) FAQ",
       onclick: () => {
         const url = "https://github.com/AI4Bharat/Shoonya/wiki/Shoonya-FAQ";
         window.open(url, "_blank");
@@ -777,7 +476,7 @@ const handleRTLChange = (event) => {
       >
         {isMobile ? (
           <MobileNavbar
-            tabs={filteredTabs}
+            tabs={drawerTabs}
             userSettings={userSettings}
             appSettings={appSettings}
             appInfo={appInfo}
@@ -800,28 +499,38 @@ const handleRTLChange = (event) => {
                   width: "fit-content",
                 }}
               >
-                <a
+                <Link
+                  to="/projects"
                   style={{
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     cursor: "pointer",
                     gap: "10px",
+                    textDecoration: "none",
+                    color: "inherit",
                   }}
-                  onClick={() => navigate("/projects")}
                 >
                   <img
                     src={Shoonya_Logo}
-                    alt="logo"
+                    alt=""
                     className={classes.headerLogo}
                   />
 
                   <Typography variant="h4" className={classes.headerTitle}>
                     Shoonya
                   </Typography>
-                </a>
+                </Link>
               </Grid>
-              {renderTabs()}
+              {navTabs.length > 0 && (
+                <Grid
+                  container
+                  direction="row"
+                  sx={{ width: "fit-content", gap: "5px" }}
+                >
+                  {navTabs}
+                </Grid>
+              )}
               {renderSnackBar()}
               <Grid container sx={{ width: "fit-content" }}>
                 <Grid
@@ -941,7 +650,7 @@ const handleRTLChange = (event) => {
                   onClose={handleCloseSettingsMenu}
                 >
                   {appSettings.map((setting) => (
-                    <MenuItem key={setting} onClick={setting.onclick}>
+                    <MenuItem key={setting.name} onClick={setting.onclick}>
                       {setting.control ? (
                         <FormControlLabel
                           control={setting.control}
@@ -978,7 +687,7 @@ const handleRTLChange = (event) => {
                   </Typography>
                   <Divider sx={{ mb: 2, mt: 1 }} />
                   {userSettings.map((setting) => (
-                    <MenuItem key={setting} onClick={setting.onclick}>
+                    <MenuItem key={setting.name} onClick={setting.onclick}>
                       <Typography variant="body2" textAlign="center">
                         {setting.name}
                       </Typography>
@@ -1002,7 +711,7 @@ const handleRTLChange = (event) => {
                   onClose={handleCloseHelpMenu}
                 >
                   {helpMenu.map((help) => (
-                    <MenuItem key={help} onClick={help.onclick}>
+                    <MenuItem key={help.name} onClick={help.onclick}>
                       {help.control ? (
                         <FormControlLabel
                           control={help.control}
@@ -1229,7 +938,7 @@ const handleRTLChange = (event) => {
       </Box>
       <Modal
         open={showTransliterationModel}
-        onClose={() => handleTransliterationModelClose}
+        handleClose={handleTransliterationModelClose}
         top={50}
         left={50}
         topTranslate={"40"}
@@ -1238,7 +947,7 @@ const handleRTLChange = (event) => {
         // sx={{width: "400px"}}
       >
         <Transliteration
-          onCancelTransliteration={() => handleTransliterationModelClose}
+          onCancelTransliteration={handleTransliterationModelClose}
           setIsSpaceClicked={setIsSpaceClicked}
           isSpaceClicked={isSpaceClicked}
           setShowTransliterationModel={setShowTransliterationModel}
