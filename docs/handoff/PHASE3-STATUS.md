@@ -21,7 +21,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 |---|---|---|---|---|---|---|---|---|
 | 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | merged | `phase3/3.0-1-ci-hardening` | #16 | `dd4206c2` | | plan: `tasks/3.0-1.md` Part A; split by P-32; review follow-ups K-53 to K-55 |
 | 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | merged | `phase3/3.0-1b-ci-budgets` | #17 | `e1892de0` | | plan: `tasks/3.0-1b.md` (committed on the branch; replaces `tasks/3.0-1.md` Part B); P-41 to P-45 |
-| 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | planning | `phase3/3.0-2-preview-stack` | | | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 before merge; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
+| 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | in-progress | `phase3/3.0-2-preview-stack` | | | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 before merge; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
 | 3.0-2b | Preview: `--bundle`, `--pr`, `--ci-env` (`ops/ci/compose.ci.yml`) | 3.0-2a | todo | `phase3/3.0-2b-preview-bundles` | | | | plan: `tasks/3.0-2.md` Task 5 |
 | 3.0-3a | Seed: guard, organisations, users, workspaces, datasets | 3.0-2a | todo | `phase3/3.0-3a-seed-entities` | | | | adds the `scripts/seed` mount; decides the bootstrap login and where seed passwords live (P-46) |
 | 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a | todo | `phase3/3.0-3b-seed-work` | | | | |
