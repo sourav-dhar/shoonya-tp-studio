@@ -79,7 +79,7 @@ const pairs = [
 
 // Two-ring keyboard focus indicator: no single colour reaches 3:1 on both light
 // and dark grounds, so an ochre outer ring (reads on forest) sits outside an
-// ink inner ring (reads on paper). Shared by index.css, theme and legacyTheme.
+// ink inner ring (reads on paper). Shared by index.css and theme.
 const focusRing = {
   outline: `2px solid ${color.ochre}`,
   outlineOffset: "2px",

@@ -1,4 +1,3 @@
-import { Add } from "@material-ui/icons";
 import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -197,7 +196,7 @@ const InviteUsersDialog = ({
         <CustomButton
           startIcon={
             !loading ? (
-              <Add />
+              <AddIcon />
             ) : (
               <CircularProgress size="0.8rem" color="secondary" />
             )
