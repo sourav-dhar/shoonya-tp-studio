@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=33
+TOTAL=38
 PASSED=0
 N=0
 OUT=""
@@ -731,6 +731,104 @@ calls | grep -qF 'npm start' || { ok=1; MISSING="the dev server is launched agai
 pv down
 [ ! -f "$STATE/frontend.mode" ] || { ok=1; MISSING="down removes frontend.mode"; }
 finish "switching between the dev server and a bundle restarts the frontend" $ok
+
+# The repository path as the script sees it (git reports the physical path: /private/var on macOS).
+real_root() { (cd "$R" && pwd -P); }
+GH_REPO="sourav-dhar/shoonya-tp-studio"
+
+# 34
+fixture; ok=0
+make_serve; RP="$(real_root)"
+pv PREVIEW_DRY_RUN=1 up --pr 12
+expect_code 0 || ok=1
+[ "$ok" -eq 0 ] && { in_order "$OUT" \
+  "+ docker info" \
+  "+ gh pr view 12 --repo $GH_REPO --json headRefName,headRefOid,isCrossRepository" \
+  "+ gh run list --repo $GH_REPO --workflow CI --branch <head branch of PR 12> --status success --limit 1 --json databaseId,headSha" \
+  "+ gh run download <run id> --repo $GH_REPO -n preview-bundle -D ops/preview/.state/bundle-pr12.tmp" \
+  "+ git -C $CORE fetch --quiet origin" \
+  "+ nohup node_modules/.bin/serve -s $RP/ops/preview/.state/bundle-pr12 -l tcp://127.0.0.1:3010" || ok=1; }
+printf '%s\n' "$OUT" | grep -qF 'npm start' && { ok=1; MISSING="no line starts the dev server in --pr mode"; }
+calls | grep -q '^gh ' && { ok=1; MISSING="a dry run calls no gh (calls: $(calls | tr '\n' '|'))"; }
+finish "--pr downloads the CI bundle" $ok
+
+# 35
+fixture; ok=0
+make_serve; RP="$(real_root)"
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+expect_code 0 || ok=1
+calls | grep -qF "gh run download 4242 --repo $GH_REPO -n preview-bundle -D ops/preview/.state/bundle-pr12.tmp" || { ok=1; MISSING="the download call (calls: $(calls | grep '^gh' | tr '\n' '|'))"; }
+[ -f "$STATE/bundle-pr12/index.html" ] || { ok=1; MISSING="the bundle is in $STATE/bundle-pr12"; }
+[ ! -e "$STATE/bundle-pr12.tmp" ] || { ok=1; MISSING="the .tmp directory is gone"; }
+[ "$(cat "$STATE/bundle-pr12.run" 2> /dev/null)" = 4242 ] || { ok=1; MISSING="bundle-pr12.run holds 4242"; }
+wait_call 'nohup node_modules/.bin/serve'
+calls | grep -qF "serve -s $RP/ops/preview/.state/bundle-pr12 -l tcp://127.0.0.1:3010" || { ok=1; MISSING="the serve line names the bundle (calls: $(calls | grep nohup))"; }
+expect_out "App:  http://localhost:3010 (PR 12: CI run 4242 of $(printf '%s' "$SHA_B" | cut -c1-7))" || ok=1
+: > "$D/calls.log"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+expect_code 0 || ok=1
+expect_out "reusing the bundle of CI run 4242" || ok=1
+calls | grep -q 'gh run download' && { ok=1; MISSING="the same run is not downloaded twice"; }
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$(printf '4243\t%s' "$SHA_B")" up --pr 12 --no-seed
+expect_code 0 || ok=1
+[ "$(cat "$STATE/bundle-pr12.run" 2> /dev/null)" = 4243 ] || { ok=1; MISSING="a newer run replaces the bundle (run file: $(cat "$STATE/bundle-pr12.run" 2> /dev/null); stderr: $ERR)"; }
+finish "--pr serves the newest successful run and reuses it" $ok
+
+# 36
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+calls | grep '^gh run list' | grep -qF -- '--status success' || { ok=1; MISSING="gh run list asks for --status success (calls: $(calls | grep 'gh run list' | head -1))"; }
+: > "$D/calls.log"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS= up --pr 12
+expect_code 3 || ok=1
+expect_err "no successful CI run for PR 12 yet" || ok=1
+calls | grep -q -E 'compose.* up |nohup' && { ok=1; MISSING="nothing is started without a successful run"; }
+finish "--pr uses only a successful run" $ok
+
+# 37
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$(printf '4242\t%s' "$SHA_A")" up --pr 12 --no-seed
+expect_code 0 || ok=1
+expect_err "the newest successful run is for $(printf '%s' "$SHA_A" | cut -c1-7), the PR head is $(printf '%s' "$SHA_B" | cut -c1-7)" || ok=1
+finish "--pr warns when the run is older than the PR head" $ok
+
+# 38
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+for bad in 12abc 0 '1;touch x' ../1 ''; do
+  pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr "$bad"
+  expect_code 2 || ok=1
+done
+pv up --pr
+expect_code 2 || ok=1
+calls | grep -q -E '^(gh|docker) ' && { ok=1; MISSING="no gh or docker call before the number is validated (calls: $(calls | tr '\n' '|'))"; }
+[ -e "$R/x" ] || [ -e "$R/ops/preview/.state/x" ] && { ok=1; MISSING="'1;touch x' ran nothing"; }
+pv STUB_GH_PR="$(printf 'feature-x\t%s\ttrue' "$SHA_B")" STUB_GH_RUNS="$RUN_OK" up --pr 12
+expect_code 2 || ok=1
+expect_err "comes from another repository" || ok=1
+pv STUB_GH_PR_EXIT=1 up --pr 12
+expect_code 3 || ok=1
+expect_err "cannot read PR 12" || ok=1
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" STUB_GH_DOWNLOAD_EXIT=1 up --pr 12
+expect_code 3 || ok=1
+expect_err "could not be downloaded" || ok=1
+expect_err "kept 14 days" || ok=1
+[ ! -e "$STATE/bundle-pr12.tmp" ] || { ok=1; MISSING="a failed download leaves no .tmp"; }
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" STUB_BUNDLE_PORT=8000 up --pr 12
+expect_code 2 || ok=1
+expect_err "was not built for http://localhost:8010" || ok=1
+[ ! -e "$STATE/bundle-pr12.tmp" ] && [ ! -e "$STATE/bundle-pr12" ] || { ok=1; MISSING="a refused bundle is neither kept nor served"; }
+: > "$D/calls.log"
+pv STUB_DOCKER_INFO=1 up --pr 12
+expect_code 4 || ok=1
+calls | grep -q '^gh ' && { ok=1; MISSING="Docker is checked before gh is called"; }
+finish "--pr refuses a bad number, another repository's PR, and explains a failed lookup or download" $ok
 
 echo "PASS $PASSED/$TOTAL"
 [ "$PASSED" -eq "$TOTAL" ] || exit 1
