@@ -16,7 +16,10 @@ env:
   # the merge was made on, so a re-run compares with exactly that base; on a push to master it is origin/master.
   BASE_REF: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/master' }}
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # A pull request keeps one group per number (a newer push replaces its run). Every other run (a push to master, a
+  # dispatch) gets its own group per commit: a later push must not replace the pending run of an earlier master commit,
+  # which would then never get the green checks the release gate needs (K-55(b)).
+  group: ci-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

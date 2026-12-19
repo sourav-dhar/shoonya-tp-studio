@@ -305,5 +305,5 @@ test("the release jobs are not named like a required check, so they can neither 
 });
 
 test("K-55(b): a push to master has its own CI concurrency group, a pull request keeps its number", () => {
-  assert.match(CI, /^concurrency:\n {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}\n/m);
+  assert.match(CI, /^concurrency:\n(?: {2}#.*\n)* {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}\n/m);
 });
