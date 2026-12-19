@@ -30,10 +30,36 @@ const NEVER_READ_ONLY = [
   /^(stopping|resume|delete)_celery_task/,
 ];
 
+function pathnameOf(path) {
+  return String(path).split(/[?#]/)[0];
+}
+
+// The server decodes a path segment before it routes, so `/projects/1/%61rchive/` is `archive`: every comparison below is
+// made on the decoded segment. A segment that cannot be decoded, one that decodes to a slash or backslash (`%2f`, `%5c`), or to
+// `.` or `..` (the URL parser would collapse it into another route) makes the whole path unsafe: never read-only.
+function unsafePath(path) {
+  const pathname = pathnameOf(path);
+  return pathname.split("/").some((segment) => {
+    if (!segment.includes("%")) return false;
+    try {
+      const decoded = decodeURIComponent(segment);
+      return decoded === "." || decoded === ".." || /[\\/]/.test(decoded);
+    } catch (error) {
+      return true;
+    }
+  });
+}
+
+// The last path segment, decoded; "" when there is none or the path is unsafe (callers refuse unsafe paths first).
 function lastSegment(path) {
-  const pathname = String(path).split(/[?#]/)[0];
-  const segments = pathname.split("/").filter(Boolean);
-  return segments.length ? segments[segments.length - 1] : "";
+  const segments = pathnameOf(path).split("/").filter(Boolean);
+  if (!segments.length) return "";
+  const last = segments[segments.length - 1];
+  try {
+    return decodeURIComponent(last);
+  } catch (error) {
+    return "";
+  }
 }
 
 function parsedBody(body) {
@@ -57,6 +83,7 @@ function asksToSend(value) {
 // the body is what the screen sent, which the recorder must pass (a body can turn a read into a mail).
 function isReadOnly(method, path, { allowedPosts = READ_ONLY_POST_SEGMENTS, body } = {}) {
   const verb = String(method).toUpperCase();
+  if (unsafePath(path)) return false;
   const segment = lastSegment(path);
   if (NEVER_READ_ONLY.some((pattern) => pattern.test(segment))) return false;
   if (verb === "GET" || verb === "HEAD") return true;
@@ -65,4 +92,4 @@ function isReadOnly(method, path, { allowedPosts = READ_ONLY_POST_SEGMENTS, body
   return allowedPosts.includes(segment);
 }
 
-module.exports = { READ_ONLY_POST_SEGMENTS, NEVER_READ_ONLY, isReadOnly };
+module.exports = { READ_ONLY_POST_SEGMENTS, NEVER_READ_ONLY, isReadOnly, lastSegment, unsafePath };
