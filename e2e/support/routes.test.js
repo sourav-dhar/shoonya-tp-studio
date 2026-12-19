@@ -71,6 +71,42 @@ test("every placeholder resolves against e2e/fixtures/real/manifest.json (or the
   }
 });
 
+// The manifest comes from the seed (scripts/seed): a placeholder that names a key the seed does not produce would open
+// `/projects/undefined`. This reads the seed's own definitions, so it needs neither Docker nor a recorded manifest.
+test("every placeholder names a key the seed's definitions produce", () => {
+  const read = (...parts) => fs.readFileSync(path.join(ROOT, "scripts", "seed", ...parts), "utf8");
+  const accounts = Object.keys(JSON.parse(read("accounts.json")).accounts);
+  const seedRows = read("seed_rows.py");
+  const workRows = read("work_rows.py");
+  const seedPreview = read("seed_preview.py");
+  const has = (text, key) => text.includes(`"${key}"`);
+  const producers = {
+    users: (key) => accounts.includes(key),
+    workspaces: (key) => new RegExp(`"key": "${key}"`).test(seedRows),
+    datasets: (key) => new RegExp(`"key": "${key}"`).test(seedRows),
+    projects: (key) => new RegExp(`_project\\("${key}"`).test(workRows),
+    org: (key) => has(seedRows, key) && has(seedPreview, key), // the organisation keys are string literals
+  };
+  const seen = new Set();
+  for (const route of ROUTES) {
+    for (const [, name] of route.path.matchAll(/\{([^{}]+)\}/g)) {
+      if (name === "self") continue;
+      const [section, key, ...rest] = name.split(".");
+      assert.equal(rest.length, 0, `${route.id}: {${name}} is not section.key`);
+      assert.ok(producers[section], `${route.id}: {${name}} names a section the seed does not write`);
+      assert.ok(producers[section](key), `${route.id}: {${name}} is not produced by the seed`);
+      seen.add(name);
+    }
+  }
+  assert.deepEqual([...seen].sort(), [
+    "datasets.kok-qa",
+    "org.main",
+    "projects.qa-published",
+    "users.reviewer",
+    "workspaces.kok-text",
+  ]);
+});
+
 test("every placeholder of a path names a key of the card's manifest sketch", () => {
   // Guards the table above without a manifest: each placeholder resolves against FAKE_MANIFEST for every role.
   for (const route of ROUTES) {
