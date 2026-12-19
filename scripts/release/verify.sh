@@ -54,10 +54,17 @@ done < <(find "$out" -mindepth 1 -maxdepth 1 -print0)
 [ "$have_sums" -eq 1 ] || fail "SHA256SUMS is missing"
 [ "$have_sig" -eq 1 ] || fail "SHA256SUMS.sig is missing"
 [ -n "$archive_name" ] || fail "the archive is missing"
-sums="$out/SHA256SUMS"
-sig="$out/SHA256SUMS.sig"
-archive="$out/$archive_name"
-[ -s "$sig" ] || fail "SHA256SUMS.sig is empty"
+[ -s "$out/SHA256SUMS.sig" ] || fail "SHA256SUMS.sig is empty"
+
+# Work on private copies: what is verified is what is hashed and inspected, even if the directory changes meanwhile.
+work="$(mktemp -d "${TMPDIR:-/tmp}/release-verify.XXXXXX")"
+trap 'rm -rf -- "$work"' EXIT
+cp -- "$out/SHA256SUMS" "$work/SHA256SUMS"
+cp -- "$out/SHA256SUMS.sig" "$work/SHA256SUMS.sig"
+cp -- "$out/$archive_name" "$work/$archive_name"
+sums="$work/SHA256SUMS"
+sig="$work/SHA256SUMS.sig"
+archive="$work/$archive_name"
 
 # the signature first: nothing below is trusted before it holds
 ssh-keygen -Y verify -f "$allowed" -I "$RELEASE_PRINCIPAL" -n "$RELEASE_NAMESPACE" -s "$sig" < "$sums" >/dev/null 2>&1 \

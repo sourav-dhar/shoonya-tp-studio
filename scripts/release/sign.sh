@@ -26,6 +26,9 @@ refuse() { echo "sign: $*" >&2; exit 2; }
 [ "$#" -eq 1 ] || refuse "usage: sign.sh <out-dir>"
 out="$1"
 [ -n "${RELEASE_SIGNING_KEY:-}" ] || refuse "RELEASE_SIGNING_KEY is empty or not set"
+# A shell variable that is not exported: no command below (find, python3, ssh-keygen, verify.sh) inherits the key.
+signing_key="$RELEASE_SIGNING_KEY"
+unset RELEASE_SIGNING_KEY
 [ -d "$out" ] || refuse "out directory not found"
 
 # The directory: exactly <tag>.tar.gz and SHA256SUMS, plus an old SHA256SUMS.sig.
@@ -60,13 +63,14 @@ if ! reason="$(inspect_archive "$archive")"; then
 fi
 
 # A stale signature must not survive: ssh-keygen would keep it and still exit 0.
-rm -f -- "$sig"
+rm -f -- "$sig" 2>/dev/null || refuse "could not remove the old signature"
 [ ! -e "$sig" ] && [ ! -L "$sig" ] || refuse "could not remove the old signature"
 
 umask 077
 tmp="$(mktemp -d "${TMPDIR:-/tmp}/release-sign.XXXXXX")"
-printf '%s\n' "$RELEASE_SIGNING_KEY" > "$tmp/k"
+printf '%s\n' "$signing_key" > "$tmp/k"
 chmod 600 "$tmp/k"
+signing_key=""
 
 if ! pub="$(ssh-keygen -y -f "$tmp/k" </dev/null 2>/dev/null)"; then
   echo "sign: the signing key could not be read" >&2

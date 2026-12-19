@@ -74,5 +74,7 @@ PY
 
 [ -z "$(find "$build" -name '*.map' -print -quit)" ] || fail "the build contains a source map"
 [[ "$origin" =~ ^https://[A-Za-z0-9.-]+$ ]] || fail "the API origin is not https://host"
-grep -rqF --include='*.js' -- "$origin" "$build/static/js" || fail "the API origin does not occur in the bundle"
+# the origin must end where a host name ends: https://api.example.org must not be satisfied by https://api.example.org.evil
+escaped="${origin//./\\.}"
+grep -rqE --include='*.js' -- "${escaped}([^A-Za-z0-9.-]|\$)" "$build/static/js" || fail "the API origin does not occur in the bundle"
 echo "check-build: OK"

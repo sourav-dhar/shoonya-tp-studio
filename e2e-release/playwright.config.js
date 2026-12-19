@@ -15,7 +15,7 @@ module.exports = defineConfig({
   forbidOnly: true,
   reporter: "list",
   webServer: {
-    command: `node e2e/support/cspServer.js 4176 ${process.env.RELEASE_BUILD_DIR || "build"}`,
+    command: `node e2e/support/cspServer.js 4176 ${JSON.stringify(process.env.RELEASE_BUILD_DIR || "build")}`,
     cwd: ROOT,
     url: "http://localhost:4176",
     reuseExistingServer: false,
@@ -23,7 +23,7 @@ module.exports = defineConfig({
   projects: [
     {
       name: "release",
-      use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:4176" },
+      use: { ...devices["Desktop Chrome"], baseURL: "http://localhost:4176", serviceWorkers: "block" },
     },
   ],
 });

@@ -101,11 +101,14 @@ evil_release() {
   local out="$1" snippet="$2"
   mkdir -p "$out"
   python3 -I - "$out/$TAG.tar.gz" "$snippet" <<'PY'
-import gzip, io, sys, tarfile
+import gzip, io, os, sys, tarfile
 path, snippet = sys.argv[1], sys.argv[2]
+fmt = getattr(tarfile, os.environ.get("EVIL_FORMAT", "GNU_FORMAT"))
+global_pax = {"path": os.environ["EVIL_GLOBAL_PATH"]} if os.environ.get("EVIL_GLOBAL_PATH") else None
 with gzip.GzipFile(path, "wb", compresslevel=9, mtime=0) as gz:
-    with tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as t:
+    with tarfile.open(fileobj=gz, mode="w", format=fmt, pax_headers=global_pax) as t:
         exec(snippet)
+    exec(os.environ.get("EVIL_AFTER", ""))
 PY
   printf '%s  %s\n' "$(sha_of "$out/$TAG.tar.gz")" "$TAG.tar.gz" > "$out/SHA256SUMS"
   manual_sign "$out" k1
@@ -618,6 +621,136 @@ add('./link', typ=tarfile.SYMTYPE, linkname='/etc/passwd')"
   chk "a symlink member: sign exits 2" [ "$RC" -eq 2 ]
 }
 
+case_verify_parser_differentials() {
+  keys
+  local index="add('./index.html', b'<html></html>')"
+  rm -rf "$T/e"
+  # a global PAX header: tarfile applies its path to later members, bsdtar and GNU tar do not
+  EVIL_FORMAT=PAX_FORMAT EVIL_GLOBAL_PATH="./index.html" evil_release "$T/e" "$PY_ADD
+add('./../../evil')"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "a global PAX path header: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  EVIL_FORMAT=PAX_FORMAT evil_release "$T/e" "$PY_ADD
+$index
+i = tarfile.TarInfo('./harmless.txt'); i.pax_headers = {'path': './../../evil'}; t.addfile(i, None)"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "a per-member PAX path header: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  EVIL_FORMAT=PAX_FORMAT evil_release "$T/e" "$PY_ADD
+$index
+i = tarfile.TarInfo('./sparse.bin'); i.pax_headers = {'GNU.sparse.realsize': '10000000000000'}; t.addfile(i, None)"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "a PAX sparse record: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+$index
+i = tarfile.TarInfo('./o.txt'); i.uname = 'www-data'; t.addfile(i, None)"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "an owner name other than root: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+$index
+i = tarfile.TarInfo('.'); t.addfile(i, None)"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "the root entry as a file: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+$index
+for n in range(2):
+    i = tarfile.TarInfo('.'); i.type = tarfile.DIRTYPE; i.mode = 0o755; t.addfile(i)"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "the root entry twice: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+$index
+add('./a/b'); add('./a')"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "a file that replaces an implicit directory: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  EVIL_AFTER='gz.write(b"x" * 600)' evil_release "$T/e" "$PY_ADD
+$index"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "data after the tar end marker: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+$index"
+  python3 -I - "$T/e/$TAG.tar.gz" <<'PY'
+import gzip, io, sys, tarfile
+p = sys.argv[1]
+buf = io.BytesIO()
+with tarfile.open(fileobj=buf, mode="w") as t:
+    i = tarfile.TarInfo("./../../evil"); i.size = 1; t.addfile(i, io.BytesIO(b"x"))
+with open(p, "ab") as f:
+    f.write(gzip.compress(buf.getvalue()))
+PY
+  resign_current
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "a second gzip member: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+$index"
+  printf 'trailing garbage' >> "$T/e/$TAG.tar.gz"
+  resign_current
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "trailing garbage after the gzip stream: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+$index"
+  python3 -I -c "import sys; b = open(sys.argv[1], 'rb').read(); open(sys.argv[1], 'wb').write(b[:-4])" "$T/e/$TAG.tar.gz"
+  resign_current
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "a gzip stream with its length trailer cut off: refused" [ "$RC" -eq 1 ]
+}
+
+# resign_current: after a hand edit of $T/e's archive, write its SHA256SUMS and sign it with the trusted key.
+resign_current() {
+  printf '%s  %s\n' "$(sha_of "$T/e/$TAG.tar.gz")" "$TAG.tar.gz" > "$T/e/SHA256SUMS"
+  manual_sign "$T/e" k1
+}
+
+case_limits_only_lower() {
+  keys
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+add('./index.html', b'<html></html>')
+for n in range(20001):
+    add('./f%d' % n, b'')"
+  RELEASE_MAX_MEMBERS=99999999 run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "an environment value cannot raise the member limit: refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+add('./index.html', b'<html></html>')"
+  RELEASE_MAX_MEMBERS="²" run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "a non-ASCII digit in a limit is ignored, not a crash: verifies" [ "$RC" -eq 0 ]
+}
+
+case_sign_sig_directory() {
+  keys
+  mkbuild "$T/build"
+  bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
+  mkdir "$T/out/SHA256SUMS.sig"
+  touch "$T/out/SHA256SUMS.sig/x"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  chk "a directory named SHA256SUMS.sig: exit 2" [ "$RC" -eq 2 ]
+  chk "a reason is printed" grep -q 'old signature' <<<"$OUT"
+}
+
+case_sign_key_not_inherited() {
+  keys
+  mkbuild "$T/build"
+  bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
+  # a stand-in python3 that records whether the signing key is in its environment
+  mkdir -p "$T/fakebin"
+  local real_py
+  real_py="$(command -v python3)"
+  printf '#!/bin/sh\n[ -z "${RELEASE_SIGNING_KEY:-}" ] || echo inherited >> "%s/inherited"\nexec "%s" "$@"\n' "$T" "$real_py" > "$T/fakebin/python3"
+  chmod +x "$T/fakebin/python3"
+  PATH="$T/fakebin:$PATH" RELEASE_ALLOWED_SIGNERS="$T/allowed" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  chk "sign exits 0" [ "$RC" -eq 0 ]
+  chk "the nested verify and inspect do not inherit the key" test ! -e "$T/inherited"
+}
+
 # --- cases: check-build -----------------------------------------------------------------------------------------
 
 case_check_build_ok() {
@@ -655,6 +788,7 @@ case_check_build_refusals() {
   one "an empty origin" "true" ""
   one "an origin with a path" "true" "https://api.example.invalid/v1"
   one "an origin with a port" "true" "https://api.example.invalid:8443"
+  one "an origin that is only the start of another host name" "sed 's#https://api.example.invalid#https://api.example.invalid.evil.example#' static/js/main.abc1234.js > m && mv m static/js/main.abc1234.js"
   one "an origin with a space" "true" "https://api.example .invalid"
   one "total size under 1 MB" "printf 'var api=\"$ORIGIN\";' > static/js/main.abc1234.js"
   one "total size over 200 MB" "head -c 205000000 /dev/zero > static/blob.bin"
@@ -725,6 +859,10 @@ run_case case_verify_archive_members "verify refuses traversal, absolute, link, 
 run_case case_verify_not_a_tar "verify refuses an archive that is not a gzip tar"
 run_case case_verify_size_limits "size, member-count and zip-bomb limits hold in verify and sign"
 run_case case_sign_refuses_unsafe_archive "sign refuses an archive with unsafe members"
+run_case case_verify_parser_differentials "verify refuses PAX and sparse records, odd owners, root-entry tricks, data after the end marker and a damaged gzip"
+run_case case_limits_only_lower "an environment value can lower a size limit but never raise it"
+run_case case_sign_sig_directory "sign refuses a directory in place of the old signature, with a reason"
+run_case case_sign_key_not_inherited "the signing key is not inherited by the commands sign runs"
 run_case case_check_build_ok "check-build accepts the fake build"
 run_case case_check_build_refusals "check-build refuses a bad root, title, script, manifest, map file, origin or size"
 run_case case_check_build_silent "check-build never prints the API origin"

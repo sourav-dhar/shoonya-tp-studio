@@ -20,8 +20,9 @@ BAD_NAME = tuple(chr(c) for c in list(range(0, 32)) + [127]) + ("\\",)
 
 
 def limit(name, default):
+    """The environment can only lower a limit (tests do), never raise it; anything not plain ASCII digits is ignored."""
     raw = os.environ.get(name, "")
-    return int(raw) if raw.isdigit() else default
+    return min(int(raw), default) if raw.isascii() and raw.isdigit() else default
 
 
 class Refused(Exception):
@@ -108,31 +109,64 @@ def inspect(path):
     if size > max_archive:
         raise Refused("archive is over the limit of %d bytes" % max_archive)
     files, dirs = set(), set()
+    explicit_dirs = set()
     count = 0
+    claimed = 0
+    seen_root = False
     try:
         with gzip.open(path, "rb") as gz:
-            with tarfile.open(fileobj=Counting(gz, max_unpacked), mode="r|") as tar:
+            counting = Counting(gz, max_unpacked)
+            with tarfile.open(fileobj=counting, mode="r|", bufsize=512) as tar:
                 for member in tar:
                     count += 1
                     if count > max_members:
                         raise Refused("more than %d members" % max_members)
                     name = member.name
                     check_name(name)
+                    # PAX records (global ones are copied into every member) can change a member's name, owner or
+                    # size for one extractor and not for another; GNU sparse records expand a file. None is ever
+                    # produced by `pack`, so none is accepted.
+                    if member.pax_headers or member.sparse is not None:
+                        raise Refused("member carries PAX or sparse records: " + shown(name))
                     if member.type not in (tarfile.REGTYPE, tarfile.AREGTYPE, tarfile.DIRTYPE):
                         raise Refused("member is not a regular file or directory: " + shown(name))
                     if member.uid != 0 or member.gid != 0:
                         raise Refused("member is not owned by 0:0: " + shown(name))
+                    if member.uname not in ("", "root") or member.gname not in ("", "root"):
+                        raise Refused("member names an owner other than root: " + shown(name))
                     if member.mode & 0o7022:
                         raise Refused("member mode is not safe (%s): %s" % (oct(member.mode), shown(name)))
+                    claimed += member.size
+                    if claimed > max_unpacked:
+                        raise Refused("unpacked size is over the limit of %d bytes" % max_unpacked)
                     if name == ".":
+                        if not member.isdir() or seen_root:
+                            raise Refused("the root entry is not a single directory")
+                        seen_root = True
                         continue
-                    if name in files or name in dirs:
+                    if name in files or name in explicit_dirs:
                         raise Refused("duplicate member: " + shown(name))
                     parts = name.split("/")
                     for i in range(2, len(parts)):
-                        if "/".join(parts[:i]) in files:
+                        parent = "/".join(parts[:i])
+                        if parent in files:
                             raise Refused("a file is used as a directory: " + shown(name))
-                    (dirs if member.isdir() else files).add(name)
+                        dirs.add(parent)
+                    if member.isdir():
+                        explicit_dirs.add(name)
+                        dirs.add(name)
+                    else:
+                        if name in dirs:
+                            raise Refused("a file replaces a directory: " + shown(name))
+                        files.add(name)
+            # Read to the end of the gzip stream: its CRC and length are checked, and nothing but NUL padding may
+            # follow the tar end marker (no second gzip member, no data a lenient extractor might still unpack).
+            while True:
+                chunk = counting.read(1 << 16)
+                if not chunk:
+                    break
+                if chunk.strip(b"\0"):
+                    raise Refused("data after the end of the tar archive")
     except Refused:
         raise
     except (tarfile.TarError, OSError, EOFError, ValueError) as error:

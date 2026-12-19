@@ -10,9 +10,9 @@ RELEASE_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # sha256_of <file>: the hex digest, with whichever tool the machine has (GNU on Linux, shasum on a Mac).
 sha256_of() {
   if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum -- "$1" | cut -d' ' -f1
+    sha256sum < "$1" | cut -d' ' -f1
   else
-    shasum -a 256 -- "$1" | cut -d' ' -f1
+    shasum -a 256 < "$1" | cut -d' ' -f1
   fi
 }
 

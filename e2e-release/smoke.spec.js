@@ -22,7 +22,7 @@ test("the shipped bundle loads the landing page without the network, under the e
       window.__cspViolations.push(`${event.effectiveDirective} blocked ${event.blockedURI || "inline"}`);
     });
   });
-  page.on("pageerror", (error) => problems.push(`pageerror: ${String(error).slice(0, 200)}`));
+  page.on("pageerror", (error) => problems.push(`pageerror: ${error && error.name ? error.name : "error"} (message not shown: it may name the API)`));
   page.on("console", (message) => {
     if (/Content Security Policy|Refused to /i.test(message.text())) {
       problems.push("console: a Content-Security-Policy refusal");
@@ -40,7 +40,7 @@ test("the shipped bundle loads the landing page without the network, under the e
   // A violation line names the blocked address, which can be the live API: report only how many there were.
   expect((await violationsAnywhere(page)).length, "Content-Security-Policy violations").toBe(0);
   // How many foreign origins the page tried (never which): the page is expected to need none to render.
-  test.info().annotations.push({ type: "foreign-origins-blocked", description: String(foreign.size) });
+  expect(foreign.size, "origins other than the local server that the landing page asked for").toBe(0);
 });
 
 // A control for the harness itself: a request to any other origin is stopped here (a recorded 503), so the test above
