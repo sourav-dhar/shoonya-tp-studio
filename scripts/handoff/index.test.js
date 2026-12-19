@@ -79,7 +79,11 @@ function makeRepo() {
 }
 
 function run(dir, ...args) {
-  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: dir, env: { ...process.env, CI_REPO_ROOT: dir }, encoding: "utf8" });
+  return runEnv(dir, {}, ...args);
+}
+
+function runEnv(dir, env, ...args) {
+  const r = spawnSync(process.execPath, [CLI, ...args], { cwd: dir, env: { ...process.env, GITHUB_STEP_SUMMARY: "", ...env, CI_REPO_ROOT: dir }, encoding: "utf8" });
   return { code: r.status, out: `${r.stdout}${r.stderr}`, stdout: r.stdout, stderr: r.stderr };
 }
 
@@ -138,6 +142,17 @@ test("--check passes on valid entries and fails with the finding on an invalid o
     assert.equal(bad.code, 1);
     assert.match(bad.out, /K-400.*not in KNOWN-ISSUES\.md/);
     assert.match(bad.stdout, /^handoff check: FAIL \(1\)$/m);
+  });
+});
+
+test("--check writes its result to the job summary", () => {
+  withRepo((dir) => {
+    const summary = path.join(dir, "summary.md");
+    assert.equal(runEnv(dir, { GITHUB_STEP_SUMMARY: summary }, "--check").code, 0);
+    assert.match(fs.readFileSync(summary, "utf8"), /handoff check: OK/);
+    write(dir, "docs/handoff/issues/K-400.md", "---\nid: K-400\noverlay: true\ndate: 2026-12-20\ntask: x\nstatus: open\n---\n");
+    assert.equal(runEnv(dir, { GITHUB_STEP_SUMMARY: summary }, "--check").code, 1);
+    assert.match(fs.readFileSync(summary, "utf8"), /K-400.*not in KNOWN-ISSUES\.md/);
   });
 });
 

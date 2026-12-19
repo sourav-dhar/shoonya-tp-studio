@@ -13,7 +13,7 @@
 // Exit codes: 0 ok, 1 findings or a refused action, 2 usage.
 const fs = require("node:fs");
 const path = require("node:path");
-const { ROOT, git, refExists, trailerValues, commitBodies } = require("../ci/lib");
+const { ROOT, git, refExists, trailerValues, commitBodies, appendSummary } = require("../ci/lib");
 const E = require("./entries");
 
 const DIR = "docs/handoff";
@@ -127,8 +127,10 @@ function cmdCheck(against) {
   if (tracked === null) found.push("cannot list the tracked files (git ls-files failed)");
   else for (const f of tracked) found.push(`${f} is tracked: generated files are never committed (git rm --cached ${f})`);
   if (against !== undefined) found.push(...frozenFindings(against));
+  const last = found.length ? `handoff check: FAIL (${found.length})` : "handoff check: OK";
   for (const f of found) console.log(f);
-  console.log(found.length ? `handoff check: FAIL (${found.length})` : "handoff check: OK");
+  console.log(last);
+  appendSummary(`### Handoff entries\n\n${[...found.map((f) => `- ${f}`), `\`${last}\``].join("\n")}`);
   return found.length ? 1 : 0;
 }
 
