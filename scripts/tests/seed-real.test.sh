@@ -23,7 +23,7 @@ STATE="ops/preview/.state"
 ACC="$STATE/accounts.local.json"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-TOTAL=15
+TOTAL=17
 PASSED=0
 : > "$WORK/captured.txt"
 
@@ -320,6 +320,62 @@ C exec -T -e SHOONYA_PREVIEW=1 web python manage.py shell -c "$DUP_CODE" < /dev/
 grep -qF "DUP refused: This file was already uploaded to this dataset" "$WORK/o15.txt" || ok=1
 grep -qF "DUP rows 40 -> 40, logs 1" "$WORK/o15.txt" || ok=1
 finish "15 the duplicate-upload guard refuses the seeded file again" $ok "refused with 'already uploaded', 40 rows before and after, one log (got: $(tr '\n' '|' < "$WORK/o15.txt" | cut -c1-200))"
+
+# 16: a deleted parent comes back with a new id and a rerun re-points the derived child at it (parent_instance_id is a
+# plain integer, not a foreign key: nothing follows the parent on its own)
+sdelete() { # <instance name>: delete a dataset the way the ORM does (cascade to its rows and upload log)
+  C exec -T web python manage.py shell -c "from dataset.models import DatasetInstance; DatasetInstance.objects.filter(instance_name='$1').delete()" < /dev/null > /dev/null 2>&1
+}
+dcounts() { sql 'select (select count(*) from dataset_instance), (select count(*) from dataset_datasetbase), (select count(*) from dataset_upload_log)'; }
+ok=0
+WHY=""
+OLD_PARENT="$(sql "select instance_id from dataset_instance where instance_name = 'Kokborok QA (seed)'")"
+sdelete "Kokborok QA (seed)"
+scripts/preview.sh seed > "$WORK/o16.out" 2> "$WORK/o16.err" || { ok=1; WHY="$WHY [seed exit]"; }
+cat "$WORK/o16.out" "$WORK/o16.err" >> "$WORK/captured.txt"
+NEW_PARENT="$(sql "select instance_id from dataset_instance where instance_name = 'Kokborok QA (seed)'")"
+CHILD_PARENT="$(sql "select parent_instance_id from dataset_instance where instance_name = 'Kokborok QA, derived (seed)'")"
+[ -n "$NEW_PARENT" ] && [ "$NEW_PARENT" != "$OLD_PARENT" ] || { ok=1; WHY="$WHY [the parent was not recreated with a new id: $OLD_PARENT -> $NEW_PARENT]"; }
+[ "$CHILD_PARENT" = "$NEW_PARENT" ] || { ok=1; WHY="$WHY [the child points at $CHILD_PARENT, not at $NEW_PARENT]"; }
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify7.txt" 2>&1 || { ok=1; WHY="$WHY [verify: $(grep -v '^ok ' "$WORK/verify7.txt" | head -2 | tr '\n' '|')]"; }
+[ "$(dcounts)" = "12|1433|11" ] || { ok=1; WHY="$WHY [counts $(dcounts)]"; }
+finish "16 a rerun re-points the derived dataset at a recreated parent" $ok "parent $OLD_PARENT -> $NEW_PARENT, the child follows, verify OK, 12|1433|11 $WHY"
+
+# 17: when the upload task raises, the whole run is rolled back: nothing created, nothing uploaded, nothing logged (a
+# mutated copy of the seed gives the LAST dataset a domain the model refuses: validate_datasets does not look at it)
+ok=0
+WHY=""
+sdelete "Speech placeholders (seed)"
+sdelete "Neighbour sentences (seed)"
+BEFORE17="$(dcounts)"
+NEXT_ID_BEFORE="$(sql "select last_value from dataset_instance_instance_id_seq")"
+mkdir -p "$WORK/mut17"
+cp scripts/seed/seed_preview.py scripts/seed/seed_rows.py scripts/seed/accounts.json "$WORK/mut17/"
+python3 -I - "$WORK/mut17/seed_rows.py" << 'PY'
+import sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+old = '"domain": "General",\n        "metadata_json": _metadata("neighbour-sentences")'
+assert old in text, "the neighbour rows changed: update this test"
+open(path, "w", encoding="utf-8").write(text.replace(old, '"domain": "Bogus",\n        "metadata_json": _metadata("neighbour-sentences")'))
+PY
+WEB="$(C ps -q web)"
+docker exec "$WEB" rm -rf /tmp/mut17
+docker cp "$WORK/mut17" "$WEB:/tmp/mut17" > /dev/null
+C exec -T web python manage.py shell -c "import runpy; runpy.run_path('/tmp/mut17/seed_preview.py', run_name='__main__')" < "$ACC" > "$WORK/o17.out" 2> "$WORK/o17.err"
+rc=$?
+docker exec "$WEB" rm -rf /tmp/mut17
+cat "$WORK/o17.out" "$WORK/o17.err" >> "$WORK/captured.txt"
+[ "$rc" -eq 1 ] || { ok=1; WHY="$WHY [exit $rc, want 1]"; }
+grep -qF "seed failed: DatasetUploadError" "$WORK/o17.err" || { ok=1; WHY="$WHY [no 'seed failed: DatasetUploadError': $(tail -2 "$WORK/o17.err" | tr '\n' ' ')]"; }
+grep -q "^SEED OK" "$WORK/o17.out" && { ok=1; WHY="$WHY [it printed SEED OK]"; }
+[ "$(dcounts)" = "$BEFORE17" ] || { ok=1; WHY="$WHY [counts changed: $BEFORE17 -> $(dcounts)]"; }
+[ "$(sql "select count(*) from dataset_instance where instance_name in ('Speech placeholders (seed)', 'Neighbour sentences (seed)')")" = 0 ] || { ok=1; WHY="$WHY [a deleted dataset was recreated]"; }
+NEXT_ID_AFTER="$(sql "select last_value from dataset_instance_instance_id_seq")"
+scripts/preview.sh seed > "$WORK/o17b.out" 2> "$WORK/o17b.err" || { ok=1; WHY="$WHY [the real rerun failed]"; }
+[ "$(dcounts)" = "12|1433|11" ] || { ok=1; WHY="$WHY [after the real rerun: $(dcounts)]"; }
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify8.txt" 2>&1 || { ok=1; WHY="$WHY [verify]"; }
+finish "17 a failing upload rolls the whole run back (sequence ${NEXT_ID_BEFORE} -> ${NEXT_ID_AFTER}: ids are not rolled back)" $ok "exit 1, 'seed failed: DatasetUploadError', counts $BEFORE17 unchanged, neither deleted dataset recreated, then a real rerun restores 12|1433|11 $WHY"
 
 echo "timing: first seed ${FIRST_MS} ms, second ${SECOND_MS} ms (both include docker compose and Django start-up)"
 echo "PASS $PASSED/$TOTAL"

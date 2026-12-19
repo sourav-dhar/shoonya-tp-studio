@@ -86,16 +86,92 @@ class SeedRows(unittest.TestCase):
                 self.assertEqual(account["last_name"], "(seed)")
 
     def test_every_address_and_url_is_invalid(self):
-        paths = [os.path.join(SEED_DIR, name) for name in sorted(os.listdir(SEED_DIR)) if name.endswith((".py", ".json"))]
-        self.assertGreaterEqual(len(paths), 3)
-        ok_host = re.compile(r"^([a-z0-9-]+\.)*preview\.shoonya\.invalid$")
-        for path in paths:
-            with open(path, encoding="utf-8") as handle:
-                text = handle.read()
-            for host in re.findall(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})", text):
-                self.assertRegex(host, ok_host, "%s names an address on %s" % (os.path.basename(path), host))
-            for host in re.findall(r"https?://([A-Za-z0-9.-]+)", text):
-                self.assertTrue(ok_host.match(host) or host in ("localhost", "127.0.0.1"), "%s names %s" % (os.path.basename(path), host))
+        # the GENERATED rows and the catalogue (not the source text): nothing refers to a host off the preview domain,
+        # and localhost is not allowed either (the seed's own runtime check, validate_datasets, uses the same function)
+        for dataset in rows.DATASETS:
+            for number, row in enumerate(rows.rows_for(dataset["key"]), 1):
+                for column, value in row.items():
+                    if isinstance(value, str):
+                        self.assertEqual(rows.foreign_reference(value), [], "%s row %d %s" % (dataset["key"], number, column))
+        for key, account in CATALOGUE["accounts"].items():
+            for field in ("email", "unverified_email"):
+                if account.get(field):
+                    self.assertEqual(rows.foreign_reference(account[field]), [], "%s %s" % (key, field))
+        self.assertNotEqual(rows.foreign_reference("http://localhost:3010/x"), [], "localhost is refused too")
+        self.assertNotEqual(rows.foreign_reference("http://127.0.0.1/x"), [])
+
+    def test_the_tripwire_refuses_every_shape_and_accepts_the_seed_shapes(self):
+        refused = [
+            "https://example.invalid/x",
+            "HTTPS://example.invalid/x",
+            "HtTp://media.preview.shoonya.invalid.evil.invalid/x",
+            "https://media.preview.shoonya.invalid@evil.invalid/x",
+            "https://user:pw@media.preview.shoonya.invalid/x",
+            "//evil.invalid/x",
+            "see //media.preview.shoonya.invalid/x",
+            "www.example.invalid",
+            "visit WWW.Example.invalid now",
+            "javascript:alert(1)",
+            "JaVaScript:alert(1)",
+            "ftp://media.preview.shoonya.invalid/x",
+            "ftp:media",
+            "FTP://x",
+            "tel:+911234567890",
+            "mailto:a@preview.shoonya.invalid",
+            "data:text/html,x",
+            "file:///etc/passwd",
+            "call 9876543210",
+            "+91 98765 43210",
+            "(022) 1234-5678",
+            "1234567",
+            "a@@preview.shoonya.invalid",
+            "x@y.invalid",
+            "name@preview.shoonya.invalid.evil.invalid",
+            "https://[::1]/x",
+            "http://[2001:db8::1]:80/x",
+            "https://m\u0435dia.preview.shoonya.invalid/x",
+            "https://media.preview.shoonya.invalid\u2215evil.invalid/x",
+            "https://\u30e1\u30c7\u30a3\u30a2.invalid/x",
+            "http://localhost:3010/",
+            "http://127.0.0.1/",
+            "@someone",
+        ]
+        for text in refused:
+            self.assertNotEqual(rows.foreign_reference(text), [], text)
+        accepted = [
+            "https://media.preview.shoonya.invalid/audio/seed-01.wav",
+            "https://media.preview.shoonya.invalid",
+            "name@preview.shoonya.invalid",
+            "[seed 0006] tu ba 2026 12",
+            "He said \"go\" & she said <wait> > stop.",
+            "A & B < C > D \"quoted\"",
+            "12.5 and 345 and 1,200",
+            "",
+        ]
+        for text in accepted:
+            self.assertEqual(rows.foreign_reference(text), [], text)
+        self.assertIn("example.invalid", " ".join(rows.foreign_reference("https://example.invalid/x")), "the reason names the host")
+
+    def test_no_cell_can_start_a_spreadsheet_formula_or_carry_markup(self):
+        tags = (
+            "a|abbr|b|base|body|button|div|embed|form|frame|h[1-6]|head|html|i|iframe|img|input|link|math|meta|object|"
+            "p|script|select|span|style|svg|table|textarea|title|video|audio|source|details|marquee|template|noscript"
+        )
+        markup = re.compile(r"<\s*/?\s*(?:%s)\b|<!|<\?" % tags, re.I)
+        for dataset in rows.DATASETS:
+            for number, row in enumerate(rows.rows_for(dataset["key"]), 1):
+                for column, value in row.items():
+                    where = "%s row %d %s" % (dataset["key"], number, column)
+                    if isinstance(value, str):
+                        self.assertFalse(value[:1] in ("=", "+", "-", "@", "\t", "\r"), "starts a formula: " + where)
+                        self.assertIsNone(markup.search(value), "markup: " + where)
+                    else:
+                        self.assertGreaterEqual(value, 0, where)
+        # the checks themselves
+        for bad in ("<b>x</b>", "< SCRIPT src=x>", "</div>", "<!-- x -->", "<img src=x onerror=y>", "<?xml?>"):
+            self.assertIsNotNone(markup.search(bad), bad)
+        for fine in ("A & B < C > D", "<wait>", "a < b", "x<>y"):
+            self.assertIsNone(markup.search(fine), fine)
 
     def test_unverified_has_the_codes_the_verify_flow_needs(self):
         # the real flow always sets both codes next to unverified_email, and verify_email_updation needs both non-empty
