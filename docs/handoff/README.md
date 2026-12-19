@@ -7,6 +7,10 @@ CL-transcription) are phases 4 and 5 and are out of scope. The design is binding
 
 Every session starts here, works on exactly one task, and ends by updating the files listed in "End of session".
 
+`<repo>` in this guide is your checkout of the frontend repository (the directory that holds `docs/handoff/`). The
+owner's private files sit next to the repositories, in `<repo>/..`; no absolute path of anyone's machine belongs in a
+public file.
+
 ## Read order
 
 | # | File | Why |
@@ -15,11 +19,11 @@ Every session starts here, works on exactly one task, and ends by updating the f
 | 2 | `docs/handoff/PHASE3-STATUS.md` | the `NEXT` pointer, the state of every task, open owner decisions |
 | 3 | the newest file in `docs/handoff/sessions/` | what the last session did and how to resume it |
 | 4 | the task's card: `docs/superpowers/plans/phase3/stage-3.0-pipeline.md` (stage 3.0) or `stage-3a.md` ... `stage-3d.md` | scope, tests to write first, acceptance |
-| 5 | `docs/handoff/KNOWN-ISSUES.md` and `docs/handoff/DECISIONS.md` | traps and decisions that apply to the task |
+| 5 | run `npm run handoff:index`, then read `docs/handoff/generated/KNOWN-ISSUES.md` and `docs/handoff/generated/DECISIONS.md` (the frozen tables plus every entry file; `scripts/handoff-check.sh` writes them too) | traps and decisions that apply to the task |
 | 6 | `docs/handoff/TESTING.md`, `docs/handoff/PREVIEW.md` | how to run each test layer, how to preview |
 | 7 | `docs/handoff/phase3-inventory.md` (only the sections the card cites) | facts about the code |
-| 8 | the private file `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md` (outside git) | only when the task touches the live server, secrets or accounts |
-| 9 | `/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` (outside git) | questions the owner postponed; do not re-ask a parked item before its "revisit when" |
+| 8 | the private file `<repo>/../PRIVATE-HANDOFF.md` (outside git) | only when the task touches the live server, secrets or accounts |
+| 9 | `<repo>/../PARKED-ITEMS.md` (outside git) | questions the owner postponed; do not re-ask a parked item before its "revisit when" |
 
 ## Handoff files
 
@@ -27,8 +31,11 @@ Every session starts here, works on exactly one task, and ends by updating the f
 |---|---|---|
 | `README.md` | this entry point: rules, procedure, commands | when a rule changes |
 | `PHASE3-STATUS.md` | one row per task, the `NEXT:` line, open owner decisions | every state change |
-| `DECISIONS.md` | owner decisions `D<n>`, design decisions, planner decisions `P-<n>` | every decision |
-| `KNOWN-ISSUES.md` | issues `K-<n>` and the design trap list, each with its owning card | every new trap or fix |
+| `DECISIONS.md` | **frozen** (3.0-10a): owner decisions `D<n>`, design decisions, planner decisions `P-<n>` up to P-157 | only by a commit with `Handoff-legacy-edit: <reason>` |
+| `decisions/<id>.md` | one new decision per file (`P-<task>-<n>`, `D-<task>-<n>`), or an overlay of a legacy row; format: `decisions/README.md` | `npm run handoff:new -- decision --task <task>` |
+| `KNOWN-ISSUES.md` | **frozen** (3.0-10a): issues `K-<n>` up to K-133 and the design trap list | only by a commit with `Handoff-legacy-edit: <reason>` |
+| `issues/<id>.md` | one new issue per file (`K-<task>-<n>`), or an overlay of a legacy row; format: `issues/README.md` | `npm run handoff:new -- issue --task <task>` |
+| `generated/` | the full decision and issue tables (legacy rows, overlays applied, plus every entry), same columns as the legacy tables; **git-ignored, never committed** (CI fails if a file in it is tracked) | `npm run handoff:index`, and every `scripts/handoff-check.sh` |
 | `TESTING.md` | layers, CI jobs, ratchets, fixtures, views, real-backend rules and reserved entities | when the pipeline changes |
 | `PREVIEW.md` | preview commands, accounts, seeded data, troubleshooting | when the stack or seed changes |
 | `RELEASE.md` | releases, signing, the owner's one-time setup, rotation, compromise, the dry run (3.0-7b) | when release handling changes |
@@ -42,15 +49,20 @@ the shared-piece contracts), `stage-3b.md` (13 cards and the rules for every scr
 `stage-3d.md` (11); per-task plans in `tasks/<task-id>.md` (written by each task's session).
 
 **Names.** `D<n>` owner decisions, `P-<n>` planner decisions, `P1`-`P7` the design's principles, `K-<n>` known issues,
-"parked item P<n>" the owner's postponed items in `PARKED-ITEMS.md`.
+"parked item P<n>" the owner's postponed items in `PARKED-ITEMS.md`. **New ids are task-scoped (3.0-10a):**
+`<D|P|K>-<task>-<n>`, for example `P-3a-4.1-2` or `K-3.0-10a-1`, where `<task>` is the task id of the status table and
+`n` counts within that task's own files (a planning session with no task uses `plan-<slug>`), so two branches never
+pick the same id. Old numeric ids stay valid and keep their meaning in code comments and docs (`P-36`, `K-54`); new
+files may use a bare number only up to the ceiling D 19, P 199, K 149 (numbers handed out before 3.0-10a).
 
 ## Five-minute resume
 
-1. `cd /Users/sourav/Workspace/shoonya/frontend-repo && git checkout master && git pull --ff-only origin master`
+1. `cd <repo> && git checkout master && git pull --ff-only origin master`
 2. Read `PHASE3-STATUS.md`: the `NEXT` line names the task id and its card.
 3. Read the newest session note. If its task is not `merged`, resume that task's branch instead of starting a new one.
 4. Run `scripts/handoff-check.sh` (exists from task 3.0-1b; before that run `git status` and `npm run test:ci`).
-   Expected last line: `handoff-check: READY`. Any `FAIL` line is fixed before work starts.
+   Expected last line: `handoff-check: READY`. Any `FAIL` line is fixed before work starts. It also checks the decision
+   and issue entries and writes `docs/handoff/generated/` (`OK handoff index written to docs/handoff/generated/`).
 5. Read the task card and the decisions it lists. If the card needs an owner decision that is still open, ask for it
    first (see "Asking the owner").
 
@@ -58,9 +70,9 @@ the shared-piece contracts), `stage-3b.md` (13 cards and the rules for every scr
 
 One task = one fresh session = one branch = one pull request.
 
-1. **Fresh session.** Start a new conversation in `/Users/sourav/Workspace` (Claude's memory for this project is keyed
-   by that directory: `CLAUDE-MEMORY-POINTER.md`). Paste: "Resume Shoonya phase 3. Read `docs/handoff/README.md` in
-   `/Users/sourav/Workspace/shoonya/frontend-repo` and do the NEXT task." Do not continue a long conversation from an
+1. **Fresh session.** Start a new conversation in the directory that holds the `shoonya` folder (`<repo>/../..`;
+   Claude's memory for this project is keyed by that directory: `CLAUDE-MEMORY-POINTER.md`). Paste: "Resume Shoonya
+   phase 3. Read `docs/handoff/README.md` in the frontend repository (`<repo>`) and do the NEXT task." Do not continue a long conversation from an
    earlier task: context from it is stale by design; the handoff files carry what matters.
 2. **Check the repo.** Run the five-minute resume above.
 3. **Branch.** `git checkout -b phase3/<task-id>-<slug> master`, for example `phase3/3a-5-feedback` or
@@ -93,7 +105,9 @@ One task = one fresh session = one branch = one pull request.
     split the card before coding and record the split.
 11. **Owner go.** Ask the owner (template below). Merge only after "merge" (or a standing instruction for the stage).
 12. **End of session** (always, even when the task is not finished): update `PHASE3-STATUS.md` (state, branch, PR,
-    merged sha, `NEXT`), add decisions to `DECISIONS.md`, new traps to `KNOWN-ISSUES.md`, write
+    merged sha, `NEXT`), record decisions with `npm run handoff:new -- decision --task <task-id>` (owner decisions:
+    `owner`) and new traps with `npm run handoff:new -- issue --task <task-id>`, then fill in the files (never add rows
+    to `DECISIONS.md` or `KNOWN-ISSUES.md`: they are frozen, see "Decisions and issues are files"), write
     `docs/handoff/sessions/YYYY-MM-DD-<task-id>.md` from `sessions/TEMPLATE.md`, bump
     `docs/handoff/test-baseline.json` to the new test counts, and hand the controller the memory pointer text from
     `CLAUDE-MEMORY-POINTER.md` if it changed.
@@ -124,6 +138,11 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
   with its test), `ci(<id>): ...`, `docs(<id>): ...`, `chore(<id>): ...`.
 - A commit that edits a characterization test carries a body line `Characterization-change: <reason>` (for example
   `Characterization-change: D4 unifies desktop and mobile navigation`).
+- A commit that edits a frozen table (`DECISIONS.md`, `KNOWN-ISSUES.md`) carries `Handoff-legacy-edit: <reason>`; without
+  it the `unit` job fails and names `npm run handoff:new` and `npm run handoff:convert`.
+- A commit that touches `.github/`, `scripts/ci/`, `scripts/lint/`, `scripts/handoff-check.sh`, `scripts/tests/`,
+  `package.json` or `docs/handoff/coverage-baseline.json` carries `Gate-change: <reason, 10+ characters>` (enforced from
+  3.0-9a, harmless before).
 - End every commit message with a `Co-Authored-By:` trailer naming the model that made it (execution and review:
   `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`; planning:
   `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; `DECISIONS.md` P-27).
@@ -148,6 +167,7 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
 | Release smoke (no network, enforced CSP, port 4176; after a production build) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7a |
 | Release workflow structure (`release.yml`) | `npm run test:scripts` (`scripts/ci/release-workflow.test.js`) | 3.0-7b |
 | Repo state | `scripts/handoff-check.sh` | 3.0-1b |
+| Decision and issue entries, frozen tables, no tracked generated files | `npm run handoff:check` (CI adds `--against "$BASE_REF"`); the CLI's own tests run in `npm run test:scripts` (`scripts/handoff/*.test.js`) | 3.0-10a |
 | Preview script test (and the seed's no-Docker tests) | `npm run test:preview` | 3.0-2a, 3.0-3a |
 | Seed against Docker (local; CI job `seed-real`) | `npm run test:seed-real` | 3.0-3a, 3.0-3a2; CI 3.0-5a |
 
@@ -175,6 +195,24 @@ Keep it short and concrete. Template:
 
 Open decisions (D-numbers) are asked one at a time, with the default and its consequence, at the task that needs
 them (see `PHASE3-STATUS.md`).
+
+## Decisions and issues are files (3.0-10a)
+
+`DECISIONS.md` and `KNOWN-ISSUES.md` are frozen history: two branches that append a row at the same place always
+conflicted (24 of 34 merges in the history did). A new decision or issue is its own file, with a task-scoped id that no
+other branch can pick:
+
+```bash
+npm run handoff:new -- decision --task <task-id>    # also: design, owner, issue, overlay --id <legacy id>
+npm run handoff:check                               # entries valid, nothing generated tracked
+npm run handoff:index                               # the full tables -> docs/handoff/generated/ (git-ignored)
+grep '^| P-' docs/handoff/generated/DECISIONS.md    # as before, on the generated table
+```
+
+A change to an old row (a `K` resolved, a `D` answered, a `P` superseded) is an overlay file with the old id. A branch
+that still edits the tables fails CI with the command to run: `npm run handoff:convert -- --ref <branch>` moves its
+rows into files. Formats and rules: `decisions/README.md`, `issues/README.md`. Frozen tables change only in a commit
+with `Handoff-legacy-edit: <reason>`.
 
 ## Updating status
 
@@ -212,7 +250,7 @@ Both fork repositories are **public**. No file in them, no commit message, PR bo
 - any email address of a real person or mailbox (the seed uses placeholders on the reserved `.invalid` domain);
 - secrets of any kind (passwords, tokens, signing keys, app passwords).
 
-Those facts live only in `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md`, outside git. Read it to know what is
+Those facts live only in `<repo>/../PRIVATE-HANDOFF.md`, outside git. Read it to know what is
 private; docs here point to it by path and never copy from it. Commands that need a private value read it from a file
 or prompt for it; the owner types secrets in their own terminal, never in chat. Before every commit, search the
 staged diff (`git diff --cached`) for IP addresses, host names, `@` addresses, key paths and cloud ids; the only
@@ -222,7 +260,7 @@ addresses allowed are the commit trailer's and the seed's `.invalid` ones.
 
 The owner has postponed some questions on purpose (transliteration suggestions, native-speaker checks, uptime
 monitor, custom domain, upgrades, phases 4-5 and others). They are listed with defaults and "revisit when" in
-`/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` (outside git). Parked item P6 is the D-list here (now D1-D19, all pending with defaults): ask each
+`<repo>/../PARKED-ITEMS.md` (outside git). Parked item P6 is the D-list here (now D1-D19, all pending with defaults): ask each
 only at its task. Do not re-ask a parked item early; if a task is blocked by one, mark the row `blocked` and say why.
 
 ## Traps for agents (read once)
@@ -240,5 +278,6 @@ only at its task. Do not re-ask a parked item early; if a task is blocked by one
   `backend-repo` checkout for a preview. Bumping the pin is its own PR that re-records fixtures.
 - Previews and tests invite only `@preview.shoonya.invalid` addresses; anything else makes the next seed refuse
   (`scripts/preview.sh up --reset` recovers).
+- Never commit `docs/handoff/generated/` (it is git-ignored; `git add -f` makes the `unit` job fail).
 - Pending owner decisions (all D-numbers) are applied with their defaults until answered: check `PHASE3-STATUS.md`
   before a task that names one.
