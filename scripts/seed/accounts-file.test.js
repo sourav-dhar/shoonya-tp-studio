@@ -244,6 +244,11 @@ test("summary counts from the manifest, or from the catalogue when there is none
   assert.equal(none.out.trim(), "2 organisations, 15 users");
   fs.writeFileSync(manifest, JSON.stringify({ seedVersion: 1, org: { a: 1, b: 2 }, users: { x: 1, y: 2, z: 3 }, workspaces: { w: 1 } }));
   assert.equal(cli("summary", manifest).out.trim(), "2 organisations, 3 users, 1 workspaces");
+  fs.writeFileSync(
+    manifest,
+    JSON.stringify({ seedVersion: 1, org: { a: 1 }, users: { x: 1 }, workspaces: { w: 1 }, datasets: { d: 1, e: 2, f: 3 }, counts: { dataItems: { d: 40, e: 0, f: 1200 } } })
+  );
+  assert.equal(cli("summary", manifest).out.trim(), "1 organisations, 1 users, 1 workspaces, 3 datasets, 1,240 rows");
   fs.writeFileSync(manifest, '{"seedVersion": 1}');
   assert.equal(cli("summary", manifest).out.trim(), "2 organisations, 15 users");
 });
