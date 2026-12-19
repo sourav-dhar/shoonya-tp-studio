@@ -197,6 +197,34 @@ function homePathRule(ctx) {
   if (unix.changed || windows.changed) ctx.kinds.add("home-path");
 }
 
+// What a server error page or a debug view leaks (3.0-4b1 review): a Python traceback, the absolute path of a file on a
+// server or on a Windows drive, and a server or framework banner. Reported and masked like everything else here. The
+// filesystem roots are listed (not "any path that starts with a slash"): the app's own routes are ordinary paths.
+const TRACEBACK = /Traceback \(most recent call last\)|File "[^"\n]{1,300}", line \d+/g;
+
+function tracebackRule(ctx) {
+  const found = substitute(ctx.text, TRACEBACK, () => "<redacted>");
+  ctx.text = found.text;
+  if (found.changed) ctx.kinds.add("traceback");
+}
+
+const FS_ROOTS = "app|usr|var|opt|etc|srv|tmp|bin|lib|lib64|proc|mnt|sys|run|code|workspace";
+const FS_PATH = new RegExp(`(?<![\\w/.:-])/(?:${FS_ROOTS})/[^\\s"'<>]+|(?<![A-Za-z0-9])[A-Za-z]:[\\\\/](?!/)[^\\s"'<>]+`, "g");
+
+function fsPathRule(ctx) {
+  const found = substitute(ctx.text, FS_PATH, () => "<redacted>");
+  ctx.text = found.text;
+  if (found.changed) ctx.kinds.add("fs-path");
+}
+
+const BANNER = /\b(?:nginx|gunicorn|Django|Python|CPython|Werkzeug|uvicorn|Apache|WSGIServer|OpenSSL)\/\d[\w.+-]*|\bServer:[ \t]*\S+/g;
+
+function serverBannerRule(ctx) {
+  const found = substitute(ctx.text, BANNER, () => "<redacted>");
+  ctx.text = found.text;
+  if (found.changed) ctx.kinds.add("server-banner");
+}
+
 // An origin that is neither the mocked API nor allowed is kept (it may be a public link) and reported. Any scheme of
 // the web (case-insensitive) and protocol-relative `//host` count.
 const ORIGIN = /(?:\b(?:https?|ftp|wss?):\/\/|(?<![\w:/.])\/\/)[^\s"'/?#)\]>,;]+/gi;
@@ -247,6 +275,9 @@ const RULES = [
   { name: "email", apply: (ctx) => emailRule(ctx) },
   { name: "ip", apply: (ctx) => ipRule(ctx) },
   { name: "home-path", apply: (ctx) => homePathRule(ctx) },
+  { name: "traceback", apply: (ctx) => tracebackRule(ctx) },
+  { name: "fs-path", apply: (ctx) => fsPathRule(ctx) },
+  { name: "server-banner", apply: (ctx) => serverBannerRule(ctx) },
   { name: "origin", apply: (ctx) => originRule(ctx) },
   { name: "timestamp", apply: (ctx) => timestampRule(ctx) },
 ];
