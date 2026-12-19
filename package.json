@@ -96,7 +96,8 @@
   "jest": {
     "collectCoverageFrom": [
       "src/**/*.{js,jsx}",
-      "!src/ui/pages/container/Label-Studio/lsf-build/**"
+      "!src/ui/pages/container/Label-Studio/lsf-build/**",
+      "!src/test-utils/**"
     ]
   },
   "eslintConfig": {
