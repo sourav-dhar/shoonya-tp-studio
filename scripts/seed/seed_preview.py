@@ -103,9 +103,148 @@ def read_passwords(stream, catalogue):
     return passwords
 
 
+class Report:
+    """What the run did; printed only after the transaction committed."""
+
+    def __init__(self):
+        self.lines = []
+        self.created = 0
+        self.existing = 0
+
+    def add(self, created, kind, key, pk):
+        self.lines.append("SEED %s %s %s id=%s" % ("created" if created else "exists", kind, key, pk))
+        if created:
+            self.created += 1
+        else:
+            self.existing += 1
+
+
 def seed(catalogue, passwords):
-    """Creates what is missing; returns the manifest. Filled in with the data step."""
-    return {"seedVersion": 1, "anchor": ANCHOR}
+    """Creates what is missing, in one transaction, by natural key; returns (manifest, report). Never prints a password.
+
+    An existing user keeps everything but a password that no longer matches the state file; fixed dates are written
+    again on every run with QuerySet.update(), which bypasses auto_now and auto_now_add.
+    """
+    import seed_rows
+    from django.db import transaction
+    from organizations.models import Invite, Organization
+    from users.models import User
+    from workspaces.models import Workspace
+
+    report = Report()
+    accounts = [(key, account) for key, account in catalogue["accounts"].items() if account["source"] == "seed"]
+    index = dict((key, i) for i, (key, _) in enumerate(accounts))
+    users, new_users, orgs = {}, set(), {}
+
+    def ensure_user(key):
+        account = catalogue["accounts"][key]
+        user = User.objects.filter(email=account["email"]).first()
+        if user is None:
+            photo = ""
+            if account.get("profile_photo"):
+                photo = os.environ["SEED_FRONTEND_URL"].rstrip("/") + account["profile_photo"]
+            user = User(
+                email=account["email"],
+                username=key,
+                role=account["role"],
+                first_name=account["first_name"],
+                last_name=account["last_name"],
+                languages=list(account["languages"]),
+                is_superuser=account["superuser"],
+                is_staff=account["superuser"],
+                is_active=account["active"],
+                is_approved=account["approved"],
+                has_accepted_invite=account["accepted_invite"],
+                unverified_email=account.get("unverified_email", ""),
+                profile_photo=photo,
+                organization=None,
+                invited_by=None,
+            )
+            if account["login"]:
+                user.set_password(passwords[key])
+            else:
+                user.set_unusable_password()
+            user.save()
+            new_users.add(key)
+        elif account["login"] and not user.check_password(passwords[key]):
+            user.set_password(passwords[key])
+            user.save(update_fields=["password"])
+        report.add(key in new_users, "user", key, user.pk)
+        users[key] = user
+
+    def ensure_org(name, title, creator_key):
+        org = Organization.objects.filter(title=title).first()
+        created = org is None
+        if created:
+            org = Organization.objects.create(
+                title=title, email_domain_name=seed_rows.EMAIL_DOMAIN_NAME, created_by=users[creator_key]
+            )
+        report.add(created, "organisation", name, org.pk)
+        orgs[name] = org
+
+    with transaction.atomic():
+        ensure_user("neighbour_owner")
+        ensure_org("neighbour", seed_rows.NEIGHBOUR_ORG, "neighbour_owner")
+        ensure_user("owner")
+        ensure_org("main", seed_rows.MAIN_ORG, "owner")
+        for key, _ in accounts:
+            if key not in users:
+                ensure_user(key)
+
+        # organisation and inviter of the users created in this run (both exist now)
+        for key in sorted(new_users, key=index.get):
+            account = catalogue["accounts"][key]
+            inviter = users[account["invited_by"]].pk if account.get("invited_by") else None
+            organisation = orgs[account["org"]].pk if account.get("org") else None
+            User.objects.filter(pk=users[key].pk).update(organization_id=organisation, invited_by_id=inviter)
+
+        for key, account in accounts:
+            if account.get("invite_code"):
+                invite, created = Invite.objects.get_or_create(
+                    invite_code=account["invite_code"], defaults={"user": users[key], "organization": orgs[account["org"]]}
+                )
+                report.add(created, "invite", key, invite.pk)
+
+        workspaces = {}
+        for number, row in enumerate(seed_rows.WORKSPACES):
+            org = orgs[row["org"]]
+            workspace = Workspace.objects.filter(organization=org, workspace_name=row["workspace_name"]).first()
+            created = workspace is None
+            if created:
+                workspace = Workspace.objects.create(
+                    organization=org,
+                    workspace_name=row["workspace_name"],
+                    created_by=users[row["created_by"]],
+                    is_archived=row["is_archived"],
+                    public_analytics=row["public_analytics"],
+                )
+            workspace.members.add(*[users[k] for k in row["members"]])
+            if row["managers"]:
+                workspace.managers.add(*[users[k] for k in row["managers"]])
+            if row["frozen"]:
+                workspace.frozen_users.add(*[users[k] for k in row["frozen"]])
+            report.add(created, "workspace", row["key"], workspace.pk)
+            workspaces[row["key"]] = workspace
+
+        # fixed dates, written after every other write of the run
+        for key, user in users.items():
+            when = seed_rows.dated(index[key])
+            User.objects.filter(pk=user.pk).update(date_joined=when, activity_at=when)
+        Organization.objects.filter(pk=orgs["neighbour"].pk).update(
+            created_at=seed_rows.dated(0), updated_at=seed_rows.dated(0)
+        )
+        Organization.objects.filter(pk=orgs["main"].pk).update(created_at=seed_rows.dated(1), updated_at=seed_rows.dated(1))
+        for number, row in enumerate(seed_rows.WORKSPACES):
+            Workspace.objects.filter(pk=workspaces[row["key"]].pk).update(created_at=seed_rows.dated(number))
+
+    manifest = {
+        "seedVersion": 1,
+        "anchor": seed_rows.ANCHOR,
+        "org": dict((name, org.pk) for name, org in orgs.items()),
+        "users": dict((key, user.pk) for key, user in users.items()),
+        "workspaces": dict((key, ws.pk) for key, ws in workspaces.items()),
+    }
+    return manifest, report
 
 
 def main():
@@ -113,10 +252,13 @@ def main():
     catalogue = load_catalogue(CATALOGUE_PATH)
     passwords = read_passwords(sys.stdin, catalogue)
     try:
-        manifest = seed(catalogue, passwords)
+        manifest, report = seed(catalogue, passwords)
     except Exception as error:  # the transaction inside seed() is rolled back
         print("seed failed: %s: %s" % (type(error).__name__, error), file=sys.stderr)
         sys.exit(1)
+    for line in report.lines:
+        print(line)
+    print("SEED OK (%d created, %d already there)" % (report.created, report.existing))
     print("SEED_MANIFEST " + json.dumps(manifest, sort_keys=True))
 
 
