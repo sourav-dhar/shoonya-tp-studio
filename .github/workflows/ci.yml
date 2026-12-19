@@ -39,6 +39,8 @@ jobs:
         run: mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json --coverage --coverageReporters=json-summary --coverageReporters=text-summary
       - name: Script tests
         run: npm run test:scripts
+      - name: Fixtures are clean (every committed file under e2e/fixtures; fails on a finding, an unreadable deny list or no files)
+        run: npm run fixtures:scan
       - name: Test counts (Jest)
         run: node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --jest reports/jest.json --exact docs/handoff/test-baseline.json
       - name: Base commit of this pull request
