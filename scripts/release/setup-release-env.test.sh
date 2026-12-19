@@ -148,7 +148,7 @@ case_rerun_is_idempotent() {
   setup "$GOOD_INPUT"
   cp "$T/repo/ops/release/allowed_signers" "$T/signers.after1"
   : > "$T/gh/gh.log"
-  setup "$(printf 'yes\n\n\n')"
+  setup $'yes\n\n'
   chk "exit 0" [ "$RC" -eq 0 ]
   chk "the key is not made again" bash -c '! grep -q "secret set RELEASE_SIGNING_KEY" "$1"' _ "$T/gh/gh.log"
   chk "allowed_signers is unchanged" cmp -s "$T/signers.after1" "$T/repo/ops/release/allowed_signers"
@@ -204,10 +204,10 @@ case_value_validation() {
   chk "no refused value is echoed" bash -c '! grep -qF -e "http://api" -e "ftp://" -e ":8443" -e "/path" -e "mailto:" -e "not an address" -e "a@b@c" <<<"$1"' _ "$OUT"
   chk "the accepted values are not echoed either" bash -c '! grep -qF -e "$2" -e "$3" <<<"$1"' _ "$OUT" "$API_VALUE" "$MAIL_VALUE"
   # the prompts read without echo: both use read -s, and no other read takes a value
-  chk "both value prompts use read -rs (no echo): no other read takes a value" bash -c 'f="$1"; [ "$(grep -c "read -rs" "$f")" -ge 1 ] && [ -z "$(grep -E "(^|[^_a-z])read " "$f" | grep -v "^[[:space:]]*#" | grep -v "read -rs" | grep -v "read -r answer")" ]' _ "$ROOT/scripts/release/setup-release-env.sh"
+  chk "the value prompt reads with read -rs (no echo): every other read is the yes answer or walks a list" bash -c 'f="$1"; [ "$(grep -c "IFS= read -rs" "$f")" -eq 1 ] && [ -z "$(grep "IFS= read" "$f" | grep -v "^[[:space:]]*#" | grep -v "read -rs" | grep -v "read -r answer" | grep -v "while IFS= read -r")" ]' _ "$ROOT/scripts/release/setup-release-env.sh"
   # the mailbox may be left empty; an address that never becomes valid ends the run
   rm -rf "$T/gh"; mkdir -p "$T/gh"
-  FAKE_GH_SAVE_STDIN=1 setup "$(printf 'yes\n%s\n\n' "$API_VALUE")" --rotate
+  FAKE_GH_SAVE_STDIN=1 setup $'yes\n'"$API_VALUE"$'\n' --rotate
   chk "an empty mailbox is allowed (the app then shows its invitation-only text)" [ "$RC" -eq 0 ]
   chk "an empty mailbox sets no secret" bash -c '! grep -q "REACT_APP_JOIN_EMAIL" "$1"' _ "$T/gh/secrets-repo"
   rm -rf "$T/gh"; mkdir -p "$T/gh"

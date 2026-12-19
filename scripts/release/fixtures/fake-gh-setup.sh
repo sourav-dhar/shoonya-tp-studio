@@ -59,7 +59,7 @@ for ((i = 1; i < ${#args[@]}; i++)); do
     *) [ -n "$path" ] || path="${args[i]}" ;;
   esac
 done
-case "$path" in repos/*) path="${path#repos/}"; path="${path#*/}"; path="${path#*/}" ;; esac
+path="$(printf '%s' "$path" | sed -E 's#^repos/[^/]+/[^/]+/?##')"
 # path is now what follows owner/name ("" for the repository itself)
 
 case "$method $path" in
