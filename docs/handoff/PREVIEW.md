@@ -1,11 +1,12 @@
 # Phase 3 preview guide
 
-One command brings up the backend in Docker, migrates, creates one throwaway login and starts the frontend. The owner
-and every agent preview each task this way. Status: the stack, the login, `up`/`down`/`status`/`logs`/`accounts`,
-`--reset`, `--build` and `--no-frontend` exist since task **3.0-2a**; `--bundle`, `--pr` and `--ci-env` arrive with
-**3.0-2b**; the seeded accounts and data arrive with **3.0-3a/b** (sections below marked "3.0-3a" describe what they
-will deliver). Everything here is local and throwaway: no value in it is used on the live server, and nothing here
-talks to it.
+One command brings up the backend in Docker, migrates, seeds throwaway data and logins and starts the frontend. The
+owner and every agent preview each task this way. Status: the stack, `up`/`down`/`status`/`logs`/`accounts`, `--reset`,
+`--build` and `--no-frontend` exist since task **3.0-2a**; the seed (two organisations, 15 users, the invite and the
+join request, five workspaces), `seed`, `--no-seed` and the per-account logins since **3.0-3a**; `--bundle`, `--pr` and
+`--ci-env` arrive with **3.0-2b**; the datasets with **3.0-3a2** and the projects, tasks, annotations, notifications and
+scheduled mails with **3.0-3b** (parts below marked with those ids describe what they will deliver). Everything here is
+local and throwaway: no value in it is used on the live server, and nothing here talks to it.
 
 ## Which backend runs
 
@@ -44,17 +45,18 @@ sha). It never builds from, mounts or changes the owner's own backend checkout.
 
 | Command | What it does | Since |
 |---|---|---|
-| `scripts/preview.sh up` | prepare the clone at the pin, build the image if needed, start db, redis, mailpit (compose project `shoonya-preview`), migrate, start web and celery (the worker consumes the `default`, `functions` and `reports` queues: K-40), wait for health, create the login, start the dev server, print the URLs and the login | 3.0-2a |
-| `scripts/preview.sh up --reset` | delete the preview database volume first (and the login: a new password), then everything above | 3.0-2a |
+| `scripts/preview.sh up` | prepare the clone at the pin, build the image if needed, start db, redis, mailpit (compose project `shoonya-preview`), migrate, start web and celery (the worker consumes the `default`, `functions` and `reports` queues: K-40), wait for health, seed the database (3.0-3a; before it: create the bootstrap login), start the dev server, print the URLs and the logins | 3.0-2a, 3.0-3a |
+| `scripts/preview.sh up --reset` | delete the preview database volume first (and the logins, the manifest and the seed log: new passwords and a clean id sequence), then everything above | 3.0-2a |
+| `scripts/preview.sh up --no-seed` | no seed: only the bootstrap login of 3.0-2a (a role-5 superuser without an organisation); for debugging the backend alone and for the seed's own Docker test | 3.0-3a |
 | `scripts/preview.sh up --build` | rebuild the backend image even when its label matches the pin | 3.0-2a |
 | `scripts/preview.sh up --no-frontend` | backend only (no dev server: saves about 2 GB of RAM) | 3.0-2a |
 | `scripts/preview.sh status` / `logs [service]` | containers, dev server state, pin; last 200 lines of a compose service (`logs frontend`: the dev server; the service name must match `[a-z][a-z0-9_-]*`) | 3.0-2a |
-| `scripts/preview.sh accounts` | print the login | 3.0-2a |
+| `scripts/preview.sh accounts` | print the logins: role, key, address, password (`(no login)` for `invited` and `requested`), what each shows | 3.0-2a, 3.0-3a |
+| `scripts/preview.sh seed` | run only the seed again on the running stack (needs `up` first): creates what is missing, keeps every password that still works, puts a missing seeded workspace membership back, deletes and changes nothing else; prints `SEED OK (<n> created, <m> already there)` | 3.0-3a |
 | `scripts/preview.sh down` | stop the dev server and the containers; the database volume is kept | 3.0-2a |
 | `scripts/preview.sh up --ci-env` | run the backend as CI does (`ENV=ci`, DEBUG off); used when recording fixtures | 3.0-2b |
 | `scripts/preview.sh up --bundle <dir>` | serve a built bundle instead of the dev server | 3.0-2b |
 | `scripts/preview.sh up --pr <n>` | download the `preview-bundle` of PR `<n>`'s newest **successful** CI run and serve it (what the owner uses to check a PR) | 3.0-2b |
-| `scripts/preview.sh seed` and the seeded accounts | seed the data | 3.0-3a |
 
 URLs: app `http://localhost:3010`, API `http://localhost:8010`, mail (Mailpit) `http://localhost:8025`. Environment
 variables: `CORE_DIR`, `PREVIEW_CORE_URL`, `PREVIEW_PROJECT`, `PREVIEW_API_PORT`, `PREVIEW_WEB_PORT`,
@@ -65,20 +67,26 @@ ports (`ops/preview/preview.env`): with other ports only the links inside mails 
 Exit codes: 0 ok; 2 usage, or `ops/ci/core-ref` is not one 40-character lowercase sha; 3 the clone is missing and cannot
 be created, or the pinned sha cannot be fetched; 4 Docker is not running; 5 a port is taken by something that is not
 this preview; 6 a timeout or a failed compose step (the last 50 lines of the web log are shown); 7 the backend clone
-has local changes; 8 the database was migrated by a newer backend (needs `--reset`); 9 the bootstrap login was refused;
+has local changes; 8 the database was migrated by a newer backend (needs `--reset`); 9 the bootstrap login was refused
+(`--no-seed`; its guards, including the database identity check, are listed below); 10 the seed refused or failed (its
+own message is shown and `.state/seed.log` holds the output; the seed's exit 6, a user outside
+`@preview.shoonya.invalid`, adds the advice to run `up --reset`; the seed's guards: 3 `SHOONYA_PREVIEW` is not 1, 4 `ENV`
+is not `dev` or `ci`, 5 production settings or a database that is not the preview's, 6 a user outside the domain,
+7 its own data is inconsistent, 2 the accounts file on stdin is missing or lacks a password);
 1 nothing to show (`logs frontend` before a dev server ran, `accounts` before the first `up`).
 
-## Login before the seed (3.0-2a)
+## `--no-seed`: the bootstrap login (3.0-2a)
 
-`up` creates one throwaway account through the guarded `ops/preview/bootstrap.py` (P-46):
-`bootstrap@preview.shoonya.invalid`, role 5, superuser, **no organisation**. Its password is random, generated per
-database, and lives only in the git-ignored `ops/preview/.state/accounts.local.json` (mode 600); `up` prints it in the
-summary and `scripts/preview.sh accounts` prints it again. It changes on `up --reset`. Log in at `http://localhost:3010`
-("Log in" on the landing page): you land on an empty Projects page (the table says "No records"; the header shows
-Organization, Projects, Datasets, Analytics, Admin). The bootstrap script refuses to run unless the container is a
-preview container (`SHOONYA_PREVIEW=1`), `ENV` is `dev` or `ci`, production security is off, the database host is
-the preview's `db`, and every user in the database is on `@preview.shoonya.invalid`. 3.0-3a decides whether the seed
-keeps this account.
+`up --no-seed` creates one throwaway account through the guarded `ops/preview/bootstrap.py` (P-46):
+`bootstrap@preview.shoonya.invalid`, role 5, superuser, **no organisation**. It is also the account of a database made
+by 3.0-2a: `up` without `--reset` keeps it next to the seeded users (the seed never creates or changes it, P-50), and
+`up --reset` once gives the ids the manifest promises. Its password is random, generated per database, and lives only
+in the git-ignored `ops/preview/.state/accounts.local.json` (mode 600), like the seeded logins; `up` prints it and
+`scripts/preview.sh accounts` prints it again. Log in at `http://localhost:3010` ("Log in" on the landing page): you
+land on an empty Projects page (the table says "No records"). Both the bootstrap script and the seed refuse to run
+unless the container is a preview container (`SHOONYA_PREVIEW=1`), `ENV` is `dev` or `ci`, production security is off,
+the database is the preview's (host `db`, user `preview`, name `main`: the live compose file also names its database
+host `db`, so the host alone proves nothing, P-51) and every user in the database is on `@preview.shoonya.invalid`.
 
 The dev server is started with `REACT_APP_BASE_URL` and `REACT_APP_APIGW_BASE_URL` both set to the preview API
 (`src/config/config.js` reads both), so a value in your shell or in `.env.local` cannot send requests, or the
@@ -87,7 +95,7 @@ throwaway token, to another host. Ctrl-C during `up` does not stop a dev server 
 started). The image tags `postgres:11` and `redis:7-alpine` are mutable and old; only Mailpit is pinned by digest (the
 database files are throwaway, so a newer patch release is harmless).
 
-**Until the seed exists (3.0-3a), the bootstrap login has no organisation**, so pages that need one are expected to
+**With `--no-seed` the bootstrap login has no organisation**, so pages that need one are expected to
 fail: Organization settings (`OrganizationSettings.jsx:17-18`) and the Progress and Performance analytics pages
 (`ProgressAnalytics.jsx:354`, `PerformanceAnalytics.jsx:199`) throw. Do not report them as phase 3 regressions.
 
@@ -100,6 +108,7 @@ fail: Organization settings (`OrganizationSettings.jsx:17-18`) and the Progress 
 | `up` with image and clone present, new database (`--reset`) | 17 s to the summary without the dev server (migrations 5 s, web and celery healthy 6 s) |
 | `up` again (nothing changed) | 6 s |
 | Dev server | compiled in about 20 s with a warm `node_modules/.cache` (cold: 60-120 s); the whole `up --build` with warm layers, from the command to the summary: 38 s |
+| The seed (3.0-3a), `scripts/preview.sh seed` on a running stack | first run 3.2 s, rerun 2.6 s, measured from the shell command to its end (docker compose exec, Django start-up and about 1.2 s of password hashing; 23 objects, 0 created on the rerun); `up --reset` with the dev server, image and clone present, from the command to the summary: 70 s |
 | Memory, idle stack (Docker VM) | web 282 MiB, celery 272 MiB, db 54 MiB, mailpit 9 MiB, redis 12 MiB: about 630 MiB |
 | Memory, dev server (host) | about 2.0 GB resident |
 
@@ -114,44 +123,70 @@ On an 8 GB Mac stop other stacks first, or use `--no-frontend`.
 
 ## Accounts (seed 3.0-3a)
 
-Not yet available: this describes what task 3.0-3a delivers. Addresses are on the reserved domain `preview.shoonya.invalid`; passwords are throwaway and live only in
-`scripts/seed/accounts.local-ci-only.json` (`scripts/preview.sh accounts` prints them). Never create these accounts on
-a live server. Only `owner` is a superuser.
+`scripts/preview.sh up` prints them and `scripts/preview.sh accounts` prints them again: role, key, address, password,
+note. Addresses are `<key>@preview.shoonya.invalid`. The committed catalogue is `scripts/seed/accounts.json` (no
+passwords; P-49); the passwords are random (`pv-` and 24 characters), generated once per database into the git-ignored
+`ops/preview/.state/accounts.local.json` (mode 600), passed to the seed on stdin and never printed by it. They change
+on `up --reset` (CI generates its own in the job). Never create these accounts on a live server. Only `owner` is a
+superuser (like the live owner, P-53). `invited` and `requested` have no password (`(no login)`): the login does not
+check `has_accepted_invite` (K-59), so the seed gives `invited` an unusable password.
 
-| Key | Role | What it shows |
+| Key | Role | Organisation | What it shows today (3.0-3a) |
+|---|---|---|---|
+| `neighbour_owner` | 5 Organisation owner | Neighbour organisation (seed) | creator of the second organisation (user and organisation id 1 on a fresh database); owner of "Neighbour workspace (seed)"; the other organisation's members list holds only itself |
+| `owner` | 5, **superuser** | Shoonya TP preview (seed) | creator of the main organisation; member of the four main workspaces; the Organization page lists 4 workspaces and 14 members and, under Invites, "Invited Users" `invited` and `requested` and "Manager Suggestions" `requested`; Admin lists every user of both organisations and the project and dataset lists every organisation's (K-58); the role-5 account of the screenshots |
+| `owner_plain` | 5 | main | a plain owner (not creator, not superuser): the same 4 workspaces, 14 members and invites, and nothing of the neighbour anywhere: the account for "never sees another organisation" |
+| `admin` | 6 Admin, not a superuser | main | the Organization page and its Members list work (14); the workspace list shows "No records" (the API answers 403), the project list shows "No records" (400 "Please Login!"), the dataset list is refused (403) and Manager Suggestions shows "No records" (403): the screens swallow the errors (K-57), real backend behaviour, not a regression |
+| `manager` | 4 Workspace manager | main | manages "Kokborok text (seed)"; the Workspaces page lists only it; may read the organisation's 14 users but not the pending users |
+| `annotator` | 1 | main | languages Kokborok, Bengali, Khas Bangla; member of Kokborok text and Bengali text; the workspace list is refused (403, "No records") |
+| `reviewer` | 2 | main | languages Kokborok, English; member of Kokborok text and Bengali text |
+| `superchecker` | 3 | main | language Kokborok; member of Kokborok text |
+| `frozen` | 1 | main | frozen in Kokborok text (a member, listed under frozen users) |
+| `inactive` | 1 | main | the login answers "User is inactive." and stays on the landing page |
+| `unverified` | 1 | main | a pending e-mail change to `unverified-new@preview.shoonya.invalid`: `GET /users/account/me/fetch/` returns it as `unverified_email`, but no screen shows it today (K-60) |
+| `nolang` | 1 | main | no languages, member of nothing (empty states; target of add-member flows) |
+| `photo` | 1 | main | profile photo `<frontend>/logo192.png` (the React logo: the frontend serves it) |
+| `invited` | 1 | main | an invite that was not accepted (invite code `seedinvite0001`); listed under Invites > Invited Users (K-61); no password |
+| `requested` | 1 | main | a join request awaiting approval (`is_approved` false, invited by `manager`); listed under Invites > Invited Users and Manager Suggestions (the pending-users list, with Approve and Reject; K-61); no password |
+
+What the real API answers per role (checked by `npm run test:seed-real`, case 10, and in the browser): `GET /workspaces/`:
+`owner` and `owner_plain` 4 workspaces (a superuser sees only its own organisation's here), `manager` 1,
+`neighbour_owner` 1, roles 1-3 and 6 refused (403); `GET /organizations/<main id>/users/`: 14 users for `owner`,
+`owner_plain`, `admin` and `manager`, none of the neighbour; 403 for roles 1-3; 404 for `neighbour_owner`;
+`GET /users/invite/pending_users/?organisation_id=<main id>`: `requested` for `owner` and `owner_plain`, 403 for everyone
+else of the main organisation; projects and datasets arrive with 3.0-3b and 3.0-3a2 (until then every projects list is
+empty, `admin` gets 400).
+
+**The seed and an existing database.** `up` without `--reset` keeps whatever the database holds: a database from
+3.0-2a keeps its bootstrap user next to the seeded ones (the neighbour then has user id 2, not 1); run `up --reset`
+once for the ids the manifest promises. The seed never deletes anything and changes no seeded user, organisation or
+workspace except for three things a rerun does on purpose: it puts a missing seeded workspace membership back, it fixes
+a password that no longer matches the accounts file (a deleted `accounts.local.json` is regenerated with new passwords
+and the seed resets the database to match), and it writes the fixed dates again. It refuses at once when the database is not the preview's (see
+"`--no-seed`" above for the guards; exit 10 from `preview.sh`).
+
+## Seeded data (names end in "(seed)")
+
+| Kind | Keys and what they are for | Delivered by |
 |---|---|---|
-| `annotator` | 1 Annotator | member of most projects; 5 notifications (3 unread); bookmarked `qa-published` (listed first) |
-| `reviewer` | 2 Reviewer | annotator and reviewer on `qa-published`, reviewer on `translation-review` and `audit-supercheck`; 2 notifications |
-| `superchecker` | 3 Super checker | super-checker on `audit-supercheck` |
-| `manager` | 4 Workspace manager | manager of `kok-text`; 1 notification; a daily scheduled mail |
-| `owner` | 5 Organisation owner, superuser | owns the main organisation, like the live owner; 50 notifications (10 unread); 2 bookmarks; a weekly scheduled mail; the role-5 account of the screenshots |
-| `owner_plain` | 5 Organisation owner | a plain owner in the main organisation (not creator, not superuser) |
-| `admin` | 6 Admin | no notifications (empty state) |
-| `frozen` | 1 | frozen in `kok-text` and `qa-published` (pull disabled: "You're no more a part of this project") |
-| `inactive` | 1 | cannot log in ("User is inactive.") |
-| `unverified` | 1 | pending e-mail change |
-| `nolang` | 1 | no languages, member of nothing (empty states; target of add-member flows) |
-| `photo` | 1 | has a profile photo (a file the frontend serves) |
-| `invited` | 1 | invite not accepted (cannot log in) |
-| `neighbour_owner` | 5 | owner of a second organisation, created first so it has id 1 (shows D6) |
+| Organisations | "Shoonya TP preview (seed)" (`main`) and "Neighbour organisation (seed)" (`neighbour`, created first: id 1) | 3.0-3a |
+| Workspaces | `kok-text` "Kokborok text (seed)" (manager `manager`, 7 members, `frozen` frozen, `public_analytics` on), `bengali-text` (3 members, off), `archived` (archived), `empty`, `neighbour` (other organisation, on); `owner` is a member of every main workspace; `public_analytics` is set explicitly (the model defaults it to on) | 3.0-3a |
+| Invite and join request | `invited` (code `seedinvite0001`, never mailed) and `requested` | 3.0-3a |
+| Datasets | `kok-sentences` (40), `bn-sentences` (30), `en-kok-pairs` (1,200: large pages), `bn-dialect-pairs` (28), `kok-qa` (60), `kok-qa-derived` (10, has a parent), `kok-summaries` (20), `mixed-audit` (30: mixed scripts including 5 Chakma-script rows, a 2,000-character row, a duplicate pair), `empty-sentences` (0), `speech` (5), `ocr-docs` (5), `neighbour-sentences` (5) | 3.0-3a2 |
+| Projects | `qa-published` (stage 1; labeled, draft, skipped, assigned and unassigned tasks), `translation-review` (stage 2; review states), `audit-supercheck` (stage 3; super-check states), `summaries-draft` (not published, no members), `bn-mono-translation`, `contextual`, `collection` (collection mode), `archived`, `no-unassigned` (pull disabled), `acoustic` (audio screen link), `ocr` (OCR screen link), `neighbour` (other organisation: must never appear for `owner_plain`; a superuser sees it, K-58) | 3.0-3b |
 
-## Seeded data (names end in "(seed)", 3.0-3a)
+`ops/preview/.state/manifest.json` maps every key to its id (3.0-3a: `seedVersion`, `anchor`, `org`, `users`,
+`workspaces`; later cards add `datasets`, `counts` and the projects), for example `/#/my-organization/<org.main>`.
+`ops/preview/.state/seed.log` holds the last seed run's output (mode 600; no password).
 
-| Kind | Keys and what they are for |
-|---|---|
-| Workspaces | `kok-text` (managers, members, a frozen user, `public_analytics` on), `bengali-text`, `archived`, `empty`, `neighbour` (other organisation) |
-| Datasets | `kok-sentences` (40), `bn-sentences` (30), `en-kok-pairs` (1,200: large pages), `kok-qa` (60), `kok-qa-derived` (10, has a parent), `kok-summaries` (20), `mixed-audit` (30: mixed scripts including 5 Chakma-script rows, a 2,000-character row, a duplicate pair), `empty-sentences` (0), `speech` (5), `ocr-docs` (5), `neighbour-sentences` (5) |
-| Projects | `qa-published` (stage 1; labeled, draft, skipped, assigned and unassigned tasks), `translation-review` (stage 2; review states), `audit-supercheck` (stage 3; super-check states), `summaries-draft` (not published, no members), `bn-mono-translation`, `contextual`, `collection` (collection mode), `archived`, `no-unassigned` (pull disabled), `acoustic` (audio screen link), `ocr` (OCR screen link), `neighbour` (other organisation: must never appear for `owner`) |
-
-Ids differ per database: `ops/preview/.state/manifest.json` maps every key to its id (for example
-`/#/projects/<projects.qa-published>`).
-
-**Dates.** All seeded activity lies between 15 Aug and 12 Dec 2026. Date-range pickers default to ranges relative to
-today: pick 15 Aug-12 Dec 2026 to see data. Screenshots and mocked tests fix the clock at 15 Dec 2026, 10:00 IST.
+**Dates.** The seed is fixed: anchor 12 Dec 2026, 09:00 UTC; item `i` of a table is dated `(i * 7) % 120` days before it, and
+nothing seeded is later than the anchor. Date-range pickers default to ranges relative to today: pick 15 Aug-12 Dec 2026
+to see data. Screenshots and mocked tests fix the clock at 15 Dec 2026, 10:00 IST.
 
 **Mail.** Every e-mail the backend sends (invites, e-mail change codes, reports) lands in Mailpit at
-`http://localhost:8025`; nothing leaves the machine. **Invite only `@preview.shoonya.invalid` addresses:** an invite
-creates a user, and a user outside that domain makes the next seed refuse (exit 6).
+`http://localhost:8025`; nothing leaves the machine, and the seed itself sends none (Mailpit stays empty after `up`).
+**Invite only `@preview.shoonya.invalid` addresses:** an invite creates a user, and a user outside that domain makes the
+next seed refuse (exit 10; `up --reset` recovers).
 
 ## Walking a card's preview checklist
 
@@ -177,7 +212,7 @@ creates a user, and a user outside that domain makes the next seed refuse (exit 
 | the dev server did not answer (exit 6) | `scripts/preview.sh logs frontend`; `--no-frontend` debugs the backend alone |
 | "the backend clone has local changes" (exit 7) | inspect the clone (`CORE_DIR`), discard the changes (`git -C <clone> checkout -- . && git -C <clone> clean -fd`); it is a throwaway clone |
 | "the preview database was migrated by ..., which is not an ancestor of the pin" (exit 8) | the pin went backwards or sideways: `scripts/preview.sh up --reset` |
-| "the bootstrap login was refused" (exit 9) | the message names the guard: a user outside `@preview.shoonya.invalid` exists (usually an invite sent during a preview: `up --reset`; if it is a database you did not create with the preview, stop: it is not a preview database), or the container is not a preview container |
+| "the bootstrap login was refused" (exit 9, `up --no-seed`) | the message names the guard: a user outside `@preview.shoonya.invalid` exists (usually an invite sent during a preview: `up --reset`; if it is a database you did not create with the preview, stop: it is not a preview database), the database is not the preview's (host `db`, user `preview`, name `main`), production security is on, `ENV` is not `dev` or `ci`, or the container is not a preview container |
 | the first image build stalls for many minutes (K-56) | the image downloads the nltk `punkt` data from `raw.githubusercontent.com` while building: stop it (Ctrl-C), check the network, run `scripts/preview.sh up --build` again; a cold build takes about 7 minutes with a good network |
 | a page answers 500 | `scripts/preview.sh logs web`, then add a row to `KNOWN-ISSUES.md` with the traceback's last line (Admin "Queued Tasks Status" always does: K-41) |
-| the seed refuses with "user(s) outside @preview.shoonya.invalid" (seed exit 6, 3.0-3a) | same as exit 9 above: `scripts/preview.sh up --reset` |
+| "the seed did not complete (exit n)" (exit 10) | the seed's own message is printed above it and `ops/preview/.state/seed.log` holds the output: exit 3, 4 or 5 mean the container is not a preview container or the database is not the preview's (stop: never seed it); exit 6, a user outside `@preview.shoonya.invalid` (usually an invite sent during a preview): `scripts/preview.sh up --reset`; exit 7 a data error in `scripts/seed`; exit 2 the accounts file is damaged (delete `ops/preview/.state/accounts.local.json`, then `scripts/preview.sh up --reset`); exit 1 anything else (rolled back: nothing was written), often because the stack is not running: `scripts/preview.sh status` |
