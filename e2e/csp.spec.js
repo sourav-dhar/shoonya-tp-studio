@@ -184,13 +184,29 @@ test.describe("signed-in pages", () => {
     "/#/edit-profile",
     "/#/Change-Password",
     "/#/transliteration/",
+    "/#/admin",
+    "/#/no-such-page",
   ]) {
     test(`${route} loads`, async ({ page }) => {
-      await mockApi(page, { fixtures: { "GET /projects/1": projectOf("ConversationTranslation") } });
+      // The route guard (D3) shows "Not available" to the default role-5 user on the two role-6 dataset pages: they
+      // get a role-6 `me`, so the real pages are still proven under the policy.
+      const role6 = ["/#/datasets/create-dataset-and-project", "/#/datasets/automate"].includes(route);
+      await mockApi(page, {
+        fixtures: {
+          "GET /projects/1": projectOf("ConversationTranslation"),
+          ...(role6 ? { "GET /users/account/me/fetch": { id: 1, email: "role6@preview.shoonya.invalid", role: 6, organization: { id: 1, title: "Test" } } } : {}),
+        },
+      });
       const csp = await watchCsp(page);
       await signIn(page);
       await page.goto(route);
       await expect(page.locator("header, nav, [role=banner], .MuiAppBar-root").first()).toBeVisible();
+      // The page itself must be the one the CSP is proven for, not a "Not available" or "not found" page.
+      if (route === "/#/no-such-page") {
+        await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+      } else {
+        await expect(page.getByRole("heading", { name: "Not available for your role" })).toHaveCount(0);
+      }
       await page.waitForTimeout(1200);
       expect(await csp.problems()).toEqual([]);
     });
