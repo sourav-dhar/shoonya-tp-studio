@@ -222,6 +222,18 @@ test("object keys are sanitised too", () => {
   ]);
 });
 
+test("one finding per path and kind, however many keys or matches", () => {
+  const { findings } = sanitiseCopy({
+    [foreignEmail()]: 1,
+    ["z@" + "other.example"]: 2,
+    list: [`${internalIp()} and ${["10.", "9.8.7"].join("")}`],
+  });
+  assert.deepEqual(findings, [
+    { path: "$", kind: "email" },
+    { path: "$.list[0]", kind: "ip" },
+  ]);
+});
+
 test("findings never print a value, not even through a path", () => {
   const key = foreignEmail();
   const { findings } = sanitiseCopy({ [key]: { inner: password() } });
@@ -373,7 +385,7 @@ test("every forbidden sample is masked and reported, wherever it sits", () => {
     }
     assert.equal(out.findings.length, 1, `${sample.kind} findings (${n}, ${where}): ${JSON.stringify(out.findings)}`);
     assert.equal(out.findings[0].kind, expected.kind, `${sample.kind} kind (${n}, ${where})`);
-    if (where !== "key") assert.equal(out.findings[0].path, expected.path, `${sample.kind} path (${n}, ${where})`);
+    assert.equal(out.findings[0].path, expected.path, `${sample.kind} path (${n}, ${where})`);
   }
 });
 

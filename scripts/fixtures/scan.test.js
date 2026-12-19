@@ -37,6 +37,18 @@ test("a leftover localhost origin is a finding", () => {
   assert.deepEqual(scanValue({ link: "http://api.test/media/x.png" }), []);
 });
 
+test("a path never quotes a key that is itself a finding", () => {
+  const key = ["a", "b.example"].join("@");
+  const findings = scanValue({ [key]: { inner: password() }, "http://localhost:8010/x": { deep: "ok" } });
+  assert.equal(JSON.stringify(findings).includes(key), false);
+  assert.equal(JSON.stringify(findings).includes("localhost"), false);
+  assert.deepEqual(findings, [
+    { path: "$", kind: "email" },
+    { path: "$[k0].inner", kind: "password" },
+    { path: "$", kind: "unsanitised-origin" },
+  ]);
+});
+
 test("scan finds what sanitise would, naming the file and path but never the value", () => {
   const dir = tempDir();
   write(dir, "clean.json", { a: 1, b: "fine" });
@@ -71,10 +83,10 @@ test("a missing root has nothing to scan", () => {
 test("the CLI exits 1 and never prints the value", () => {
   const dir = tempDir();
   write(dir, "ok.json", { a: 1 });
-  write(dir, "dirty.json", { token_note: `x ${password()}` });
+  write(dir, "dirty.json", { note: `x ${password()}` });
   const result = spawnSync(process.execPath, [SCRIPT, dir], { encoding: "utf8" });
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /^dirty\.json \$\.token_note password$/m);
+  assert.match(result.stdout, /^dirty\.json \$\.note password$/m);
   assert.equal(result.stdout.includes("pv-"), false);
   assert.equal(result.stderr.includes("pv-"), false);
 });
