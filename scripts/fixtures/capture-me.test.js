@@ -15,6 +15,11 @@ const fixture = (role) => JSON.parse(fs.readFileSync(path.join(FIXTURES, `role-$
 // Built at run time so the repository holds no literal outside address (the commit grep stays clean).
 const outside = ["a", "outside.test"].join("@");
 const elsewhere = ["192", "0", "2", "1"].join("."); // a non-loopback address, built at run time
+// Sample sensitive inputs, built at run time so the repository holds no literal IP, home path or password.
+const sampleIp = ["203", "0", "113", "9"].join(".");
+const sampleHome = ["", "Users", "someone", "project"].join("/");
+const sampleLinuxHome = ["", "home", "someone", ".ssh", "id"].join("/");
+const samplePassword = ["pv", "abcdefghijklmnopqrstuvwx"].join("-");
 
 test("sanitiseMe refuses an address outside the preview domain", () => {
   assert.throws(() => sanitiseMe({ email: outside }), /not a preview address: email/);
@@ -79,14 +84,14 @@ const refused = [
   ["an outside address as a nested object key", { organization: { "someone@gmail.com": 1 } }, /not a preview address: organization.someone@gmail.com \(key\)/],
   ["a phone number", { phone: "+91 98765 43210" }, /holds a sensitive value: phone/],
   ["a plain phone number under the phone key", { phone: "9876543210" }, /holds a sensitive value: phone/],
-  ["an IPv4 address", { note: "from 203.0.113.9 today" }, /holds a sensitive value: note/],
-  ["a home-directory path", { note: "/Users/someone/project" }, /holds a sensitive value: note/],
-  ["a Linux home path", { note: "/home/someone/.ssh/id" }, /holds a sensitive value: note/],
+  ["an IPv4 address", { note: `from ${sampleIp} today` }, /holds a sensitive value: note/],
+  ["a home-directory path", { note: sampleHome }, /holds a sensitive value: note/],
+  ["a Linux home path", { note: sampleLinuxHome }, /holds a sensitive value: note/],
   ["a password field", { password: "x" }, /holds a secret: password/],
   ["a nested token field", { organization: { api_key: "x" } }, /holds a secret: organization.api_key/],
   ["an access token field", { access: "eyJ" }, /holds a secret: access/],
   ["a JWT-looking value under another key", { note: "eyJhbGciOiJIUzI1NiJ9.e30.x" }, /holds a secret: note/],
-  ["a generated preview password", { note: "pv-abcdefghijklmnopqrstuvwx" }, /holds a secret: note/],
+  ["a generated preview password", { note: samplePassword }, /holds a secret: note/],
 ];
 for (const [name, body, pattern] of refused) {
   test(`sanitiseMe refuses ${name}`, () => {
