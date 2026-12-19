@@ -148,14 +148,49 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
 - Assert behaviour: roles, request method, path, query and exact body, navigation, stored keys, visible text. Do not
   assert class names or colours unless the card says so.
 
-## Jest kit (3a-1)
+## Jest kit (3a-1.1)
+
+All of it is under `src/test-utils/` and exists since 3a-1.1; none of it changes the app (the one app file is
+`makeStore` in `src/redux/store/store.js`, additive: the default export is still the one singleton the app uses).
 
 | Helper | File | Use |
 |---|---|---|
-| `renderWithProviders(ui, { route, path, role, user, preloadedState })` | `src/test-utils/renderWithProviders.js` | fresh store per call; `role` 1-6 seeds the signed-in user |
-| `userForRole(role)` | `src/test-utils/users.js` | the recorded `me` body of that role |
-| `mockHttp(routes, { unmatched })` | `src/test-utils/http.js` | answers `fetch` and the axios transport; `calls` records `{ via, method, key, url, body }` |
-| `setViewportWidth(px)`, `resetViewport()` | `src/test-utils/viewport.js` | makes `useMediaQuery` follow a width |
+| `renderWithProviders(ui, { route, path, role, user, preloadedState })` | `src/test-utils/renderWithProviders.js` | a **fresh store per call** (never share state between tests: seed through the options, do not dispatch into the singleton); `route` is a path or an array of history entries (the last is current); `path` wraps `ui` in a `<Route>` so `useParams` works; `role` 1-6 seeds the signed-in user (`fetchLoggedInUserData.data`), `user` is merged over it (or stands alone without `role`). Returns the Testing Library result plus `store` and `getLocation()` (`{ pathname, search }` of the router now, read from a child that renders nothing) |
+| `userForRole(role)`, `ROLE_ACCOUNT` | `src/test-utils/users.js` | a deep copy of the `me` body of the seeded account of that role (1 `annotator`, 2 `reviewer`, 3 `superchecker`, 4 `manager`, 5 `owner`, 6 `admin`); throws `no user for role <n>` otherwise |
+| `mockHttp(routes, { unmatched })`, `requestKey` | `src/test-utils/http.js` | answers `fetch` and the axios transport (`axios.get/post/put/patch/delete`, what `apitransport.js` calls); `calls` records `{ via, method, key, url, body }`; `restore()` puts everything back |
+| `setViewportWidth(px)`, `resetViewport()` | `src/test-utils/viewport.js` | sets `window.innerWidth`, installs a `matchMedia` for `min-width`/`max-width` in px, and tells existing listeners, so `useMediaQuery` follows a later resize |
+
+Rules for the kit:
+
+- **Users are captured, not invented.** `src/test-utils/fixtures/me/role-<n>.json` are the `GET /users/account/me/fetch/`
+  bodies of the six seeded accounts, written by `scripts/fixtures/capture-me.js` from a fresh seeded preview (P-101):
+  `scripts/preview.sh up --reset`, then `node scripts/fixtures/capture-me.js` (loopback API only; passwords are read
+  from the git-ignored accounts file and never printed; it refuses a body with an address outside
+  `@preview.shoonya.invalid`). Two runs on one database, and a run after a second fresh seed, give identical files.
+  When 3.0-4b merges, `users.js` switches to `e2e/fixtures/real/role-<n>.json`, an equality test is added and the
+  captured files are deleted (`Characterization-change: users come from the recorded fixtures (3.0-4b)`).
+- **`mockHttp` keys** are the 3.0-4a request key: `"<METHOD> <pathname>"`, then `?` and the query pairs sorted by name
+  then value, then ` #` and the first 10 hex of the sha1 of the body's canonical JSON (a `Date` hashes as its ISO
+  string; host ignored). Lookup: the exact key, then `"<METHOD> <pathname>"`, then the longest key ending in `*` that
+  prefixes the key. A route is `{ status = 200, body }` or `(req) => ({ status, body })`. Known differences from
+  `e2e/support/requestKey.js` (P-103): a `URLSearchParams`, `FormData` or `Blob` body adds no hash; a `Request` object
+  passed to `fetch` is read by url and method and **its body is ignored**; axios `params` are appended as axios
+  serialises them (`null` and `undefined` skipped, arrays as `name[]`). The agreement test (both `requestKey`
+  functions over one table) is owed by the first PR after 3.0-4a (#30) merges.
+- **`unmatched`.** `"throw"` (default): an unmatched call rejects with `mockHttp: no route for <key>` **and** `restore()`
+  throws the list, so call `restore()` in `afterEach`: the test fails even when a component swallows the rejection.
+  `"empty"`: 200 with `[]` for GET and `{}` otherwise. `axios.create()` instances and `axios(config)` are not covered.
+  Several mocks at once are restored **in reverse order** (`inner.restore()` before `outer.restore()`); the last `restore()` puts back the original `fetch` and axios.
+- **Shell tests call `setViewportWidth` first** (`common/Modal.jsx` reads `window.matchMedia` on every mount, even
+  closed, and jsdom has none) and `resetViewport()` in `afterEach`. At 390 `useMediaQuery` is `false` on the first
+  render: `await` a `findBy...` before querying the drawer.
+- **The app's own singleton store** is not the render's store: code that imports the store directly (`src/utils/utils.js`,
+  `SubTitlesUtils.js`, `sessionExpiry.js`) reads and dispatches the singleton, never the store `renderWithProviders`
+  returns. Tests of such code import `store` from `src/redux/store/store.js` themselves and reset what they set.
+- **The capture script** (`capture-me.js`) refuses redirects, accepts only `--out` inside `src/test-utils/fixtures`, checks every
+  body against `scripts/seed/accounts.json` and a top-level key allow-list, and writes all six files or none.
+- Header refetches `me` on mount and the answer replaces the store's user: route `GET /users/account/me/fetch/` to the
+  same `userForRole` in every shell test.
 
 Role matrices use `test.each([1, 2, 3, 4, 5, 6])`. Charts are tested by mocking `react-chartjs-2` or `recharts` and
 asserting the data passed in, never pixels. Nothing in the app persists redux state (K-44).
