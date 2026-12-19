@@ -1,3 +1,4 @@
+/* eslint-disable testing-library/no-node-access -- a pinned glyph (the SVG path) and the input an eye button belongs to have no accessible-role equivalent */
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
@@ -142,5 +143,19 @@ describe("ChangePassword (3a-2a pins)", () => {
       await userEvent.click(eye);
       expect(field).toHaveAttribute("type", "password");
     }
+  });
+  it("each eye shows the crossed-out eye while the field is hidden and the open eye while it is shown", async () => {
+    renderPage();
+    const field = screen.getAllByPlaceholderText(/password/i)[0];
+    const eye = within(field.closest(".MuiInputBase-root")).getByRole("button");
+    // MUI 4 and MUI 5 write the same Material glyph with different path command letters: compare coordinates only.
+    const coords = () => eye.querySelector("svg path").getAttribute("d").match(/-?\d*\.?\d+/g).join(" ");
+    const hidden = coords();
+    await userEvent.click(eye);
+    const shown = coords();
+    expect(hidden.startsWith("12 7 2.76 0 5 2.24 5 5 0 .65 -.13 1.26")).toBe(true); // Visibility off
+    expect(shown.startsWith("12 4.5 7 4.5 2.73 7.61 1 12 1.73 4.39")).toBe(true); // Visibility
+    await userEvent.click(eye);
+    expect(coords()).toBe(hidden);
   });
 });
