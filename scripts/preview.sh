@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command preview of the frontend against a real backend (docs/handoff/PREVIEW.md).
-#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed]
+#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed] [--ci-env] [--bundle <dir> | --pr <number>]
 #   scripts/preview.sh down | status | accounts | seed | logs [service]
 # The backend is built from a separate throwaway clone at the sha in ops/ci/core-ref and runs in the Docker Compose
 # project shoonya-preview on ports bound to 127.0.0.1. Throwaway data only; nothing here talks to a server.
@@ -26,13 +26,17 @@ options of up:
   --build           rebuild the backend image even when it already carries the pinned sha
   --no-frontend     do not start the dev server
   --no-seed         create only the bootstrap login of 3.0-2a (a superuser without an organisation), no seeded data
+  --bundle <dir>    serve a production build (npm run build:preview) instead of the dev server, on 127.0.0.1 only
+  --pr <number>     download and serve the bundle that CI built for that pull request of this repository (needs gh)
+  --ci-env          run the backend as CI does: ENV=ci, DEBUG off (ops/ci/compose.ci.yml); seed, logs, status and down then follow it
 
 environment:
   CORE_DIR (clone of the backend, default: next to the main checkout, backend-preview), PREVIEW_CORE_URL,
   PREVIEW_PROJECT (must start with shoonya-preview), PREVIEW_API_PORT (8010), PREVIEW_WEB_PORT (3010), PREVIEW_MAIL_PORT (8025),
   PREVIEW_HEALTH_TIMEOUT (180 s), PREVIEW_WEB_TIMEOUT (240 s), PREVIEW_DRY_RUN=1
 
-exit codes: 0 ok; 2 usage or malformed ops/ci/core-ref; 3 clone or pinned sha unavailable; 4 Docker not running;
+exit codes: 0 ok; 2 usage, malformed ops/ci/core-ref or a bundle that cannot be served; 3 clone or pinned sha
+  unavailable, or the pull request, its successful CI run or its bundle cannot be read or downloaded; 4 Docker not running;
   5 port taken; 6 timeout or failed compose step; 7 the backend clone has local changes; 8 the database was migrated
   by a newer backend (use up --reset); 9 the bootstrap login was refused; 10 the seed refused or failed (its message
   is shown; exit 6 of the seed means a user outside @preview.shoonya.invalid exists: use up --reset); 1 nothing to
@@ -51,18 +55,50 @@ RESET=0
 BUILD=0
 NOFE=0
 NOSEED=0
+CIENV=0
+BUNDLE=""
+BUNDLE_ARG=""
+BUNDLE_SET=0
+PR=""
+PR_SET=0
+PR_LABEL=""
 LOG_SERVICE=""
 case "$COMMAND" in
   up)
-    for a in "$@"; do
-      case "$a" in
+    while [ $# -gt 0 ]; do
+      case "$1" in
         --reset) RESET=1 ;;
         --build) BUILD=1 ;;
         --no-frontend) NOFE=1 ;;
         --no-seed) NOSEED=1 ;;
+        --ci-env) CIENV=1 ;;
+        --bundle)
+          [ $# -ge 2 ] && [ "$BUNDLE_SET" = 0 ] || { usage; exit 2; }
+          BUNDLE_ARG="$2"
+          BUNDLE_SET=1
+          shift
+          ;;
+        --pr)
+          [ $# -ge 2 ] && [ "$PR_SET" = 0 ] || { usage; exit 2; }
+          PR="$2"
+          PR_SET=1
+          shift
+          ;;
         *) usage; exit 2 ;;
       esac
+      shift
     done
+    [ "$BUNDLE_SET" = 0 ] || [ "$NOFE" != 1 ] || { usage; exit 2; }
+    [ "$PR_SET" = 0 ] || { [ "$NOFE" != 1 ] && [ "$BUNDLE_SET" = 0 ]; } || { usage; exit 2; }
+    PR_RE='^[1-9][0-9]{0,6}$'
+    if [ "$PR_SET" = 1 ] && ! [[ "$PR" =~ $PR_RE ]]; then
+      die 2 "--pr needs a pull request number (digits, no leading zero), got: $PR"
+    fi
+    if [ "$BUNDLE_SET" = 1 ]; then
+      # absolute from the caller's directory, before the cd to the repository root
+      [ -d "$BUNDLE_ARG" ] || die 2 "no bundle directory at $BUNDLE_ARG"
+      BUNDLE="$(cd "$BUNDLE_ARG" && pwd)"
+    fi
     ;;
   down | status | accounts | seed)
     [ $# -eq 0 ] || { usage; exit 2; }
@@ -96,14 +132,52 @@ MAIL_PORT="${PREVIEW_MAIL_PORT:-8025}"
 HEALTH_TIMEOUT="${PREVIEW_HEALTH_TIMEOUT:-180}"
 WEB_TIMEOUT="${PREVIEW_WEB_TIMEOUT:-240}"
 CORE_URL="${PREVIEW_CORE_URL:-https://github.com/sourav-dhar/shoonya-tp-core.git}"
-case "$PROJECT" in
-  shoonya-preview*) ;;
-  *) die 2 "PREVIEW_PROJECT must start with shoonya-preview (down -v on another compose project would delete its data)" ;;
-esac
+# One word: a value with a space or a shell character would word-split into compose arguments ($C is unquoted).
+PROJECT_RE='^shoonya-preview[A-Za-z0-9_-]*$'
+[[ "$PROJECT" =~ $PROJECT_RE ]] ||
+  die 2 "PREVIEW_PROJECT must start with shoonya-preview and hold only letters, digits, - and _ (down -v on another compose project would delete its data)"
 STATE="ops/preview/.state"
 ACCOUNTS="$STATE/accounts.local.json"
 C="docker compose -p $PROJECT -f ops/preview/compose.preview.yml"
+# The environment: up runs dev unless --ci-env; seed, logs, status and down follow what the last up recorded.
+SEED_FILES="ops/preview/compose.preview.yml"
+if [ "$COMMAND" = up ]; then
+  if [ "$CIENV" = 1 ]; then ENV_NAME=ci; else ENV_NAME=dev; fi
+else
+  ENV_NAME="$(cat "$STATE/env" 2> /dev/null)"
+  [ "$ENV_NAME" = ci ] || ENV_NAME=dev
+fi
+if [ "$ENV_NAME" = ci ]; then
+  if [ -f ops/ci/compose.ci.yml ]; then
+    C="$C -f ops/ci/compose.ci.yml"
+    SEED_FILES="$SEED_FILES ops/ci/compose.ci.yml"
+  else
+    # down, status and logs must still reach a stack that was started with the override (a checkout without it)
+    case "$COMMAND" in
+      down | status | logs) echo "warning: ops/ci/compose.ci.yml is missing; using only ops/preview/compose.preview.yml" >&2 ;;
+      *) die 2 "ops/ci/compose.ci.yml is missing" ;;
+    esac
+  fi
+fi
 export PREVIEW_API_PORT="$API_PORT" PREVIEW_WEB_PORT="$WEB_PORT" PREVIEW_MAIL_PORT="$MAIL_PORT"
+
+# check_bundle <abs dir> (exit 2 when it is not one): a bundle is served only when it is a build for this preview's API (the plain build calls
+# localhost:8000, an e2e bundle calls http://api.test, a hand-built one could call any host).
+check_bundle() {
+  local js f label="${2:-the bundle in $1}"
+  [ -f "$1/index.html" ] || die 2 "$label is not a built bundle (no index.html): build it with npm run build:preview"
+  js=""
+  for f in "$1"/static/js/main.*.js; do
+    [ -f "$f" ] && { js="$f"; break; }
+  done
+  if [ -z "$js" ] || ! grep -q -F "\"http://localhost:$API_PORT\"" "$js"; then
+    die 2 "$label was not built for http://localhost:$API_PORT (npm run build:preview builds for 8010; another API port needs REACT_APP_BASE_URL=http://localhost:<port>)"
+  fi
+}
+[ -z "$BUNDLE" ] || check_bundle "$BUNDLE"
+if [ -n "$BUNDLE" ] || [ "$PR_SET" = 1 ]; then
+  [ -x node_modules/.bin/serve ] || die 2 "node_modules/.bin/serve is missing: run npm ci --legacy-peer-deps first"
+fi
 
 # with_timeout <seconds> <command...>: runs a command quietly, kills it after the time (exit 124). bash 3.2 has no
 # `timeout`, and `docker info` hangs when Docker Desktop is half started.
@@ -190,9 +264,12 @@ stop_frontend() {
       n=$((n + 1))
     done
     for p in $all; do kill -0 "$p" 2> /dev/null && kill -9 "$p" 2> /dev/null; done
-    echo "dev server stopped"
+    case "$(cat "$STATE/frontend.mode" 2> /dev/null)" in
+      "bundle "*) echo "bundle server stopped" ;;
+      *) echo "dev server stopped" ;;
+    esac
   fi
-  rm -f "$STATE/frontend.pid"
+  rm -f "$STATE/frontend.pid" "$STATE/frontend.mode"
 }
 
 # Prints the login block of the summary and of `accounts`: one line per account (role, key, address, password, note).
@@ -211,7 +288,7 @@ seed_database() {
   local code
   run node scripts/seed/accounts-file.js ensure "$ACCOUNTS" --source seed ||
     die 10 "the accounts file $ACCOUNTS could not be prepared"
-  run env PREVIEW_PROJECT="$PROJECT" scripts/seed/run-seed.sh ops/preview/compose.preview.yml
+  run env PREVIEW_PROJECT="$PROJECT" scripts/seed/run-seed.sh $SEED_FILES
   code=$?
   if [ "$code" -ne 0 ]; then
     echo "the seed did not complete (exit $code); its output is in $STATE/seed.log" >&2
@@ -232,7 +309,11 @@ case "$COMMAND" in
   status)
     run $C ps
     if frontend_alive; then
-      echo "dev server: running (pid $(frontend_pid), http://localhost:$WEB_PORT)"
+      MODE="$(cat "$STATE/frontend.mode" 2> /dev/null || echo dev)"
+      case "$MODE" in
+        "bundle "*) echo "bundle server: running (pid $(frontend_pid), ${MODE#bundle }, http://localhost:$WEB_PORT)" ;;
+        *) echo "dev server: running (pid $(frontend_pid), http://localhost:$WEB_PORT)" ;;
+      esac
     else
       echo "dev server: not running"
     fi
@@ -276,6 +357,67 @@ else
   with_timeout 10 docker info ||
     die 4 "Docker is not running (or did not answer within 10 s): start Docker Desktop: open -a Docker, wait for it, retry"
 fi
+
+# --pr: the bundle that CI built for a pull request of this repository: the newest successful run of its head branch.
+# gh is called with --jq so that one tab-separated line comes from stdout (its hints go to stderr). The artifact is
+# downloaded into a fresh .tmp (gh refuses a non-empty directory), checked, and then replaces the kept copy; a kept
+# copy is reused while the newest run is the same.
+REPO_SLUG="sourav-dhar/shoonya-tp-studio" # a bare gh resolves to the upstream repository, never to this fork
+fetch_pr_bundle() {
+  local dir="$STATE/bundle-pr$PR" info head_sha cross runs run_id run_sha err tab
+  tab="$(printf '\t')"
+  command -v gh > /dev/null 2>&1 || die 2 "--pr needs the GitHub CLI: brew install gh, then gh auth login"
+  if [ "$DRY" = 1 ]; then
+    echo "+ gh pr view $PR --repo $REPO_SLUG --json headRefName,headRefOid,isCrossRepository --jq <head branch, head sha, cross-repository>"
+    echo "+ gh run list --repo $REPO_SLUG --workflow CI --commit <head sha of PR $PR> --status success --limit 1 --json databaseId,headSha --jq <run id, head sha>"
+    echo "+ gh run download <run id> --repo $REPO_SLUG -n preview-bundle -D $dir.tmp"
+    BUNDLE="$(pwd)/$dir"
+    PR_LABEL="PR $PR: CI run <run id>"
+    return 0
+  fi
+  umask 077
+  mkdir -p "$STATE"
+  err="$(mktemp)"
+  info="$(gh pr view "$PR" --repo "$REPO_SLUG" --json headRefName,headRefOid,isCrossRepository \
+    --jq '[.headRefName, .headRefOid, (.isCrossRepository|tostring)] | @tsv' 2> "$err")" ||
+    { cat "$err" >&2; rm -f "$err"; die 3 "cannot read PR $PR in $REPO_SLUG (gh auth status?)"; }
+  IFS="$tab" read -r _ head_sha cross <<< "$info"
+  [ "$cross" = false ] ||
+    { rm -f "$err"; die 2 "PR $PR comes from another repository: --pr serves only branches of $REPO_SLUG (download and inspect it yourself, then use --bundle)"; }
+  # By commit, never by branch name: a pull request from a fork can use the same branch name, and its run is not
+  # this PR's code.
+  runs="$(gh run list --repo "$REPO_SLUG" --workflow CI --commit "$head_sha" --status success --limit 1 \
+    --json databaseId,headSha --jq '.[] | [(.databaseId|tostring), .headSha] | @tsv' 2> "$err")" ||
+    { cat "$err" >&2; rm -f "$err"; die 3 "cannot list the CI runs of PR $PR (gh auth status?)"; }
+  [ -n "$runs" ] ||
+    { rm -f "$err"; die 3 "no successful CI run for the head of PR $PR ($(echo "$head_sha" | cut -c1-7)) yet (gh pr checks $PR --repo $REPO_SLUG)"; }
+  IFS="$tab" read -r run_id run_sha <<< "$runs"
+  [[ "$run_id" =~ ^[0-9]+$ ]] || { rm -f "$err"; die 3 "cannot read the CI run of PR $PR (got: $runs)"; }
+  [ "$run_sha" = "$head_sha" ] ||
+    { rm -f "$err"; die 3 "the CI run $run_id is for $(echo "$run_sha" | cut -c1-7), not for the head of PR $PR ($(echo "$head_sha" | cut -c1-7))"; }
+  if [ -f "$dir/index.html" ] && [ "$(cat "$dir.run" 2> /dev/null)" = "$run_id" ]; then
+    # a kept bundle was checked for the API port of that day: check it again for this one
+    (check_bundle "$(pwd)/$dir" "the kept bundle of CI run $run_id in $dir") || { rm -f "$err"; exit 2; }
+    echo "reusing the bundle of CI run $run_id"
+  else
+    rm -rf "$dir.tmp"
+    gh run download "$run_id" --repo "$REPO_SLUG" -n preview-bundle -D "$dir.tmp" 2> "$err" ||
+      { cat "$err" >&2; rm -rf "$dir.tmp" "$err"; die 3 "the preview-bundle of CI run $run_id could not be downloaded (artifacts are kept 14 days; for a new one: gh run rerun $run_id --repo $REPO_SLUG)"; }
+    # an artifact is untrusted data: no symbolic links and no special files (a link could point outside the directory)
+    if find "$dir.tmp" \( -type l -o \( ! -type f ! -type d \) \) | grep -q .; then
+      rm -rf "$dir.tmp" "$err"
+      die 3 "the preview-bundle of CI run $run_id holds a link or special file: refusing it"
+    fi
+    (check_bundle "$(pwd)/$dir.tmp" "the bundle of CI run $run_id") || { rm -rf "$dir.tmp" "$err"; exit 2; }
+    rm -rf "$dir"
+    mv "$dir.tmp" "$dir"
+    echo "$run_id" > "$dir.run"
+  fi
+  rm -f "$err"
+  BUNDLE="$(pwd)/$dir"
+  PR_LABEL="PR $PR: CI run $run_id of $(echo "$run_sha" | cut -c1-7)"
+}
+[ "$PR_SET" != 1 ] || fetch_pr_bundle
 
 # 3a. The clone, at the pin.
 if [ -z "${CORE_DIR:-}" ]; then
@@ -405,7 +547,7 @@ else
   umask 077
   mkdir -p "$STATE"
   echo "$PIN" > "$STATE/core-sha"
-  echo dev > "$STATE/env"
+  echo "$ENV_NAME" > "$STATE/env"
 fi
 
 # 5. The seed (or, with --no-seed, the bootstrap login). Passwords are generated once per database into the state file,
@@ -429,32 +571,66 @@ else
   seed_database
 fi
 
-# 6. The dev server.
+# 6. The frontend: the dev server, or with --bundle a static server of a build. A running frontend of the other kind
+#    (or of another directory) is stopped first.
 if [ "$NOFE" != 1 ]; then
-  if frontend_alive; then
-    echo "dev server already running (pid $(frontend_pid))"
+  if [ -n "$BUNDLE" ]; then
+    FRONT_MODE="bundle $BUNDLE"
+    FRONT_LABEL="bundle server"
+  else
+    FRONT_MODE=dev
+    FRONT_LABEL="dev server"
+  fi
+  CUR="$(cat "$STATE/frontend.mode" 2> /dev/null || echo dev)"
+  ALIVE=0
+  frontend_alive && ALIVE=1
+  if [ "$ALIVE" = 1 ] && [ "$CUR" != "$FRONT_MODE" ]; then
+    stop_frontend
+    ALIVE=0
+  fi
+  if [ "$ALIVE" = 1 ]; then
+    if [ -n "$BUNDLE" ]; then
+      echo "frontend already running (pid $(frontend_pid))"
+    else
+      echo "dev server already running (pid $(frontend_pid))"
+    fi
+  elif [ -n "$BUNDLE" ]; then
+    if [ "$DRY" = 1 ]; then
+      echo "+ NO_UPDATE_CHECK=1 nohup node_modules/.bin/serve -s $BUNDLE -l tcp://127.0.0.1:$WEB_PORT -n --no-port-switching > $STATE/frontend.log 2>&1 &"
+    else
+      # 127.0.0.1 only (serve -l <port> would listen on every interface); no clipboard; a taken port fails.
+      NO_UPDATE_CHECK=1 nohup node_modules/.bin/serve -s "$BUNDLE" -l "tcp://127.0.0.1:$WEB_PORT" -n --no-port-switching > "$STATE/frontend.log" 2>&1 &
+      echo $! > "$STATE/frontend.pid"
+      process_started "$!" >> "$STATE/frontend.pid"
+      echo "$FRONT_MODE" > "$STATE/frontend.mode"
+    fi
   else
     [ -d node_modules ] || die 2 "node_modules is missing: run npm ci --legacy-peer-deps first"
     if [ "$DRY" = 1 ]; then
-      echo "+ nohup env REACT_APP_BASE_URL=http://localhost:$API_PORT REACT_APP_APIGW_BASE_URL=http://localhost:$API_PORT PORT=$WEB_PORT BROWSER=none npm start > $STATE/frontend.log 2>&1 &"
+      echo "+ nohup env REACT_APP_BASE_URL=http://localhost:$API_PORT REACT_APP_APIGW_BASE_URL=http://localhost:$API_PORT PORT=$WEB_PORT HOST=127.0.0.1 BROWSER=none npm start > $STATE/frontend.log 2>&1 &"
     else
       # Both API variables are set explicitly: a value from the caller's shell or .env.local must not send any request
       # (or the throwaway token) to another host; src/config/config.js reads both.
-      nohup env REACT_APP_BASE_URL="http://localhost:$API_PORT" REACT_APP_APIGW_BASE_URL="http://localhost:$API_PORT" PORT="$WEB_PORT" BROWSER=none npm start > "$STATE/frontend.log" 2>&1 &
+      nohup env REACT_APP_BASE_URL="http://localhost:$API_PORT" REACT_APP_APIGW_BASE_URL="http://localhost:$API_PORT" PORT="$WEB_PORT" HOST=127.0.0.1 BROWSER=none npm start > "$STATE/frontend.log" 2>&1 &
       echo $! > "$STATE/frontend.pid"
       process_started "$!" >> "$STATE/frontend.pid"
+      echo "$FRONT_MODE" > "$STATE/frontend.mode"
     fi
   fi
   if [ "$DRY" = 1 ]; then
     echo "+ curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:$WEB_PORT/   (until 200)"
   else
-    echo "waiting for the dev server to compile (1-2 minutes the first time)"
+    if [ -n "$BUNDLE" ]; then
+      echo "waiting for the bundle server"
+    else
+      echo "waiting for the dev server to compile (1-2 minutes the first time)"
+    fi
     START=$SECONDS
     while :; do
       CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$WEB_PORT/" 2> /dev/null)"
       [ "$CODE" = 200 ] && break
       if [ $((SECONDS - START)) -ge "$WEB_TIMEOUT" ]; then
-        echo "the dev server did not answer 200 on http://localhost:$WEB_PORT/ within $WEB_TIMEOUT s; last lines of $STATE/frontend.log:" >&2
+        echo "the $FRONT_LABEL did not answer 200 on http://localhost:$WEB_PORT/ within $WEB_TIMEOUT s; last lines of $STATE/frontend.log:" >&2
         tail -n 50 "$STATE/frontend.log" >&2
         exit 6
       fi
@@ -464,9 +640,13 @@ if [ "$NOFE" != 1 ]; then
 fi
 
 # 7. Summary.
-echo "Preview ready (backend $(echo "$PIN" | cut -c1-7), ENV dev, compose project $PROJECT)"
+echo "Preview ready (backend $(echo "$PIN" | cut -c1-7), ENV $ENV_NAME, compose project $PROJECT)"
 if [ "$NOFE" = 1 ]; then
   echo "  App:  not started (--no-frontend)"
+elif [ -n "$PR_LABEL" ]; then
+  echo "  App:  http://localhost:$WEB_PORT ($PR_LABEL)"
+elif [ -n "$BUNDLE" ]; then
+  echo "  App:  http://localhost:$WEB_PORT (bundle $BUNDLE)"
 else
   echo "  App:  http://localhost:$WEB_PORT"
 fi

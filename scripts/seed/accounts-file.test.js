@@ -265,3 +265,321 @@ test("summary counts from the manifest, or from the catalogue when there is none
   fs.writeFileSync(manifest, '{"seedVersion": 1}');
   assert.equal(cli("summary", manifest).out.trim(), "2 organisations, 15 users");
 });
+
+// --- masking and redaction for GitHub Actions (3.0-5a) -----------------------------------------------------------------
+// ensure writes "::add-mask::<password>" lines to the file descriptor named by ACCOUNTS_MASK_FD (a dedicated descriptor,
+// so that no pipeline can swallow them), redact scrubs the passwords out of text files, scan fails when one is left.
+
+const MASK_LINE_RE = /^::add-mask::(pv-[A-Za-z0-9]{24})$/;
+
+// the CLI with a fourth pipe (file descriptor 3) and an environment that has no ACCOUNTS_MASK_FD unless given
+function cliFd3(args, env = {}) {
+  const base = { ...process.env };
+  delete base.ACCOUNTS_MASK_FD;
+  const r = spawnSync(process.execPath, [SCRIPT, ...args], {
+    encoding: "utf8",
+    env: { ...base, ...env },
+    stdio: ["ignore", "pipe", "pipe", "pipe"],
+  });
+  return { code: r.status, out: r.stdout, err: r.stderr, fd3: r.output[3] ? r.output[3].toString() : "" };
+}
+
+function passwordsOf(file) {
+  return Object.values(readState(file).accounts)
+    .map((a) => a.password)
+    .filter(Boolean);
+}
+
+// What the Actions runner does with a step's output: a line "::add-mask::<value>" is consumed, and from then on the
+// value shows as *** in every later line.
+function asTheRunnerLogs(text) {
+  const masks = [];
+  const out = [];
+  for (const line of text.split("\n")) {
+    const m = /^::add-mask::(.+)$/.exec(line);
+    if (m) {
+      masks.push(m[1]);
+      continue;
+    }
+    out.push(masks.reduce((acc, value) => acc.split(value).join("***"), line));
+  }
+  return out.join("\n");
+}
+
+test("ensure masks every login password on the mask fd", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "a.json");
+  const r = cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: "3" });
+  assert.equal(r.code, 0, r.err);
+  const lines = r.fd3.split("\n").filter(Boolean);
+  assert.equal(lines.length, 13, "one line per seeded login");
+  for (const line of lines) assert.match(line, MASK_LINE_RE);
+  assert.deepEqual(lines.map((l) => MASK_LINE_RE.exec(l)[1]).sort(), passwordsOf(file).sort(), "exactly the passwords of the file");
+  for (const password of passwordsOf(file)) {
+    assert.equal(r.out.includes(password), false, "not on stdout");
+    assert.equal(r.err.includes(password), false, "not on stderr");
+  }
+});
+
+test("a second ensure masks the kept passwords too", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "a.json");
+  const first = cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: "3" });
+  const second = cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: "3" });
+  assert.equal(second.code, 0, second.err);
+  assert.equal(second.fd3.split("\n").filter(Boolean).length, 13);
+  assert.deepEqual(second.fd3.split("\n").sort(), first.fd3.split("\n").sort(), "the same values");
+});
+
+test("a bootstrap ensure on a seeded file masks every password of the file, both sources", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "a.json");
+  assert.equal(cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: "3" }).code, 0);
+  const r = cliFd3(["ensure", file, "--source", "bootstrap"], { ACCOUNTS_MASK_FD: "3" });
+  assert.equal(r.fd3.split("\n").filter(Boolean).length, 14, "13 seeded logins and the bootstrap");
+  assert.equal(r.fd3.includes(readState(file).accounts.bootstrap.password), true);
+});
+
+test("without ACCOUNTS_MASK_FD nothing is written to fd 3", () => {
+  const dir = tempDir();
+  const r = cliFd3(["ensure", path.join(dir, "a.json"), "--source", "seed"]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.fd3, "");
+});
+
+test("a mask fd that cannot be written is refused, writes no password anywhere and exits 2", () => {
+  for (const fd of ["", "abc", "1", "2", "0", "-1", "3.5", "99"]) {
+    const dir = tempDir();
+    const file = path.join(dir, "a.json");
+    // fd 99 is a valid number that no one opened: fail closed (a job that cannot mask must not go on)
+    const r = cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: fd });
+    assert.equal(r.code, 2, `ACCOUNTS_MASK_FD=${fd}: ${r.err}`);
+    assert.match(r.err, /ACCOUNTS_MASK_FD/);
+    assert.equal(r.out, "", `ACCOUNTS_MASK_FD=${fd}: nothing on stdout`);
+    assert.equal(fs.existsSync(file), false, `ACCOUNTS_MASK_FD=${fd}: checked before the state file is written`);
+  }
+});
+
+test("a mask fd that is open but not writable is refused too", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "a.json");
+  const readOnly = fs.openSync(path.join(dir, "ro"), "w+"); // a file we then reopen read-only
+  fs.closeSync(readOnly);
+  const fd = fs.openSync(path.join(dir, "ro"), "r");
+  const base = { ...process.env, ACCOUNTS_MASK_FD: "3" };
+  const r = spawnSync(process.execPath, [SCRIPT, "ensure", file, "--source", "seed"], { encoding: "utf8", env: base, stdio: ["ignore", "pipe", "pipe", fd] });
+  fs.closeSync(fd);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /cannot write to it/);
+  for (const password of passwordsOf(file)) assert.equal((r.stdout + r.stderr).includes(password), false);
+});
+
+test("a job that runs ensure and prints the logins shows only *** (the runner's masking, emulated)", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "a.json");
+  const script = [
+    "set -e",
+    "exec 3>&1", // opened before anything can print: the step's own stdout
+    `export ACCOUNTS_MASK_FD=3`,
+    `node '${SCRIPT}' ensure '${file}' --source seed`,
+    `node '${SCRIPT}' print '${file}'`, // what scripts/preview.sh up prints in its summary
+    "echo done",
+  ].join("\n");
+  const r = spawnSync("bash", ["-c", script], { encoding: "utf8", env: { ...process.env, ACCOUNTS_MASK_FD: "" } });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.includes(passwordsOf(file)[0]), "the raw output does hold the passwords (print shows them)");
+  const logged = asTheRunnerLogs(r.stdout);
+  for (const password of passwordsOf(file)) assert.equal(logged.includes(password), false, "no password in the log");
+  assert.ok((logged.match(/\*\*\*/g) || []).length >= 13, "the logins print as ***");
+  assert.equal(logged.includes("::add-mask::"), false);
+  assert.ok(logged.includes("done"));
+});
+
+test("through a pipe to tee: the masks bypass the file, redact and scan clean the file", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "a.json");
+  const report = path.join(dir, "seed-real.txt");
+  const script = [
+    "set -e -o pipefail",
+    "exec 3>&1",
+    "export ACCOUNTS_MASK_FD=3",
+    `{ node '${SCRIPT}' ensure '${file}' --source seed && node '${SCRIPT}' print '${file}'; } 2>&1 | tee '${report}'`,
+  ].join("\n");
+  const r = spawnSync("bash", ["-c", script], { encoding: "utf8", env: { ...process.env, ACCOUNTS_MASK_FD: "" } });
+  assert.equal(r.status, 0, r.stderr);
+  const reportText = fs.readFileSync(report, "utf8");
+  assert.equal(reportText.includes("::add-mask::"), false, "the masks did not go through tee");
+  assert.equal(r.stdout.split("\n").filter((l) => l.startsWith("::add-mask::")).length, 13, "the masks reached the step's stdout");
+  assert.equal(cli("scan", file, report).code, 1, "the raw report holds passwords: scan says so");
+  const redacted = cli("redact", file, report);
+  assert.equal(redacted.code, 0, redacted.err);
+  assert.equal(cli("scan", file, report).code, 0, "nothing left after redact");
+  const logged = asTheRunnerLogs(r.stdout);
+  for (const password of passwordsOf(file)) {
+    assert.equal(logged.includes(password), false, "the runner log has no password");
+    assert.equal(fs.readFileSync(report, "utf8").includes(password), false, "the artifact has no password");
+  }
+});
+
+test("redact replaces every password and prints only counts", () => {
+  const dir = tempDir();
+  const state = path.join(dir, "a.json");
+  assert.equal(cli("ensure", state, "--source", "seed").code, 0);
+  const [one, two] = passwordsOf(state);
+  const text = path.join(dir, "log.txt");
+  fs.writeFileSync(text, `first ${one} and ${two} again ${one}\npv-short stays\n`, { mode: 0o640 });
+  fs.chmodSync(text, 0o640);
+  const untouched = path.join(dir, "clean.txt");
+  fs.writeFileSync(untouched, "nothing to hide\n");
+  const before = fs.statSync(untouched).mtimeMs;
+  const r = cli("redact", state, text, untouched);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(fs.readFileSync(text, "utf8"), "first *** and *** again ***\npv-short stays\n");
+  assert.equal(r.out, `redacted 3 in ${text}\n`, "a count per changed file, no line for an unchanged file");
+  assert.equal(/pv-[A-Za-z0-9]{24}/.test(r.out + r.err), false, "no password printed");
+  assert.equal(fs.statSync(text).mode & 0o777, 0o640, "mode kept");
+  assert.equal(fs.statSync(untouched).mtimeMs, before, "an unchanged file is not rewritten");
+});
+
+test("redact leaves bytes it does not touch intact (a binary file)", () => {
+  const dir = tempDir();
+  const state = path.join(dir, "a.json");
+  assert.equal(cli("ensure", state, "--source", "seed").code, 0);
+  const [one] = passwordsOf(state);
+  const file = path.join(dir, "blob.bin");
+  fs.writeFileSync(file, Buffer.concat([Buffer.from([0, 255, 254, 128]), Buffer.from(one), Buffer.from([0, 200])]));
+  assert.equal(cli("redact", state, file).code, 0);
+  assert.deepEqual(fs.readFileSync(file), Buffer.concat([Buffer.from([0, 255, 254, 128]), Buffer.from("***"), Buffer.from([0, 200])]));
+});
+
+test("redact skips a missing file and a directory", () => {
+  const dir = tempDir();
+  const state = path.join(dir, "a.json");
+  assert.equal(cli("ensure", state, "--source", "seed").code, 0);
+  const r = cli("redact", state, path.join(dir, "nope.txt"), dir);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out, `skipped ${path.join(dir, "nope.txt")} (missing)\nskipped ${dir} (not a file)\n`);
+});
+
+test("redact without a state file exits 1 and does not touch the files", () => {
+  const dir = tempDir();
+  const text = path.join(dir, "log.txt");
+  fs.writeFileSync(text, "pv-AAAAAAAAAAAAAAAAAAAAAAAA\n");
+  const r = cli("redact", path.join(dir, "missing.json"), text);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /no accounts file/);
+  assert.equal(fs.readFileSync(text, "utf8"), "pv-AAAAAAAAAAAAAAAAAAAAAAAA\n");
+  assert.equal(cli("redact", path.join(dir, "missing.json")).code, 2, "usage: a state file and at least one file");
+});
+
+test("scan exits 1 naming the files that hold a password and prints no password", () => {
+  const dir = tempDir();
+  const state = path.join(dir, "a.json");
+  assert.equal(cli("ensure", state, "--source", "seed").code, 0);
+  const [one] = passwordsOf(state);
+  const dirty = path.join(dir, "dirty.txt");
+  const clean = path.join(dir, "clean.txt");
+  fs.writeFileSync(dirty, `x ${one} y\n`);
+  fs.writeFileSync(clean, "x *** y\n");
+  const bad = cli("scan", state, clean, dirty, path.join(dir, "nope.txt"));
+  assert.equal(bad.code, 1);
+  assert.equal(bad.out, `found 1 in ${dirty}\nskipped ${path.join(dir, "nope.txt")} (missing)\n`);
+  assert.equal(bad.out.includes(one) || bad.err.includes(one), false);
+  const good = cli("scan", state, clean, path.join(dir, "nope.txt"));
+  assert.equal(good.code, 0, good.err);
+  assert.equal(good.out, `skipped ${path.join(dir, "nope.txt")} (missing)\n`);
+  assert.equal(cli("scan", path.join(dir, "missing.json"), clean).code, 1, "no state file: the scan cannot say clean");
+});
+
+// --- review of PR #32 (M2 to M5) -------------------------------------------------------------------------------------
+
+// a state file whose first login password is replaced by `value` (a hand-edited file)
+function stateWith(dir, value) {
+  const file = path.join(dir, "edited.json");
+  assert.equal(cli("ensure", file, "--source", "seed").code, 0);
+  const state = readState(file);
+  state.accounts.owner.password = value;
+  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
+  return file;
+}
+
+test("ensure refuses to mask a password that is not pv- plus 24 letters and digits (no escaping problem on the mask line)", () => {
+  for (const value of ["pv-short", "pv-AAAAAAAAAAAAAAAAAAAAAAA%", "pv-AAAAAAAAAAAAAAAAAAAAAAAA\nx=y", "pv-AAAAAAAAAAAAAAAAAAAAAAA\r", "no-prefix-AAAAAAAAAAAAAAAAAAAA"]) {
+    const file = stateWith(tempDir(), value);
+    const r = cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: "3" });
+    assert.equal(r.code, 2, `${JSON.stringify(value)}: ${r.err}`);
+    assert.equal(r.fd3, "", `${JSON.stringify(value)}: not one mask line is written`);
+    assert.match(r.err, /ACCOUNTS_MASK_FD/);
+    assert.equal(r.err.includes("x=y"), false, "the odd value is not quoted");
+  }
+});
+
+test("redact replaces the longest password first (one that begins with another leaves nothing behind)", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "prefix.json");
+  fs.writeFileSync(file, JSON.stringify({ accounts: { a: { password: "pv-abc" }, b: { password: "pv-abcdef" } } }));
+  const text = path.join(dir, "log.txt");
+  fs.writeFileSync(text, "x pv-abcdef y pv-abc z\n");
+  assert.equal(cli("redact", file, text).code, 0);
+  assert.equal(fs.readFileSync(text, "utf8"), "x *** y *** z\n");
+});
+
+test("redact and scan cannot pass vacuously: a state file without a password is exit 1 and touches nothing", () => {
+  const dir = tempDir();
+  const text = path.join(dir, "log.txt");
+  fs.writeFileSync(text, "pv-AAAAAAAAAAAAAAAAAAAAAAAA\n");
+  for (const content of [{ accounts: {} }, { accounts: { x: { email: "x@preview.shoonya.invalid", role: 1 } } }]) {
+    const file = path.join(dir, "empty.json");
+    fs.writeFileSync(file, JSON.stringify(content));
+    for (const command of ["redact", "scan"]) {
+      const r = cli(command, file, text);
+      assert.equal(r.code, 1, command);
+      assert.match(r.err, /no password/, command);
+      assert.equal(r.out, "", command);
+    }
+  }
+  assert.equal(fs.readFileSync(text, "utf8"), "pv-AAAAAAAAAAAAAAAAAAAAAAAA\n");
+});
+
+test("a mask fd that is set but empty is an error, not 'masking off'", () => {
+  const dir = tempDir();
+  const r = cliFd3(["ensure", path.join(dir, "a.json"), "--source", "seed"], { ACCOUNTS_MASK_FD: "" });
+  assert.equal(r.code, 2);
+  assert.match(r.err, /ACCOUNTS_MASK_FD/);
+  assert.equal(r.fd3, "");
+});
+
+// the base64 text of a password inside a longer string, at each of the three alignments
+function base64Forms(password) {
+  const forms = [];
+  for (const user of ["u:", "us:", "usr:", "user:"]) {
+    forms.push("Authorization: Basic " + Buffer.from(user + password).toString("base64") + "\n");
+    forms.push("token " + Buffer.from(user + password + "!").toString("base64url") + "\n");
+  }
+  return forms;
+}
+
+test("scan finds and redact removes a password in base64 at every alignment (an Authorization header), and keeps the byte-exact path", () => {
+  const dir = tempDir();
+  const state = path.join(dir, "a.json");
+  assert.equal(cli("ensure", state, "--source", "seed").code, 0);
+  const [one, two] = passwordsOf(state);
+  for (const form of base64Forms(one)) {
+    const text = path.join(dir, "headers.txt");
+    fs.writeFileSync(text, form); // only the encoded form: the exact password is not in the file
+    assert.equal(form.includes(one), false);
+    assert.equal(cli("scan", state, text).code, 1, `scan misses ${JSON.stringify(form)}`);
+    const r = cli("redact", state, text);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /^redacted \d+ in /);
+    assert.equal(cli("scan", state, text).code, 0, `redact leaves ${JSON.stringify(form)} behind`);
+    const left = fs.readFileSync(text, "utf8");
+    assert.ok(left.includes("***"), "something was replaced");
+    assert.ok(left.endsWith("\n"), "the rest of the text is kept");
+  }
+  const exact = path.join(dir, "exact.txt");
+  fs.writeFileSync(exact, `exact ${two}\n`);
+  assert.equal(cli("scan", state, exact).code, 1, "the byte-exact password is still found");
+  assert.equal(cli("redact", state, exact).code, 0);
+  assert.equal(fs.readFileSync(exact, "utf8"), "exact ***\n");
+});

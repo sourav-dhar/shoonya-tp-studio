@@ -4,6 +4,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      core_ref:
+        description: "Full backend sha for seed-real (default: ops/ci/core-ref). Dispatch it on a throwaway branch only: a run writes check runs with the job names on that commit."
+        default: ""
+        type: string
 permissions:
   contents: read
 env:
@@ -61,6 +66,8 @@ jobs:
         run: npm run test:handoff
       - name: Preview script test (dry run and stubs, no Docker)
         run: npm run test:preview
+      - name: Release scripts test (package, sign, verify, check-build; throwaway keys, no network)
+        run: npm run test:release
       - name: Playwright's list parses (it loads no Node unit tests)
         run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
 
@@ -204,4 +211,71 @@ jobs:
           path: |
             playwright-report/
             reports/pw-results.json
+          retention-days: 7
+
+  # The seed against the real backend (npm run test:seed-real) on the pinned sha. Runs in parallel with the other jobs and
+  # is not a required check until 3.0-9. Every throwaway password is masked in the log the moment it is generated
+  # (ACCOUNTS_MASK_FD) and scrubbed from the files this job uploads; docs/handoff/TESTING.md, "Real backend".
+  seed-real:
+    name: seed-real
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    env: { CI: true, PREVIEW_HEALTH_TIMEOUT: "300" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - name: Runner facts (Docker, Compose, zstd, disk)
+        run: |
+          docker version --format 'docker server {{.Server.Version}}'
+          docker compose version
+          docker info --format 'storage driver {{.Driver}}, driver status {{.DriverStatus}}'
+          zstd --version
+          lsof -v 2>&1 | head -2 || true
+          df -h / | tail -1
+      - name: Backend clone location (outside the workspace)
+        run: echo "CORE_DIR=$RUNNER_TEMP/backend-preview" >> "$GITHUB_ENV"
+      - id: images
+        uses: ./.github/actions/core-images
+        with: { core-ref: "${{ inputs.core_ref }}" }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }   # accounts-file.js uses only Node built-ins: no npm ci
+      - name: Seed against Docker (the test:seed-real script)
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p reports
+          # Descriptor 3 is this step's own stdout, opened before anything can print: accounts-file.js writes
+          # "::add-mask::<password>" to it for every password, so the runner masks each one before any later line.
+          # It is not a descriptor of the pipe below, so tee cannot swallow it. The command is the one package.json holds,
+          # run without npm: npm closes every descriptor above 2 for its children, and the masks would never arrive.
+          exec 3>&1
+          export ACCOUNTS_MASK_FD=3
+          CMD="$(node -p "require('./package.json').scripts['test:seed-real']")"
+          bash -c "$CMD" 2>&1 | tee reports/seed-real.txt
+          last="$(tail -n 1 reports/seed-real.txt)"
+          [[ "$last" =~ ^PASS\ ([0-9]+)/([0-9]+)$ && "${BASH_REMATCH[1]}" = "${BASH_REMATCH[2]}" ]] || { echo "the last line is not PASS n/n: $last" >&2; exit 1; }
+      - name: The test output holds no password
+        if: success()
+        run: node scripts/seed/accounts-file.js scan ops/preview/.state/accounts.local.json reports/seed-real.txt
+      - id: redact
+        name: Backend logs and reports, redacted
+        if: failure()
+        run: |
+          docker compose -p shoonya-preview -f ops/preview/compose.preview.yml logs --no-color --timestamps > reports/backend-logs.txt 2>&1 || true
+          cp ops/preview/.state/seed.log reports/seed.log 2>/dev/null || true
+          if [ -f ops/preview/.state/accounts.local.json ]; then
+            node scripts/seed/accounts-file.js redact ops/preview/.state/accounts.local.json reports/seed-real.txt reports/backend-logs.txt reports/seed.log
+            node scripts/seed/accounts-file.js scan ops/preview/.state/accounts.local.json reports/seed-real.txt reports/backend-logs.txt reports/seed.log
+          else
+            echo "no accounts file yet: no password exists to redact"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ failure() && steps.redact.outcome == 'success' }}
+        with:
+          name: seed-real-logs
+          path: |
+            reports/seed-real.txt
+            reports/backend-logs.txt
+            reports/seed.log
+          if-no-files-found: ignore
           retention-days: 7

@@ -1,0 +1,406 @@
+{
+  "coreRef": "7b3bcb3050c0c8f4e2fad0df2e2176ce65c2aacf",
+  "routes": [
+    {
+      "file": "dataset/views.py",
+      "view": "download",
+      "urlPath": "download",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "dataset/views.py",
+      "view": "upload_history",
+      "urlPath": "upload_history",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "dataset/views.py",
+      "view": "projects",
+      "urlPath": "projects",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "dataset/views.py",
+      "view": "get_async_task_results",
+      "urlPath": "get_async_task_results",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "dataset/views.py",
+      "view": "users",
+      "urlPath": "users",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "dataset/views.py",
+      "view": "dataset_types",
+      "urlPath": "dataset_types",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "dataset/views.py",
+      "view": "accepted_filetypes",
+      "urlPath": "accepted_filetypes",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "dataset/views.py",
+      "view": "remove_duplicates",
+      "urlPath": "remove_duplicates_from_dataset_instance",
+      "methods": [
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "functions/views.py",
+      "view": "get_indic_trans_supported_langs_model_codes",
+      "urlPath": "get_indic_trans_supported_languages",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "notifications/views.py",
+      "view": "viewNotifications",
+      "urlPath": "viewNotifications",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "organizations/views.py",
+      "view": "users",
+      "urlPath": "users",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "organizations/views.py",
+      "view": "cumulative_tasks_count",
+      "urlPath": "cumulative_tasks_count",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "list_optimized",
+      "urlPath": "projects_list/optimized",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "archive",
+      "urlPath": "archive",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "projects/views.py",
+      "view": "get_project_annotators",
+      "urlPath": "get_project_annotators",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "get_project_tasks",
+      "urlPath": "get_project_tasks",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "export_project_tasks",
+      "urlPath": "export_project_tasks",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "types",
+      "urlPath": "types",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "pull_new_items",
+      "urlPath": "pull_new_items",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "projects/views.py",
+      "view": "download",
+      "urlPath": "download",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "project_export",
+      "urlPath": "project_export",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "projects/views.py",
+      "view": "project_publish",
+      "urlPath": "project_publish",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "projects/views.py",
+      "view": "language_choices",
+      "urlPath": "language_choices",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "get_async_task_results",
+      "urlPath": "get_async_task_results",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/views.py",
+      "view": "change_task_language_field_to_project_target_language",
+      "urlPath": "change_task_language_field_to_project_target_language",
+      "methods": [
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "tasks/views.py",
+      "view": "annotations",
+      "urlPath": "annotations",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "tasks/views.py",
+      "view": "predictions",
+      "urlPath": "predictions",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "tasks/views.py",
+      "view": "get_users_recent_tasks",
+      "urlPath": "annotated_and_reviewed_tasks/get_users_recent_tasks",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "tasks/views.py",
+      "view": "get_audio_file",
+      "urlPath": "get_audio_file",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "tasks/views.py",
+      "view": "get_celery_tasks",
+      "urlPath": "get_celery_tasks",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "tasks/views.py",
+      "view": "stopping_celery_tasks",
+      "urlPath": "stopping_celery_tasks",
+      "methods": [
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "tasks/views.py",
+      "view": "resume_celery_task",
+      "urlPath": "resume_celery_task",
+      "methods": [
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "tasks/views.py",
+      "view": "delete_celery_task",
+      "urlPath": "delete_celery_task",
+      "methods": [
+        "GET"
+      ],
+      "mutating": true
+    },
+    {
+      "file": "users/views.py",
+      "view": "pending_users",
+      "urlPath": "pending_users",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "users/views.py",
+      "view": "fetch_profile",
+      "urlPath": "me/fetch",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "users/views.py",
+      "view": "fetch_other_profile",
+      "urlPath": "fetch",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "users/views.py",
+      "view": "user_details",
+      "urlPath": "user_details",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "users/views.py",
+      "view": "get_scheduled_mails",
+      "urlPath": "get_scheduled_mails",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "users/views.py",
+      "view": "fetch_language",
+      "urlPath": "fetch",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "workspaces/views.py",
+      "view": "members",
+      "urlPath": "members",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "workspaces/views.py",
+      "view": "get_projects",
+      "urlPath": "projects",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "workspaces/views.py",
+      "view": "cumulative_tasks_count_all",
+      "urlPath": "cumulative_tasks_count_all",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "workspaces/views.py",
+      "view": "list_managers",
+      "urlPath": "list-managers",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "workspaces/views.py",
+      "view": "loggedin_user_workspaces",
+      "urlPath": "user-workspaces/loggedin-user-workspaces",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    }
+  ]
+}

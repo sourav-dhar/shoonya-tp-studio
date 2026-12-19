@@ -1,4 +1,4 @@
-/* eslint-disable testing-library/no-node-access -- a pinned glyph (the SVG path) and the input an eye button belongs to have no accessible-role equivalent */
+/* eslint-disable testing-library/no-node-access -- the only node access is reading the SVG path of a button's icon: a glyph has no accessible-role equivalent */
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
