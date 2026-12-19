@@ -255,7 +255,10 @@ refuses every URL scheme but http(s), `//host`, `www.`, userinfo, ports, IPv6 an
 nothing seeded is later than the anchor. The work spans 4 Aug-12 Dec 2026 (project `i` is created 130 days before the anchor
 plus `i` hours and published a day later; an annotation is dated by its task's position, 119 days of spread; analytics
 filter on the annotation's `updated_at`). Date-range pickers default to ranges relative to today: pick 1 Aug-12 Dec 2026
-to see data. Screenshots and mocked tests fix the clock at 15 Dec 2026, 10:00 IST.
+to see data. Screenshots and mocked tests fix the clock at 15 Dec 2026, 10:00 IST. One stored value is the real run time:
+`django_celery_beat_periodictasks.last_update` (a singleton row that beat's change signal writes whenever a periodic task is saved,
+so the three schedules set it to the seed's run time; nothing displays it and the seed does not rewrite it), so "nothing is later
+than the anchor" holds for every value the seed writes except that one.
 
 **Mail.** Every e-mail the backend sends (invites, e-mail change codes, reports) lands in Mailpit at
 `http://localhost:8025`; nothing leaves the machine, and the seed itself sends none (Mailpit stays empty after `up`).
