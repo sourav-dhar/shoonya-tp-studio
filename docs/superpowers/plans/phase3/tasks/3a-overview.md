@@ -146,8 +146,8 @@ Five parts at once in wave 5 is the most the conflict map allows; if fewer execu
 
 ## How each part is verified on the preview stack
 
-The preview with seed data needs 3.0-3b merged (PR #21, open; it brings the 13 projects, tasks, bookmarks and the 31
-notifications the views produce). 3.0-3b2 (not yet planned) brings notification lists of 0, 1 and 50 for the bell,
+The preview with seed data needs 3.0-3b merged (PR #21, merged; it brings the 13 projects, tasks, bookmarks and the 31
+notifications the views produce). 3.0-3b2 (PR #34) brings notification lists of 0, 1 and 50 for the bell (14 projects, 83 notifications),
 read and unread items, scheduled report mails and `enable_mail`. Until 3.0-2b merges there is no `--pr`: the executor
 walks the branch on the dev server (`scripts/preview.sh up`, then the checklist). Each plan's "Preview verification"
 section has the exact clicks; in short:
@@ -162,7 +162,7 @@ section has the exact clicks; in short:
 | 3a-3.1 | `annotator`, `manager`, `owner` at 1440 and 390 | links per D4, brand link, Help label, transliteration modal closes | |
 | 3a-3.2 | `annotator`, `owner`, signed out | `/#/admin` as annotator shows "Not available for your role"; `/#/nothing` shows "Page not found"; real request of the guarded route answered 403 for the annotator | |
 | 3a-3b.1/.2 | `owner` at 1440 and phone width, one audio route | skip link, content below the bar after resize, menus by keyboard; audio page unchanged | |
-| 3a-4.1/.2 | `annotator` (26 unread), `manager` (21), `owner` (0) at 390 and 1440 | count in the button name, mark one read (count drops), mark all read, empty state for `owner`, one GET per load | the 50-item scroll, mixed read and unread (until then the mocked e2e covers them) |
+| 3a-4.1/.2 | `annotator` (3 unread of 28), `manager` (1 of 23), `owner` (10 of 50) at 390 and 1440 (3.0-3b2; with 3.0-3b alone 26, 21 and 0) | count in the button name, mark one read (count drops), mark all read, empty state for `admin` or `nolang` (no notifications), one GET per load | 3.0-3b2 brings the 50-item scroll and mixed read and unread (`owner`) |
 | 3a-5.1/.2 | `owner` | Change Password mismatch shows the Atlas snackbar; page loads show the loader; `ReauthDialog` has no screen yet (Jest only) | |
 | 3a-6.1/.2 | `owner` | Projects table (stage chips, pager, empty state with a filter), Workspaces table; Admin user table and a dataset items table pick up the skin | |
 | 3a-7 | `owner` | create annotation project and project settings forms; labelled selects | |
