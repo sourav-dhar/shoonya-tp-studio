@@ -1,6 +1,6 @@
 """The preview seed's work (3.0-3b, 3.0-3b2): projects, members, tasks, annotations, reviews, super-checks, export, archive,
 bookmarks, the owner's notifications and who has read what, and the scheduled report mails, made through the backend's own
-views and functions as the seeded person who would click the button (P-55, P-61).
+views and functions as the seeded person who would click the button (P-55, P-65, P-66).
 
 Called by seed_preview.seed() inside its one transaction, after the datasets and before the fixed dates. Python 3.7.
 

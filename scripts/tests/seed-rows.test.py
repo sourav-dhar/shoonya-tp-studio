@@ -163,7 +163,7 @@ class SeedRows(unittest.TestCase):
                 for column, value in row.items():
                     where = "%s row %d %s" % (dataset["key"], number, column)
                     if (dataset["key"], number, column) == EDGE_MARKUP_CELL:
-                        continue  # the one named exception: inert text that the screens must show as text (K-73)
+                        continue  # the one named exception: inert text that the screens must show as text (P-67)
                     if isinstance(value, str):
                         self.assertFalse(value[:1] in ("=", "+", "-", "@", "\t", "\r"), "starts a formula: " + where)
                         self.assertIsNone(markup.search(value), "markup: " + where)
@@ -461,7 +461,7 @@ class SeedDatasets(unittest.TestCase):
             for column, value in row.items():
                 if isinstance(value, str) and (key, number, column) != EDGE_MARKUP_CELL:
                     self.assertNotRegex(value.lower(), r"<script|javascript:|onerror=", "%s %d: markup that would run is not seeded" % (key, number))
-        # the one exception: tag-like text with no attribute, no URL and no event handler (K-73); its tags are inert text
+        # the one exception: tag-like text with no attribute, no URL and no event handler (P-67); its tags are inert text
         edge = rows.rows_for("edge-cases")[5]["text"]
         self.assertNotRegex(edge.lower(), r"javascript:|onerror=|on[a-z]+\s*=|src\s*=|href\s*=")
 

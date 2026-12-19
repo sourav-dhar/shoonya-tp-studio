@@ -396,7 +396,7 @@ def _edge_cases():
     worker = "\U0001f469\U0001f3fd" + ZWJ + "\U0001f4bb"
     texts.append(("Bengali", family + " " + worker + " " + ZWNJ.join(BENGALI_SYLLABLES[:4]) + " " + ZWNJ.join(BENGALI_SYLLABLES[4:8])))
     texts += [
-        # 6 tag-like text with no attribute, URL or event handler: the screens must show it as text (K-73)
+        # 6 tag-like text with no attribute, URL or event handler: the screens must show it as text (P-67)
         ("English", "<b>not bold</b> <script>not run</script>"),
         # 7 leading and trailing spaces, a tab and two line breaks
         ("English", "   padded\twith a tab\n\nand two line breaks   "),
