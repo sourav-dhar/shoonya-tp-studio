@@ -27,7 +27,8 @@ runs:
       run: |
         set -euo pipefail
         sha="${INPUT_CORE_REF:-$(cat ops/ci/core-ref)}"
-        if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+        # [[ =~ ]] matches the whole value: grep matches line by line, and a second line could write to GITHUB_OUTPUT.
+        if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
           echo "the backend sha must be 40 lowercase hex characters" >&2
           exit 1
         fi
@@ -104,8 +105,11 @@ runs:
           exit 1
         fi
         echo "shoonya-core:preview is the backend ${CORE_SHA:0:7}"
-    - name: Keep the images for the next run
-      if: steps.restore.outputs.cache-hit != 'true'
+    - name: Keep the images for the next run (never from a pull request)
+      # A pull request restores and never saves: its runs cannot each store 860 MiB and push other entries out of the 10 GB
+      # cache, and an entry made on a pull request is not one master or another pull request may restore. The first push
+      # to master after a pin bump builds cold and saves.
+      if: steps.restore.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
       uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ${{ runner.temp }}/core-images.tar.zst
