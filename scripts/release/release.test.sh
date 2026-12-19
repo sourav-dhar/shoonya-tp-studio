@@ -898,12 +898,16 @@ K = {
     "prefix-dot-gnu": IDX + member("index.js", b"x", prefix=b".") + END,
     "prefix-shadow-index": IDX + member("index.html", b"<script>EVIL</script>", prefix=b"./shadow") + END,
     "posix-magic-prefix": IDX + member("b.js", b"x", prefix=b"./a", magic=b"ustar\x0000") + END,
+    "posix-magic": IDX + member("./p.js", b"x", magic=b"ustar\x0000") + END,
+    "dir-with-benign-data": IDX + setf(hdr("./d", 0, typ=b"5", mode=0o755), 124, 136, b"%011o" % 1024) + member("./pwn.js", b"x") + END,
+    "lone-zero-block": IDX + b"\0" * 512 + member("./late.js", b"x") + END,
     "non-utf8-name": IDX + member(b"./\xff\xfe.js", b"x") + END,
 }
 b2 = bytearray(hdr("./big.js", 0))
 b2[124:136] = b"\x80" + (10).to_bytes(11, "big")
 K["base256-size"] = IDX + fix(b2) + b"x" * 10 + b"\0" * 502 + END
 K["comp-300"] = IDX + long_member("./" + "c" * 300) + END
+K["path-1100"] = IDX + long_member("./" + "/".join(["p" * 200] * 5 + ["q" * 90]) + "/e.js") + END
 K["path-6000"] = IDX + long_member("./" + "/".join(["d" * 100] * 59) + "/e.js") + END
 open(out, "wb").write(gzip.compress(K[kind], mtime=0))
 PY
@@ -937,7 +941,7 @@ case_header_controls() {
 case_header_differentials() {
   keys
   for kind in size-0o size-plus size-underscore size-tab size-blank mode-0o dir-with-size areg-type regular-with-linkname \
-    checksum-spaces prefix-gnu-magic prefix-dot-gnu prefix-shadow-index posix-magic-prefix base256-size non-utf8-name; do
+    checksum-spaces prefix-gnu-magic prefix-dot-gnu prefix-shadow-index posix-magic-prefix base256-size non-utf8-name posix-magic dir-with-benign-data lone-zero-block; do
     rm -rf "$T/e"
     raw_release "$T/e" "$kind"
     run bash "$REL/verify.sh" "$T/e" "$T/allowed"
@@ -948,7 +952,7 @@ case_header_differentials() {
 
 case_path_limits() {
   keys
-  for kind in comp-300 path-6000; do
+  for kind in comp-300 path-1100 path-6000; do
     rm -rf "$T/e"
     raw_release "$T/e" "$kind"
     run bash "$REL/verify.sh" "$T/e" "$T/allowed"
