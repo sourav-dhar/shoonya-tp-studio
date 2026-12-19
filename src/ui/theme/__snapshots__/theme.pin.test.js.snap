@@ -1,0 +1,1280 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`the CSS the theme renders (3a-2b.1: no visible change) a data table with its filter panel open 1`] = `
+Object {
+  "onlyInTableTheme": ".css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiPopover-paper{position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:30%;}
+.css-H-MuiPaper-root-MuiPopover-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:30%;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 8px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 8px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiFormControl-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;position:relative;min-width:0;padding:0;margin:0;border:0;vertical-align:top;width:100%;padding:24px;}",
+  "onlyInTableThemeTss": ".tss-H{background-color:#ffffff;width:80%;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;}
+.tss-H{min-width:120px;}
+.tss-H-MUIDataTableFilter-root{background-color:#e9f4f2;padding:24px 24px 36px 24px;font-family:Roboto;background-color:#ffffff;width:80%;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;}
+.tss-H-MUIDataTableFilter-checkboxFormControl{margin:0px;min-width:120px;}",
+  "theme": ".css-H-MuiPaper-root{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);}
+.css-H-MuiToolbar-root{position:relative;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;padding-left:16px;padding-right:16px;min-height:56px;padding:0;}
+.css-H-MuiTypography-root{margin:0;font-size:1.125rem;font-family:\\"Bricolage Grotesque Variable\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:300;padding-top:4px;line-height:1.6;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:1rem;}
+.css-H-MuiIconButton-root{text-align:center;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;font-size:1.5rem;padding:8px;border-radius:50%;overflow:visible;color:rgba(0, 0, 0, 0.54);-webkit-transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:5%;}
+.css-H-MuiButtonBase-root-MuiIconButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;text-align:center;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;font-size:1.5rem;padding:8px;border-radius:50%;overflow:visible;color:rgba(0, 0, 0, 0.54);-webkit-transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:5%;}
+.css-H-MuiButtonBase-root-MuiIconButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiTable-root caption{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:rgba(0, 0, 0, 0.6);line-height:22px;padding:16px;text-align:left;caption-side:bottom;}
+.css-H-MuiTableRow-root.Mui-selected{background-color:rgba(15, 76, 58, 0.08);}
+.css-H-MuiTableRow-root.Mui-selected:hover{background-color:rgba(15, 76, 58, 0.12);}
+.css-H-MuiTableRow-root:nth-child(odd){background-color:#d6eaf8;}
+.css-H-MuiTableRow-root:nth-child(even){background-color:#e9f7ef;}
+.css-H-MuiTableRow-root.MuiTableRow-hover:hover:nth-of-type(odd){background-color:#d6eaf8;}
+.css-H-MuiTableRow-root.MuiTableRow-hover:hover:nth-of-type(even){background-color:#e9f7ef;}
+.css-H-MuiTableRow-root.MuiTableRow-footer{background-color:#ffffff;}
+.css-H-MuiTableCell-root{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;color:rgba(0, 0, 0, 0.87);line-height:1.5rem;display:table-cell;vertical-align:inherit;border-bottom:1px solid rgba(224, 224, 224, 1);text-align:left;padding:16px;padding:.6rem .5rem .6rem 1.5rem;background-color:#f8f8fa!important;margin-left:25px;letter-spacing:0.74;font-weight:bold;min-height:700px;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiTableSortLabel-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiTableCell-root{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:rgba(0, 0, 0, 0.87);line-height:22px;display:table-cell;vertical-align:inherit;border-bottom:1px solid rgba(224, 224, 224, 1);text-align:left;padding:16px;}
+.css-H-MuiTableCell-root{font-size:0.75rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:rgba(0, 0, 0, 0.6);line-height:1.3125rem;display:table-cell;vertical-align:inherit;border-bottom:1px solid rgba(224, 224, 224, 1);text-align:left;padding:16px;}
+.css-H-MuiToolbar-root-MuiTablePagination-toolbar{position:relative;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;padding-left:16px;padding-right:16px;min-height:56px;padding:0;min-height:52px;padding-right:2px;}
+.css-H-MuiTablePagination-selectLabel{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:#0c0f0f;line-height:22px;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;}
+.css-H-MuiInputBase-root-MuiTablePagination-select{font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;color:rgba(0, 0, 0, 0.87);box-sizing:border-box;position:relative;cursor:text;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;color:inherit;font-size:inherit;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;margin-right:32px;margin-left:8px;}
+.css-H-MuiInputBase-input::-webkit-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input::-moz-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input:-ms-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input::placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input.MuiSelect-select{font-size:0.875rem;}
+.css-H-MuiSelect-select-MuiInputBase-input::-webkit-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input::-moz-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input:-ms-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input::placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiTablePagination-displayedRows{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:#0c0f0f;line-height:22px;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;}
+.css-H-MuiIconButton-root{text-align:center;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;font-size:1.5rem;padding:8px;border-radius:50%;overflow:visible;color:rgba(0, 0, 0, 0.54);-webkit-transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:inherit;border-radius:5%;}
+.css-H-MuiButtonBase-root-MuiIconButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;text-align:center;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;font-size:1.5rem;padding:8px;border-radius:50%;overflow:visible;color:rgba(0, 0, 0, 0.54);-webkit-transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:inherit;border-radius:5%;}
+.css-H-MuiButtonBase-root-MuiIconButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiPaper-root-MuiPopover-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;}
+.css-H-MuiTypography-root{margin:0;font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:#0c0f0f;line-height:22px;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 8px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:rgba(15, 76, 58, 0.04);}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 8px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:rgba(15, 76, 58, 0.04);}
+.css-H-MuiFormLabel-root-MuiInputLabel-root{color:rgba(0, 0, 0, 0.6);font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;padding:0;position:relative;display:block;transform-origin:top left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:133%;position:absolute;left:0;top:0;-webkit-transform:translate(0, -1.5px) scale(0.75);-moz-transform:translate(0, -1.5px) scale(0.75);-ms-transform:translate(0, -1.5px) scale(0.75);transform:translate(0, -1.5px) scale(0.75);-webkit-transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,-webkit-transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root.Mui-focused{color:#0f4c3a;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root.Mui-error{color:#c62828;}
+.css-H-MuiInputBase-root-MuiInput-root{font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;color:rgba(0, 0, 0, 0.87);box-sizing:border-box;position:relative;cursor:text;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;width:100%;position:relative;}
+.css-H-MuiInputBase-root-MuiInput-root:after{border-bottom:2px solid #0f4c3a;left:0;bottom:0;content:\\"\\";position:absolute;right:0;-webkit-transform:scaleX(0);-moz-transform:scaleX(0);-ms-transform:scaleX(0);transform:scaleX(0);-webkit-transition:-webkit-transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;transition:transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;pointer-events:none;}
+.css-H-MuiInputBase-root-MuiInput-root.Mui-error:before,.css-H-MuiInputBase-root-MuiInput-root.Mui-error:after{border-bottom-color:#c62828;}
+.css-H-MuiInputBase-input-MuiInput-input::-webkit-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiInput-input::-moz-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiInput-input:-ms-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiInput-input::placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiInput-input.MuiSelect-select{font-size:0.875rem;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiInput-input::-webkit-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiInput-input::-moz-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiInput-input:-ms-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiInput-input::placeholder{color:#5b6b65;opacity:1;}",
+  "themeTss": ".tss-H-MUIDataTableToolbar-icon:hover{color:#0f4c3a;}
+.tss-H-MUIDataTableToolbar-iconActive{color:#0f4c3a;}
+.tss-H-MUIDataTableFilter-root{background-color:#e9f4f2;padding:24px 24px 36px 24px;font-family:Roboto;}",
+}
+`;
+
+exports[`the CSS the theme renders (3a-2b.1: no visible change) a gallery of buttons, tabs, tables, paper, app bar, fields and type 1`] = `
+Object {
+  "onlyInTableTheme": ".css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 10px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 10px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.9375rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:8px 22px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.9375rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:8px 22px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:5px 15px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border:1px solid rgba(15, 76, 58, 0.5);color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:5px 15px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border:1px solid rgba(15, 76, 58, 0.5);color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 5px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 5px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#000000;background-color:#ffffff;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#000000;background-color:#ffffff;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;}
+.css-H-MuiFormControl-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;position:relative;min-width:0;padding:0;margin:0;border:0;vertical-align:top;padding:24px;}
+.css-H-MuiFormControl-root-MuiTextField-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;position:relative;min-width:0;padding:0;margin:0;border:0;vertical-align:top;padding:24px;}
+.css-H-MuiFormControl-root-MuiTextField-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;position:relative;min-width:0;padding:0;margin:0;border:0;vertical-align:top;width:100%;padding:24px;}",
+  "onlyInTheme": ".css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 10px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:30px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 10px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:30px;border-radius:20px;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.9375rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:8px 22px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.9375rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:8px 22px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:5px 15px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border:1px solid rgba(15, 76, 58, 0.5);color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:5px 15px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border:1px solid rgba(15, 76, 58, 0.5);color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 5px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:30px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 5px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:30px;border-radius:20px;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#000000;background-color:#ffffff;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#000000;background-color:#ffffff;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiFormControl-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;position:relative;min-width:0;padding:0;margin:0;border:0;vertical-align:top;}
+.css-H-MuiFormControl-root-MuiTextField-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;position:relative;min-width:0;padding:0;margin:0;border:0;vertical-align:top;}
+.css-H-MuiFormControl-root-MuiTextField-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;position:relative;min-width:0;padding:0;margin:0;border:0;vertical-align:top;width:100%;}",
+  "theme": ".css-H-MuiTypography-root{margin:0;font-size:3.125rem;font-family:\\"Bricolage Grotesque Variable\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:300;line-height:1.167;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:2rem;}
+.css-H-MuiTypography-root{margin:0;font-size:2.5rem;font-family:\\"Bricolage Grotesque Variable\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:300;line-height:1.2;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:1.5rem;}
+.css-H-MuiTypography-root{margin:0;font-size:1.6875rem;font-family:\\"Bricolage Grotesque Variable\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:300;letter-spacing:0px;line-height:1.167;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:1.3rem;}
+.css-H-MuiTypography-root{margin:0;font-size:1.5rem;font-family:\\"Bricolage Grotesque Variable\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:300;line-height:1.235;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:0.9rem;}
+.css-H-MuiTypography-root{margin:0;font-size:1.3125rem;font-family:\\"Bricolage Grotesque Variable\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:300;line-height:1.334;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:1rem;}
+.css-H-MuiTypography-root{margin:0;font-size:1.125rem;font-family:\\"Bricolage Grotesque Variable\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:300;padding-top:4px;line-height:1.6;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:1rem;}
+.css-H-MuiTypography-root{margin:0;font-size:1.125rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.75;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:.9rem;}
+.css-H-MuiTypography-root{margin:0;font-size:1rem;font-family:\\"Bricolage Grotesque Variable\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:300;line-height:1.57;}
+@media (max-width:550px){.css-H-MuiTypography-root{font-size:.7rem;}
+.css-H-MuiTypography-root{margin:0;font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.5;}
+.css-H-MuiTypography-root{margin:0;font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:#0c0f0f;line-height:22px;}
+.css-H-MuiTypography-root{margin:0;font-size:0.75rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:#3a3a3a;line-height:1.66;}
+.css-H-MuiTypography-root{margin:0;font-size:0.75rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:rgb(255 255 255 / 82%);}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 10px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:30px;border-radius:20px;}
+.css-H-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:#0a3629;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);}
+@media (hover: none){.css-H-MuiButton-root:hover{background-color:#0f4c3a;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 10px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:30px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:#0a3629;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);}
+@media (hover: none){.css-H-MuiButtonBase-root-MuiButton-root:hover{background-color:#0f4c3a;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:#0a3629;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);}
+@media (hover: none){.css-H-MuiButton-root:hover{background-color:#0f4c3a;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:#0a3629;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);}
+@media (hover: none){.css-H-MuiButtonBase-root-MuiButton-root:hover{background-color:#0f4c3a;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.9375rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:8px 22px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:#0a3629;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);}
+@media (hover: none){.css-H-MuiButton-root:hover{background-color:#0f4c3a;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.9375rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:8px 22px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#ffffff;background-color:#0f4c3a;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:#0a3629;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);}
+@media (hover: none){.css-H-MuiButtonBase-root-MuiButton-root:hover{background-color:#0f4c3a;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:5px 15px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border:1px solid rgba(15, 76, 58, 0.5);color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:rgba(15, 76, 58, 0.04);border:1px solid #0f4c3a;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:5px 15px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border:1px solid rgba(15, 76, 58, 0.5);color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:rgba(15, 76, 58, 0.04);border:1px solid #0f4c3a;}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 5px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:30px;border-radius:20px;}
+.css-H-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:rgba(15, 76, 58, 0.04);}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.8125rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:4px 5px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#0f4c3a;min-width:25;border-radius:none;text-transform:none;height:30px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:rgba(15, 76, 58, 0.04);}
+.css-H-MuiButton-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#000000;background-color:#ffffff;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:#ffffff;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);}
+@media (hover: none){.css-H-MuiButton-root:hover{background-color:#ffffff;}
+.css-H-MuiButtonBase-root-MuiButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.75;text-transform:uppercase;min-width:64px;padding:6px 16px;border-radius:4px;-webkit-transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;color:#000000;background-color:#ffffff;box-shadow:0px 3px 1px -2px rgba(0,0,0,0.2),0px 2px 2px 0px rgba(0,0,0,0.14),0px 1px 5px 0px rgba(0,0,0,0.12);min-width:25;border-radius:none;text-transform:none;height:40px;border-radius:20px;}
+.css-H-MuiButtonBase-root-MuiButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiButton-root:hover{-webkit-text-decoration:none;text-decoration:none;background-color:#ffffff;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);}
+@media (hover: none){.css-H-MuiButtonBase-root-MuiButton-root:hover{background-color:#ffffff;}
+.css-H-MuiCircularProgress-root{display:inline-block;color:#ffffff;-webkit-animation:animation-61bdi0 1.4s linear infinite;animation:animation-61bdi0 1.4s linear infinite;}
+.css-H-MuiIconButton-root{text-align:center;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;font-size:1.5rem;padding:8px;border-radius:50%;overflow:visible;color:rgba(0, 0, 0, 0.54);-webkit-transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:5%;}
+.css-H-MuiButtonBase-root-MuiIconButton-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;text-align:center;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;font-size:1.5rem;padding:8px;border-radius:50%;overflow:visible;color:rgba(0, 0, 0, 0.54);-webkit-transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:5%;}
+.css-H-MuiButtonBase-root-MuiIconButton-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiAvatar-root{position:relative;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;width:40px;height:40px;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-size:1.25rem;line-height:1;border-radius:50%;overflow:hidden;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;color:#e9f4f2;background-color:#bdbdbd;background-color:#0a3629;color:#ffffff;}
+.css-H-MuiTab-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.25;text-transform:uppercase;max-width:360px;min-width:90px;position:relative;min-height:48px;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;padding:12px 16px;overflow:hidden;white-space:normal;text-align:center;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;color:rgba(0, 0, 0, 0.6);width:auto;font-size:18px;font-weight:600;letter-spacing:0px;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;padding:0;text-transform:none;margin-right:28px;opacity:1;color:#3a3a3a;}
+.css-H-MuiTab-root.Mui-selected{color:#0f4c3a;}
+.css-H-MuiTab-root.Mui-selected{color:#3a3a3a;}
+@media (min-width:600px){.css-H-MuiTab-root{min-width:auto;}
+@media (max-width:600px){.css-H-MuiTab-root{margin-right:20px;min-width:auto;}
+@media (max-width:550px){.css-H-MuiTab-root{font-size:1rem;}
+.css-H-MuiButtonBase-root-MuiTab-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.25;text-transform:uppercase;max-width:360px;min-width:90px;position:relative;min-height:48px;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;padding:12px 16px;overflow:hidden;white-space:normal;text-align:center;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;color:rgba(0, 0, 0, 0.6);width:auto;font-size:18px;font-weight:600;letter-spacing:0px;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;padding:0;text-transform:none;margin-right:28px;opacity:1;color:#3a3a3a;}
+.css-H-MuiButtonBase-root-MuiTab-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiTab-root.Mui-selected{color:#0f4c3a;}
+.css-H-MuiButtonBase-root-MuiTab-root.Mui-selected{color:#3a3a3a;}
+@media (min-width:600px){.css-H-MuiButtonBase-root-MuiTab-root{min-width:auto;}
+@media (max-width:600px){.css-H-MuiButtonBase-root-MuiTab-root{margin-right:20px;min-width:auto;}
+@media (max-width:550px){.css-H-MuiButtonBase-root-MuiTab-root{font-size:1rem;}
+.css-H-MuiTabs-indicator{position:absolute;height:2px;bottom:0;width:100%;-webkit-transition:all 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:all 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;background-color:#0f4c3a;background-color:#fd7f23;}
+.css-H-MuiTab-root{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.25;text-transform:uppercase;max-width:360px;min-width:90px;position:relative;min-height:48px;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;padding:12px 16px;overflow:hidden;white-space:normal;text-align:center;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;color:inherit;opacity:0.6;width:auto;font-size:18px;font-weight:600;letter-spacing:0px;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;padding:0;text-transform:none;margin-right:28px;opacity:1;color:#3a3a3a;color:#3a3a3a;opacity:1;}
+.css-H-MuiTab-root.Mui-selected{color:#3a3a3a;}
+@media (min-width:600px){.css-H-MuiTab-root{min-width:auto;}
+@media (max-width:600px){.css-H-MuiTab-root{margin-right:20px;min-width:auto;}
+@media (max-width:550px){.css-H-MuiTab-root{font-size:1rem;}
+.css-H-MuiTab-root.Mui-selected{font-weight:bold;}
+.css-H-MuiButtonBase-root-MuiTab-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;font-size:0.875rem;line-height:1.25;text-transform:uppercase;max-width:360px;min-width:90px;position:relative;min-height:48px;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;padding:12px 16px;overflow:hidden;white-space:normal;text-align:center;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;color:inherit;opacity:0.6;width:auto;font-size:18px;font-weight:600;letter-spacing:0px;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;padding:0;text-transform:none;margin-right:28px;opacity:1;color:#3a3a3a;color:#3a3a3a;opacity:1;}
+.css-H-MuiButtonBase-root-MuiTab-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiTab-root.Mui-selected{color:#3a3a3a;}
+@media (min-width:600px){.css-H-MuiButtonBase-root-MuiTab-root{min-width:auto;}
+@media (max-width:600px){.css-H-MuiButtonBase-root-MuiTab-root{margin-right:20px;min-width:auto;}
+@media (max-width:550px){.css-H-MuiButtonBase-root-MuiTab-root{font-size:1rem;}
+.css-H-MuiButtonBase-root-MuiTab-root.Mui-selected{font-weight:bold;}
+.css-H-MuiPaper-root{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 2px 1px -1px rgba(0,0,0,0.2),0px 1px 1px 0px rgba(0,0,0,0.14),0px 1px 3px 0px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);}
+.css-H-MuiPaper-root{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;border:1px solid rgba(0, 0, 0, 0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);}
+.css-H-MuiAppBar-root{display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;width:100%;box-sizing:border-box;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;position:static;background-color:#0f4c3a;color:#ffffff;box-sizing:border-box;margin:-1px;padding:0px;background-image:linear-gradient(to right, #f1f1f1, #ffffff);}
+.css-H-MuiPaper-root-MuiAppBar-root{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;box-shadow:0px 2px 4px -1px rgba(0,0,0,0.2),0px 4px 5px 0px rgba(0,0,0,0.14),0px 1px 10px 0px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;width:100%;box-sizing:border-box;-webkit-flex-shrink:0;-ms-flex-negative:0;flex-shrink:0;position:static;background-color:#0f4c3a;color:#ffffff;box-sizing:border-box;margin:-1px;padding:0px;background-image:linear-gradient(to right, #f1f1f1, #ffffff);}
+.css-H-MuiToolbar-root{position:relative;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;padding-left:16px;padding-right:16px;min-height:56px;padding:0;}
+.css-H-MuiTable-root caption{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:rgba(0, 0, 0, 0.6);line-height:22px;padding:16px;text-align:left;caption-side:bottom;}
+.css-H-MuiTableRow-root.Mui-selected{background-color:rgba(15, 76, 58, 0.08);}
+.css-H-MuiTableRow-root.Mui-selected:hover{background-color:rgba(15, 76, 58, 0.12);}
+.css-H-MuiTableRow-root:nth-child(odd){background-color:#d6eaf8;}
+.css-H-MuiTableRow-root:nth-child(even){background-color:#e9f7ef;}
+.css-H-MuiTableRow-root.MuiTableRow-hover:hover:nth-of-type(odd){background-color:#d6eaf8;}
+.css-H-MuiTableRow-root.MuiTableRow-hover:hover:nth-of-type(even){background-color:#e9f7ef;}
+.css-H-MuiTableRow-root.MuiTableRow-footer{background-color:#ffffff;}
+.css-H-MuiTableCell-root{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;color:rgba(0, 0, 0, 0.87);line-height:1.5rem;display:table-cell;vertical-align:inherit;border-bottom:1px solid rgba(224, 224, 224, 1);text-align:left;padding:16px;padding:.6rem .5rem .6rem 1.5rem;background-color:#f8f8fa!important;margin-left:25px;letter-spacing:0.74;font-weight:bold;min-height:700px;}
+.css-H-MuiTableCell-root{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:500;color:rgba(0, 0, 0, 0.87);line-height:1.5rem;display:table-cell;vertical-align:inherit;border-bottom:1px solid rgba(224, 224, 224, 1);text-align:right;padding:16px;-webkit-flex-direction:row-reverse;-ms-flex-direction:row-reverse;flex-direction:row-reverse;padding:.6rem .5rem .6rem 1.5rem;background-color:#f8f8fa!important;margin-left:25px;letter-spacing:0.74;font-weight:bold;min-height:700px;}
+.css-H-MuiTableCell-root{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:rgba(0, 0, 0, 0.87);line-height:22px;display:table-cell;vertical-align:inherit;border-bottom:1px solid rgba(224, 224, 224, 1);text-align:left;padding:16px;}
+.css-H-MuiTableCell-root{font-size:0.875rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:rgba(0, 0, 0, 0.87);line-height:22px;display:table-cell;vertical-align:inherit;border-bottom:1px solid rgba(224, 224, 224, 1);text-align:right;padding:16px;-webkit-flex-direction:row-reverse;-ms-flex-direction:row-reverse;flex-direction:row-reverse;}
+.css-H-MuiTableCell-root{font-size:0.75rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;color:rgba(0, 0, 0, 0.6);line-height:1.3125rem;display:table-cell;vertical-align:inherit;border-bottom:1px solid rgba(224, 224, 224, 1);text-align:left;padding:16px;}
+.css-H-MuiInputLabel-root{display:block;transform-origin:top left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(133% - 32px);position:absolute;left:0;top:0;-webkit-transform:translate(14px, -9px) scale(0.75);-moz-transform:translate(14px, -9px) scale(0.75);-ms-transform:translate(14px, -9px) scale(0.75);transform:translate(14px, -9px) scale(0.75);-webkit-transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,-webkit-transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;z-index:1;pointer-events:auto;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;font-size:0.875rem;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root{color:rgba(0, 0, 0, 0.6);font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;padding:0;position:relative;display:block;transform-origin:top left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(133% - 32px);position:absolute;left:0;top:0;-webkit-transform:translate(14px, -9px) scale(0.75);-moz-transform:translate(14px, -9px) scale(0.75);-ms-transform:translate(14px, -9px) scale(0.75);transform:translate(14px, -9px) scale(0.75);-webkit-transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,-webkit-transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;z-index:1;pointer-events:auto;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;font-size:0.875rem;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root.Mui-focused{color:#0f4c3a;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root.Mui-error{color:#c62828;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root-MuiSelect-root{font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;color:rgba(0, 0, 0, 0.87);box-sizing:border-box;position:relative;cursor:text;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;position:relative;border-radius:4px;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root-MuiSelect-root.Mui-focused .MuiOutlinedInput-notchedOutline{border-color:#0f4c3a;border-width:2px;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root-MuiSelect-root.Mui-error .MuiOutlinedInput-notchedOutline{border-color:#c62828;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::-webkit-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::-moz-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input:-ms-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input.MuiSelect-select{font-size:0.875rem;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input::-webkit-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input::-moz-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input:-ms-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiSelect-select-MuiInputBase-input-MuiOutlinedInput-input::placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiOutlinedInput-notchedOutline{border-color:rgba(0, 0, 0, 0.23);border-color:#667770;}
+.css-H-MuiOutlinedInput-notchedOutline{text-align:left;position:absolute;bottom:0;right:0;top:-5px;left:0;margin:0;padding:0 8px;pointer-events:none;border-radius:inherit;border-style:solid;border-width:1px;overflow:hidden;min-width:0%;border-color:rgba(0, 0, 0, 0.23);border-color:#667770;}
+.css-H-MuiInputLabel-root{display:block;transform-origin:top left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 24px);position:absolute;left:0;top:0;-webkit-transform:translate(14px, 9px) scale(1);-moz-transform:translate(14px, 9px) scale(1);-ms-transform:translate(14px, 9px) scale(1);transform:translate(14px, 9px) scale(1);-webkit-transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,-webkit-transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;z-index:1;pointer-events:none;font-size:0.875rem;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root{color:rgba(0, 0, 0, 0.6);font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;padding:0;position:relative;display:block;transform-origin:top left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 24px);position:absolute;left:0;top:0;-webkit-transform:translate(14px, 9px) scale(1);-moz-transform:translate(14px, 9px) scale(1);-ms-transform:translate(14px, 9px) scale(1);transform:translate(14px, 9px) scale(1);-webkit-transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,-webkit-transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;z-index:1;pointer-events:none;font-size:0.875rem;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root.Mui-focused{color:#0f4c3a;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root.Mui-error{color:#c62828;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root{font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;color:rgba(0, 0, 0, 0.87);box-sizing:border-box;position:relative;cursor:text;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;position:relative;border-radius:4px;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline{border-color:#0f4c3a;border-width:2px;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root.Mui-error .MuiOutlinedInput-notchedOutline{border-color:#c62828;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root{color:rgba(0, 0, 0, 0.6);font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;padding:0;position:relative;display:block;transform-origin:top left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 24px);position:absolute;left:0;top:0;-webkit-transform:translate(14px, 16px) scale(1);-moz-transform:translate(14px, 16px) scale(1);-ms-transform:translate(14px, 16px) scale(1);transform:translate(14px, 16px) scale(1);-webkit-transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,-webkit-transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;transition:color 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms,max-width 200ms cubic-bezier(0.0, 0, 0.2, 1) 0ms;z-index:1;pointer-events:none;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root.Mui-focused{color:#0f4c3a;}
+.css-H-MuiFormLabel-root-MuiInputLabel-root.Mui-error{color:#c62828;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::-webkit-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::-moz-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input:-ms-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiFormHelperText-root{color:#3a3a3a;font-size:0.75rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.66;text-align:left;margin-top:3px;margin-right:14px;margin-bottom:0;margin-left:14px;}
+.css-H-MuiFormHelperText-root.Mui-error{color:#c62828;}
+.css-H-MuiAutocomplete-root .MuiAutocomplete-inputRoot{font-size:0.875rem;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root{font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.4375em;color:rgba(0, 0, 0, 0.87);box-sizing:border-box;position:relative;cursor:text;display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;width:100%;position:relative;border-radius:4px;padding-right:14px;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline{border-color:#0f4c3a;border-width:2px;}
+.css-H-MuiInputBase-root-MuiOutlinedInput-root.Mui-error .MuiOutlinedInput-notchedOutline{border-color:#c62828;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::-webkit-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::-moz-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input:-ms-input-placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiInputBase-input-MuiOutlinedInput-input::placeholder{color:#5b6b65;opacity:1;}
+.css-H-MuiIconButton-root-MuiAutocomplete-popupIndicator{text-align:center;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;font-size:1.5rem;padding:8px;border-radius:50%;overflow:visible;color:rgba(0, 0, 0, 0.54);-webkit-transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:5%;padding:2px;margin-right:-2px;}
+.css-H-MuiButtonBase-root-MuiIconButton-root-MuiAutocomplete-popupIndicator{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;text-align:center;-webkit-flex:0 0 auto;-ms-flex:0 0 auto;flex:0 0 auto;font-size:1.5rem;padding:8px;border-radius:50%;overflow:visible;color:rgba(0, 0, 0, 0.54);-webkit-transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:5%;padding:2px;margin-right:-2px;}
+.css-H-MuiButtonBase-root-MuiIconButton-root-MuiAutocomplete-popupIndicator.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiFormControlLabel-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;cursor:pointer;vertical-align:middle;-webkit-tap-highlight-color:transparent;margin-left:-11px;margin-right:16px;height:36px;}
+.css-H-MuiFormControlLabel-root .MuiFormControlLabel-label{font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-size:0.875rem;}
+@media (max-width:640px){.css-H-MuiFormControlLabel-root .MuiFormControlLabel-label{font-size:10px;}
+.css-H-MuiCheckbox-root:hover{background-color:rgba(15, 76, 58, 0.04);}
+.css-H-MuiCheckbox-root.Mui-checked,.css-H-MuiCheckbox-root.MuiCheckbox-indeterminate{color:#0f4c3a;}
+.css-H-MuiCheckbox-root:hover{background-color:rgba(15, 76, 58, 0.04);}
+.css-H-MuiCheckbox-root.Mui-checked,.css-H-MuiCheckbox-root.MuiCheckbox-indeterminate{color:#0f4c3a;}
+.css-H-MuiButtonBase-root-MuiCheckbox-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiCheckbox-root:hover{background-color:rgba(15, 76, 58, 0.04);}
+.css-H-MuiButtonBase-root-MuiCheckbox-root.Mui-checked,.css-H-MuiButtonBase-root-MuiCheckbox-root.MuiCheckbox-indeterminate{color:#0f4c3a;}
+.css-H-MuiList-root{list-style:none;margin:0;padding:0;position:relative;padding-top:8px;padding-bottom:8px;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;}
+@media (max-width:670px){.css-H-MuiList-root{padding:0px;padding-left:9px;}
+.css-H-MuiListItem-root.Mui-selected{background-color:rgba(15, 76, 58, 0.08);}
+.css-H-MuiListItem-root.Mui-selected.Mui-focusVisible{background-color:rgba(15, 76, 58, 0.2);}",
+}
+`;
+
+exports[`the CSS the theme renders (3a-2b.1: no visible change) dialog, menu and popover 1`] = `
+Object {
+  "onlyInTableTheme": ".css-H-MuiPopover-paper-MuiMenu-paper{position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:30%;max-height:calc(100% - 96px);-webkit-overflow-scrolling:touch;}
+.css-H-MuiPaper-root-MuiPopover-paper-MuiMenu-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:30%;max-height:calc(100% - 96px);-webkit-overflow-scrolling:touch;}
+.css-H-MuiPopover-paper{position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:30%;}
+.css-H-MuiPaper-root-MuiPopover-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:30%;}",
+  "onlyInTheme": ".css-H-MuiPopover-paper-MuiMenu-paper{position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:calc(100% - 96px);-webkit-overflow-scrolling:touch;}
+.css-H-MuiPaper-root-MuiPopover-paper-MuiMenu-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:calc(100% - 96px);-webkit-overflow-scrolling:touch;}
+.css-H-MuiPopover-paper{position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;}
+.css-H-MuiPaper-root-MuiPopover-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;}",
+  "theme": ".css-H-MuiDialog-paper{margin:32px;position:relative;overflow-y:auto;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;max-height:calc(100% - 64px);max-width:600px;min-width:360px;min-height:116px;}
+.css-H-MuiPaper-root-MuiDialog-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 11px 15px -7px rgba(0,0,0,0.2),0px 24px 38px 3px rgba(0,0,0,0.14),0px 9px 46px 8px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);margin:32px;position:relative;overflow-y:auto;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-flex-direction:column;-ms-flex-direction:column;flex-direction:column;max-height:calc(100% - 64px);max-width:600px;min-width:360px;min-height:116px;}
+.css-H-MuiTypography-root{margin:0;font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.5;}
+.css-H-MuiPaper-root-MuiPopover-paper-MuiMenu-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;max-height:calc(100% - 96px);-webkit-overflow-scrolling:touch;}
+.css-H-MuiMenu-list{outline:0;min-width:210px;}
+.css-H-MuiList-root-MuiMenu-list{list-style:none;margin:0;padding:0;position:relative;padding-top:8px;padding-bottom:8px;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;outline:0;min-width:210px;}
+@media (max-width:670px){.css-H-MuiList-root-MuiMenu-list{padding:0px;padding-left:9px;}
+.css-H-MuiMenuItem-root{font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.5;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:start;-ms-flex-pack:start;-webkit-justify-content:flex-start;justify-content:flex-start;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;position:relative;-webkit-text-decoration:none;text-decoration:none;min-height:48px;padding-top:6px;padding-bottom:6px;box-sizing:border-box;white-space:nowrap;padding-left:16px;padding-right:16px;font-size:0.875rem;}
+.css-H-MuiMenuItem-root.Mui-selected{background-color:rgba(15, 76, 58, 0.08);}
+.css-H-MuiMenuItem-root.Mui-selected.Mui-focusVisible{background-color:rgba(15, 76, 58, 0.2);}
+.css-H-MuiMenuItem-root.Mui-selected:hover{background-color:rgba(15, 76, 58, 0.12);}
+@media (hover: none){.css-H-MuiMenuItem-root.Mui-selected:hover{background-color:rgba(15, 76, 58, 0.08);}
+@media (max-width:670px){.css-H-MuiMenuItem-root{font-size:0.875rem;}
+.css-H-MuiButtonBase-root-MuiMenuItem-root{display:-webkit-inline-box;display:-webkit-inline-flex;display:-ms-inline-flexbox;display:inline-flex;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;-webkit-box-pack:center;-ms-flex-pack:center;-webkit-justify-content:center;justify-content:center;position:relative;box-sizing:border-box;-webkit-tap-highlight-color:transparent;background-color:transparent;outline:0;border:0;margin:0;border-radius:0;padding:0;cursor:pointer;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;vertical-align:middle;-moz-appearance:none;-webkit-appearance:none;-webkit-text-decoration:none;text-decoration:none;color:inherit;font-size:1.25rem;font-family:\\"Roboto\\",\\"Anek Bangla Variable\\",\\"Noto Sans Chakma\\",sans-serif;font-weight:400;line-height:1.5;display:-webkit-box;display:-webkit-flex;display:-ms-flexbox;display:flex;-webkit-box-pack:start;-ms-flex-pack:start;-webkit-justify-content:flex-start;justify-content:flex-start;-webkit-align-items:center;-webkit-box-align:center;-ms-flex-align:center;align-items:center;position:relative;-webkit-text-decoration:none;text-decoration:none;min-height:48px;padding-top:6px;padding-bottom:6px;box-sizing:border-box;white-space:nowrap;padding-left:16px;padding-right:16px;font-size:0.875rem;}
+.css-H-MuiButtonBase-root-MuiMenuItem-root.Mui-focusVisible.Mui-focusVisible{outline:2px solid #e6a532;outline-offset:2px;box-shadow:0 0 0 2px #0b1f1a;}
+.css-H-MuiButtonBase-root-MuiMenuItem-root.Mui-selected{background-color:rgba(15, 76, 58, 0.08);}
+.css-H-MuiButtonBase-root-MuiMenuItem-root.Mui-selected.Mui-focusVisible{background-color:rgba(15, 76, 58, 0.2);}
+.css-H-MuiButtonBase-root-MuiMenuItem-root.Mui-selected:hover{background-color:rgba(15, 76, 58, 0.12);}
+@media (hover: none){.css-H-MuiButtonBase-root-MuiMenuItem-root.Mui-selected:hover{background-color:rgba(15, 76, 58, 0.08);}
+@media (max-width:670px){.css-H-MuiButtonBase-root-MuiMenuItem-root{font-size:0.875rem;}
+.css-H-MuiPaper-root-MuiPopover-paper{background-color:#ffffff;color:rgba(0, 0, 0, 0.87);-webkit-transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;transition:box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;border-radius:4px;box-shadow:0px 5px 5px -3px rgba(0,0,0,0.2),0px 8px 10px 1px rgba(0,0,0,0.14),0px 3px 14px 2px rgba(0,0,0,0.12);box-shadow:none!important;border-radius:0;border:1px solid rgb(224 224 224);position:absolute;overflow-y:auto;overflow-x:hidden;min-width:16px;min-height:16px;max-width:calc(100% - 32px);max-height:calc(100% - 32px);outline:0;}",
+}
+`;
+
+exports[`the resolved theme (3a-2b.1: no visible change) tableTheme 1`] = `
+Object {
+  "breakpoints": Object {
+    "lg": 1200,
+    "md": 900,
+    "sm": 600,
+    "xl": 1536,
+    "xs": 0,
+  },
+  "components": Object {
+    "MUIDataTableFilter": Object {
+      "styleOverrides": Object {
+        "checkboxFormControl": Object {
+          "minWidth": "120px",
+        },
+        "root": Object {
+          "backgroundColor": "#ffffff",
+          "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+          "width": "80%",
+        },
+      },
+    },
+    "MuiAppBar": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "backgroundImage": "linear-gradient(to right, #f1f1f1, #ffffff)",
+          "boxSizing": "border-box",
+          "margin": "-1px",
+          "padding": "0px",
+        },
+      },
+    },
+    "MuiAutocomplete": Object {
+      "styleOverrides": Object {
+        "inputRoot": Object {
+          "fontSize": "0.875rem",
+        },
+      },
+    },
+    "MuiAvatar": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "backgroundColor": "#0a3629",
+          "color": "#ffffff",
+        },
+      },
+    },
+    "MuiButton": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "borderRadius": "none",
+          "minWidth": "25",
+          "textTransform": "none",
+        },
+      },
+    },
+    "MuiButtonBase": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "&.Mui-focusVisible.Mui-focusVisible": Object {
+            "boxShadow": "0 0 0 2px #0b1f1a",
+            "outline": "2px solid #e6a532",
+            "outlineOffset": "2px",
+          },
+        },
+      },
+    },
+    "MuiDialog": Object {
+      "styleOverrides": Object {
+        "paper": Object {
+          "minHeight": "116px",
+          "minWidth": "360px",
+        },
+      },
+    },
+    "MuiFormControl": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "padding": "24px",
+        },
+      },
+    },
+    "MuiFormControlLabel": Object {
+      "styleOverrides": Object {
+        "label": Object {
+          "@media (max-width:640px)": Object {
+            "fontSize": "10px",
+          },
+          "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+          "fontSize": "0.875rem",
+        },
+        "root": Object {
+          "height": "36px",
+        },
+      },
+    },
+    "MuiIconButton": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "borderRadius": "5%",
+        },
+      },
+    },
+    "MuiInputBase": Object {
+      "styleOverrides": Object {
+        "input": Object {
+          "&::placeholder": Object {
+            "color": "#5b6b65",
+            "opacity": 1,
+          },
+        },
+      },
+    },
+    "MuiInputLabel": Object {
+      "styleOverrides": Object {
+        "sizeSmall": Object {
+          "fontSize": "0.875rem",
+        },
+      },
+    },
+    "MuiList": Object {
+      "styleOverrides": Object {
+        "padding": Object {
+          "@media (max-width:670px)": Object {
+            "padding": "0px",
+            "paddingLeft": "9px",
+          },
+        },
+        "root": Object {
+          "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+        },
+      },
+    },
+    "MuiMenu": Object {
+      "styleOverrides": Object {
+        "list": Object {
+          "minWidth": "210px",
+        },
+      },
+    },
+    "MuiMenuItem": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "@media (max-width:670px)": Object {
+            "fontSize": "0.875rem",
+          },
+          "fontSize": "0.875rem",
+        },
+      },
+    },
+    "MuiOutlinedInput": Object {
+      "styleOverrides": Object {
+        "notchedOutline": Object {
+          "borderColor": "#667770",
+        },
+      },
+    },
+    "MuiPaper": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "border": "1px solid rgb(224 224 224)",
+          "borderRadius": 0,
+          "boxShadow": "none !important",
+        },
+      },
+    },
+    "MuiPopover": Object {
+      "styleOverrides": Object {
+        "paper": Object {
+          "maxHeight": "30%",
+        },
+      },
+    },
+    "MuiSelect": Object {
+      "styleOverrides": Object {
+        "select": Object {
+          "fontSize": "0.875rem",
+        },
+      },
+    },
+    "MuiTab": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "&.Mui-selected": Object {
+            "color": "#3a3a3a",
+          },
+          "@media (max-width:550px)": Object {
+            "fontSize": "1rem",
+          },
+          "@media (max-width:600px)": Object {
+            "marginRight": "20px",
+            "minWidth": "auto",
+          },
+          "@media (min-width:600px)": Object {
+            "minWidth": "auto",
+          },
+          "color": "#3a3a3a",
+          "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+          "fontSize": "18px",
+          "fontWeight": "600",
+          "letterSpacing": "0px",
+          "marginRight": "28px",
+          "opacity": 1,
+          "padding": "0",
+          "textTransform": "none",
+          "width": "auto",
+        },
+        "textColorInherit": Object {
+          "&.Mui-selected": Object {
+            "fontWeight": "bold",
+          },
+          "color": "#3a3a3a",
+          "opacity": 1,
+        },
+      },
+    },
+    "MuiTableCell": Object {
+      "styleOverrides": Object {
+        "head": Object {
+          "backgroundColor": "#f8f8fa !important",
+          "fontWeight": "bold",
+          "letterSpacing": "0.74",
+          "marginLeft": "25px",
+          "minHeight": "700px",
+          "padding": ".6rem .5rem .6rem 1.5rem",
+        },
+      },
+    },
+    "MuiTableRow": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "&.MuiTableRow-footer": Object {
+            "backgroundColor": "#ffffff",
+          },
+          "&.MuiTableRow-hover:hover:nth-of-type(even)": Object {
+            "backgroundColor": "#e9f7ef",
+          },
+          "&.MuiTableRow-hover:hover:nth-of-type(odd)": Object {
+            "backgroundColor": "#d6eaf8",
+          },
+          "&:nth-child(even)": Object {
+            "backgroundColor": "#e9f7ef",
+          },
+          "&:nth-child(odd)": Object {
+            "backgroundColor": "#d6eaf8",
+          },
+        },
+      },
+    },
+    "MuiTabs": Object {
+      "styleOverrides": Object {
+        "indicator": Object {
+          "backgroundColor": "#fd7f23",
+        },
+      },
+    },
+    "MuiToolbar": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "padding": 0,
+        },
+      },
+    },
+  },
+  "container": Object {
+    "backgroundImage": "url(Card.svg)",
+  },
+  "palette": Object {
+    "action": Object {
+      "activatedOpacity": 0.12,
+      "active": "rgba(0, 0, 0, 0.54)",
+      "disabled": "rgba(0, 0, 0, 0.26)",
+      "disabledBackground": "rgba(0, 0, 0, 0.12)",
+      "disabledOpacity": 0.38,
+      "focus": "rgba(0, 0, 0, 0.12)",
+      "focusOpacity": 0.12,
+      "hover": "rgba(0, 0, 0, 0.04)",
+      "hoverOpacity": 0.04,
+      "selected": "rgba(0, 0, 0, 0.08)",
+      "selectedOpacity": 0.08,
+    },
+    "background": Object {
+      "default": "#e9f4f2",
+      "paper": "#ffffff",
+    },
+    "common": Object {
+      "#ffffff": "#ffffff",
+      "black": "#000",
+    },
+    "contrastThreshold": 3,
+    "divider": "rgba(0, 0, 0, 0.12)",
+    "error": Object {
+      "contrastText": "#ffffff",
+      "dark": "rgb(138, 28, 28)",
+      "light": "rgb(209, 83, 83)",
+      "main": "#c62828",
+    },
+    "grey": Object {
+      "100": "#f5f5f5",
+      "200": "#eeeeee",
+      "300": "#e0e0e0",
+      "400": "#bdbdbd",
+      "50": "#fafafa",
+      "500": "#9e9e9e",
+      "600": "#757575",
+      "700": "#616161",
+      "800": "#424242",
+      "900": "#212121",
+      "A100": "#f5f5f5",
+      "A200": "#eeeeee",
+      "A400": "#bdbdbd",
+      "A700": "#616161",
+    },
+    "info": Object {
+      "contrastText": "#ffffff",
+      "dark": "#01579b",
+      "light": "#03a9f4",
+      "main": "#0288d1",
+    },
+    "mode": "light",
+    "primary": Object {
+      "contrastText": "#ffffff",
+      "dark": "#0a3629",
+      "light": "#2fa37a",
+      "main": "#0f4c3a",
+    },
+    "secondary": Object {
+      "contrastText": "#000000",
+      "dark": "#ffffff",
+      "light": "#ffffff",
+      "main": "#ffffff",
+    },
+    "success": Object {
+      "contrastText": "#ffffff",
+      "dark": "#1b5e20",
+      "light": "#4caf50",
+      "main": "#2e7d32",
+    },
+    "text": Object {
+      "disabled": "rgba(0, 0, 0, 0.38)",
+      "primary": "rgba(0, 0, 0, 0.87)",
+      "secondary": "rgba(0, 0, 0, 0.6)",
+    },
+    "tonalOffset": 0.2,
+    "warning": Object {
+      "contrastText": "#ffffff",
+      "dark": "#e65100",
+      "light": "#ff9800",
+      "main": "#ed6c02",
+    },
+  },
+  "shape": Object {
+    "borderRadius": 4,
+  },
+  "spacing": "8px",
+  "typography": Object {
+    "body1": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.25rem",
+      "fontWeight": "400",
+      "lineHeight": 1.5,
+    },
+    "body2": Object {
+      "color": "#0c0f0f",
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.875rem",
+      "fontWeight": "400",
+      "lineHeight": "22px",
+    },
+    "button": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.875rem",
+      "fontWeight": 500,
+      "lineHeight": 1.75,
+      "textTransform": "uppercase",
+    },
+    "caption": Object {
+      "color": "#3a3a3a",
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.75rem",
+      "fontWeight": "400",
+      "lineHeight": 1.66,
+    },
+    "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+    "fontSize": 14,
+    "fontWeight": "400",
+    "fontWeightBold": 700,
+    "fontWeightLight": 300,
+    "fontWeightMedium": 500,
+    "fontWeightRegular": 400,
+    "h1": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "2rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "3.125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.167,
+    },
+    "h2": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "1.5rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "2.5rem",
+      "fontWeight": "300",
+      "lineHeight": 1.2,
+    },
+    "h3": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "1.3rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.6875rem",
+      "fontWeight": "300",
+      "letterSpacing": "0px",
+      "lineHeight": 1.167,
+    },
+    "h4": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "0.9rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.5rem",
+      "fontWeight": "300",
+      "lineHeight": 1.235,
+    },
+    "h5": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "1rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.3125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.334,
+    },
+    "h6": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "1rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.6,
+      "paddingTop": "4px",
+    },
+    "htmlFontSize": 16,
+    "inherit": Object {
+      "fontFamily": "inherit",
+      "fontSize": "inherit",
+      "fontWeight": "inherit",
+      "letterSpacing": "inherit",
+      "lineHeight": "inherit",
+    },
+    "lightText": Object {
+      "color": "rgb(255 255 255 / 82%)",
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.75rem",
+      "fontWeight": "400",
+    },
+    "overline": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.75rem",
+      "fontWeight": 400,
+      "lineHeight": 2.66,
+      "textTransform": "uppercase",
+    },
+    "subtitle1": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": ".9rem",
+      },
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.125rem",
+      "fontWeight": "400",
+      "lineHeight": 1.75,
+    },
+    "subtitle2": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": ".7rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1rem",
+      "fontWeight": "300",
+      "lineHeight": 1.57,
+    },
+  },
+}
+`;
+
+exports[`the resolved theme (3a-2b.1: no visible change) theme 1`] = `
+Object {
+  "breakpoints": Object {
+    "lg": 1200,
+    "md": 900,
+    "sm": 600,
+    "xl": 1536,
+    "xs": 0,
+  },
+  "components": Object {
+    "MuiAppBar": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "backgroundImage": "linear-gradient(to right, #f1f1f1, #ffffff)",
+          "boxSizing": "border-box",
+          "margin": "-1px",
+          "padding": "0px",
+        },
+      },
+    },
+    "MuiAutocomplete": Object {
+      "styleOverrides": Object {
+        "inputRoot": Object {
+          "fontSize": "0.875rem",
+        },
+      },
+    },
+    "MuiAvatar": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "backgroundColor": "#0a3629",
+          "color": "#ffffff",
+        },
+      },
+    },
+    "MuiButton": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "borderRadius": "none",
+          "minWidth": "25",
+          "textTransform": "none",
+        },
+        "sizeLarge": Object {
+          "borderRadius": "20px",
+          "height": "40px",
+        },
+        "sizeMedium": Object {
+          "borderRadius": "20px",
+          "height": "40px",
+        },
+        "sizeSmall": Object {
+          "borderRadius": "20px",
+          "height": "30px",
+        },
+      },
+    },
+    "MuiButtonBase": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "&.Mui-focusVisible.Mui-focusVisible": Object {
+            "boxShadow": "0 0 0 2px #0b1f1a",
+            "outline": "2px solid #e6a532",
+            "outlineOffset": "2px",
+          },
+        },
+      },
+    },
+    "MuiDialog": Object {
+      "styleOverrides": Object {
+        "paper": Object {
+          "minHeight": "116px",
+          "minWidth": "360px",
+        },
+      },
+    },
+    "MuiFormControlLabel": Object {
+      "styleOverrides": Object {
+        "label": Object {
+          "@media (max-width:640px)": Object {
+            "fontSize": "10px",
+          },
+          "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+          "fontSize": "0.875rem",
+        },
+        "root": Object {
+          "height": "36px",
+        },
+      },
+    },
+    "MuiIconButton": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "borderRadius": "5%",
+        },
+      },
+    },
+    "MuiInputBase": Object {
+      "styleOverrides": Object {
+        "input": Object {
+          "&::placeholder": Object {
+            "color": "#5b6b65",
+            "opacity": 1,
+          },
+        },
+      },
+    },
+    "MuiInputLabel": Object {
+      "styleOverrides": Object {
+        "sizeSmall": Object {
+          "fontSize": "0.875rem",
+        },
+      },
+    },
+    "MuiList": Object {
+      "styleOverrides": Object {
+        "padding": Object {
+          "@media (max-width:670px)": Object {
+            "padding": "0px",
+            "paddingLeft": "9px",
+          },
+        },
+        "root": Object {
+          "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+        },
+      },
+    },
+    "MuiMenu": Object {
+      "styleOverrides": Object {
+        "list": Object {
+          "minWidth": "210px",
+        },
+      },
+    },
+    "MuiMenuItem": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "@media (max-width:670px)": Object {
+            "fontSize": "0.875rem",
+          },
+          "fontSize": "0.875rem",
+        },
+      },
+    },
+    "MuiOutlinedInput": Object {
+      "styleOverrides": Object {
+        "notchedOutline": Object {
+          "borderColor": "#667770",
+        },
+      },
+    },
+    "MuiPaper": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "border": "1px solid rgb(224 224 224)",
+          "borderRadius": 0,
+          "boxShadow": "none !important",
+        },
+      },
+    },
+    "MuiSelect": Object {
+      "styleOverrides": Object {
+        "select": Object {
+          "fontSize": "0.875rem",
+        },
+      },
+    },
+    "MuiTab": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "&.Mui-selected": Object {
+            "color": "#3a3a3a",
+          },
+          "@media (max-width:550px)": Object {
+            "fontSize": "1rem",
+          },
+          "@media (max-width:600px)": Object {
+            "marginRight": "20px",
+            "minWidth": "auto",
+          },
+          "@media (min-width:600px)": Object {
+            "minWidth": "auto",
+          },
+          "color": "#3a3a3a",
+          "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+          "fontSize": "18px",
+          "fontWeight": "600",
+          "letterSpacing": "0px",
+          "marginRight": "28px",
+          "opacity": 1,
+          "padding": "0",
+          "textTransform": "none",
+          "width": "auto",
+        },
+        "textColorInherit": Object {
+          "&.Mui-selected": Object {
+            "fontWeight": "bold",
+          },
+          "color": "#3a3a3a",
+          "opacity": 1,
+        },
+      },
+    },
+    "MuiTableCell": Object {
+      "styleOverrides": Object {
+        "head": Object {
+          "backgroundColor": "#f8f8fa !important",
+          "fontWeight": "bold",
+          "letterSpacing": "0.74",
+          "marginLeft": "25px",
+          "minHeight": "700px",
+          "padding": ".6rem .5rem .6rem 1.5rem",
+        },
+      },
+    },
+    "MuiTableRow": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "&.MuiTableRow-footer": Object {
+            "backgroundColor": "#ffffff",
+          },
+          "&.MuiTableRow-hover:hover:nth-of-type(even)": Object {
+            "backgroundColor": "#e9f7ef",
+          },
+          "&.MuiTableRow-hover:hover:nth-of-type(odd)": Object {
+            "backgroundColor": "#d6eaf8",
+          },
+          "&:nth-child(even)": Object {
+            "backgroundColor": "#e9f7ef",
+          },
+          "&:nth-child(odd)": Object {
+            "backgroundColor": "#d6eaf8",
+          },
+        },
+      },
+    },
+    "MuiTabs": Object {
+      "styleOverrides": Object {
+        "indicator": Object {
+          "backgroundColor": "#fd7f23",
+        },
+      },
+    },
+    "MuiToolbar": Object {
+      "styleOverrides": Object {
+        "root": Object {
+          "padding": 0,
+        },
+      },
+    },
+  },
+  "container": Object {
+    "backgroundImage": "url(Card.svg)",
+  },
+  "palette": Object {
+    "action": Object {
+      "activatedOpacity": 0.12,
+      "active": "rgba(0, 0, 0, 0.54)",
+      "disabled": "rgba(0, 0, 0, 0.26)",
+      "disabledBackground": "rgba(0, 0, 0, 0.12)",
+      "disabledOpacity": 0.38,
+      "focus": "rgba(0, 0, 0, 0.12)",
+      "focusOpacity": 0.12,
+      "hover": "rgba(0, 0, 0, 0.04)",
+      "hoverOpacity": 0.04,
+      "selected": "rgba(0, 0, 0, 0.08)",
+      "selectedOpacity": 0.08,
+    },
+    "background": Object {
+      "default": "#e9f4f2",
+      "paper": "#ffffff",
+    },
+    "common": Object {
+      "#ffffff": "#ffffff",
+      "black": "#000",
+    },
+    "contrastThreshold": 3,
+    "divider": "rgba(0, 0, 0, 0.12)",
+    "error": Object {
+      "contrastText": "#ffffff",
+      "dark": "rgb(138, 28, 28)",
+      "light": "rgb(209, 83, 83)",
+      "main": "#c62828",
+    },
+    "grey": Object {
+      "100": "#f5f5f5",
+      "200": "#eeeeee",
+      "300": "#e0e0e0",
+      "400": "#bdbdbd",
+      "50": "#fafafa",
+      "500": "#9e9e9e",
+      "600": "#757575",
+      "700": "#616161",
+      "800": "#424242",
+      "900": "#212121",
+      "A100": "#f5f5f5",
+      "A200": "#eeeeee",
+      "A400": "#bdbdbd",
+      "A700": "#616161",
+    },
+    "info": Object {
+      "contrastText": "#ffffff",
+      "dark": "#01579b",
+      "light": "#03a9f4",
+      "main": "#0288d1",
+    },
+    "mode": "light",
+    "primary": Object {
+      "contrastText": "#ffffff",
+      "dark": "#0a3629",
+      "light": "#2fa37a",
+      "main": "#0f4c3a",
+    },
+    "secondary": Object {
+      "contrastText": "#000000",
+      "dark": "#ffffff",
+      "light": "#ffffff",
+      "main": "#ffffff",
+    },
+    "success": Object {
+      "contrastText": "#ffffff",
+      "dark": "#1b5e20",
+      "light": "#4caf50",
+      "main": "#2e7d32",
+    },
+    "text": Object {
+      "disabled": "rgba(0, 0, 0, 0.38)",
+      "primary": "rgba(0, 0, 0, 0.87)",
+      "secondary": "rgba(0, 0, 0, 0.6)",
+    },
+    "tonalOffset": 0.2,
+    "warning": Object {
+      "contrastText": "#ffffff",
+      "dark": "#e65100",
+      "light": "#ff9800",
+      "main": "#ed6c02",
+    },
+  },
+  "shape": Object {
+    "borderRadius": 4,
+  },
+  "spacing": "8px",
+  "typography": Object {
+    "body1": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.25rem",
+      "fontWeight": "400",
+      "lineHeight": 1.5,
+    },
+    "body2": Object {
+      "color": "#0c0f0f",
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.875rem",
+      "fontWeight": "400",
+      "lineHeight": "22px",
+    },
+    "button": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.875rem",
+      "fontWeight": 500,
+      "lineHeight": 1.75,
+      "textTransform": "uppercase",
+    },
+    "caption": Object {
+      "color": "#3a3a3a",
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.75rem",
+      "fontWeight": "400",
+      "lineHeight": 1.66,
+    },
+    "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+    "fontSize": 14,
+    "fontWeight": "400",
+    "fontWeightBold": 700,
+    "fontWeightLight": 300,
+    "fontWeightMedium": 500,
+    "fontWeightRegular": 400,
+    "h1": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "2rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "3.125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.167,
+    },
+    "h2": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "1.5rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "2.5rem",
+      "fontWeight": "300",
+      "lineHeight": 1.2,
+    },
+    "h3": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "1.3rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.6875rem",
+      "fontWeight": "300",
+      "letterSpacing": "0px",
+      "lineHeight": 1.167,
+    },
+    "h4": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "0.9rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.5rem",
+      "fontWeight": "300",
+      "lineHeight": 1.235,
+    },
+    "h5": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "1rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.3125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.334,
+    },
+    "h6": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": "1rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.6,
+      "paddingTop": "4px",
+    },
+    "htmlFontSize": 16,
+    "inherit": Object {
+      "fontFamily": "inherit",
+      "fontSize": "inherit",
+      "fontWeight": "inherit",
+      "letterSpacing": "inherit",
+      "lineHeight": "inherit",
+    },
+    "lightText": Object {
+      "color": "rgb(255 255 255 / 82%)",
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.75rem",
+      "fontWeight": "400",
+    },
+    "overline": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.75rem",
+      "fontWeight": 400,
+      "lineHeight": 2.66,
+      "textTransform": "uppercase",
+    },
+    "subtitle1": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": ".9rem",
+      },
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.125rem",
+      "fontWeight": "400",
+      "lineHeight": 1.75,
+    },
+    "subtitle2": Object {
+      "@media (max-width:550px)": Object {
+        "fontSize": ".7rem",
+      },
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1rem",
+      "fontWeight": "300",
+      "lineHeight": 1.57,
+    },
+  },
+}
+`;
