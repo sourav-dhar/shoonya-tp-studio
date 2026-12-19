@@ -513,7 +513,7 @@ const handleRTLChange = (event) => {
                 >
                   <img
                     src={Shoonya_Logo}
-                    alt="logo"
+                    alt=""
                     className={classes.headerLogo}
                   />
 
