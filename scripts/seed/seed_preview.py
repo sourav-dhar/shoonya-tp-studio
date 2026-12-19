@@ -12,14 +12,16 @@ Guards run in this order before any write; each prints "refusing: <reason>" to s
      what tells the preview apart)
   6  a user outside @preview.shoonya.invalid exists
   7  the seed's own data is inconsistent or names an address or a URL outside the domain (the account catalogue, the
-     dataset tables and rows of seed_rows.py, the work tables of work_rows.py; and, before the first write of the work, a
+     dataset tables and rows of seed_rows.py, the work and inbox tables of work_rows.py (projects, the owner's notifications, the
+     unread plan, the scheduled mails); and, before the first write of the work, a
      project that does not fit the backend's registry or the seeded datasets)
   2  stdin is not the accounts state file, or lacks the password of a seeded login account
   1  any other error (the transaction is rolled back; the last line of the traceback is printed)
 The datasets are loaded through the backend's own upload task, called inline (the same code path as the upload route,
 including its duplicate-file guard and the upload log), inside the seed's one transaction; the seed itself never calls
 .delay() and sends no mail. The work (projects, members, tasks, annotations, reviews, super-checks, bookmarks; 3.0-3b) is
-made by seed_work.py through the backend's own views as the seeded people, in the same transaction: the Celery tasks those
+made by seed_work.py through the backend's own views as the seeded people, in the same transaction (3.0-3b2 adds the owner's
+notifications and who has read what, the scheduled report mails and enable_mail, through the backend's own handler and views): the Celery tasks those
 views queue run inline from a whitelist, any other task, any mail and any name lookup other than db, redis and localhost
 refuses the run (exit 1, everything rolled back). The guards are entered before the transaction opens and left after it
 commits, so they also cover the dataset upload and the hooks registered with transaction.on_commit (those run, still under
@@ -177,6 +179,79 @@ def validate_work(catalogue):
     for user, project in work_rows.BOOKMARKS:
         if user not in accounts or project not in work_rows.PROJECT_INDEX:
             refuse(7, "bookmark %s:%s names an account or a project that does not exist" % (user, project))
+    validate_inbox(catalogue)
+
+
+def validate_inbox(catalogue):
+    """The owner's notifications, who has read what and the scheduled mails (3.0-3b2), checked before any write; exits 7
+    when they are inconsistent or a title names an address or a URL outside the preview domain. Pure Python."""
+    import seed_rows
+    import work_rows
+
+    accounts = catalogue["accounts"]
+    projects = dict((p["key"], p) for p in work_rows.PROJECTS)
+    workspaces = dict((w["key"], w) for w in seed_rows.WORKSPACES)
+    rows = work_rows.OWNER_NOTIFICATIONS
+    if len(rows) != 50:
+        refuse(7, "the owner's notifications are %d, not 50" % len(rows))
+    taken = set()
+    for number, row in enumerate(rows, 1):
+        project = projects.get(row["project"])
+        if row["type"] not in work_rows.NOTIF_TYPES:
+            refuse(7, "owner notification %d: %s is not a notification type" % (number, row["type"]))
+        if project is None or project["org"] != "main" or not project["publish"]:
+            refuse(7, "owner notification %d names project %s, which is not a published project of the main organisation" % (number, row["project"]))
+        if (row["type"], row["project"]) in taken:
+            refuse(7, "owner notification %d (%s, %s) is listed twice" % (number, row["type"], row["project"]))
+        taken.add((row["type"], row["project"]))
+        title = work_rows.notification_title(row["type"], project["title"], 999999)
+        if len(title) > 200:
+            refuse(7, "owner notification %d: the title is over 200 characters" % number)
+        for problem in seed_rows.foreign_reference(title):
+            refuse(7, "owner notification %d: %s" % (number, problem))
+    for person, unread in work_rows.UNREAD.items():
+        account = accounts.get(person)
+        # (an unknown account is also refused by the count check below, since it has no notifications: this check only names it
+        # better, so no test can tell a seed without it from one with it: an equivalent mutant, listed in seed-mutants.py)
+        if account is None or account.get("source") != "seed":
+            refuse(7, "the unread plan names %s, who is not a seeded account" % person)
+        have = len(rows) if person == "owner" else work_rows.EXPECTED_NOTIFICATIONS["receivers"].get(person, 0)
+        if not 0 <= unread <= have:
+            refuse(7, "the unread plan keeps %d of %s's %d notifications unread" % (unread, person, have))
+    keys = set()
+    for number, schedule in enumerate(work_rows.SCHEDULES, 1):
+        person = schedule["user"]
+        account = accounts.get(person)
+        if account is None or account.get("source") != "seed":
+            refuse(7, "schedule %d names %s, who is not a seeded account" % (number, person))
+        if account["role"] not in (4, 5):
+            refuse(7, "schedule %d: %s (role %s) may not schedule reports (organisation owners and managers only)" % (number, person, account["role"]))
+        if schedule["level"] == 1:
+            if schedule["scope"] != account["org"]:
+                refuse(7, "schedule %d: %s is not the organisation of %s" % (number, schedule["scope"], person))
+        elif schedule["level"] == 2:
+            workspace = workspaces.get(schedule["scope"])
+            if workspace is None or workspace["org"] != account["org"] or (account["role"] != 5 and person not in workspace["managers"]):
+                refuse(7, "schedule %d: %s is not a workspace of %s that %s manages" % (number, schedule["scope"], account["org"], person))
+        else:
+            refuse(7, "schedule %d: the report level %r is not 1 or 2" % (number, schedule["level"]))
+        if schedule["project_type"] not in work_rows.TYPE_INPUT or schedule["project_type"] in work_rows.PREDICTION_TYPES:
+            refuse(7, "schedule %d: %s is not a project type the seed may use" % (number, schedule["project_type"]))
+        if schedule["schedule"] not in ("Daily", "Weekly", "Monthly"):
+            refuse(7, "schedule %d: %s is not Daily, Weekly or Monthly" % (number, schedule["schedule"]))
+        if (schedule["day"] is None) != (schedule["schedule"] == "Daily") or (schedule["day"] is not None and not str(schedule["day"]).isdigit()):
+            refuse(7, "schedule %d: the day must be a number, and only a Daily schedule has none" % number)
+        if not isinstance(schedule["enabled"], bool):
+            refuse(7, "schedule %d: enabled is not true or false" % number)
+        if (person, schedule["schedule"]) in keys:
+            refuse(7, "schedule %d: %s has two %s schedules (their names would be the same)" % (number, person, schedule["schedule"]))
+        keys.add((person, schedule["schedule"]))
+        for problem in seed_rows.foreign_reference(work_rows.schedule_name(person, schedule["schedule"])):
+            refuse(7, "schedule %d: %s" % (number, problem))
+    for person in work_rows.ENABLE_MAIL:
+        account = accounts.get(person)
+        if account is None or account.get("source") != "seed":
+            refuse(7, "enable_mail names %s, who is not a seeded account" % person)
 
 
 def read_passwords(stream, catalogue):
