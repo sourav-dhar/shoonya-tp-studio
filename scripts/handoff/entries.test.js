@@ -462,6 +462,39 @@ test("a file that does not parse is a finding naming the file", () => {
   assert.match(out[0], /decisions\/P-3a-4\.1-1\.md/);
 });
 
+test("an overlay must say overlay: true and may only have a Note section", () => {
+  const no = findings([], [entry("K-1.md", OVERLAY("K-1", { status: "open" }).replace("overlay: true", "overlay: yes"))]);
+  assert.equal(no.length, 1);
+  assert.match(no[0], /overlay must be "true"/);
+  const sec = findings([], [entry("K-1.md", `${OVERLAY("K-1", { status: "open" })}## Issue\nx\n`)]);
+  assert.equal(sec.length, 1);
+  assert.match(sec[0], /unknown section Issue/);
+});
+
+test("a bad task is a finding of its own, also for a numeric id", () => {
+  const out = findings([entry("P-150.md", PLANNER({ id: "P-150", task: "Bad Task" }))]);
+  assert.equal(out.length, 1);
+  assert.match(out[0], /task "Bad Task"/);
+});
+
+test("a task-scoped issue needs a severity, a numeric one does not", () => {
+  const noSeverity = ISSUE().replace("severity: low\n", "");
+  const out = findings([], [entry("K-3a-4.1-1.md", noSeverity)]);
+  assert.equal(out.length, 1);
+  assert.match(out[0], /missing severity/);
+  assert.deepEqual(findings([], [entry("K-120.md", noSeverity.replace("id: K-3a-4.1-1", "id: K-120"))]), []);
+});
+
+test("an entry that did not parse adds no row to the tables", () => {
+  const good = entry("P-t-1.md", PLANNER({ id: "P-t-1", task: "t" }));
+  const bad = { file: "P-t-2.md", meta: {}, sections: {}, error: "P-t-2.md: broken" };
+  const out = renderDecisions({ legacyMarkdown: LEGACY_DECISIONS, decisions: [good, bad] });
+  assert.equal(rowCount(out), rowCount(LEGACY_DECISIONS) + 1);
+  assert.equal(out.includes("undefined"), false);
+  const outK = renderIssues({ legacyMarkdown: LEGACY_ISSUES, issues: [{ file: "K-t-1.md", meta: {}, sections: {}, error: "x" }] });
+  assert.equal(outK, LEGACY_ISSUES);
+});
+
 // --- loading ----------------------------------------------------------------------------------------------------
 
 test("loadEntries reads .md files in file name order and reports bad files instead of throwing", () => {

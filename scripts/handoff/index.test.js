@@ -378,6 +378,73 @@ test("convert needs a task when the row does not name one", () => {
   });
 });
 
+test("a blank Handoff-legacy-edit line kept verbatim is no reason", () => {
+  withRepo((dir) => {
+    git(dir, "checkout", "-q", "-b", "work");
+    write(dir, "docs/handoff/DECISIONS.md", `${DECISIONS}\nPointer line.\n`);
+    git(dir, "add", "docs/handoff/DECISIONS.md");
+    git(dir, "commit", "-q", "--cleanup=verbatim", "-m", "docs: pointer\n\nHandoff-legacy-edit:   \n\nCo-Authored-By: t <t@example.invalid>");
+    assert.match(git(dir, "log", "-1", "--format=%B"), /Handoff-legacy-edit: {3}/);
+    const r = run(dir, "--check", "--against", "base");
+    assert.equal(r.code, 1);
+    assert.match(r.out, /DECISIONS\.md is frozen/);
+  });
+});
+
+test("the freeze looks at what the branch changed, not at what master changed since", () => {
+  withRepo((dir) => {
+    git(dir, "checkout", "-q", "-b", "work");
+    write(dir, "docs/handoff/decisions/P-t1-1.md", planner("P-t1-1", "t1"));
+    commit(dir, "docs: entry", ["docs/handoff/decisions"]);
+    git(dir, "checkout", "-q", "master");
+    write(dir, "docs/handoff/DECISIONS.md", `${DECISIONS}\nmaster edit\n`);
+    git(dir, "add", "docs/handoff/DECISIONS.md");
+    git(dir, "commit", "-q", "-m", "docs: master edit\n\nHandoff-legacy-edit: master");
+    git(dir, "checkout", "-q", "work");
+    const r = run(dir, "--check", "--against", "master");
+    assert.equal(r.code, 0, r.out);
+  });
+});
+
+test("--check fails closed when git cannot list the tracked files", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "handoff-nogit-"));
+  try {
+    write(dir, "docs/handoff/DECISIONS.md", DECISIONS);
+    write(dir, "docs/handoff/KNOWN-ISSUES.md", ISSUES);
+    const r = run(dir, "--check");
+    assert.equal(r.code, 1);
+    assert.match(r.out, /cannot list the tracked files/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("new overlay refuses to overwrite an overlay that exists", () => {
+  withRepo((dir) => {
+    assert.equal(run(dir, "new", "overlay", "--task", "t1", "--id", "K-2").code, 0);
+    fs.appendFileSync(path.join(dir, "docs/handoff/issues/K-2.md"), "edited\n");
+    const again = run(dir, "new", "overlay", "--task", "t1", "--id", "K-2");
+    assert.equal(again.code, 1);
+    assert.match(again.out, /already exists/);
+    assert.match(fs.readFileSync(path.join(dir, "docs/handoff/issues/K-2.md"), "utf8"), /edited/);
+  });
+});
+
+test("convert leaves a cell alone that master changed too", () => {
+  withRepo((dir) => {
+    git(dir, "checkout", "-q", "-b", "branch");
+    write(dir, "docs/handoff/KNOWN-ISSUES.md", ISSUES.replace("| K-2 | Second issue. | `b.js` | 3d-5 | open |", "| K-2 | Second issue. | `b.js` | 3d-5 | pinned |"));
+    commit(dir, "docs: branch pins K-2", ["docs/handoff/KNOWN-ISSUES.md"]);
+    git(dir, "checkout", "-q", "master");
+    write(dir, "docs/handoff/KNOWN-ISSUES.md", ISSUES.replace("| K-2 | Second issue. | `b.js` | 3d-5 | open |", "| K-2 | Second issue. | `b.js` | 3d-5 | resolved in x (#1) |"));
+    commit(dir, "docs: master resolves K-2", ["docs/handoff/KNOWN-ISSUES.md"]);
+    const r = run(dir, "convert", "--ref", "branch", "--task", "t9");
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /WARN K-2 status: changed here and on the branch/);
+    assert.equal(fs.existsSync(path.join(dir, "docs/handoff/issues/K-2.md")), false);
+  });
+});
+
 test("--next falls back to the legacy NEXT line", () => {
   withRepo((dir) => {
     const r = run(dir, "--next");
