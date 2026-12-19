@@ -23,6 +23,9 @@ const ACCOUNTS_FILE = path.join(__dirname, "..", "seed", "accounts-file.js");
 const RECORD_JS = path.join(__dirname, "record.js");
 const OWNER = "owner";
 
+const ME_PATH = "/users/account/me/fetch/";
+const SEED_USERS = { annotator: 6, reviewer: 7, superchecker: 8, manager: 5, owner: 2, admin: 4 };
+
 const cleanup = [];
 test.after(() => {
   for (const dir of cleanup) fs.rmSync(dir, { recursive: true, force: true });
@@ -73,7 +76,7 @@ function makeWorld({ entries = [], env = "ci", coreShaOverride, manifest, passwo
   fs.writeFileSync(path.join(stateDir, "core-sha"), `${coreShaOverride || pin}\n`);
   if (env !== null) fs.writeFileSync(path.join(stateDir, "env"), `${env}\n`);
   if (manifest !== null) {
-    fs.writeFileSync(path.join(stateDir, "manifest.json"), JSON.stringify(manifest || { seedVersion: 1, users: { owner: 7 } }, null, 2) + "\n");
+    fs.writeFileSync(path.join(stateDir, "manifest.json"), JSON.stringify(manifest || { seedVersion: 1, users: SEED_USERS }, null, 2) + "\n");
   }
   const accountsFile = path.join(stateDir, "accounts.local.json");
   execFileSync(process.execPath, [ACCOUNTS_FILE, "ensure", accountsFile, "--source", "seed"]);
@@ -87,12 +90,14 @@ function makeWorld({ entries = [], env = "ci", coreShaOverride, manifest, passwo
   fs.writeFileSync(path.join(out, "requests.json"), stableStringify(entries));
   const byEmail = {};
   for (const account of Object.values(state.accounts)) if (account.password) byEmail[account.email] = account.password;
-  return { root, coreDir, pin, stateDir, accountsFile, out, byEmail, state };
+  const manifestUsed = manifest || { seedVersion: 1, users: SEED_USERS };
+  return { root, coreDir, pin, stateDir, accountsFile, out, byEmail, state, manifest: manifestUsed };
 }
 
 // A stub backend on an ephemeral 127.0.0.1 port. `answer(request)` returns { status, type, json | text, headers }.
-async function startStub(answer, world, { opaque = false } = {}) {
+async function startStub(answer, world, { opaque = false, identity } = {}) {
   const seen = [];
+  const probed = new Set();
   const issued = [];
   const tokens = new Map();
   const server = http.createServer((req, res) => {
@@ -121,6 +126,16 @@ async function startStub(answer, world, { opaque = false } = {}) {
         res.writeHead(401, { "Content-Type": "application/json" }).end('{"detail":"no token"}');
         return;
       }
+      // the recorder asks who this token belongs to, once, before it replays anything (M4): the stub answers as the backend would
+      if (req.method === "GET" && req.url === ME_PATH && !probed.has(token)) {
+        probed.add(token);
+        record.probe = true;
+        const email = tokens.get(token);
+        const key = Object.keys(world.state.accounts).find((k) => world.state.accounts[k].email === email);
+        const who = identity ? identity({ email, key }) : { id: SEED_USERS[key], email, username: key };
+        res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(who));
+        return;
+      }
       const reply = answer({ ...record, email: tokens.get(token), origin: `http://127.0.0.1:${server.address().port}` }) || { status: 404, type: "application/json", json: {} };
       const headers = { "Content-Type": reply.type || "application/json", ...(reply.headers || {}) };
       res.writeHead(reply.status || 200, headers);
@@ -135,7 +150,8 @@ async function startStub(answer, world, { opaque = false } = {}) {
     seen,
     issued,
     // requests that are not the login
-    apiCalls: () => seen.filter((r) => !(r.method === "POST" && r.url === "/users/auth/jwt/create")),
+    apiCalls: () => seen.filter((r) => !(r.method === "POST" && r.url === "/users/auth/jwt/create") && !r.probe),
+    probes: () => seen.filter((r) => r.probe),
     close: () => new Promise((resolve) => server.close(resolve)),
   };
 }
@@ -145,13 +161,14 @@ function makeIo() {
   return { out: (line) => lines.push(`${line}`), err: (line) => lines.push(`${line}`), lines, text: () => lines.join("\n") };
 }
 
-function args(world, api, extra = []) {
-  return ["--api", api, "--out", world.out, "--root", world.root, "--state-dir", world.stateDir, "--core-dir", world.coreDir, ...extra];
+function args(world, api, extra = [], { denylist = false } = {}) {
+  // tests and CI have no private deny list: they say so (M3)
+  return ["--api", api, "--out", world.out, "--root", world.root, "--state-dir", world.stateDir, "--core-dir", world.coreDir, ...(denylist ? [] : ["--no-denylist"]), ...extra];
 }
 
-async function run(world, stub, { deps = {}, extra = [], api } = {}) {
+async function run(world, stub, { deps = {}, extra = [], api, denylist = false } = {}) {
   const io = makeIo();
-  const code = await main(args(world, api || stub.api, extra), { io, env: {}, ...deps });
+  const code = await main(args(world, api || stub.api, extra, { denylist }), { io, env: {}, ...deps });
   return { code, io, text: io.text() };
 }
 
@@ -170,8 +187,6 @@ function hashTree(dir) {
   })(dir);
   return hash.digest("hex");
 }
-
-const ME_PATH = "/users/account/me/fetch/";
 
 async function withStub(world, answer, body, options) {
   const stub = await startStub(answer, world, options);
@@ -628,7 +643,7 @@ test("a failed run leaves no temporary directory next to the output", async () =
 });
 
 test("writes meta.json with the pin and seedVersion, and a byte copy of the manifest", async () => {
-  const manifest = { seedVersion: 7, users: { owner: 7 }, projects: { a: 1 } };
+  const manifest = { seedVersion: 7, users: SEED_USERS, projects: { a: 1 } };
   const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])], manifest });
   await withStub(world, () => ({ json: { id: 1 } }), async (stub) => {
     const { code, text } = await run(world, stub);
@@ -667,7 +682,7 @@ test("a run replaces the previous recording and drops what it no longer holds", 
 test("record() reports per-role counts, and a login failure names the role, never the password", async () => {
   const world = makeWorld({ entries: [entry("GET", ME_PATH, [1])] });
   await withStub(world, () => ({ json: {} }), async (stub) => {
-    const result = await record({ api: stub.api, out: world.out, stateDir: world.stateDir, coreDir: world.coreDir, root: world.root, io: makeIo(), denylist: [] });
+    const result = await record({ api: stub.api, out: world.out, stateDir: world.stateDir, coreDir: world.coreDir, root: world.root, io: makeIo(), noDenylist: true });
     assert.equal(result.perRole[1], 1);
     assert.equal(result.perRole[5], 0);
   });
@@ -705,7 +720,7 @@ test("refuses when the seed manifest holds a password of this run", async () => 
   const plain = "orchid lantern vessel nine";
   const passwords = {};
   for (const key of Object.values(ROLE_ACCOUNTS)) passwords[key] = `${plain} ${key}`;
-  const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])], passwords, manifest: { seedVersion: 1, note: `${plain} ${ROLE_ACCOUNTS[5]}` } });
+  const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])], passwords, manifest: { seedVersion: 1, users: SEED_USERS, note: `${plain} ${ROLE_ACCOUNTS[5]}` } });
   await withStub(world, () => ({ json: { id: 1 } }), async (stub) => {
     const { code, text } = await run(world, stub);
     assert.equal(code, 1);
@@ -719,7 +734,7 @@ test("record() itself refuses a non-local API, whoever calls it", async () => {
   const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])] });
   const calls = [];
   await assert.rejects(
-    record({ api: "http://example.org:8010", out: world.out, stateDir: world.stateDir, coreDir: world.coreDir, root: world.root, io: makeIo(), denylist: [], fetch: async (...a) => calls.push(a) }),
+    record({ api: "http://example.org:8010", out: world.out, stateDir: world.stateDir, coreDir: world.coreDir, root: world.root, io: makeIo(), noDenylist: true, fetch: async (...a) => calls.push(a) }),
     (error) => error.exit === 2 && /only localhost or 127\.0\.0\.1/.test(error.message)
   );
   assert.equal(calls.length, 0);
@@ -744,3 +759,172 @@ test("the response map's keys are sanitised again after the replay", async () =>
     assert.deepEqual(listing(world.out), ["requests.json"]);
   });
 });
+
+// ---- the security review of PR #42 (3.0-4b1) -------------------------------------------------------------------------
+
+test("a 307 on a read-only POST that points to another allowed path is refused, not followed", async () => {
+  const post = entry("POST", "/data/dataitems/get_data_items/", [5], { body: { instance_ids: [], search_keys: {} } });
+  const world = makeWorld({ entries: [post] });
+  await withStub(
+    world,
+    (req) => (req.url === "/data/dataitems/get_data_items/" ? { status: 307, headers: { Location: "/data/dataitems/get_data_items/?page=2" }, json: {} } : { json: { page: 2 } }),
+    async (stub) => {
+      const { code } = await run(world, stub);
+      assert.equal(code, 1);
+      assert.equal(stub.apiCalls().length, 1, "the target of the redirect was never requested");
+      assert.deepEqual(listing(world.out), ["requests.json"]);
+    }
+  );
+});
+
+test("a login that answers a redirect is never followed, and the token or password never goes to the target", async () => {
+  const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])] });
+  const second = await startStub(() => ({ json: {} }), world);
+  let hits = 0;
+  const first = http.createServer((req, res) => {
+    req.resume();
+    req.on("end", () => {
+      hits += 1;
+      res.writeHead(307, { Location: `${second.api}/users/auth/jwt/create` }).end();
+    });
+  });
+  await new Promise((resolve) => first.listen(0, "127.0.0.1", resolve));
+  try {
+    const { code, text } = await run(world, null, { api: `http://127.0.0.1:${first.address().port}` });
+    assert.equal(code, 1);
+    assert.match(text, /login failed for role 5/);
+    assert.equal(hits, 1);
+    assert.equal(second.seen.length, 0, "the second server saw no request");
+    assert.deepEqual(listing(world.out), ["requests.json"]);
+  } finally {
+    await new Promise((resolve) => first.close(resolve));
+    await second.close();
+  }
+});
+
+test("a path segment that decodes to a refused route, an encoded slash or an encoded dot segment is refused before any request", async () => {
+  for (const requestPath of ["/projects/1/%61rchive/", "/projects/1/%2e%2e/archive/", "/a/%2f/b/", "/projects/%E0%A4%A/"]) {
+    const world = makeWorld({ entries: [entry("GET", requestPath, [5])] });
+    await withStub(world, () => ({ json: {} }), async (stub) => {
+      const { code, text } = await run(world, stub);
+      assert.equal(code, 1, requestPath);
+      assert.match(text, /no longer read-only/);
+      assert.equal(stub.seen.length, 0, `${requestPath}: nothing was sent`);
+      assert.deepEqual(listing(world.out), ["requests.json"]);
+    });
+  }
+});
+
+test("a redirect to an escaped spelling of a refused route is refused", async () => {
+  const world = makeWorld({ entries: [entry("GET", "/projects/1", [5])] });
+  await withStub(world, (req) => (req.url === "/projects/1" ? { status: 301, headers: { Location: "/projects/1/%61rchive/" }, json: {} } : { json: {} }), async (stub) => {
+    const { code } = await run(world, stub);
+    assert.equal(code, 1);
+    assert.ok(!stub.apiCalls().some((r) => r.url.includes("archive")), "the escaped target was never requested");
+  });
+});
+
+test("the route snapshot also sees an escaped segment", async () => {
+  const world = makeWorld({ entries: [entry("GET", "/widgets/3/%66robnicate/", [5])] });
+  const snapshot = { coreRef: world.pin, routes: [{ file: "x/views.py", view: "frobnicate", urlPath: "frobnicate", methods: ["GET"], mutating: true }] };
+  await withStub(world, () => ({ json: {} }), async (stub) => {
+    const { code, text } = await run(world, stub, { deps: { snapshot } });
+    assert.equal(code, 1);
+    assert.match(text, /marks "frobnicate" as mutating/);
+    assert.equal(stub.seen.length, 0);
+  });
+});
+
+test("without a private deny list the recorder says so on stderr and refuses unless --no-denylist is given", async () => {
+  const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])] });
+  await withStub(world, () => ({ json: { id: 1 } }), async (stub) => {
+    let result = await run(world, stub, { denylist: true });
+    assert.equal(result.code, 2);
+    assert.match(result.text, /no deny list: private literals are NOT checked/);
+    assert.match(result.text, /--no-denylist/);
+    assert.equal(stub.seen.length, 0);
+    assert.deepEqual(listing(world.out), ["requests.json"]);
+    // with the flag it proceeds, and still says so
+    result = await run(world, stub);
+    assert.equal(result.code, 0, result.text);
+    assert.match(result.text, /no deny list: private literals are NOT checked/);
+    // with a deny list (a file) it neither warns nor needs the flag
+    const file = path.join(world.root, "deny.txt");
+    fs.writeFileSync(file, "some-literal-that-is-not-here\n");
+    const io = makeIo();
+    const code = await main(args(world, stub.api, [], { denylist: true }), { io, env: { SHOONYA_FIXTURE_DENYLIST: file } });
+    assert.equal(code, 0, io.text());
+    assert.ok(!/no deny list/.test(io.text()));
+  });
+});
+
+test("an empty deny list file counts as no deny list", async () => {
+  const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])] });
+  const file = path.join(world.root, "empty.txt");
+  fs.writeFileSync(file, "# nothing\n\n");
+  await withStub(world, () => ({ json: {} }), async (stub) => {
+    const io = makeIo();
+    const code = await main(args(world, stub.api, [], { denylist: true }), { io, env: { SHOONYA_FIXTURE_DENYLIST: file } });
+    assert.equal(code, 2);
+    assert.match(io.text(), /no deny list/);
+    assert.equal(stub.seen.length, 0);
+  });
+});
+
+test("refuses a backend whose user does not match the seed manifest, before replaying anything", async () => {
+  for (const [name, identity] of [
+    ["another id", ({ email, key }) => ({ id: SEED_USERS[key] + 100, email })],
+    ["another address", ({ key }) => ({ id: SEED_USERS[key], email: "someone-else@preview.shoonya.invalid" })],
+    ["no id", ({ email }) => ({ email })],
+  ]) {
+    const world = makeWorld({ entries: [entry("GET", "/projects/?page=1", [5])] });
+    await withStub(world, () => ({ json: {} }), async (stub) => {
+      const { code, text } = await run(world, stub);
+      assert.equal(code, 1, name);
+      assert.match(text, /backend identity: .*role 5 .*does not match the seed manifest/);
+      assert.equal(stub.apiCalls().length, 0, `${name}: nothing was replayed`);
+      assert.equal(stub.probes().length, 1);
+      assert.deepEqual(listing(world.out), ["requests.json"]);
+    }, { identity });
+  }
+});
+
+test("refuses when the seed manifest has no user for a role that is recorded", async () => {
+  const world = makeWorld({ entries: [entry("GET", "/projects/?page=1", [5])], manifest: { seedVersion: 1, users: { annotator: 6 } } });
+  await withStub(world, () => ({ json: {} }), async (stub) => {
+    const { code, text } = await run(world, stub);
+    assert.equal(code, 1);
+    assert.match(text, /backend identity/);
+    assert.equal(stub.apiCalls().length, 0);
+  });
+});
+
+test("the identity probe is made once per recorded role, with that role's token", async () => {
+  const world = makeWorld({ entries: [entry("GET", "/projects/?page=1", [1, 5])] });
+  await withStub(world, () => ({ json: {} }), async (stub) => {
+    assert.equal((await run(world, stub)).code, 0);
+    assert.equal(stub.probes().length, 2);
+    assert.equal(new Set(stub.probes().map((p) => p.auth)).size, 2);
+  });
+});
+
+test("the wiring: fixtures:scan requires files, the unit job runs it, and a crashed run's directories are git-ignored", () => {
+  const root = path.join(__dirname, "..", "..");
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  assert.match(pkg.scripts["fixtures:scan"], /scan\.js e2e\/fixtures .*--require-files/);
+  assert.match(fs.readFileSync(path.join(root, ".github", "workflows", "ci.yml"), "utf8"), /run: npm run fixtures:scan\b/);
+  for (const leftover of ["e2e/fixtures/real.tmp-123-abcd/role-1.json", "e2e/fixtures/real.old-123/role-1.json"]) {
+    const ignored = spawnSyncGit(root, ["check-ignore", "-q", leftover]);
+    assert.equal(ignored, 0, `${leftover} is ignored`);
+  }
+  assert.notEqual(spawnSyncGit(root, ["check-ignore", "-q", "e2e/fixtures/real/role-1.json"]), 0, "the recording itself is not ignored");
+});
+
+function spawnSyncGit(cwd, gitArgs) {
+  try {
+    execFileSync("git", gitArgs, { cwd, stdio: "ignore" });
+    return 0;
+  } catch (error) {
+    return error.status;
+  }
+}

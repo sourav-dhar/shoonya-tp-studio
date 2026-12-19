@@ -233,3 +233,22 @@ test("stableStringify ends with a newline and keeps array order", () => {
   assert.equal(stableStringify([{ b: 1, a: 2 }, 1]), '[\n  {\n    "b": 1,\n    "a": 2\n  },\n  1\n]\n');
   assert.ok(stableStringify({}).endsWith("\n"));
 });
+
+// ---- percent-escapes (3.0-4b1 review): the server decodes a path segment, so the classifier must as well ---------------
+
+test("a percent-escaped segment is classed like its decoded form", () => {
+  assert.equal(isReadOnly("GET", "/projects/1/%61rchive/"), false);
+  assert.equal(isReadOnly("GET", "/projects/1/archiv%65"), false);
+  assert.equal(isReadOnly("GET", "/projects/1/%70roject_export/"), false);
+  assert.equal(isReadOnly("POST", "/organizations/1/%73end_user_analytics/"), false);
+  assert.equal(isReadOnly("POST", "/workspaces/3/%67et_analytics/"), true, "a listed read is still a read when escaped");
+  assert.equal(isReadOnly("GET", "/projects/1/"), true);
+  assert.equal(isReadOnly("GET", "/task/?annotation_status=%5B%22unlabeled%22%5D"), true, "escapes in the query are ordinary");
+});
+
+test("an undecodable segment, an encoded slash or an encoded dot segment is never read-only", () => {
+  for (const path of ["/projects/%E0%A4%A/", "/a/%2f/b/", "/a/%2F/b/", "/a/%5c/b/", "/a/%2e%2e/archive/", "/a/%2E/b/", "/a/.%2e/b", "/a/..%2farchive/"]) {
+    assert.equal(isReadOnly("GET", path), false, path);
+    assert.equal(isReadOnly("POST", `${path}get_analytics/`), false, `${path} + POST`);
+  }
+});
