@@ -290,7 +290,7 @@ A dialog (paper, ink, 12px corner, 24px padding, max xs) with the title "Join a 
 Outlined MUI fields on paper or white. Border Field Border (#667770), placeholder Field Placeholder (#5B6B65), error Field Error (#C62828) for label, message and border; the error helper text is a live region. The caret is forest. MUI text fields show MUI's own focused border (the input element itself carries no ring).
 
 ### Focus (state vocabulary)
-**The Two-Ring Focus Rule.** A keyboard focus indicator is an ochre outer ring (2px outline, 2px offset) outside an ink inner ring (a 2px box-shadow), so one ring reads on any ground: ochre on forest (6.23:1 on deep forest), ink on paper (15.25:1). Defined once in `tokens.focusRing`, applied globally in `index.css` (`:focus-visible`), to MUI ButtonBase through both the MUI 5 theme and the legacy MUI 4 theme, and to native controls.
+**The Two-Ring Focus Rule.** A keyboard focus indicator is an ochre outer ring (2px outline, 2px offset) outside an ink inner ring (a 2px box-shadow), so one ring reads on any ground: ochre on forest (6.23:1 on deep forest), ink on paper (15.25:1). Defined once in `tokens.focusRing`, applied globally in `index.css` (`:focus-visible`), to MUI ButtonBase through the MUI 5 theme, and to native controls.
 
 **Other states.** Hover raises or recolours (key button fill to forest, plot lift). Pressed is `aria-pressed` plus the lifted territory. Error is the Field Error colour and a live region. Selection is ochre fill with ink text (7.99:1). Reduced motion removes all transitions and animations.
 
