@@ -67,6 +67,12 @@ def main():
         check("user %s dates" % key, user.date_joined <= limit and user.activity_at <= limit)
         if account.get("unverified_email"):
             check("user %s unverified_email" % key, user.unverified_email == account["unverified_email"])
+        if account.get("unverified_email"):
+            check(
+                "user %s e-mail change codes" % key,
+                user.old_email_update_code == account["old_email_update_code"]
+                and user.new_email_verification_code == account["new_email_verification_code"],
+            )
         if account.get("profile_photo"):
             check("user %s profile_photo" % key, user.profile_photo.endswith(account["profile_photo"]), user.profile_photo)
     check("only owner is a superuser among the seeded users", [k for k, u in users.items() if u.is_superuser] == ["owner"])

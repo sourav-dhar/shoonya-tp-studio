@@ -35,7 +35,8 @@ def main():
     from users.models import User
 
     database = settings.DATABASES["default"]
-    # The live compose file also calls its database host "db": the user and the name tell the preview apart.
+    # The live compose file also calls its database host "db" and the name "main" is not distinctive: the database user
+    # (another one there) is what tells the preview apart; all three are checked.
     if settings.PROD_SECURITY or (database["HOST"], database["USER"], database["NAME"]) != ("db", "preview", "main"):
         refuse(5, "production settings or a database that is not the preview's")
     outsiders = User.objects.exclude(email__iendswith=DOMAIN).count()

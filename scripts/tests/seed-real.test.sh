@@ -246,7 +246,7 @@ VERIFY_URL=/users/account/verify_email_updation/
 want "wrong codes are refused" "$(post "$UT" $VERIFY_URL '{"old_email_update_code":"nope","new_email_verification_code":"nope"}')" 403
 want "the seeded codes verify" "$(post "$UT" $VERIFY_URL '{"old_email_update_code":"seedoldcode01","new_email_verification_code":"seednewcode01"}')" 200
 want "the address changed" "$(get "$UT" /users/account/me/fetch/ > /dev/null; python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["email"])' "$WORK/body.json")" "unverified-new@preview.shoonya.invalid"
-sql "update \"user\" set email = 'unverified@preview.shoonya.invalid', unverified_email = 'unverified-new@preview.shoonya.invalid', old_email_update_code = 'seedoldcode01', new_email_verification_code = 'seednewcode01' where username = 'unverified'" > /dev/null
+sql "update \"user\" set email = 'unverified@preview.shoonya.invalid', unverified_email = 'unverified-new@preview.shoonya.invalid', old_email_update_code = 'seedoldcode01', new_email_verification_code = 'seednewcode01', activity_at = date_joined where username = 'unverified'" > /dev/null
 C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify5.txt" 2>&1 || { ok=1; WHY="$WHY [verify after the restore: $(grep -v '^ok ' "$WORK/verify5.txt" | head -2 | tr '\n' '|')]"; }
 finish "13 the seeded e-mail change verifies and the row is restored" $ok "$WHY"
 

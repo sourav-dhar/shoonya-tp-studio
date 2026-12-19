@@ -7,7 +7,9 @@
 //   node scripts/seed/accounts-file.js print <state file>
 //   node scripts/seed/accounts-file.js password <state file> <key>
 //
-// Exit 0 ok; 1 missing file, key or password; 2 usage, or a catalogue address outside the preview domain.
+//   node scripts/seed/accounts-file.js summary <manifest file>   (what the seed made, for the preview summary)
+//
+// Exit 0 ok; 1 missing or damaged file, missing key or password; 2 usage, or a catalogue address outside the domain.
 "use strict";
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -47,13 +49,31 @@ function checkDomain(catalogue) {
   }
 }
 
+function damaged(stateFile) {
+  const error = new Error(`damaged accounts file ${stateFile}: delete it (the next scripts/preview.sh up --reset makes a new one)`);
+  error.code = "DAMAGED_STATE";
+  return error;
+}
+
+// The file's content is never quoted: it holds passwords.
 function readState(stateFile) {
+  let text;
   try {
-    return JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    text = fs.readFileSync(stateFile, "utf8");
   } catch (error) {
     if (error.code === "ENOENT") return { _warning: WARNING, accounts: {} };
     throw error;
   }
+  let state;
+  try {
+    state = JSON.parse(text);
+  } catch (error) {
+    throw damaged(stateFile);
+  }
+  if (!state || typeof state !== "object" || !state.accounts || typeof state.accounts !== "object" || Array.isArray(state.accounts)) {
+    throw damaged(stateFile);
+  }
+  return state;
 }
 
 function sortedKeys(object) {
@@ -71,8 +91,8 @@ function writePrivate(stateFile, state) {
   fs.chmodSync(stateFile, 0o600);
 }
 
-// Adds the catalogue accounts of `source` that the state file lacks (a password only when `login`), keeps every
-// existing entry and password, and writes the file privately. A catalogue address outside its domain writes nothing.
+// Adds the catalogue accounts of `source` that the state file lacks (a password only when `login`), refreshes the
+// others from the catalogue and keeps every password (entries of other sources are left as they are), and writes the file privately. A catalogue address outside its domain writes nothing.
 function ensureAccounts(stateFile, options) {
   const { source, randomPassword = newPassword } = options;
   if (!SOURCES.includes(source)) throw new Error(`unknown source ${source}`);
@@ -83,9 +103,12 @@ function ensureAccounts(stateFile, options) {
   state.accounts = state.accounts || {};
   for (const [key, account] of Object.entries(catalogue.accounts)) {
     if (account.source !== source) continue;
-    const existing = state.accounts[key] || { email: account.email, role: account.role, note: account.note };
-    if (account.login && !existing.password) existing.password = randomPassword();
-    state.accounts[key] = existing;
+    // email, role and note always follow the catalogue; only the password is kept
+    const entry = { email: account.email, role: account.role, note: account.note };
+    const known = state.accounts[key];
+    const password = known && known.password ? known.password : account.login ? randomPassword() : undefined;
+    if (password) entry.password = password;
+    state.accounts[key] = entry;
   }
   state.accounts = sortedKeys(state.accounts);
   writePrivate(stateFile, { _warning: state._warning, accounts: state.accounts });
@@ -131,6 +154,25 @@ function main(argv) {
     }
     return 0;
   }
+  if (command === "summary") {
+    if (!stateFile || rest.length) return usage();
+    const catalogue = readCatalogue();
+    const seeded = Object.values(catalogue.accounts).filter((a) => a.source === "seed");
+    let manifest = {};
+    try {
+      manifest = JSON.parse(fs.readFileSync(stateFile, "utf8"));
+    } catch (error) {
+      manifest = {};
+    }
+    const size = (value) => (value && typeof value === "object" ? Object.keys(value).length : null);
+    const parts = [
+      `${size(manifest.org) === null ? new Set(seeded.map((a) => a.org)).size : size(manifest.org)} organisations`,
+      `${size(manifest.users) === null ? seeded.length : size(manifest.users)} users`,
+    ];
+    if (size(manifest.workspaces) !== null) parts.push(`${size(manifest.workspaces)} workspaces`);
+    process.stdout.write(parts.join(", ") + "\n");
+    return 0;
+  }
   if (command === "print" || command === "password") {
     if (!stateFile || (command === "print" && rest.length) || (command === "password" && rest.length !== 1)) return usage();
     if (!fs.existsSync(stateFile)) {
@@ -155,4 +197,12 @@ function main(argv) {
 
 module.exports = { readCatalogue, ensureAccounts, formatTable, newPassword };
 
-if (require.main === module) process.exitCode = main(process.argv.slice(2));
+if (require.main === module) {
+  try {
+    process.exitCode = main(process.argv.slice(2));
+  } catch (error) {
+    if (error.code !== "DAMAGED_STATE") throw error;
+    process.stderr.write(`${error.message}\n`);
+    process.exitCode = 1;
+  }
+}

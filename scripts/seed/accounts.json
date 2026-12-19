@@ -203,6 +203,8 @@
       "accepted_invite": true,
       "invited_by": null,
       "unverified_email": "unverified-new@preview.shoonya.invalid",
+      "old_email_update_code": "seedoldcode01",
+      "new_email_verification_code": "seednewcode01",
       "note": "pending e-mail change"
     },
     "nolang": {

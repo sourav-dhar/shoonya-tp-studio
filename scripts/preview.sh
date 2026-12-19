@@ -480,7 +480,7 @@ fi
 if [ "$NOSEED" = 1 ]; then
   echo "Seeded: nothing (not seeded: --no-seed); only the bootstrap login exists"
 else
-  echo "Seeded: 2 organisations, 15 users, 5 workspaces (ids in $STATE/manifest.json)"
+  echo "Seeded: $(node scripts/seed/accounts-file.js summary "$STATE/manifest.json") (ids in $STATE/manifest.json)"
 fi
 echo "Stop: scripts/preview.sh down   Delete the data: scripts/preview.sh up --reset"
 exit 0

@@ -8,7 +8,8 @@ Guards run in this order before any write; each prints "refusing: <reason>" to s
   3  SHOONYA_PREVIEW is not 1 (not a preview container)
   4  ENV is not dev or ci (DEBUG alone never passes)
   5  production settings, or a database that is not the preview's (host db, user preview, name main: the live compose
-     file also calls its database host "db")
+     file also calls its host "db" and the name "main" is not distinctive; the database user, which differs there, is
+     what tells the preview apart)
   6  a user outside @preview.shoonya.invalid exists
   7  the seed's own data is inconsistent or names an address outside the domain
   2  stdin is not the accounts state file, or lacks the password of a seeded login account
@@ -156,6 +157,9 @@ def seed(catalogue, passwords):
                 is_approved=account["approved"],
                 has_accepted_invite=account["accepted_invite"],
                 unverified_email=account.get("unverified_email", ""),
+                # the real flow always sets both codes with unverified_email; verify_email_updation needs both
+                old_email_update_code=account.get("old_email_update_code", ""),
+                new_email_verification_code=account.get("new_email_verification_code", ""),
                 profile_photo=photo,
                 organization=None,
                 invited_by=None,
