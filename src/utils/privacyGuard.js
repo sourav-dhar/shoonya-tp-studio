@@ -1,4 +1,6 @@
 import axios from "axios";
+import { isXlitUrl } from "./xlit/xlitConfig";
+import { xlitFetch } from "./xlit/xlitTransport";
 
 /**
  * Outbound calls this deployment does not make.
@@ -8,7 +10,10 @@ import axios from "axios";
  * input box, the language and the selection steps. There is no switch for it in the library, so every request
  * to that host is stopped here, in the one place all of the app's transports pass through (fetch, axios,
  * beacons). The same goes for the glossary calls that publish text an annotator typed (add and suggest).
- * Transliteration suggestion lookups are untouched.
+ *
+ * Transliteration suggestion lookups (the Latin word being typed) are allowed, but only as bare GETs: whatever a
+ * component passes, they leave without an Authorization header, cookies or referrer, are debounced and cancelled
+ * when superseded, and time out (see xlit/xlitTransport.js). Our access token never goes to the service.
  */
 
 export const BLOCKED_MESSAGE =
@@ -65,6 +70,21 @@ export const installPrivacyGuard = ({ axiosInstances = [] } = {}) => {
         };
         return Promise.reject(error);
       }
+      if (isXlitUrl(fullUrl(config))) {
+        // The access token and cookies are ours, not AI4Bharat's.
+        const headers = { ...(config.headers || {}) };
+        Object.keys(headers).forEach((name) => {
+          if (/^(authorization|cookie|proxy-authorization)$/i.test(name)) delete headers[name];
+        });
+        ["common", "get", "post", "put", "patch", "delete", "head"].forEach((method) => {
+          if (headers[method] && typeof headers[method] === "object") {
+            headers[method] = { ...headers[method] };
+            delete headers[method].Authorization;
+            delete headers[method].authorization;
+          }
+        });
+        return { ...config, headers, withCredentials: false };
+      }
       return config;
     });
     restore.push(() => instance.interceptors.request.eject(id));
@@ -75,6 +95,7 @@ export const installPrivacyGuard = ({ axiosInstances = [] } = {}) => {
     window.fetch = function guardedFetch(input, init) {
       const url = typeof input === "string" ? input : input && input.url;
       if (isBlockedUrl(url)) return Promise.resolve(blockedResponse());
+      if (isXlitUrl(url)) return xlitFetch((...args) => originalFetch.apply(this, args), input, init);
       return originalFetch.call(this, input, init);
     };
     restore.push(() => {

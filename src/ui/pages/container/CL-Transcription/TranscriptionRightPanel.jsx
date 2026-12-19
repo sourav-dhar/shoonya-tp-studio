@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState, useRef, memo } from "react";
-import { IndicTransliterate } from "@ai4bharat/indic-transliterate";
+import XlitInput from "../../component/common/XlitInput";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { Resizable } from "re-resizable";
@@ -70,7 +70,6 @@ import UnfoldMoreOutlinedIcon from "@mui/icons-material/UnfoldMoreOutlined";
 import { IconButton, Tooltip } from "@mui/material";
 import { Add, MoreVert, Remove } from "@material-ui/icons";
 import TransliterationAPI from "../../../../redux/actions/api/Transliteration/TransliterationAPI";
-import configs from "../../../../config/config";
 import { canOpenCharacterTagging } from "./characterTaggingVisibility";
 
 const languageTagMappings = {
@@ -1909,11 +1908,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                     >
                       {ProjectDetails?.tgt_language !== "en" &&
                       enableTransliteration ? (
-                        <IndicTransliterate
-                          customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                          apiKey={`JWT ${localStorage.getItem(
-                            "shoonya_access_token"
-                          )}`}
+                        <XlitInput
                           lang={targetlang}
                           value={item.text}
                           onChange={(event) => {
@@ -2176,11 +2171,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                       {showAcousticText &&
                         (ProjectDetails?.tgt_language !== "en" &&
                         enableTransliteration ? (
-                          <IndicTransliterate
-                            customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                            apiKey={`JWT ${localStorage.getItem(
-                              "shoonya_access_token"
-                            )}`}
+                          <XlitInput
                             lang={targetlang}
                             value={item.acoustic_normalised_text}
                             onDoubleClick={(event)=>{

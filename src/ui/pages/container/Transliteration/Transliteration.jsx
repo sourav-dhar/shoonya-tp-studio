@@ -1,7 +1,9 @@
 import React, { useEffect, useState ,useRef, useDebugValue} from "react";
 import { TextField } from "@mui/material";
 import { Autocomplete, Box, Button, Card, Grid, Typography } from "@mui/material";
-import { IndicTransliterate, getTransliterationLanguages, getTransliterateSuggestions } from "@ai4bharat/indic-transliterate";
+import { getTransliterationLanguages, getTransliterateSuggestions } from "@ai4bharat/indic-transliterate";
+import XlitInput from "../../component/common/XlitInput";
+import { XLIT_PICKER_EXTRAS } from "../../../../utils/xlit/xlitLanguages";
 import "../../../../IndicTransliterate/index.css";
 import GlobalStyles from "../../../styles/LayoutStyles";
 import CustomizedSnackbars from "../../component/common/Snackbar";
@@ -9,14 +11,13 @@ import TransliterationAPI from "../../../../redux/actions/api/Transliteration/Tr
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import configs from "../../../../config/config";
 import { languages } from "./languages";
 const Transliteration = (props) => {
   const { onCancelTransliteration ,setIsSpaceClicked,isSpaceClicked,setShowTransliterationModel} = props;
   const params = useParams();
   const classes = GlobalStyles();
   const [text, setText] = useState("");
-  const languageList = languages;
+  const languageList = [...languages, ...XLIT_PICKER_EXTRAS];
   const [selectedLang, setSelectedLang] = useState("");
   const [prev, setprev] = useState(false);
   const keystrokesRef = useRef([]);
@@ -217,9 +218,7 @@ const Transliteration = (props) => {
         />
       </Grid>
 
-      <IndicTransliterate
-        customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-        apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
+      <XlitInput
         lang={selectedLang.LangCode ? selectedLang.LangCode : (data.length > 0 && (params.taskId || params.id) ? data[0]?.LangCode : "hi")}
         value={text}
         onChangeText={(val) => {

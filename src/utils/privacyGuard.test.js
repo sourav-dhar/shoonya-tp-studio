@@ -76,6 +76,36 @@ describe("installed guard", () => {
     expect(adapter).toHaveBeenCalledTimes(1);
   });
 
+  it("sends transliteration lookups as bare requests, whatever the caller passes", async () => {
+    uninstall = installPrivacyGuard();
+    await fetch("https://xlit-api.ai4bharat.org/tl/hi/namaste", {
+      method: "GET",
+      headers: { Authorization: "JWT secret-token" },
+      credentials: "include",
+    });
+    expect(baseFetch).toHaveBeenCalledTimes(1);
+    const [, init] = baseFetch.mock.calls[0];
+    expect(init.headers).toBeUndefined();
+    expect(init.credentials).toBe("omit");
+    expect(JSON.stringify(baseFetch.mock.calls)).not.toMatch(/secret-token/i);
+  });
+
+  it("never sends our token to the transliteration host through axios either", async () => {
+    uninstall = installPrivacyGuard();
+    const adapter = jest.fn().mockResolvedValue({ status: 200, data: {}, headers: {}, config: {} });
+    await axios.get("https://xlit-api.ai4bharat.org/tl/hi/namaste", {
+      adapter,
+      headers: { Authorization: "JWT secret-token" },
+      withCredentials: true,
+    });
+    const sent = adapter.mock.calls[0][0];
+    expect(JSON.stringify(sent.headers)).not.toMatch(/authorization|secret-token/i);
+    expect(sent.withCredentials).toBe(false);
+    // our own API keeps its header
+    await axios.get("https://api.example.org/x", { adapter, headers: { Authorization: "JWT mine" } });
+    expect(adapter.mock.calls[1][0].headers.Authorization).toBe("JWT mine");
+  });
+
   it("blocks beacons to the blocked host", () => {
     const original = navigator.sendBeacon;
     navigator.sendBeacon = jest.fn().mockReturnValue(true);

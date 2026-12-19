@@ -22,11 +22,10 @@ import CustomizedSnackbars from "../../../pages/component/common/Snackbar";
 import SuggestAnEditAPI from "../../../../redux/actions/api/Glossary/SuggestAnEdit";
 import { MenuProps } from "../../../../utils/utils";
 import {
-  IndicTransliterate,
   getTransliterationLanguages,
 } from "@ai4bharat/indic-transliterate";
+import XlitInput from "../../component/common/XlitInput";
 import "../../../../IndicTransliterate/index.css";
-import configs from "../../../../config/config";
 
 const SuggestAnEdit = ({
   openDialog,
@@ -147,9 +146,7 @@ const [Targetlanguage, setTargetlanguage] = useState([]);
                 />
 
                 { targetData.length > 0 && targetlang !== "en" ? (
-                 <IndicTransliterate
-                  customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                  apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
+                 <XlitInput
                   lang={Targetlanguage.LangCode ? Targetlanguage.LangCode : (targetData.length > 0  ?  targetData[0]?.LangCode : "en" )}
                   value={targetText}
                   onChangeText={(targetText) => {
