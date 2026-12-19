@@ -197,12 +197,12 @@ against the backend at the pin. Four things to know:
   zstd 1.6.0, `lsof` present, 145 GB disk): cold build and save 169 s, tarball 860 MiB (disk used 59 GB to 64 GB), the
   whole action 2 m 55 s; warm: restore and `docker load` 15 s, the whole action 25 s; the test itself 3 m 23 s cold and
   2 m 32 s warm. The Mailpit digest reference does not resolve after `docker load` on this image store, so Compose
-  still pulls that one 30 MB image (K-77); the other three images come from the tarball.
+  still pulls that one 30 MB image (K-97); the other three images come from the tarball.
 - *Passwords are masked at generation.* The step opens descriptor 3 on its own stdout (`exec 3>&1`) and sets
   `ACCOUNTS_MASK_FD=3`; every `accounts-file.js ensure` (the test's own and `preview.sh`'s) then writes
   `::add-mask::<password>` for every password of the state file, new and kept, to that descriptor before anything can print
   one (the summary of `preview.sh up` prints the logins; they show as `***`). The descriptor bypasses `| tee`. **Do not run
-  the test through `npm run` in CI: npm closes every descriptor above 2 for its children** (K-74); the step runs the
+  the test through `npm run` in CI: npm closes every descriptor above 2 for its children** (K-94); the step runs the
   command string of the `test:seed-real` script with `bash -c`. A descriptor that is not open is exit 2, so a step that
   cannot mask fails instead of leaking.
 - *Artifacts are redacted.* `node scripts/seed/accounts-file.js redact <state file> <file>...` replaces every password by
@@ -213,7 +213,7 @@ against the backend at the pin. Four things to know:
   'pv-[A-Za-z0-9]{24}'` must print `0` (and `grep -c '\*\*\*'` more than 0 when the logins were printed). A dispatch with
   `core_ref` is made on a throwaway branch only (`git push origin <ref>:refs/heads/ci/core-check-<sha7>`, then
   `gh workflow run CI --repo sourav-dhar/shoonya-tp-studio --ref ci/core-check-<sha7> -f core_ref=<sha>`, then delete the
-  branch): a dispatch writes check runs with the job names on that commit (K-75).
+  branch): a dispatch writes check runs with the job names on that commit (K-95).
 
 `scripts/e2e-real.sh [--rebuild] [playwright args]` builds `build-real` against the preview API, checks the API
 answers, then runs `E2E_REAL=1 npx playwright test` (projects `contract` then `real`, one worker). The first contract
