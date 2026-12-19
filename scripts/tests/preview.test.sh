@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=38
+TOTAL=43
 PASSED=0
 N=0
 OUT=""
@@ -80,6 +80,7 @@ for s in npm nohup; do
   cat > "$BIN/$s" <<STUB
 #!/usr/bin/env bash
 echo "$s \$*" >> "\$STUB_LOG"
+echo "launch-env NO_UPDATE_CHECK=\${NO_UPDATE_CHECK:-}" >> "\$STUB_LOG"
 exit 0
 STUB
 done
@@ -98,7 +99,15 @@ case "$1 $2" in
   "pr view")
     if [ "${STUB_GH_PR_EXIT:-0}" -ne 0 ]; then echo "GraphQL: Could not resolve to a PullRequest" >&2; exit "$STUB_GH_PR_EXIT"; fi
     printf '%s\n' "${STUB_GH_PR:-}"; exit 0 ;;
-  "run list") printf '%s' "${STUB_GH_RUNS:-}"; [ -n "${STUB_GH_RUNS:-}" ] && echo; exit 0 ;;
+  "run list")
+    # like gh: --commit <sha> keeps only the runs of that commit (the second column of the stub's line)
+    commit=""; prev=""
+    for a in "$@"; do [ "$prev" = "--commit" ] && commit="$a"; prev="$a"; done
+    if [ -n "$commit" ] && [ -n "${STUB_GH_RUNS:-}" ]; then
+      sha="$(printf '%s' "$STUB_GH_RUNS" | cut -f2)"
+      [ "$sha" = "$commit" ] || exit 0
+    fi
+    printf '%s' "${STUB_GH_RUNS:-}"; [ -n "${STUB_GH_RUNS:-}" ] && echo; exit 0 ;;
   "run download")
     if [ "${STUB_GH_DOWNLOAD_EXIT:-0}" -ne 0 ]; then echo "gh: download failed" >&2; exit "$STUB_GH_DOWNLOAD_EXIT"; fi
     dir=""; prev=""
@@ -108,6 +117,7 @@ case "$1 $2" in
     mkdir -p "$dir/static/js"
     echo '<html></html>' > "$dir/index.html"
     echo "const r={BASE_URL:\"http://localhost:${STUB_BUNDLE_PORT:-8010}\"};" > "$dir/static/js/main.0123abcd.js"
+    [ -n "${STUB_BUNDLE_SYMLINK:-}" ] && ln -s /etc/hosts "$dir/static/js/link.js"
     exit 0 ;;
 esac
 echo "gh $* is not allowed in the preview test" >&2
@@ -244,7 +254,7 @@ expect_code 0 || ok=1
   "+ $C up -d --wait --wait-timeout 180 web celery" \
   "+ node scripts/seed/accounts-file.js ensure ops/preview/.state/accounts.local.json --source seed" \
   "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml" \
-  "REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start" || ok=1; }
+  "REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 HOST=127.0.0.1 BROWSER=none npm start" || ok=1; }
 printf '%s\n' "$OUT" | grep -qF "/ops/bootstrap.py" && { ok=1; MISSING="no line runs the bootstrap when the seed runs"; }
 finish "up --reset prints the full sequence" $ok
 
@@ -325,7 +335,7 @@ ok=0
 expect_code 0 || ok=1
 expect_out "Preview ready" || ok=1
 wait_call 'nohup env '
-calls | grep -qF 'nohup env REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start' || { ok=1; MISSING="calls.log holds the real nohup launch line with both API variables (calls: $(calls | grep nohup))"; }
+calls | grep -qF 'nohup env REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 HOST=127.0.0.1 BROWSER=none npm start' || { ok=1; MISSING="calls.log holds the real nohup launch line with both API variables (calls: $(calls | grep nohup))"; }
 finish "our own running stack is not a clash" $ok
 
 # 10
@@ -628,6 +638,8 @@ pv PREVIEW_DRY_RUN=1 logs web
 expect_out "+ docker compose -p shoonya-preview -f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml logs --tail 200 web" || ok=1
 pv status
 expect_out "env: ci" || ok=1
+pv PREVIEW_DRY_RUN=1 down
+expect_out "+ docker compose -p shoonya-preview -f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml down --remove-orphans" || ok=1
 : > "$D/calls.log"
 pv up --no-frontend
 expect_code 0 || ok=1
@@ -654,7 +666,7 @@ fixture; ok=0
 make_bundle "$R/b"; make_serve
 pv PREVIEW_DRY_RUN=1 up --bundle "$R/b"
 expect_code 0 || ok=1
-expect_out "+ nohup node_modules/.bin/serve -s $R/b -l tcp://127.0.0.1:3010 -n --no-port-switching > ops/preview/.state/frontend.log 2>&1 &" || ok=1
+expect_out "+ NO_UPDATE_CHECK=1 nohup node_modules/.bin/serve -s $R/b -l tcp://127.0.0.1:3010 -n --no-port-switching > ops/preview/.state/frontend.log 2>&1 &" || ok=1
 expect_out "App:  http://localhost:3010 (bundle $R/b)" || ok=1
 printf '%s\n' "$OUT" | grep -qF 'npm start' && { ok=1; MISSING="no line starts the dev server in bundle mode"; }
 (cd "$R/scripts" && PATH="$BIN:$PATH" STUB_LOG="$D/calls.log" CORE_DIR="$CORE" PREVIEW_DRY_RUN=1 bash preview.sh up --bundle ../b > "$D/out" 2> "$D/err")
@@ -745,10 +757,10 @@ expect_code 0 || ok=1
 [ "$ok" -eq 0 ] && { in_order "$OUT" \
   "+ docker info" \
   "+ gh pr view 12 --repo $GH_REPO --json headRefName,headRefOid,isCrossRepository" \
-  "+ gh run list --repo $GH_REPO --workflow CI --branch <head branch of PR 12> --status success --limit 1 --json databaseId,headSha" \
+  "+ gh run list --repo $GH_REPO --workflow CI --commit <head sha of PR 12> --status success --limit 1 --json databaseId,headSha" \
   "+ gh run download <run id> --repo $GH_REPO -n preview-bundle -D ops/preview/.state/bundle-pr12.tmp" \
   "+ git -C $CORE fetch --quiet origin" \
-  "+ nohup node_modules/.bin/serve -s $RP/ops/preview/.state/bundle-pr12 -l tcp://127.0.0.1:3010" || ok=1; }
+  "+ NO_UPDATE_CHECK=1 nohup node_modules/.bin/serve -s $RP/ops/preview/.state/bundle-pr12 -l tcp://127.0.0.1:3010" || ok=1; }
 printf '%s\n' "$OUT" | grep -qF 'npm start' && { ok=1; MISSING="no line starts the dev server in --pr mode"; }
 calls | grep -q '^gh ' && { ok=1; MISSING="a dry run calls no gh (calls: $(calls | tr '\n' '|'))"; }
 finish "--pr downloads the CI bundle" $ok
@@ -766,6 +778,9 @@ calls | grep -qF "gh run download 4242 --repo $GH_REPO -n preview-bundle -D ops/
 wait_call 'nohup node_modules/.bin/serve'
 calls | grep -qF "serve -s $RP/ops/preview/.state/bundle-pr12 -l tcp://127.0.0.1:3010" || { ok=1; MISSING="the serve line names the bundle (calls: $(calls | grep nohup))"; }
 expect_out "App:  http://localhost:3010 (PR 12: CI run 4242 of $(printf '%s' "$SHA_B" | cut -c1-7))" || ok=1
+calls | grep '^gh run list' | grep -qF -- "--commit $SHA_B" || { ok=1; MISSING="gh run list selects by --commit <head sha> (calls: $(calls | grep 'gh run list' | head -1))"; }
+calls | grep '^gh run list' | grep -qF -- '--branch' && { ok=1; MISSING="gh run list does not rely on the branch name (a fork's branch can share it)"; }
+calls | grep -qF 'launch-env NO_UPDATE_CHECK=1' || { ok=1; MISSING="the bundle server is launched with NO_UPDATE_CHECK=1 (calls: $(calls | grep launch-env))"; }
 : > "$D/calls.log"
 pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
 expect_code 0 || ok=1
@@ -785,7 +800,7 @@ calls | grep '^gh run list' | grep -qF -- '--status success' || { ok=1; MISSING=
 : > "$D/calls.log"
 pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS= up --pr 12
 expect_code 3 || ok=1
-expect_err "no successful CI run for PR 12 yet" || ok=1
+expect_err "no successful CI run for the head of PR 12 ($(printf '%s' "$SHA_B" | cut -c1-7)) yet" || ok=1
 calls | grep -q -E 'compose.* up |nohup' && { ok=1; MISSING="nothing is started without a successful run"; }
 finish "--pr uses only a successful run" $ok
 
@@ -794,9 +809,11 @@ fixture; ok=0
 make_serve
 PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"
 pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$(printf '4242\t%s' "$SHA_A")" up --pr 12 --no-seed
-expect_code 0 || ok=1
-expect_err "the newest successful run is for $(printf '%s' "$SHA_A" | cut -c1-7), the PR head is $(printf '%s' "$SHA_B" | cut -c1-7)" || ok=1
-finish "--pr warns when the run is older than the PR head" $ok
+expect_code 3 || ok=1
+expect_err "no successful CI run for the head of PR 12 ($(printf '%s' "$SHA_B" | cut -c1-7)) yet" || ok=1
+[ ! -e "$STATE/bundle-pr12" ] || { ok=1; MISSING="a run of another commit is not downloaded"; }
+calls | grep -q -E 'gh run download|nohup' && { ok=1; MISSING="nothing is downloaded or started for a run of another commit"; }
+finish "--pr serves only a run of the PR head commit" $ok
 
 # 38
 fixture; ok=0
@@ -810,6 +827,9 @@ pv up --pr
 expect_code 2 || ok=1
 calls | grep -q -E '^(gh|docker) ' && { ok=1; MISSING="no gh or docker call before the number is validated (calls: $(calls | tr '\n' '|'))"; }
 [ -e "$R/x" ] || [ -e "$R/ops/preview/.state/x" ] && { ok=1; MISSING="'1;touch x' ran nothing"; }
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$(printf '4242;x\t%s' "$SHA_B")" up --pr 12
+expect_code 3 || ok=1
+calls | grep -q 'gh run download' && { ok=1; MISSING="a run id that is not digits is never passed to gh run download"; }
 pv STUB_GH_PR="$(printf 'feature-x\t%s\ttrue' "$SHA_B")" STUB_GH_RUNS="$RUN_OK" up --pr 12
 expect_code 2 || ok=1
 expect_err "comes from another repository" || ok=1
@@ -830,6 +850,71 @@ pv STUB_DOCKER_INFO=1 up --pr 12
 expect_code 4 || ok=1
 calls | grep -q '^gh ' && { ok=1; MISSING="Docker is checked before gh is called"; }
 finish "--pr refuses a bad number, another repository's PR, and explains a failed lookup or download" $ok
+
+# 39
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+expect_code 0 || ok=1
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" PREVIEW_API_PORT=8011 PREVIEW_HEALTH_TIMEOUT=1 up --pr 12 --no-seed
+expect_code 2 || ok=1
+expect_err "the kept bundle of CI run 4242 in" || ok=1
+expect_err "was not built for http://localhost:8011" || ok=1
+finish "--pr checks a kept bundle against the API port too" $ok
+
+# 40
+fixture; ok=0
+make_serve
+pv PREVIEW_DRY_RUN=1 up
+expect_code 0 || ok=1
+expect_out "PORT=3010 HOST=127.0.0.1 BROWSER=none npm start" || ok=1
+pv up --no-seed
+expect_code 0 || ok=1
+wait_call 'nohup env '
+calls | grep 'npm start' | grep -qF 'HOST=127.0.0.1' || { ok=1; MISSING="the real dev server launch line binds HOST=127.0.0.1 (calls: $(calls | grep nohup))"; }
+finish "the dev server binds 127.0.0.1" $ok
+
+# 41
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" STUB_BUNDLE_SYMLINK=1 up --pr 12 --no-seed
+expect_code 3 || ok=1
+expect_err "link or special file" || ok=1
+[ ! -e "$STATE/bundle-pr12.tmp" ] && [ ! -e "$STATE/bundle-pr12" ] || { ok=1; MISSING="a bundle with a link is neither kept nor served"; }
+calls | grep -q 'nohup' && { ok=1; MISSING="nothing is served for a bundle with a link"; }
+fixture
+make_serve
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+expect_code 0 || ok=1
+[ "$(file_mode "$STATE")" = "700" ] || { ok=1; MISSING="$STATE is private (mode 700; got $(file_mode "$STATE"))"; }
+finish "--pr refuses a downloaded bundle with a link and keeps its state private" $ok
+
+# 42
+fixture; ok=0
+mkdir -p "$STATE"; echo ci > "$STATE/env"; rm "$R/ops/ci/compose.ci.yml"
+for c in down status "logs web"; do
+  pv PREVIEW_DRY_RUN=1 $c
+  expect_code 0 || ok=1
+  expect_err "ops/ci/compose.ci.yml is missing" || ok=1
+done
+pv PREVIEW_DRY_RUN=1 down
+expect_out "+ docker compose -p shoonya-preview -f ops/preview/compose.preview.yml down --remove-orphans" || ok=1
+pv PREVIEW_DRY_RUN=1 seed
+expect_code 2 || ok=1
+finish "down, status and logs still work when the CI override is gone" $ok
+
+# 43
+fixture; ok=0
+for name in "shoonya-preview -f /tmp/evil.yml" "shoonya-preview;x" 'shoonya-preview$(x)'; do
+  pv PREVIEW_DRY_RUN=1 PREVIEW_PROJECT="$name" up --no-frontend
+  expect_code 2 || ok=1
+  expect_err "PREVIEW_PROJECT must start with shoonya-preview" || ok=1
+done
+pv PREVIEW_DRY_RUN=1 PREVIEW_PROJECT=shoonya-preview_2-b up --no-frontend
+expect_code 0 || ok=1
+finish "a project name is one word" $ok
 
 echo "PASS $PASSED/$TOTAL"
 [ "$PASSED" -eq "$TOTAL" ] || exit 1
