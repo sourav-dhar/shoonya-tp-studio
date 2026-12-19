@@ -17,7 +17,7 @@ export const themeOptions = {
       dark: tokens.color.white,
       contrastText: tokens.legacy.black,
     },
-    // MUI's default error red is 4.48:1 on paper; field labels,
+    // MUI's default error red (#d32f2f) is 4.48:1 on paper; field labels,
     // helper text and borders in error all draw from this.
     error: { main: tokens.field.error },
     background: {

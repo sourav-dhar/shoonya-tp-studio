@@ -64,6 +64,18 @@ describe("colourLiterals", () => {
     expect(colourLiterals("rgb(255 255 255 / 82%)")).toHaveLength(1);
     expect(colourLiterals("#00000029")).toEqual(["#00000029"]);
     expect(colourLiterals("white")).toEqual(["white"]);
+    [
+      "hwb(194 0% 0%)",
+      "lab(50% 40 59.5)",
+      "lch(52% 72 50)",
+      "oklab(59% 0.1 0.1)",
+      "oklch(60% 0.15 50)",
+      "color(display-p3 1 0.5 0)",
+      "color-mix(in srgb, red 40%, blue)",
+    ].forEach((text) => expect(colourLiterals(text)).toHaveLength(1));
+    expect(colourLiterals("1px solid color-mix(in srgb, #fff 40%, blue)")).toEqual([
+      "color-mix(in srgb, #fff 40%, blue)",
+    ]);
     expect(colourLiterals("linear-gradient(to right, #f1f1f1, #ffffff)")).toEqual(["#f1f1f1", "#ffffff"]);
   });
 
@@ -76,17 +88,30 @@ describe("colourLiterals", () => {
   });
 });
 
+// The colour literals among the string leaves of `roots` that are not a token's own string.
+function literalsOutsideTokens(...roots) {
+  const allowed = new Set(stringLeaves(tokens));
+  return roots
+    .flatMap((root) => stringLeaves(root))
+    .filter((leaf) => colourLiterals(leaf).length > 0 && !allowed.has(leaf));
+}
+
 describe("the theme draws every colour from tokens (3a-2b.1)", () => {
   test("no colour literal outside tokens, as the theme resolves", () => {
-    const allowed = new Set(stringLeaves(tokens));
-    const leaves = [
-      ...stringLeaves(themeOptions),
-      ...stringLeaves(tableComponents),
-      ...stringLeaves(theme.typography.lightText),
-    ];
-    expect(leaves.length).toBeGreaterThan(100);
-    const outside = leaves.filter((leaf) => colourLiterals(leaf).length > 0 && !allowed.has(leaf));
-    expect(outside).toEqual([]);
+    expect(stringLeaves([themeOptions, tableComponents, theme.typography.lightText]).length).toBeGreaterThan(100);
+    expect(literalsOutsideTokens(themeOptions, tableComponents, theme.typography.lightText)).toEqual([]);
+  });
+
+  test("the scan fails on a literal in an override, in either theme file's shape", () => {
+    const bad = {
+      ...themeOptions,
+      components: { ...themeOptions.components, MuiMenu: { styleOverrides: { list: { color: "#123456" } } } },
+    };
+    expect(literalsOutsideTokens(bad)).toEqual(["#123456"]);
+    expect(literalsOutsideTokens({ MuiPaper: { styleOverrides: { root: { border: "1px solid lab(50% 10 10)" } } } })).toEqual([
+      "1px solid lab(50% 10 10)",
+    ]);
+    expect(literalsOutsideTokens({ MuiPaper: { styleOverrides: { root: { color: tokens.color.ink } } } })).toEqual([]);
   });
 
   // The same rule on the source, so a literal that happens to equal a token value (a pasted "#FFFFFF") fails too.
@@ -98,10 +123,5 @@ describe("the theme draws every colour from tokens (3a-2b.1)", () => {
     const strings = source.match(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g) || [];
     expect(strings.length).toBeGreaterThan(5); // the scan reads strings at all
     expect(strings.filter((text) => colourLiterals(text).length > 0)).toEqual([]);
-  });
-
-  test("a literal in an override is caught", () => {
-    const allowed = new Set(stringLeaves(tokens));
-    expect(colourLiterals("#123456").length > 0 && !allowed.has("#123456")).toBe(true);
   });
 });

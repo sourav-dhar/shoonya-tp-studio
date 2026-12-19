@@ -49,13 +49,15 @@ const NAMED_COLOURS = (
 const COLOUR_LITERAL = new RegExp(
   [
     "#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z])",
-    "\\b(?:rgb|rgba|hsl|hsla)\\([^)]*\\)",
+    "(?<![-\\w])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\([^)]*\\)",
+    "(?<![-\\w])color-mix\\((?:[^()]|\\([^)]*\\))*\\)",
     `(?<![-\\w#.])(?:${NAMED_COLOURS.join("|")})(?![-\\w(])`,
   ].join("|"),
   "gi"
 );
 
-// Every colour written out in a CSS string: `#hex`, `rgb()`/`rgba()`/`hsl()`/`hsla()` and CSS colour names. The theme
+// Every colour written out in a CSS string: `#hex`, the colour functions (`rgb`, `rgba`, `hsl`, `hsla`, `hwb`, `lab`,
+// `lch`, `oklab`, `oklch`, `color`, `color-mix`) and CSS colour names. A `var(--x)` reference is not a literal. The theme
 // may only hold colours through tokens (theme.test.js).
 export function colourLiterals(value) {
   return String(value).match(COLOUR_LITERAL) || [];
