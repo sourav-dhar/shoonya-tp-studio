@@ -216,7 +216,14 @@ against the backend at the pin. Four things to know:
   ops/preview/compose.preview.yml>`, no restore keys); on a miss it clones the backend at the pin, builds, pulls the three
   services, saves the tarball and caches it. After either path the image label `org.shoonya.core-sha` must equal the sha or
   the step fails. A pin bump costs one cold build (K-56: the build downloads nltk data and can stall; one re-run is the
-  policy); entries unused for 7 days are evicted, `master` runs keep the current one warm. Measured on PR #32 (hosted `ubuntu-26.04`: Docker server 29.4.2 with the containerd image store, Compose v5.1.3,
+  policy); entries unused for 7 days are evicted, `master` runs keep the current one warm. **Only runs that are not
+  pull requests save the entry** (a pull request restores, never saves: its runs cannot each store 860 MiB and push other
+  entries out of the 10 GB cache); so after a pin bump every pull request run builds cold (about 6.5 minutes) until the
+  first push to `master` has saved the entry. **What protects the cache from poisoning is its scoping, not the label check:**
+  an entry is visible to the branch (or pull request) that saved it and to branches made from the default branch's
+  entries, a pull request run can restore `master`'s entry but cannot write to it, and `master` only saves from `push`
+  events. The label comparison catches a wrong or stale image, not a forged one (a forged tarball carries any label).
+  A sidecar of image ids inside the same entry would not change that (a forger writes the sidecar too), so none is kept. Measured on PR #32 (hosted `ubuntu-26.04`: Docker server 29.4.2 with the containerd image store, Compose v5.1.3,
   zstd 1.6.0, `lsof` present, 145 GB disk): cold build and save 169 s, tarball 860 MiB (disk used 59 GB to 64 GB), the
   whole action 2 m 55 s; warm: restore and `docker load` 15 s, the whole action 25 s; the test itself 3 m 23 s cold and
   2 m 32 s warm. The Mailpit digest reference does not resolve after `docker load` on this image store, so Compose
@@ -226,17 +233,23 @@ against the backend at the pin. Four things to know:
   `::add-mask::<password>` for every password of the state file, new and kept, to that descriptor before anything can print
   one (the summary of `preview.sh up` prints the logins; they show as `***`). The descriptor bypasses `| tee`. **Do not run
   the test through `npm run` in CI: npm closes every descriptor above 2 for its children** (K-94); the step runs the
-  command string of the `test:seed-real` script with `bash -c`. A descriptor that is not open is exit 2, so a step that
-  cannot mask fails instead of leaking.
+  command string of the `test:seed-real` script with `bash -c`. A descriptor that is empty, not open or not writable is
+  exit 2 (only an unset variable means "no masking"), and so is a password in the state file that is not `pv-` plus 24
+  letters or digits (a hand-edited file), so a step that cannot mask fails instead of leaking. **Every step of a job that
+  can generate or print a password (the `e2e-real` job of 3.0-5b included) opens `exec 3>&1` and exports
+  `ACCOUNTS_MASK_FD` itself;** a structure test pins this for `seed-real`.
 - *Artifacts are redacted.* `node scripts/seed/accounts-file.js redact <state file> <file>...` replaces every password by
-  `***` in place; `scan` exits 1 when one is left. The job uploads only `reports/seed-real.txt`, `reports/backend-logs.txt`
+  `***` in place (also its base64 forms, standard and URL alphabet, at the three alignments, for example inside an
+  `Authorization: Basic` header); `scan` exits 1 when one is left; both exit 1 when the state file holds no password. The job uploads only `reports/seed-real.txt`, `reports/backend-logs.txt`
   and `reports/seed.log`, after `redact` and `scan` succeeded, and only on failure; `ops/preview/.state/` is never uploaded.
   On success it scans the raw output too.
 - *Checking a run.* After a run: `gh run view <run id> --repo sourav-dhar/shoonya-tp-studio --log --job <job id> | grep -cE
   'pv-[A-Za-z0-9]{24}'` must print `0` (and `grep -c '\*\*\*'` more than 0 when the logins were printed). A dispatch with
   `core_ref` is made on a throwaway branch only (`git push origin <ref>:refs/heads/ci/core-check-<sha7>`, then
   `gh workflow run CI --repo sourav-dhar/shoonya-tp-studio --ref ci/core-check-<sha7> -f core_ref=<sha>`, then delete the
-  branch): a dispatch writes check runs with the job names on that commit (K-95).
+  branch): a dispatch writes check runs with the job names on that commit (K-95). The workflow has only the triggers
+  `pull_request`, `push` to `master` and `workflow_dispatch`; a structure test fails on `pull_request_target` or
+  `workflow_run`.
 
 `scripts/e2e-real.sh [--rebuild] [playwright args]` builds `build-real` against the preview API, checks the API
 answers, then runs `E2E_REAL=1 npx playwright test` (projects `contract` then `real`, one worker). The first contract
