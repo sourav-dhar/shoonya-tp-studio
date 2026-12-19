@@ -14,6 +14,7 @@ x-backend: &backend
   volumes:
     - ./healthcheck.py:/ops/healthcheck.py:ro
     - ./bootstrap.py:/ops/bootstrap.py:ro
+    - ../../scripts/seed:/seed:ro
   depends_on:
     db:
       condition: service_healthy

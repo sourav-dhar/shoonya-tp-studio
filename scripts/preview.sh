@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-command preview of the frontend against a real backend (docs/handoff/PREVIEW.md).
-#   scripts/preview.sh up [--reset] [--build] [--no-frontend]
-#   scripts/preview.sh down | status | accounts | logs [service]
+#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed]
+#   scripts/preview.sh down | status | accounts | seed | logs [service]
 # The backend is built from a separate throwaway clone at the sha in ops/ci/core-ref and runs in the Docker Compose
 # project shoonya-preview on ports bound to 127.0.0.1. Throwaway data only; nothing here talks to a server.
 # PREVIEW_DRY_RUN=1 prints every state-changing command as "+ <command>" instead of running it (the CI test).
@@ -14,16 +14,18 @@ usage() {
 usage: scripts/preview.sh <command> [options]
 
 commands:
-  up                start the backend (pinned clone, Docker), migrate, create the throwaway login, start the dev server
+  up                start the backend (pinned clone, Docker), migrate, seed the data and the throwaway logins, start the dev server
   down              stop the dev server and the containers (the database is kept)
   status            containers, dev server and the sha the database was migrated with
   logs [service]    last 200 log lines of a compose service, or of the dev server (logs frontend)
-  accounts          print the throwaway login
+  accounts          print the throwaway logins (role, key, address, password; ops/preview/.state/accounts.local.json)
+  seed              run only the seed again on the running stack (adds what is missing, changes nothing else)
 
 options of up:
   --reset           delete the preview database first (docker compose down -v)
   --build           rebuild the backend image even when it already carries the pinned sha
   --no-frontend     do not start the dev server
+  --no-seed         create only the bootstrap login of 3.0-2a (a superuser without an organisation), no seeded data
 
 environment:
   CORE_DIR (clone of the backend, default: next to the main checkout, backend-preview), PREVIEW_CORE_URL,
@@ -32,8 +34,9 @@ environment:
 
 exit codes: 0 ok; 2 usage or malformed ops/ci/core-ref; 3 clone or pinned sha unavailable; 4 Docker not running;
   5 port taken; 6 timeout or failed compose step; 7 the backend clone has local changes; 8 the database was migrated
-  by a newer backend (use up --reset); 9 the bootstrap login was refused; 1 nothing to show (no dev server log or
-  login yet)
+  by a newer backend (use up --reset); 9 the bootstrap login was refused; 10 the seed refused or failed (its message
+  is shown; exit 6 of the seed means a user outside @preview.shoonya.invalid exists: use up --reset); 1 nothing to
+  show (no dev server log or login yet)
 EOF
 }
 
@@ -47,6 +50,7 @@ COMMAND="${1:-}"
 RESET=0
 BUILD=0
 NOFE=0
+NOSEED=0
 LOG_SERVICE=""
 case "$COMMAND" in
   up)
@@ -55,11 +59,12 @@ case "$COMMAND" in
         --reset) RESET=1 ;;
         --build) BUILD=1 ;;
         --no-frontend) NOFE=1 ;;
+        --no-seed) NOSEED=1 ;;
         *) usage; exit 2 ;;
       esac
     done
     ;;
-  down | status | accounts)
+  down | status | accounts | seed)
     [ $# -eq 0 ] || { usage; exit 2; }
     ;;
   logs)
@@ -190,19 +195,31 @@ stop_frontend() {
   rm -f "$STATE/frontend.pid"
 }
 
-# Prints the login block of the summary and of `accounts`.
+# Prints the login block of the summary and of `accounts`: one line per account (role, key, address, password, note).
 print_login() {
-  local email password role note
   if [ ! -f "$ACCOUNTS" ]; then
     echo "no login yet: run scripts/preview.sh up" >&2
     return 1
   fi
-  email="$(sed -n 's/.*"email": "\([^"]*\)".*/\1/p' "$ACCOUNTS" | head -1)"
-  password="$(sed -n 's/.*"password": "\([^"]*\)".*/\1/p' "$ACCOUNTS" | head -1)"
-  role="$(sed -n 's/.*"role": \([0-9]*\).*/\1/p' "$ACCOUNTS" | head -1)"
-  note="$(sed -n 's/.*"note": "\([^"]*\)".*/\1/p' "$ACCOUNTS" | head -1)"
-  echo "Login (throwaway, this machine only; also in $ACCOUNTS):"
-  echo "  $email  $password  role $role $note"
+  echo "Logins (throwaway, this machine only; also in $ACCOUNTS):"
+  node scripts/seed/accounts-file.js print "$ACCOUNTS"
+}
+
+# Seeds the running stack: the accounts file (a password per login account, kept when it exists), then the seed in the
+# web container. A refusal or failure is exit 10 with the seed's own message (already shown by run-seed.sh).
+seed_database() {
+  local code
+  run node scripts/seed/accounts-file.js ensure "$ACCOUNTS" --source seed ||
+    die 10 "the accounts file $ACCOUNTS could not be prepared"
+  run env PREVIEW_PROJECT="$PROJECT" scripts/seed/run-seed.sh ops/preview/compose.preview.yml
+  code=$?
+  if [ "$code" -ne 0 ]; then
+    echo "the seed did not complete (exit $code); its output is in $STATE/seed.log" >&2
+    if [ "$code" -eq 6 ]; then
+      echo "a user outside @preview.shoonya.invalid exists, usually from an invite sent during a preview: run scripts/preview.sh up --reset" >&2
+    fi
+    exit 10
+  fi
 }
 
 # --- commands that do not start anything ---------------------------------------------------------------------------
@@ -226,6 +243,11 @@ case "$COMMAND" in
   accounts)
     print_login
     exit $?
+    ;;
+  seed)
+    seed_database
+    echo "Seeded (ids in $STATE/manifest.json); logins: scripts/preview.sh accounts"
+    exit 0
     ;;
   logs)
     if [ "$LOG_SERVICE" = frontend ]; then
@@ -343,9 +365,9 @@ fi
 if [ "$RESET" = 1 ]; then
   step $C down -v --remove-orphans
   if [ "$DRY" = 1 ]; then
-    echo "+ rm -f $STATE/core-sha $ACCOUNTS"
+    echo "+ rm -f $STATE/core-sha $ACCOUNTS $STATE/manifest.json $STATE/seed.log"
   else
-    rm -f "$STATE/core-sha" "$ACCOUNTS"
+    rm -f "$STATE/core-sha" "$ACCOUNTS" "$STATE/manifest.json" "$STATE/seed.log"
   fi
 fi
 IMAGE_LABEL_FMT='{{ index .Config.Labels "org.shoonya.core-sha" }}'
@@ -386,39 +408,25 @@ else
   echo dev > "$STATE/env"
 fi
 
-# 5. The throwaway login (the password is generated once per database and never put on a command line).
-PASSWORD="pv-dry-run"
-if [ "$DRY" = 1 ]; then
-  [ -f "$ACCOUNTS" ] || echo "+ write $ACCOUNTS (mode 600, new random password)"
-else
-  umask 077
-  mkdir -p "$STATE"
-  if [ ! -f "$ACCOUNTS" ]; then
-    PASSWORD="pv-$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24)"
-    cat > "$ACCOUNTS" <<EOF
-{
-  "_warning": "LOCAL PREVIEW ONLY. Throwaway login for this machine's preview database. Never use it anywhere else.",
-  "accounts": {
-    "bootstrap": {
-      "email": "bootstrap@preview.shoonya.invalid",
-      "password": "$PASSWORD",
-      "role": 5,
-      "note": "superuser, no organisation"
-    }
-  }
-}
-EOF
-    chmod 600 "$ACCOUNTS"
+# 5. The seed (or, with --no-seed, the bootstrap login). Passwords are generated once per database into the state file,
+#    travel on stdin and never appear on a command line.
+umask 077
+if [ "$DRY" != 1 ]; then mkdir -p "$STATE"; fi
+if [ "$NOSEED" = 1 ]; then
+  PASSWORD="pv-dry-run"
+  run node scripts/seed/accounts-file.js ensure "$ACCOUNTS" --source bootstrap ||
+    die 9 "the accounts file $ACCOUNTS could not be prepared"
+  BOOTSTRAP_PY="import runpy; runpy.run_path('/ops/bootstrap.py', run_name='__main__')"
+  if [ "$DRY" = 1 ]; then
+    echo "+ $C exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c $BOOTSTRAP_PY"
+  else
+    PASSWORD="$(node scripts/seed/accounts-file.js password "$ACCOUNTS" bootstrap)"
+    [ -n "$PASSWORD" ] || die 9 "the bootstrap password in $ACCOUNTS cannot be read"
+    BOOT_OUT="$(PREVIEW_BOOTSTRAP_PASSWORD="$PASSWORD" $C exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c "$BOOTSTRAP_PY" < /dev/null 2>&1)" ||
+      die 9 "the bootstrap login was refused: $BOOT_OUT"
   fi
-  PASSWORD="$(sed -n 's/.*"password": "\(pv-[A-Za-z0-9]*\)".*/\1/p' "$ACCOUNTS" | head -1)"
-fi
-BOOTSTRAP_PY="import runpy; runpy.run_path('/ops/bootstrap.py', run_name='__main__')"
-if [ "$DRY" = 1 ]; then
-  echo "+ $C exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c $BOOTSTRAP_PY"
 else
-  [ -n "$PASSWORD" ] || die 9 "the bootstrap password in $ACCOUNTS cannot be read"
-  BOOT_OUT="$(PREVIEW_BOOTSTRAP_PASSWORD="$PASSWORD" $C exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c "$BOOTSTRAP_PY" < /dev/null 2>&1)" ||
-    die 9 "the bootstrap login was refused: $BOOT_OUT"
+  seed_database
 fi
 
 # 6. The dev server.
@@ -465,10 +473,14 @@ fi
 echo "  API:  http://localhost:$API_PORT"
 echo "  Mail: http://localhost:$MAIL_PORT"
 if [ "$DRY" = 1 ]; then
-  echo "Login: (dry run: not generated)"
+  echo "Logins: (dry run: not generated)"
 else
   print_login
 fi
-echo "(no data yet: the seed arrives with task 3.0-3a)"
+if [ "$NOSEED" = 1 ]; then
+  echo "Seeded: nothing (not seeded: --no-seed); only the bootstrap login exists"
+else
+  echo "Seeded: 2 organisations, 15 users, 5 workspaces (ids in $STATE/manifest.json)"
+fi
 echo "Stop: scripts/preview.sh down   Delete the data: scripts/preview.sh up --reset"
 exit 0
