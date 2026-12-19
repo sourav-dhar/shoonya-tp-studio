@@ -91,7 +91,7 @@ runs:
         $compose pull db redis mailpit
         docker save shoonya-core:preview postgres:11 redis:7-alpine "$MAILPIT" | zstd -T0 -3 -o "$TARBALL"
         size=$(stat -c %s "$TARBALL")
-        echo "images: cache miss, built and saved in $((SECONDS - start)) s, tarball $((size / 1048576)) MiB" | tee -a "$GITHUB_STEP_SUMMARY"
+        echo "images: cache miss, built in $((SECONDS - start)) s (saved to the cache only outside pull requests), tarball $((size / 1048576)) MiB" | tee -a "$GITHUB_STEP_SUMMARY"
         df -h / | tail -1
     - name: The images carry the pinned backend
       shell: bash
