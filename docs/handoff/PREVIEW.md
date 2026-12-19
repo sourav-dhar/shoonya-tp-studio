@@ -165,7 +165,7 @@ for "English to Kokborok pairs (seed)": `count` 1,200 for `owner` and `owner_pla
 once for the ids the manifest promises. The seed never deletes anything and changes no seeded user, organisation or
 workspace or dataset except for what a rerun does on purpose: it puts missing seeded workspace members and managers and
 dataset users back and freezes the `frozen_users` again (it never removes anyone), it creates a dataset that is missing
-again with a new id and uploads its rows (rows are loaded only into an instance created in the same run, so a dataset
+again with a new id and uploads its rows (an existing derived dataset is pointed at its parent's current id: `parent_instance_id` is a plain integer, not a foreign key; rows are loaded only into an instance created in the same run, so a dataset
 that exists is never topped up or changed, and the upload log keeps one entry per dataset), it fixes a password that no longer matches the accounts
 file (a deleted `accounts.local.json` is regenerated with new passwords and the seed resets the database to match),
 and it writes the fixed dates (`date_joined` and `activity_at` of every seeded user, the organisations' and workspaces'
@@ -201,6 +201,17 @@ Audit "auto flags" of every `mixed-audit` row mention digits and, for non-Latin 
 upload route: duplicate-file guard, advisory lock, upload log; the log names `seed-<key>.csv`), so uploading the same
 CSV again is refused as "already uploaded" (a real test checks it). A manager gets 403 for dataset items (organisation
 owners only): to look inside a dataset log in as `owner` or `owner_plain`.
+
+**What the checks do not cover.** `verify_seed.py` compares only the main columns of each row (text, language, URLs;
+the others are covered by the row counts and the `seed` mark), so a changed `domain`, `context` of a pair or
+`metadata_json` beyond the mark is not named. A natural-key regression (a dataset found by another name or
+organisation) is caught only by the Docker test (`npm run test:seed-real`, cases 7, 14, 16), not by the no-Docker tests:
+3.0-5 should run it in CI. The structural test that the upload task sits behind the guards (`ast`) does not see an
+`importlib` import before them; the recording fakes of the dataset app in `seed-guards.test.py` do. A failed upload
+rolls the whole run back, but Postgres sequences are not rolled back: the next successful run gets higher ids (case 17
+shows two ids lost), so ids 1 to 12 are promised only after `up --reset`. The exit-7 tripwire (`seed_rows.foreign_reference`)
+refuses every URL scheme but http(s), `//host`, `www.`, userinfo, ports, IPv6 and non-ASCII hosts, `x@@y`, any host off
+`preview.shoonya.invalid` (localhost too) and phone-like runs of 7 or more digits in every cell.
 `ops/preview/.state/seed.log` holds the last seed run's output (mode 600; no password).
 
 **Dates.** The seed is fixed: anchor 12 Dec 2026, 09:00 UTC; item `i` of a table is dated `(i * 7) % 120` days before it, and
