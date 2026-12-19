@@ -170,7 +170,8 @@ in_order() {
     prev="$n"
   done
 }
-file_mode() { stat -f %Lp "$1" 2> /dev/null || stat -c %a "$1"; }
+# GNU stat first: on Linux `stat -f` is the file-system status command and succeeds with other output.
+file_mode() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
 
 # 1
 fixture; pv PREVIEW_DRY_RUN=1 up --reset
