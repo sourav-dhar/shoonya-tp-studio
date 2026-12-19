@@ -1,0 +1,32 @@
+{
+  "id": 6,
+  "username": "annotator",
+  "email": "annotator@preview.shoonya.invalid",
+  "languages": [
+    "Kokborok",
+    "Bengali",
+    "Khas Bangla"
+  ],
+  "availability_status": 1,
+  "enable_mail": false,
+  "first_name": "Annotator",
+  "last_name": "(seed)",
+  "phone": "",
+  "profile_photo": "",
+  "role": 1,
+  "organization": {
+    "id": 2,
+    "title": "Shoonya TP preview (seed)",
+    "email_domain_name": "preview.shoonya.invalid",
+    "created_by": {
+      "id": 2,
+      "username": "owner"
+    },
+    "created_at": "2026-12-05T09:00:00Z"
+  },
+  "unverified_email": "",
+  "date_joined": "2026-11-07T09:00:00Z",
+  "participation_type": 1,
+  "prefer_cl_ui": false,
+  "is_active": true
+}

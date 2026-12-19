@@ -83,6 +83,7 @@
     "test:scripts": "node --test \"scripts/**/*.test.js\" \"e2e/support/**/*.test.js\"",
     "lint:check": "node scripts/lint/check-lint-baseline.js",
     "lint:baseline": "node scripts/lint/check-lint-baseline.js --update",
+    "ratchet:apply": "node scripts/ci/ratchet-apply.js",
     "build:preview": "CI=false DISABLE_ESLINT_PLUGIN=true GENERATE_SOURCEMAP=false PUBLIC_URL=/ REACT_APP_BASE_URL=http://localhost:8010 react-scripts build",
     "bundle:check": "node scripts/bundle/check-bundle-size.js build",
     "bundle:update": "node scripts/bundle/check-bundle-size.js --update",
@@ -97,7 +98,8 @@
   "jest": {
     "collectCoverageFrom": [
       "src/**/*.{js,jsx}",
-      "!src/ui/pages/container/Label-Studio/lsf-build/**"
+      "!src/ui/pages/container/Label-Studio/lsf-build/**",
+      "!src/test-utils/**"
     ]
   },
   "eslintConfig": {

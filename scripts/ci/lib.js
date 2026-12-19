@@ -57,12 +57,16 @@ function readJsonSpec(spec, { cwd = ROOT } = {}) {
   return { data: null, source: `${ref}:${file}` };
 }
 
-// Values of "<name>: <value>" lines in commit bodies.
+// Values of "<name>: <value>" lines in commit bodies. A trailer with only blanks after the colon is not a reason and is
+// not returned, so no escape hatch opens on an empty one.
 function trailerValues(bodies, name) {
   const re = new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}:[ \\t]*(.+)$`, "gm");
   const out = [];
   for (const body of bodies) {
-    for (const m of body.matchAll(re)) out.push(m[1].trim());
+    for (const m of body.matchAll(re)) {
+      const value = m[1].trim();
+      if (value) out.push(value);
+    }
   }
   return out;
 }

@@ -86,6 +86,8 @@ jobs:
         run: npx eslint --quiet --ext .js,.jsx,.mjs,.cjs --ignore-pattern '**/*.test.js' --ignore-pattern '**/*.test.jsx' src
       - name: No new ESLint problems (baseline per file and rule)
         run: node scripts/lint/check-lint-baseline.js --against "$BASE_REF"
+      - name: Axe and layout baselines only shrink (rule counts)
+        run: node scripts/ci/check-ratchet-growth.js e2e/a11y-baseline.json e2e/layout-baseline.json --against "$BASE_REF"
 
   build:
     name: build

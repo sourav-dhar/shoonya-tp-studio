@@ -1,6 +1,7 @@
 """Read-only check of what seed_preview.py created (3.0-3a: accounts, organisations, invite, join request, workspaces;
 3.0-3a2: datasets, their rows and upload logs, and what each role may see of them; 3.0-3b: projects, members, tasks,
-annotations, reviews, super-checks, bookmarks, notifications and the fixed dates of the work).
+annotations, reviews, super-checks, bookmarks, notifications and the fixed dates of the work; 3.0-3b2: the owner's 50
+notifications and who has read what, the scheduled mails, enable_mail, the edge-case texts).
 
 Run inside the preview web container, with no stdin:
     python manage.py shell -c "import runpy; runpy.run_path('/seed/verify_seed.py', run_name='__main__')"
@@ -34,7 +35,7 @@ COMPARED_COLUMNS = {
     "OCRDocument": ("image_url", "ocr_type"),
 }
 # what visible_datasets(user) must return (shoonya_backend.scope), by account key
-VISIBLE = {"owner": 12, "owner_plain": 11, "manager": 3, "neighbour_owner": 1, "annotator": 0, "reviewer": 0, "nolang": 0}
+VISIBLE = {"owner": 13, "owner_plain": 12, "manager": 3, "neighbour_owner": 1, "annotator": 0, "reviewer": 0, "nolang": 0}
 
 
 def verify_datasets(seed_rows, orgs, users, limit, platform_languages, DatasetInstance, DatasetUploadLog, apps, visible_datasets):
@@ -102,7 +103,17 @@ def verify_datasets(seed_rows, orgs, users, limit, platform_languages, DatasetIn
         apps.get_model("dataset", t).objects.filter(instance_id__in=[i.pk for i in instances.values()]).count()
         for t in sorted(set(r["dataset_type"] for r in seed_rows.DATASETS))
     )
-    check("1,433 rows in all", stored_total == total == 1433, "%d stored, %d expected" % (stored_total, total))
+    check("1,441 rows in all", stored_total == total == 1441, "%d stored, %d expected" % (stored_total, total))
+    if "edge-cases" in instances:
+        edge = list(apps.get_model("dataset", "TextAudit").objects.filter(instance_id=instances["edge-cases"].pk).order_by("id").values_list("text", "language"))
+        texts = [text for text, _ in edge]
+        check("edge-cases holds a right-to-left row (Urdu, Arabic-script letters)", len(edge) == 8 and edge[0][1] == "Urdu" and re.search("[\u0600-\u06ff]{4}", texts[0]) is not None)
+        check("edge-cases holds a bidirectional row (Arabic-script letters, a Latin word, digits)", len(edge) == 8 and all(re.search(p, texts[1]) for p in ("[\u0600-\u06ff]{2}", "[A-Za-z]{3}", "[0-9]{4}")))
+        check("edge-cases holds a 300-character word", any(re.fullmatch(r"\[seed 0003\] \S{300}", t) for t in texts))
+        check("edge-cases holds a 5,000-character text", len(texts) == 8 and len(texts[3]) == 5000, "%s" % [len(t) for t in texts])
+        check("edge-cases keeps its joiners and bidirectional marks", len(texts) == 8 and "\u200d" in texts[4] and "\u200c" in texts[4] and "\u200f" in texts[7] and "\u202e" in texts[7])
+        check("edge-cases keeps tag-like text as text", len(texts) == 8 and texts[5].endswith("<b>not bold</b> <script>not run</script>"))
+        check("edge-cases keeps spaces, a tab and line breaks", len(texts) == 8 and "   padded\twith a tab\n\nand two line breaks   " in texts[6], repr(texts[6:7]))
     for key, want in sorted(VISIBLE.items()):
         if key in users:
             got = visible_datasets(users[key]).count()
@@ -218,23 +229,7 @@ def verify_work(seed_rows, work_rows, orgs, users, workspaces, instances, limit,
     check("annotations span at least 90 days", bool(stamps) and (max(stamps) - min(stamps)).days >= 90, "%s" % ((max(stamps) - min(stamps)) if stamps else "none"))
     check("no work date lies in the future", not Project.objects.filter(published_at__gt=limit).exists())
 
-    # the notifications of the projects that exist (those of a project deleted and made again are not counted)
-    live = set(p.pk for p in projects.values())
-    mine = []
-    for n in Notification.objects.all():
-        found = re.match(r"/projects/(\d+)", n.on_click or "")
-        if found and int(found.group(1)) in live:
-            mine.append(n)
-    expected_notes = work_rows.EXPECTED_NOTIFICATIONS
-    types = {}
-    receivers = {}
-    for n in mine:
-        types[n.notification_type] = types.get(n.notification_type, 0) + 1
-        for person in n.reciever_user_id.all():
-            receivers[person.username] = receivers.get(person.username, 0) + 1
-    check("notifications of the projects: %d in all" % expected_notes["total"], len(mine) == expected_notes["total"], "%d" % len(mine))
-    check("notifications by type", types == expected_notes["types"], str(sorted(types.items())))
-    check("notifications by receiver", receivers == expected_notes["receivers"], str(sorted(receivers.items())))
+    verify_inbox(work_rows, projects, users, limit, user_keys)
 
     # who did the work: the annotations' authors and the tasks' reviewer links follow the script
     for key, project in projects.items():
@@ -259,9 +254,112 @@ def verify_work(seed_rows, work_rows, orgs, users, workspaces, instances, limit,
         check("project %s: every review and super-check has a parent on the same task" % key, bad_parent == 0, "%d" % bad_parent)
 
     check("no Celery result row (nothing reached the worker)", TaskResult.objects.count() == 0, "%d rows" % TaskResult.objects.count())
-    own = PeriodicTask.objects.exclude(name="celery.backend_cleanup")
-    check("no periodic task of the seed", not own.exists(), "%d rows" % own.count())
+    check("no periodic task runs a project task", not PeriodicTask.objects.filter(task__startswith="projects.tasks.").exists())
     check("no pull lock is left behind", ProjectTaskRequestLock.objects.count() == 0, "%d locks" % ProjectTaskRequestLock.objects.count())
+
+
+def verify_inbox(work_rows, projects, users, limit, user_keys):
+    """3.0-3b2: the notifications the views made, the owner's 50, who has read what, the scheduled mails and enable_mail."""
+    import re
+    from django_celery_beat.models import PeriodicTask
+    from notifications.models import Notification
+    from tasks.models import Task
+    from users.models import CustomPeriodicTask
+
+    live = dict((p.pk, key) for key, p in projects.items())
+    views, owner_rows, per_user = [], [], {}
+    for n in Notification.objects.all():
+        found = re.match(r"/projects/(\d+)", n.on_click or "")
+        if not (found and int(found.group(1)) in live):
+            continue  # the notification of a project that was deleted and made again
+        receivers = [u.username for u in n.reciever_user_id.all()]
+        (owner_rows if "owner" in receivers else views).append((n, receivers))
+        for u in n.reciever_user_id.all():
+            per_user.setdefault(u.username, []).append((n, u))
+
+    # what the views made: only for their people, never for the owner
+    expected_views = work_rows.EXPECTED_NOTIFICATIONS
+    types, receivers = {}, {}
+    for n, who in views:
+        types[n.notification_type] = types.get(n.notification_type, 0) + 1
+        for person in who:
+            receivers[person] = receivers.get(person, 0) + 1
+    check("notifications of the projects: %d in all" % expected_views["total"], len(views) == expected_views["total"], "%d" % len(views))
+    check("notifications by type", types == expected_views["types"], str(sorted(types.items())))
+    check("notifications by receiver", receivers == expected_views["receivers"], str(sorted(receivers.items())))
+
+    # the owner's own: 50, made with the backend's handler, every type, one receiver, the views' titles and links
+    wanted = {}
+    for row in work_rows.OWNER_NOTIFICATIONS:
+        project = projects.get(row["project"])
+        if project is not None:
+            wanted[(row["type"], work_rows.notification_title(row["type"], project.title, project.pk))] = row["project"]
+    stored = dict(((n.notification_type, n.title), n) for n, _ in owner_rows)
+    check("the owner has %d notifications of the projects" % len(work_rows.OWNER_NOTIFICATIONS), len(owner_rows) == len(work_rows.OWNER_NOTIFICATIONS) == 50, "%d" % len(owner_rows))
+    check("the owner's notifications are the planned types and titles", set(stored) == set(wanted) and len(stored) == len(owner_rows), "%d stored, %d planned" % (len(stored), len(wanted)))
+    owner_types = {}
+    for n, _ in owner_rows:
+        owner_types[n.notification_type] = owner_types.get(n.notification_type, 0) + 1
+    check("the owner has every notification type", sorted(owner_types) == sorted(work_rows.NOTIF_TYPES), str(sorted(owner_types.items())))
+    check("every notification of the owner has the owner alone as receiver", all(who == ["owner"] for _, who in owner_rows))
+    bad = []
+    for (kind, title), key in wanted.items():
+        n = stored.get((kind, title))
+        if n is None:
+            continue
+        project = projects[key]
+        first = Task.objects.filter(project_id=project.pk).order_by("id").values_list("id", flat=True).first()
+        want = "/projects/%d/task/%d" % (project.pk, first) if kind in work_rows.TASK_LINK_TYPES and first else "/projects/%d" % project.pk
+        if n.on_click != want or n.priority != 1:
+            bad.append((kind, key, n.on_click))
+    check("the owner's notifications link to their project, or a task of it", not bad, str(bad[:3]))
+
+    # who has read what: the newest N of an account's notifications stay unread, the rest were marked seen through mark_seen
+    for key, user in sorted(users.items()):
+        mine = sorted(per_user.get(key, []), key=lambda pair: -pair[0].pk)
+        unread = sum(1 for n, u in mine if not (n.seen_json or {}).get(str(u.pk)))
+        want = min(work_rows.UNREAD[key], len(mine)) if key in work_rows.UNREAD else len(mine)
+        check("%s: %d notification(s) of the projects, %d unread" % (key, len(mine), want), unread == want, "%d unread of %d" % (unread, len(mine)))
+        if key in work_rows.UNREAD:
+            newest = mine[: work_rows.UNREAD[key]]
+            check("%s: the newest %d are the unread ones" % (key, work_rows.UNREAD[key]), all(not (n.seen_json or {}).get(str(u.pk)) for n, u in newest))
+    check("admin and nolang have no notification", not per_user.get("admin") and not per_user.get("nolang"))
+    check("notification seen_json names only receivers", all(set((n.seen_json or {}).keys()) <= set(str(u.pk) for u in n.reciever_user_id.all()) for n, _ in views + owner_rows))
+
+    # scheduled report mails: three, as the view makes them, one disabled, never run, no mail sent
+    tasks = list(CustomPeriodicTask.objects.select_related("celery_task", "celery_task__crontab", "user", "organization", "workspace").order_by("id"))
+    check("%d scheduled mails" % len(work_rows.SCHEDULES), len(tasks) == len(work_rows.SCHEDULES), "%d" % len(tasks))
+    numbers = {"Daily": 1, "Weekly": 2, "Monthly": 3}
+    for k, row in enumerate(work_rows.SCHEDULES):
+        name = "scheduled mail %s %s %s" % (row["user"], row["schedule"], row["project_type"])
+        found = [t for t in tasks if user_keys.get(t.user_id) == row["user"] and t.schedule == numbers[row["schedule"]] and t.project_type == row["project_type"] and t.report_level == row["level"]]
+        check(name + " exists once", len(found) == 1, "found %d" % len(found))
+        if len(found) != 1:
+            continue
+        t = found[0]
+        task = t.celery_task
+        scope_ok = (t.organization is not None and t.workspace is None and t.organization.title == seed_rows_title(row["scope"])) if row["level"] == 1 else (t.workspace is not None and t.organization is None and t.workspace.workspace_name == "Kokborok text (seed)")
+        check(name + " is for its organisation or workspace", scope_ok, "%s %s" % (t.organization, t.workspace))
+        check(name + " is enabled=%s" % row["enabled"], task.enabled == row["enabled"], str(task.enabled))
+        crontab = task.crontab
+        got_cron = (crontab.minute, crontab.hour, crontab.day_of_month, crontab.day_of_week)
+        want_cron = ("0", "6", row["day"] if row["schedule"] == "Monthly" else "*", row["day"] if row["schedule"] == "Weekly" else "*")
+        check(name + " runs at 06:00 on its day", got_cron == want_cron, str(got_cron))
+        check(name + " calls the report task", task.task == ("organizations.tasks.send_user_reports_mail_org" if row["level"] == 1 else "workspaces.tasks.send_user_reports_mail_ws"), task.task)
+        check(name + " is named and dated by the seed", task.name == work_rows.schedule_name(row["user"], row["schedule"]) and task.date_changed == work_rows.SCHEDULE_CHANGED and t.created_at == work_rows.schedule_date(k) and t.created_at <= limit, "%s %s %s" % (task.name, task.date_changed, t.created_at))
+        check(name + " never ran", task.total_run_count == 0 and task.last_run_at is None)
+        check(name + " holds no address", "@" not in task.kwargs and task.name.count("@") == 0, task.kwargs)
+    own = list(PeriodicTask.objects.exclude(name="celery.backend_cleanup"))
+    check("no periodic task but the scheduled mails", sorted(p.name for p in own) == sorted(work_rows.schedule_name(r["user"], r["schedule"]) for r in work_rows.SCHEDULES), str(sorted(p.name for p in own)))
+    from users.models import User
+    enabled = sorted(User.objects.filter(enable_mail=True).values_list("username", flat=True))
+    check("enable_mail is on for %s and nobody else" % " and ".join(work_rows.ENABLE_MAIL), enabled == sorted(work_rows.ENABLE_MAIL), str(enabled))
+
+
+def seed_rows_title(scope):
+    import seed_rows
+
+    return seed_rows.MAIN_ORG if scope == "main" else seed_rows.NEIGHBOUR_ORG
 
 
 def main():

@@ -157,8 +157,9 @@ Details, baselines and how to refresh fixtures: `TESTING.md`.
 `scripts/preview.sh up` (works since 3.0-2a; the seed since 3.0-3a) starts the backend in Docker from
 a separate clone at `../backend-preview`, checked out at the pinned sha in `ops/ci/core-ref` (never the owner's
 `backend-repo`; D14 decided: a pinned sha), migrates, seeds two organisations, 15 users (one login per role, passwords generated per
-database into the git-ignored `ops/preview/.state/accounts.local.json`) and five workspaces (3.0-3a), twelve datasets with 1,433
-synthetic rows (3.0-3a2; projects arrive with 3.0-3b), starts the frontend at `http://localhost:3010` and prints the URLs and the logins
+database into the git-ignored `ops/preview/.state/accounts.local.json`) and five workspaces (3.0-3a), thirteen datasets with 1,441
+synthetic rows (3.0-3a2, `edge-cases` 3.0-3b2), 14 projects with 319 tasks, annotations, reviews and bookmarks (3.0-3b, 3.0-3b2), 83 notifications
+(read and unread, lists of 0, 1 and 50) and three scheduled report mails (3.0-3b2), starts the frontend at `http://localhost:3010` and prints the URLs and the logins
 (`up --no-seed` creates only the old bootstrap login, a role-5 superuser with no organisation). From 3.0-2b `scripts/preview.sh up --pr <number>` serves a pull request's CI bundle instead of the dev
 server. `--reset` rebuilds the data, `down` stops everything. Full guide and what each seeded account shows:
 `PREVIEW.md`.
