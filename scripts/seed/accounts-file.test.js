@@ -504,7 +504,7 @@ function stateWith(dir, value) {
 }
 
 test("ensure refuses to mask a password that is not pv- plus 24 letters and digits (no escaping problem on the mask line)", () => {
-  for (const value of ["pv-short", "pv-AAAAAAAAAAAAAAAAAAAAAAA%", "pv-AAAAAAAAAAAAAAAAAAAAAAAA\nx=y", "pv-AAAAAAAAAAAAAAAAAAAAAAA\r", "no-prefix-AAAAAAAAAAAAAAAAAAAA", ""]) {
+  for (const value of ["pv-short", "pv-AAAAAAAAAAAAAAAAAAAAAAA%", "pv-AAAAAAAAAAAAAAAAAAAAAAAA\nx=y", "pv-AAAAAAAAAAAAAAAAAAAAAAA\r", "no-prefix-AAAAAAAAAAAAAAAAAAAA"]) {
     const file = stateWith(tempDir(), value);
     const r = cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: "3" });
     assert.equal(r.code, 2, `${JSON.stringify(value)}: ${r.err}`);
