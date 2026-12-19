@@ -184,6 +184,8 @@ test.describe("signed-in pages", () => {
     "/#/edit-profile",
     "/#/Change-Password",
     "/#/transliteration/",
+    "/#/admin",
+    "/#/no-such-page",
   ]) {
     test(`${route} loads`, async ({ page }) => {
       await mockApi(page, { fixtures: { "GET /projects/1": projectOf("ConversationTranslation") } });
@@ -191,6 +193,12 @@ test.describe("signed-in pages", () => {
       await signIn(page);
       await page.goto(route);
       await expect(page.locator("header, nav, [role=banner], .MuiAppBar-root").first()).toBeVisible();
+      // The page itself must be the one the CSP is proven for, not a "Not available" or "not found" page.
+      if (route === "/#/no-such-page") {
+        await expect(page.getByRole("heading", { level: 1, name: "Page not found" })).toBeVisible();
+      } else {
+        await expect(page.getByRole("heading", { name: "Not available for your role" })).toHaveCount(0);
+      }
       await page.waitForTimeout(1200);
       expect(await csp.problems()).toEqual([]);
     });
