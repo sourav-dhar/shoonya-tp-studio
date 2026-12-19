@@ -6,9 +6,12 @@ rewrite history: when a decision changes, mark the old row `superseded by <id>` 
 **Names.** `D<n>` are owner decisions (asked one at a time, at the task that needs them). `P-<n>` (with a hyphen) are
 planner decisions, open to the owner's correction. `P1`-`P7` (no hyphen) are the design's principles
 (`docs/superpowers/specs/2026-12-18-phase3-design.md`). Parked owner items live outside this repository in
-`/Users/sourav/Workspace/shoonya/PARKED-ITEMS.md` and are cited as "parked item P<n>".
+`<repo>/../PARKED-ITEMS.md` (`<repo>` is the checkout of this repository) and are cited as "parked item P<n>".
+**New ids (from 3.0-10a):** `D-<task>-<n>`, `P-<task>-<n>`, `K-<task>-<n>`, kept in files, see `docs/handoff/decisions/README.md`.
 
 ## Owner decisions
+
+Frozen on 2026-12-19 (3.0-10a): new entries and changes to rows below are files in docs/handoff/decisions/ (or issues/); read the full table with `npm run handoff:index`.
 
 D1-D10 come from the design (binding). D11 and D12 were found during planning, D13-D19 by the independent plan review
 (both 2026-12-18; the review called D13-D18 "Q1"-"Q6"). Every row is **pending** except D8 (decided 2026-12-18) and D14 (decided 2026-12-19): the
@@ -51,6 +54,8 @@ records the answer and date here.
 | 2026-12-18 | Principles P1-P7 (characterize first, restyle is not refactor, one lever, master shippable, see it first, visual diffs reviewed, everything handed off). | Goal 4: no behavioural regressions. | `Characterization-change:` trailer; `fix:` commits separate from `style:`. |
 
 ## Planner decisions
+
+Frozen on 2026-12-19 (3.0-10a): new entries and changes to rows below are files in docs/handoff/decisions/ (or issues/); read the full table with `npm run handoff:index`.
 
 P-1 to P-17 are referenced by `stage-3.0-pipeline.md` but were not written down before the first planning session
 was interrupted. P-1, P-2, P-3 and P-12 are cited there by number and keep that meaning; the others are reconstructed

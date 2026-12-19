@@ -7,6 +7,8 @@ to `resolved in <card> (<PR>)`. Statuses: `open`, `pinned` (kept on purpose, cov
 
 ## Issues
 
+Frozen on 2026-12-19 (3.0-10a): new entries and changes to rows below are files in docs/handoff/decisions/ (or issues/); read the full table with `npm run handoff:index`.
+
 | ID | Issue | Where | Handled by | Status |
 |---|---|---|---|---|
 | K-1 | No route is role-gated; only nav links hide. | `src/web.route.js` | 3a-3 (D3) | resolved in 3a-3.2 (PR #40) |
