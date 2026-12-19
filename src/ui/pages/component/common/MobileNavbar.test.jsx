@@ -180,3 +180,87 @@ test("marking one notification read at 390 patches changeState with its id", asy
   await waitFor(() => expect(http.calls.filter((c) => c.method === "PATCH")).toHaveLength(1));
   expect(http.calls.find((c) => c.method === "PATCH").body).toEqual({ notif_id: 11 });
 });
+
+const openNotifications = async () => {
+  await openDrawer();
+  await userEvent.click(screen.getByText("Notifications"));
+};
+
+test("the Unread tab at 390 lists only the unread notifications", async () => {
+  const user = userForRole(1);
+  http = shellHttp(user, NOTIFICATIONS(user.id));
+  renderWithProviders(<Header />, { role: 1 });
+  await openNotifications();
+  await screen.findByText("104-Project updated");
+  await userEvent.click(screen.getByRole("tab", { name: "Unread" }));
+  await waitFor(() => expect(screen.queryByText("104-Project updated")).toBeNull());
+  expect(screen.getByText("101-Kokborok QA review published")).toBeInTheDocument();
+  expect(screen.getByText("102-Added to project")).toBeInTheDocument();
+});
+
+test("a notification card at 390 opens the address it carries", async () => {
+  const user = userForRole(1);
+  http = shellHttp(user, NOTIFICATIONS(user.id));
+  const { getLocation } = renderWithProviders(<Header />, { role: 1, route: "/analytics" });
+  await openNotifications();
+  await userEvent.click(await screen.findByText("102-Added to project"));
+  expect(getLocation().pathname).toBe("/projects/102");
+  await waitFor(() => expect(http.calls.some((c) => c.key === ME)).toBe(true));
+});
+
+test("no notifications at 390: both tabs say so", async () => {
+  http = shellHttp(userForRole(1), []);
+  renderWithProviders(<Header />, { role: 1 });
+  await openNotifications();
+  expect(await screen.findByText("No notifications available")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("tab", { name: "Unread" }));
+  expect(await screen.findByText("No unread notifications")).toBeInTheDocument();
+});
+
+test("a failed notifications request at 390 shows the empty list", async () => {
+  http = mockHttp({
+    [ME]: { body: userForRole(1) },
+    "GET /notifications/": { status: 500, body: {} },
+  });
+  renderWithProviders(<Header />, { role: 1 });
+  await openNotifications();
+  expect(await screen.findByText("No notifications available")).toBeInTheDocument();
+});
+
+test("a notification without a title or message shows the fallbacks at 390", async () => {
+  const user = userForRole(1);
+  http = shellHttp(user, [
+    { id: 30, notification_type: "task_update", on_click: "/projects/1", created_at: "2026-12-10T09:00:00Z", seen_json: { [user.id]: true } },
+  ]);
+  renderWithProviders(<Header />, { role: 1 });
+  await openNotifications();
+  expect(await screen.findByText("Notification")).toBeInTheDocument();
+  expect(screen.getByText("No message content")).toBeInTheDocument();
+  // seen: no "Mark as read" button
+  expect(screen.queryByRole("button", { name: "Mark as read" })).toBeNull();
+});
+
+test("Logout in the drawer clears storage and returns to the start page", async () => {
+  http = shellHttp(userForRole(1));
+  const { store, getLocation } = renderWithProviders(<Header />, { role: 1, route: "/projects", path: "/projects" });
+  await openDrawer();
+  localStorage.setItem("rtl", "true");
+  await userEvent.click(screen.getByText("Logout"));
+  expect(localStorage.length).toBe(0);
+  expect(getLocation().pathname).toBe("/");
+  expect(store.getState().fetchLoggedInUserData.data).toEqual([]);
+});
+
+test("an unread notification without a title or message shows the fallbacks in the Unread tab", async () => {
+  const user = userForRole(1);
+  http = shellHttp(user, [
+    { id: 31, notification_type: "task_update", on_click: "/projects/1", created_at: "2026-12-10T09:00:00Z", seen_json: null },
+  ]);
+  renderWithProviders(<Header />, { role: 1 });
+  await openNotifications();
+  await screen.findByText("Notification");
+  await userEvent.click(screen.getByRole("tab", { name: "Unread" }));
+  await waitFor(() => expect(screen.getAllByRole("button", { name: "Mark as read" })).toHaveLength(1));
+  expect(screen.getByText("Notification")).toBeInTheDocument();
+  expect(screen.getByText("No message content")).toBeInTheDocument();
+});
