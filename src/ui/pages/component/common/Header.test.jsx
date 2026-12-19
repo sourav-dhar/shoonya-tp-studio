@@ -398,3 +398,12 @@ test("the desktop bar stays empty while the role is unknown (me fails)", async (
   expect(store.getState().fetchLoggedInUserData.data).toEqual([]);
   expect(navLinks(banner)).toHaveLength(0);
 });
+
+test("the brand link is named Shoonya, not logo Shoonya", async () => {
+  http = shellHttp(userForRole(5));
+  renderWithProviders(<Header />, { role: 5 });
+  const banner = await screen.findByRole("banner");
+  // the text beside the logo names the link; the logo image is decoration
+  expect(within(banner).getByRole("link", { name: "Shoonya" })).toHaveAttribute("href", "/projects");
+  await waitFor(() => expect(meCalls().length).toBe(1));
+});
