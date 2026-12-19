@@ -232,19 +232,63 @@ at `FIXED_NOW` (`2026-12-15T10:00:00+05:30`, `e2e/support/clock.js`), because sc
 
 ## Fixtures (3.0-4b)
 
-Recorded from the backend at the pinned sha (`ops/ci/core-ref`), with `ENV=ci` (DEBUG off, as CI), from a fresh seed.
-Re-record when a card adds a view or changes the requests a screen makes, when the pin is bumped, or when the contract
-test fails:
+Recorded from the backend at the pinned sha (`ops/ci/core-ref`), with `ENV=ci` (DEBUG off, as CI), from a fresh seed
+(`seedVersion` of the manifest, `meta.json`), against the **production** preview bundle (P-136), as each of the six roles
+on every view of `e2e/routes.js`. Re-record when a card adds a view or changes the requests a screen makes, when the pin is
+bumped, when the seed's data changes (P-138), or when the contract test fails:
 
 ```bash
-scripts/preview.sh up --reset --ci-env
-npm run fixtures:discover
-npm run fixtures:record        # refuses another backend sha, a dirty backend clone or a non-CI environment
+npm run build:preview
+scripts/preview.sh up --reset --ci-env --bundle build   # a fresh database: same ids, new passwords
+npm run fixtures:discover      # lists the requests per role and view into e2e/fixtures/requests.json; blocks every mutation
+SHOONYA_FIXTURE_DENYLIST=<private file> npm run fixtures:record   # refuses another backend sha or user, a dirty clone, a non-CI environment, no deny list (unless --no-denylist) and any finding; writes e2e/fixtures/real
+npm run fixtures:scan          # CI's own scan of every committed file (also with SHOONYA_FIXTURE_DENYLIST=<private file>)
 git diff e2e/fixtures          # review: only the expected keys change
+scripts/preview.sh down
 ```
 
-Recording twice gives identical files. Mutation responses are never recorded. Bumping the backend pin is its own
-small PR: change `ops/ci/core-ref`, re-record, review the diff.
+The files: `e2e/fixtures/requests.json` (one entry per request key: `method`, `path`, `body`, `roles`, `readOnly`, `note`),
+`e2e/fixtures/real/role-<n>.json` (`{ "<requestKey>": { "status": n, "body": any } }`), `manifest.json` (a byte copy of the
+seed manifest) and `meta.json` (`coreRef`, `seedVersion`); all written by `stableStringify`, no timestamps, so recording
+twice (also after a reset, discover included) gives byte-identical files. Mutation responses are never recorded: a screen
+test answers them with an `override`. Bumping the backend pin is its own small PR: change `ops/ci/core-ref`, re-record, review
+the diff.
+
+**Discover (`scripts/fixtures/discover.js`, P-137).** One login per role, then a fresh browser context per role **and** view
+(a 401 would log the role out for the rest of a shared one): `Asia/Kolkata`, `en-IN`, 1440 x 900, the role's real tokens
+planted before the page's scripts, the clock fixed at `FIXED_NOW`, `#<path>` opened, network settled, the view's steps,
+settled again. Every request that `isReadOnly` rejects is answered by the browser route with 409 and never reaches the
+backend (it is still listed, `readOnly: false`); requests to any other origin are aborted and counted. Each run rebuilds
+`requests.json`: a key no view makes any more is dropped and printed (`dropped`), a `false` is never flipped to `true`. A
+partial `--roles` run, or a run in which a view failed, does not write the file. It refuses (exit 2) an `--api` or
+`--web` that is not `localhost` or `127.0.0.1`.
+
+**Record (`scripts/fixtures/record.js`, P-139, P-140).** Fail-closed, in this order, and **nothing is written** unless every
+step passes: (1) `--api` is local; `SHOONYA_FIXTURE_DENYLIST`, when set, is readable (exit 2); without a deny list the
+recorder prints `no deny list: private literals are NOT checked` on stderr and refuses (exit 2) unless `--no-denylist` is
+given (tests and CI have none: the live host, address and mailbox are only checked with the private file, so use it for
+every recording that is committed); (2) `preflight.js` `checkRecordable`: the running backend sha, the clone's HEAD and
+`ops/ci/core-ref` agree, the clone is clean, `.state/env` is `ci`, a seed manifest exists (exit 1, each problem with
+its fix); (3) before any request, every `readOnly: true` entry is asked again whether it may be replayed (`isReplayable`,
+body included: a stale entry, a `send_mail` body), a GET whose last segment `backend-get-routes.json` marks as mutating or
+has not judged is refused, the key must match the request, and the key, path and body must pass the sanitiser unchanged;
+path segments are compared **decoded** (`/x/%61rchive/` is `archive`), and an undecodable segment, an encoded slash or an
+encoded dot segment (`%2f`, `%5c`, `%2e%2e`) is never read-only; (4) each role logs in (redirects are errors), then the
+backend identity is confirmed: `GET /users/account/me/fetch/` as that token must answer the id of the seed manifest and the
+address of the committed catalogue for the role (exit 1 otherwise); then replay with Node `fetch`, as each role, in key
+order, with `redirect: "manual"`: a same-origin GET or HEAD redirect (Django's slash) is followed by hand, at most three
+hops, the target asked the same two questions as an entry, any other redirect refused (P-140); a non-JSON answer is
+skipped with a warning, 204 is a null body; (5) every body is sanitised, the response map's keys again, any sanitiser
+warning that is not a timestamp rewrite refuses, and any literal of the run's six passwords or twelve tokens in anything
+to be written refuses (kind `secret-literal`, independent of every pattern; the passwords come from the git-ignored state
+file through `scripts/seed/accounts-file.js`); findings print `<role> <key> <path> <kind>`, never a value; (6) the files go
+to `<out>/real.tmp-*`, are scanned a second time with the CI scanner, and only then replace `<out>/real` (a failure removes
+the directory; a crash can leave `real.tmp-*` or `real.old-*`, which `.gitignore` keeps out of a commit: delete them). A
+finding is never solved by weakening a rule: fix the seed, add a reasoned `allowed.json` entry for a harmless public value,
+or stop and report. Until branch protection (3.0-9) the owner's review of the `e2e/fixtures` diff is the real gate.
+
+**CI.** The `unit` job runs `npm run fixtures:scan` (`scan.js e2e/fixtures --require-files`): it fails on a finding, on an
+unreadable `SHOONYA_FIXTURE_DENYLIST` and, unlike the 3.0-4a test, when the directory is empty or missing.
 
 **Safety (3.0-4a, P-92, P-94, P-97).** The repository is public and recorded bodies come from a live backend, so nothing
 is committed unless `scripts/fixtures/sanitise.js` finds nothing to report. It rewrites the harmless (the preview API
@@ -255,7 +299,7 @@ secret-named key, in any spelling; a number when a key above it ends in a secret
 `secret-pattern` (bearer and authorization headers, cloud and code-host keys, PEM blocks, `scheme://user:password@host`),
 `dummy-secret` (the committed `ops/preview/preview.env`), `denylist`, `email` outside `@preview.shoonya.invalid`
 (also percent-encoded, as an entity, full-width, with invisible characters, quoted, `user@localhost`), `ip` (IPv4 and
-IPv6), `home-path`, `origin` outside `http://api.test` (any scheme, `//host`). The recorder (3.0-4b1) refuses to write on
+IPv6), `home-path`, `traceback` (a Python traceback or a `File "...", line N` frame), `fs-path` (an absolute path under `/app`, `/usr`, `/var`, `/opt`, `/etc`, ... or on a drive letter), `server-banner` (`nginx/1.x`, `Django/3.x`, `Server: ...`), `origin` outside `http://api.test` (any scheme, `//host`). The recorder refuses to write on
 any finding; a finding names a path and a kind, never the value, and a key that is not a plain word is shown as
 `[k<n>]`. `node scripts/fixtures/scan.js [root] [--require-files]` (default `e2e/fixtures`) checks every file under a
 root: JSON parsed and scanned again as raw text (a duplicate key cannot hide the first value), other text files raw,
