@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command preview of the frontend against a real backend (docs/handoff/PREVIEW.md).
-#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed] [--ci-env]
+#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed] [--ci-env] [--bundle <dir>]
 #   scripts/preview.sh down | status | accounts | seed | logs [service]
 # The backend is built from a separate throwaway clone at the sha in ops/ci/core-ref and runs in the Docker Compose
 # project shoonya-preview on ports bound to 127.0.0.1. Throwaway data only; nothing here talks to a server.
@@ -26,6 +26,7 @@ options of up:
   --build           rebuild the backend image even when it already carries the pinned sha
   --no-frontend     do not start the dev server
   --no-seed         create only the bootstrap login of 3.0-2a (a superuser without an organisation), no seeded data
+  --bundle <dir>    serve a production build (npm run build:preview) instead of the dev server, on 127.0.0.1 only
   --ci-env          run the backend as CI does: ENV=ci, DEBUG off (ops/ci/compose.ci.yml); seed, logs, status and down then follow it
 
 environment:
@@ -53,19 +54,35 @@ BUILD=0
 NOFE=0
 NOSEED=0
 CIENV=0
+BUNDLE=""
+BUNDLE_ARG=""
+BUNDLE_SET=0
 LOG_SERVICE=""
 case "$COMMAND" in
   up)
-    for a in "$@"; do
-      case "$a" in
+    while [ $# -gt 0 ]; do
+      case "$1" in
         --reset) RESET=1 ;;
         --build) BUILD=1 ;;
         --no-frontend) NOFE=1 ;;
         --no-seed) NOSEED=1 ;;
         --ci-env) CIENV=1 ;;
+        --bundle)
+          [ $# -ge 2 ] && [ "$BUNDLE_SET" = 0 ] || { usage; exit 2; }
+          BUNDLE_ARG="$2"
+          BUNDLE_SET=1
+          shift
+          ;;
         *) usage; exit 2 ;;
       esac
+      shift
     done
+    [ "$BUNDLE_SET" = 0 ] || [ "$NOFE" != 1 ] || { usage; exit 2; }
+    if [ "$BUNDLE_SET" = 1 ]; then
+      # absolute from the caller's directory, before the cd to the repository root
+      [ -d "$BUNDLE_ARG" ] || die 2 "no bundle directory at $BUNDLE_ARG"
+      BUNDLE="$(cd "$BUNDLE_ARG" && pwd)"
+    fi
     ;;
   down | status | accounts | seed)
     [ $# -eq 0 ] || { usage; exit 2; }
@@ -120,6 +137,21 @@ if [ "$ENV_NAME" = ci ]; then
   SEED_FILES="$SEED_FILES ops/ci/compose.ci.yml"
 fi
 export PREVIEW_API_PORT="$API_PORT" PREVIEW_WEB_PORT="$WEB_PORT" PREVIEW_MAIL_PORT="$MAIL_PORT"
+
+# check_bundle <abs dir> (exit 2 when it is not one): a bundle is served only when it is a build for this preview's API (the plain build calls
+# localhost:8000, an e2e bundle calls http://api.test, a hand-built one could call any host).
+check_bundle() {
+  local js
+  [ -f "$1/index.html" ] || die 2 "$1 is not a built bundle (no index.html): build it with npm run build:preview"
+  js="$(ls "$1"/static/js/main.*.js 2> /dev/null | head -1)"
+  if [ -z "$js" ] || ! grep -q -F "\"http://localhost:$API_PORT\"" "$js"; then
+    die 2 "the bundle in $1 was not built for http://localhost:$API_PORT (npm run build:preview builds for 8010; another API port needs REACT_APP_BASE_URL=http://localhost:<port>)"
+  fi
+}
+if [ -n "$BUNDLE" ]; then
+  check_bundle "$BUNDLE"
+  [ -x node_modules/.bin/serve ] || die 2 "node_modules/.bin/serve is missing: run npm ci --legacy-peer-deps first"
+fi
 
 # with_timeout <seconds> <command...>: runs a command quietly, kills it after the time (exit 124). bash 3.2 has no
 # `timeout`, and `docker info` hangs when Docker Desktop is half started.
@@ -206,9 +238,12 @@ stop_frontend() {
       n=$((n + 1))
     done
     for p in $all; do kill -0 "$p" 2> /dev/null && kill -9 "$p" 2> /dev/null; done
-    echo "dev server stopped"
+    case "$(cat "$STATE/frontend.mode" 2> /dev/null)" in
+      "bundle "*) echo "bundle server stopped" ;;
+      *) echo "dev server stopped" ;;
+    esac
   fi
-  rm -f "$STATE/frontend.pid"
+  rm -f "$STATE/frontend.pid" "$STATE/frontend.mode"
 }
 
 # Prints the login block of the summary and of `accounts`: one line per account (role, key, address, password, note).
@@ -248,7 +283,11 @@ case "$COMMAND" in
   status)
     run $C ps
     if frontend_alive; then
-      echo "dev server: running (pid $(frontend_pid), http://localhost:$WEB_PORT)"
+      MODE="$(cat "$STATE/frontend.mode" 2> /dev/null || echo dev)"
+      case "$MODE" in
+        "bundle "*) echo "bundle server: running (pid $(frontend_pid), ${MODE#bundle }, http://localhost:$WEB_PORT)" ;;
+        *) echo "dev server: running (pid $(frontend_pid), http://localhost:$WEB_PORT)" ;;
+      esac
     else
       echo "dev server: not running"
     fi
@@ -445,10 +484,39 @@ else
   seed_database
 fi
 
-# 6. The dev server.
+# 6. The frontend: the dev server, or with --bundle a static server of a build. A running frontend of the other kind
+#    (or of another directory) is stopped first.
 if [ "$NOFE" != 1 ]; then
-  if frontend_alive; then
-    echo "dev server already running (pid $(frontend_pid))"
+  if [ -n "$BUNDLE" ]; then
+    FRONT_MODE="bundle $BUNDLE"
+    FRONT_LABEL="bundle server"
+  else
+    FRONT_MODE=dev
+    FRONT_LABEL="dev server"
+  fi
+  CUR="$(cat "$STATE/frontend.mode" 2> /dev/null || echo dev)"
+  ALIVE=0
+  frontend_alive && ALIVE=1
+  if [ "$ALIVE" = 1 ] && [ "$CUR" != "$FRONT_MODE" ]; then
+    stop_frontend
+    ALIVE=0
+  fi
+  if [ "$ALIVE" = 1 ]; then
+    if [ -n "$BUNDLE" ]; then
+      echo "frontend already running (pid $(frontend_pid))"
+    else
+      echo "dev server already running (pid $(frontend_pid))"
+    fi
+  elif [ -n "$BUNDLE" ]; then
+    if [ "$DRY" = 1 ]; then
+      echo "+ nohup node_modules/.bin/serve -s $BUNDLE -l tcp://127.0.0.1:$WEB_PORT -n --no-port-switching > $STATE/frontend.log 2>&1 &"
+    else
+      # 127.0.0.1 only (serve -l <port> would listen on every interface); no clipboard; a taken port fails.
+      nohup node_modules/.bin/serve -s "$BUNDLE" -l "tcp://127.0.0.1:$WEB_PORT" -n --no-port-switching > "$STATE/frontend.log" 2>&1 &
+      echo $! > "$STATE/frontend.pid"
+      process_started "$!" >> "$STATE/frontend.pid"
+      echo "$FRONT_MODE" > "$STATE/frontend.mode"
+    fi
   else
     [ -d node_modules ] || die 2 "node_modules is missing: run npm ci --legacy-peer-deps first"
     if [ "$DRY" = 1 ]; then
@@ -459,18 +527,23 @@ if [ "$NOFE" != 1 ]; then
       nohup env REACT_APP_BASE_URL="http://localhost:$API_PORT" REACT_APP_APIGW_BASE_URL="http://localhost:$API_PORT" PORT="$WEB_PORT" BROWSER=none npm start > "$STATE/frontend.log" 2>&1 &
       echo $! > "$STATE/frontend.pid"
       process_started "$!" >> "$STATE/frontend.pid"
+      echo "$FRONT_MODE" > "$STATE/frontend.mode"
     fi
   fi
   if [ "$DRY" = 1 ]; then
     echo "+ curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:$WEB_PORT/   (until 200)"
   else
-    echo "waiting for the dev server to compile (1-2 minutes the first time)"
+    if [ -n "$BUNDLE" ]; then
+      echo "waiting for the bundle server"
+    else
+      echo "waiting for the dev server to compile (1-2 minutes the first time)"
+    fi
     START=$SECONDS
     while :; do
       CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$WEB_PORT/" 2> /dev/null)"
       [ "$CODE" = 200 ] && break
       if [ $((SECONDS - START)) -ge "$WEB_TIMEOUT" ]; then
-        echo "the dev server did not answer 200 on http://localhost:$WEB_PORT/ within $WEB_TIMEOUT s; last lines of $STATE/frontend.log:" >&2
+        echo "the $FRONT_LABEL did not answer 200 on http://localhost:$WEB_PORT/ within $WEB_TIMEOUT s; last lines of $STATE/frontend.log:" >&2
         tail -n 50 "$STATE/frontend.log" >&2
         exit 6
       fi
@@ -483,6 +556,8 @@ fi
 echo "Preview ready (backend $(echo "$PIN" | cut -c1-7), ENV $ENV_NAME, compose project $PROJECT)"
 if [ "$NOFE" = 1 ]; then
   echo "  App:  not started (--no-frontend)"
+elif [ -n "$BUNDLE" ]; then
+  echo "  App:  http://localhost:$WEB_PORT (bundle $BUNDLE)"
 else
   echo "  App:  http://localhost:$WEB_PORT"
 fi
