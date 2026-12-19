@@ -7,11 +7,11 @@ import store, { makeStore } from "../redux/store/store";
 import constants from "../redux/constants";
 
 test("each render gets a fresh store", () => {
-  const first = renderWithProviders(<p>one</p>);
-  first.store.dispatch({ type: constants.GET_LOGGED_IN_USER_DATA, payload: { id: 99 } });
-  first.unmount();
-  const second = renderWithProviders(<p>two</p>);
-  expect(second.store.getState().fetchLoggedInUserData.data).toEqual([]);
+  const { store: first, unmount } = renderWithProviders(<p>one</p>);
+  first.dispatch({ type: constants.GET_LOGGED_IN_USER_DATA, payload: { id: 99 } });
+  unmount();
+  const { store: second } = renderWithProviders(<p>two</p>);
+  expect(second.getState().fetchLoggedInUserData.data).toEqual([]);
 });
 
 test("a rendered store is not the application's singleton", () => {
