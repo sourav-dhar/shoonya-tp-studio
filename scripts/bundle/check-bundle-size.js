@@ -130,7 +130,7 @@ function main() {
         }
       }
       if (growth.length && !reasons.length) {
-        console.log("(allow with a Bundle-budget-raise: <reason> trailer in a commit of this branch, and a line in DECISIONS.md)");
+        console.log("(allow with a Bundle-budget-raise: <reason> trailer in a commit of this branch, and a decision file: npm run handoff:new -- decision --task <task-id>)");
       }
     }
   }

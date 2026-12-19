@@ -1,6 +1,6 @@
 # Phase 3 design: restyle the logged-in app (Language Atlas, Operate surfaces)
 
-Status: decisions approved by the owner on 2026-12-18 (split into stages, server-pull deployment, real-backend tests, handoff files); the rest below are the planner's calls, open to correction. Inventory of the code: `/Users/sourav/Workspace/shoonya/phase3-inventory.md` (copied into `docs/handoff/phase3-inventory.md`).
+Status: decisions approved by the owner on 2026-12-18 (split into stages, server-pull deployment, real-backend tests, handoff files); the rest below are the planner's calls, open to correction. Inventory of the code: `<repo>/../phase3-inventory.md` (`<repo>` is the checkout of the frontend repository) (copied into `docs/handoff/phase3-inventory.md`).
 
 ## Intent and why
 
@@ -58,7 +58,7 @@ Every job has a timeout, retries are allowed once in CI and a test that needed a
 - `docs/handoff/PHASE3-STATUS.md` is the single status table (task id, state, branch, PR, merged commit, deployed release, notes) and the "next task" pointer.
 - `docs/superpowers/plans/phase3/` holds the plans: `stage-3.0-pipeline.md` fully detailed now; one file per later stage (`stage-3a.md` ... `stage-3d.md`) with a TASK CARD per task (scope with exact files, characterization tests required, acceptance criteria, preview checklist, risks, dependencies). A task's session writes its own step-by-step plan from its card with the `writing-plans` skill at the start, because by then the earlier tasks have changed the code.
 - `docs/handoff/DECISIONS.md` (decision log), `docs/handoff/TESTING.md`, `docs/handoff/PREVIEW.md`, `docs/handoff/sessions/YYYY-MM-DD-<task-id>.md` (one note per session: what was done, what is left, traps found, exact commands to resume).
-- The private facts (server address, SSH key path, Google Cloud project and bucket, accounts, secrets locations) live OUTSIDE the public repo in `/Users/sourav/Workspace/shoonya/PRIVATE-HANDOFF.md`; the public handoff only points to it.
+- The private facts (server address, SSH key path, Google Cloud project and bucket, accounts, secrets locations) live OUTSIDE the public repo in `<repo>/../PRIVATE-HANDOFF.md`; the public handoff only points to it.
 - Claude's own memory gets a short pointer entry per session so a new conversation knows where to start.
 
 ## Definition of done for a task (the "no bug" gate)

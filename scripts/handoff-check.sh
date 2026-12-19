@@ -160,15 +160,46 @@ else
   warn "private handoff file not found (needed only for the server, secrets or accounts; set SHOONYA_PRIVATE_HANDOFF)"
 fi
 
-# 10. the NEXT: pointer
-NEXT_LINE="$(grep -m1 '^NEXT:' docs/handoff/PHASE3-STATUS.md 2> /dev/null || true)"
+# 10. decision and issue entries (docs/handoff/decisions, issues) are valid; then the full tables are written to
+# docs/handoff/generated/ (git-ignored, never committed): read them with grep '^| P-' docs/handoff/generated/DECISIONS.md
+if command -v node > /dev/null 2>&1 && [ -f scripts/handoff/index.js ]; then
+  # with origin/master known, a change to a frozen table fails here, as it does in CI
+  AGAINST=""
+  if git rev-parse --verify --quiet refs/remotes/origin/master > /dev/null 2>&1; then AGAINST="--against origin/master"; fi
+  # shellcheck disable=SC2086
+  ENTRIES="$(node scripts/handoff/index.js --check $AGAINST 2>&1)"
+  ENTRIES_RC=$?
+  if [ "$ENTRIES_RC" -eq 0 ]; then
+    if node scripts/handoff/index.js --out docs/handoff/generated > /dev/null 2>&1; then
+      ok "handoff index written to docs/handoff/generated/"
+    else
+      fail "handoff index could not be written (npm run handoff:index shows why)"
+    fi
+  else
+    ENTRIES_N="$(printf '%s\n' "$ENTRIES" | tail -1 | sed -n 's/.*(\([0-9][0-9]*\))$/\1/p')"
+    ENTRIES_MORE=""
+    if [ -n "$ENTRIES_N" ] && [ "$ENTRIES_N" -gt 1 ]; then ENTRIES_MORE=" (+$((ENTRIES_N - 1)) more)"; fi
+    # an old docs/handoff/generated/ must not be read as current: --out removes it and writes INVALID.txt
+    node scripts/handoff/index.js --out docs/handoff/generated > /dev/null 2>&1
+    fail "handoff entries: $(printf '%s\n' "$ENTRIES" | head -1)$ENTRIES_MORE"
+  fi
+else
+  warn "scripts/handoff/index.js missing or no node: decision and issue entries not checked (branch older than 3.0-10a?)"
+fi
+
+# 11. the NEXT: pointer
+if [ -f scripts/handoff/index.js ] && command -v node > /dev/null 2>&1; then
+  NEXT_LINE="$(node scripts/handoff/index.js --next 2> /dev/null || true)"
+else
+  NEXT_LINE="$(grep -m1 '^NEXT:' docs/handoff/PHASE3-STATUS.md 2> /dev/null || true)"
+fi
 if [ -n "$NEXT_LINE" ]; then
   ok "$NEXT_LINE"
 else
   fail "no NEXT: line in docs/handoff/PHASE3-STATUS.md"
 fi
 
-# 11. the newest session note is the one added last in git (file names do not sort by time)
+# 12. the newest session note is the one added last in git (file names do not sort by time)
 NOTE="$(git log --diff-filter=A --format= --name-only -- 'docs/handoff/sessions/20*.md' 2> /dev/null | head -1)"
 if [ -n "$NOTE" ]; then
   ok "newest session note: $NOTE"

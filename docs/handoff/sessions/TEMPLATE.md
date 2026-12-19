@@ -25,8 +25,8 @@ Keep it short and exact: the next session starts from this note and the status t
 
 ## Decisions and findings
 
-- Owner decisions asked or answered (D-numbers, with the answer and date): `<…>` → also in `DECISIONS.md`.
-- New traps or issues (K-numbers added to `KNOWN-ISSUES.md`): `<…>`.
+- Decisions (files `docs/handoff/decisions/<id>.md`, made with `npm run handoff:new`): `<ids, one line each>`; owner decisions asked or answered (D ids, with the answer and date; an answer to a legacy `D<n>` is an overlay file `decisions/D<n>.md`): `<…>`.
+- New traps or issues (files `docs/handoff/issues/<id>.md`): `<ids>`. Overlays of legacy rows: `<ids or "none">`.
 
 ## Left to do
 
@@ -35,7 +35,7 @@ Keep it short and exact: the next session starts from this note and the status t
 ## Resume with
 
 ```bash
-cd /Users/sourav/Workspace/shoonya/frontend-repo
+cd <repo>
 git fetch origin && git checkout phase3/<task-id>-<slug>
 scripts/handoff-check.sh
 <the exact next command>

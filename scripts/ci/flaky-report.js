@@ -47,7 +47,7 @@ function main() {
     return 1;
   }
   console.log(
-    `flaky: OK (${flaky.length} flaky; ${foreign.length} in specs this branch does not change: open a KNOWN-ISSUES row and quarantine per TESTING.md)`
+    `flaky: OK (${flaky.length} flaky; ${foreign.length} in specs this branch does not change: record the issue (npm run handoff:new -- issue --task <task-id>) and quarantine per TESTING.md)`
   );
   return 0;
 }

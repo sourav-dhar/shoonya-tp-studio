@@ -40,6 +40,10 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-8a | Puller script, tests, script CI (backend repo) | 3.0-7 | todo | `phase3/3.0-8a-frontend-puller` (backend) | | | | |
 | 3.0-8b | Units, Caddy, runbook, install and drills (backend repo) | 3.0-8a, backend PR #3 | todo | `phase3/3.0-8b-puller-install` (backend) | | | | install needs the owner's go |
 | 3.0-9 | Branch protection, final handoff docs | 3.0-1a to 3.0-8b | todo | `phase3/3.0-9-close-stage` | | | | applies D8; condition for making `seed-real` required (P-71, K-95): its status must only count runs of the `push` or `pull_request` event on the PR head with the committed pin, never a `workflow_dispatch` with another `core_ref`; also list the backend repo's new `backend-tests` check (pipeline card P1-0) as required in `ops/github/branch-protection-core.json`; K-133: consider enforcing `connect-src` (and `img-src`) in the backend Caddyfile once the bundle's endpoints are known; master must be protected before any other collaborator or token can push (RELEASE.md, prerequisites) |
+| 3.0-10a | Decisions and issues as files: entries library, handoff CLI (`handoff:index`, `check`, `new`, `convert`), frozen `DECISIONS.md` and `KNOWN-ISSUES.md`, generated tables | plan `tasks/handoff-no-conflicts.md` (#44) | in-review | `phase3/3.0-10a-handoff-entries` | #45 | | | plan: `tasks/handoff-no-conflicts.md` Part 1; entries `decisions/P-3.0-10a-1..5`, `issues/K-3.0-10a-1..3` (files, not rows); in-flight PRs #4, #12, #13 touch none of the shared files |
+| 3.0-10b | Status as files, derived merged state, computed `NEXT:` | 3.0-10a | todo | `phase3/3.0-10b-status-files` | | | | plan: `tasks/handoff-no-conflicts.md` Part 2 |
+| 3.0-10c | Test counts from the base's own run, lint baseline without totals | 3.0-10b | todo | `phase3/3.0-10c-base-counts` | | | | plan: `tasks/handoff-no-conflicts.md` Part 3 |
+| 3.0-10d | Cleanup of the transitional paths; `TESTING.md` by topic (optional) | 3.0-10c | todo | `phase3/3.0-10d-handoff-cleanup` | | | | plan: `tasks/handoff-no-conflicts.md` Part 4 |
 
 ## Stage 3a: shell, profile, shared pieces (`stage-3a.md`)
 

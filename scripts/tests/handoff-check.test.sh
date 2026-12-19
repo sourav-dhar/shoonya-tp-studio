@@ -12,7 +12,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { git -c user.name=handoff-test -c user.email=handoff-test@example.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=9
+TOTAL=13
 PASSED=0
 OUT=""
 CODE=0
@@ -34,11 +34,15 @@ fixture() {
     cp "$SRC_ROOT/scripts/handoff-check.sh" scripts/handoff-check.sh
     mkdir -p scripts/ci
     for f in lib.js pw-projects.js check-test-counts.js test-counts.js; do cp "$SRC_ROOT/scripts/ci/$f" scripts/ci/$f; done
+    mkdir -p scripts/handoff
+    for f in entries.js index.js; do cp "$SRC_ROOT/scripts/handoff/$f" scripts/handoff/$f; done
+    printf '## Owner decisions\n\n| ID | Question | Default | Asked at | Status |\n|---|---|---|---|---|\n| D1 | q | d | 3a | pending |\n\n## Design decisions\n\n| Date | Decision | Why | Consequences |\n|---|---|---|---|\n| 2026-12-18 | a | b | c |\n\n## Planner decisions\n\n| ID | Date | Decision | Why | Consequences |\n|---|---|---|---|---|\n| P-1 | 2026-12-18 | a | b | c |\n' > docs/handoff/DECISIONS.md
+    printf '## Issues\n\n| ID | Issue | Where | Handled by | Status |\n|---|---|---|---|---|\n| K-1 | i | w | 3a | open |\n' > docs/handoff/KNOWN-ISSUES.md
     printf '{"config":{"pwProjects":"desktop,mobile"}}\n' > package.json
     printf '{"jest":530,"playwright":{"desktop":1,"mobile":1},"skipped":{"jest":0}}\n' > docs/handoff/test-baseline.json
     printf 'NEXT: do task x\n' > docs/handoff/PHASE3-STATUS.md
     printf 'template\n' > docs/handoff/sessions/TEMPLATE.md
-    printf 'node_modules\nreports\n' > .gitignore
+    printf 'node_modules\nreports\ndocs/handoff/generated/\n' > .gitignore
     git add -A
     G commit -q -m "initial"
     git remote add origin "$D/origin.git"
@@ -171,6 +175,49 @@ ok=0
 [ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
 printf '%s\n' "$OUT" | grep -q '^FAIL test counts: ' || { ok=1; MISSING="FAIL test counts: (a fall in the total)"; }
 finish "a falling Jest total fails" $ok
+
+# 10
+fixture; check
+ok=0
+[ "$CODE" -eq 0 ] || { ok=1; MISSING="exit 0 (got $CODE)"; }
+expect_line "OK handoff index written to docs/handoff/generated/" || ok=1
+[ -f "$R/docs/handoff/generated/DECISIONS.md" ] || { ok=1; MISSING="docs/handoff/generated/DECISIONS.md written"; }
+finish "the handoff index is written" $ok
+
+# 11
+fixture
+mkdir -p "$R/docs/handoff/decisions"
+printf -- '---\nid: P-x-2\nkind: planner\ntitle: t\ndate: 2026-12-20\ntask: x\nstatus: decided\n---\n## Decision\na\n## Why\nb\n## Consequences\nc\n' > "$R/docs/handoff/decisions/P-x-1.md"
+check
+ok=0
+[ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
+printf '%s\n' "$OUT" | grep -q '^FAIL handoff entries: ' || { ok=1; MISSING="FAIL handoff entries: <finding>"; }
+finish "an invalid entry fails" $ok
+
+# 12
+fixture; check
+mkdir -p "$R/docs/handoff/decisions"
+printf -- '---\nid: P-x-2\nkind: planner\ntitle: t\ndate: 2026-12-20\ntask: x\nstatus: decided\n---\n## Decision\na\n## Why\nb\n## Consequences\nc\n' > "$R/docs/handoff/decisions/P-x-1.md"
+check
+ok=0
+[ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
+[ ! -f "$R/docs/handoff/generated/DECISIONS.md" ] || { ok=1; MISSING="the old generated DECISIONS.md is removed"; }
+[ -f "$R/docs/handoff/generated/INVALID.txt" ] || { ok=1; MISSING="generated/INVALID.txt written"; }
+finish "an invalid entry removes the old generated tables" $ok
+
+# 13
+fixture
+(
+  cd "$R" || exit 1
+  git checkout -q -b phase3/x
+  printf 'edited\n' >> docs/handoff/DECISIONS.md
+  git add docs/handoff/DECISIONS.md && G commit -q -m "edit a frozen table"
+)
+check
+ok=0
+[ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
+printf '%s\n' "$OUT" | grep -q '^FAIL handoff entries: .*DECISIONS.md is frozen' || { ok=1; MISSING="FAIL handoff entries: DECISIONS.md is frozen"; }
+finish "a frozen table edited on the branch fails locally" $ok
 
 if [ "$PASSED" -eq "$TOTAL" ]; then
   echo "PASS $PASSED/$TOTAL"
