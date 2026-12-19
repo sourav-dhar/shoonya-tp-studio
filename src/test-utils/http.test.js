@@ -64,6 +64,44 @@ test("query parameters are sorted in the key", () => {
   expect(requestKey({ method: "get", url: "http://x/a/?b=2&a=1&a=0" })).toBe("GET /a/?a=0&a=1&b=2");
 });
 
+test("a Date in a body hashes as its ISO string, like the e2e requestKey (toJSON)", () => {
+  const at = new Date("2026-12-15T10:00:00.000Z");
+  expect(requestKey({ method: "POST", url: "/u", body: { at } })).toBe(requestKey({ method: "POST", url: "/u", body: { at: "2026-12-15T10:00:00.000Z" } }));
+  expect(requestKey({ method: "POST", url: "/u", body: { list: [{ at }] } })).toBe(
+    requestKey({ method: "POST", url: "/u", body: { list: [{ at: at.toISOString() }] } })
+  );
+  expect(requestKey({ method: "POST", url: "/u", body: at })).toBe(`POST /u #${sha10(JSON.stringify(at.toISOString()))}`);
+});
+
+test("axios params: null and undefined are skipped, arrays are name[], dates are ISO, like real axios", async () => {
+  http = mockHttp({ "GET /a/?a%5B%5D=1&a%5B%5D=2&d=x&e=2026-12-15T10%3A00%3A00.000Z&f=%7B%22k%22%3A1%7D": { body: "ok" } });
+  const params = { a: [1, 2], b: null, c: undefined, d: "x", e: new Date("2026-12-15T10:00:00.000Z"), f: { k: 1 } };
+  expect((await axios.get("http://h/a/", { params })).data).toBe("ok");
+});
+
+test("a URLSearchParams, FormData or Blob body adds no hash (deliberate; the e2e key hashes its empty object)", () => {
+  expect(requestKey({ method: "POST", url: "/u", body: new URLSearchParams({ a: "1" }) })).toBe("POST /u");
+  expect(requestKey({ method: "POST", url: "/u", body: new FormData() })).toBe("POST /u");
+  expect(requestKey({ method: "POST", url: "/u", body: new Blob(["x"]) })).toBe("POST /u");
+});
+
+test("a Request object passed as the fetch input is read by url and method; its body is ignored", async () => {
+  http = mockHttp({ "POST /r": { body: "ok" } });
+  const response = await fetch(new Request("http://h/r", { method: "POST", body: JSON.stringify({ a: 1 }) }));
+  expect(await response.json()).toBe("ok");
+  expect(http.calls[0].key).toBe("POST /r");
+  expect(http.calls[0].body).toBeUndefined();
+});
+
+test("mocks stacked on one another are restored in reverse order", () => {
+  const original = global.fetch;
+  const outer = mockHttp({});
+  const inner = mockHttp({});
+  inner.restore();
+  outer.restore();
+  expect(global.fetch).toBe(original);
+});
+
 test("axios params join the query of the key", async () => {
   http = mockHttp({ "GET /a/?b=1&q=2": { body: "ok" } });
   expect((await axios.get("http://h/a/?q=2", { params: { b: 1 } })).data).toBe("ok");
