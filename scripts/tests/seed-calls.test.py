@@ -108,7 +108,7 @@ class SeedCalls(unittest.TestCase):
             fake.getaddrinfo("localhost", 8000)
             fake.getaddrinfo("127.0.0.1", 8000)
             fake.getaddrinfo("::1", 8000)
-            for host in ("media.preview.shoonya.invalid", "mailpit", "example.com", "10.0.0.5", "", None):
+            for host in ("media.preview.shoonya.invalid", "mailpit", "other.invalid", "::2", "", None):
                 with self.assertRaises(calls.SeedRefusal) as caught:
                     fake.getaddrinfo(host, 443)
                 self.assertIn("network lookup refused", str(caught.exception))
