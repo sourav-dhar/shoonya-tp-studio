@@ -176,7 +176,9 @@ test("a trailer with no reason, or in a commit the base already had, does not co
   const { dir, git } = repo();
   try {
     set(dir, A11Y, { ...BASE_A, "p|role5": { "color-contrast": 4, "image-alt": 1 } });
-    commit(git, "grow\n\nRatchet-growth:   ");
+    // git would strip the trailing blanks of a normal message: keep them, as an editor-less script could
+    git("add", "-A");
+    git("commit", "-q", "--cleanup=verbatim", "-m", "grow\n\nRatchet-growth:   \n\nmore text\n");
     assert.equal(check(dir).status, 1);
     // a wrong trailer name
     git("commit", "-q", "--amend", "-m", "grow\n\nRatchet-growht: typo");
@@ -256,6 +258,24 @@ test("a base whose baseline cannot be read fails closed", () => {
     git("rebase", "-q", "base");
     const r = check(dir);
     assert.notEqual(r.status, 0, out(r));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a base whose baseline is valid JSON of the wrong shape fails closed", () => {
+  const { dir, git } = repo();
+  try {
+    git("checkout", "-q", "base");
+    set(dir, A11Y, '{"p|role5":{"color-contrast":0}}\n');
+    commit(git, "break the base");
+    git("checkout", "-q", "work");
+    git("rebase", "-q", "base");
+    set(dir, A11Y, { "p|role5": { "color-contrast": 1 } }); // this branch repairs it
+    commit(git, "repair");
+    const r = check(dir);
+    assert.equal(r.status, 2, out(r));
+    assert.match(r.stderr, /malformed/);
   } finally {
     cleanup(dir);
   }
