@@ -10,7 +10,7 @@
 //
 // The pages and the header are replaced by one-line stand-ins: what is pinned is which route component the router
 // mounts inside the real `Layout`, not what the page does (every page has its own tests).
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import App from "./web.route";
 import { makeStore } from "./redux/store/store";
@@ -193,10 +193,23 @@ describe("an address no route matches (D3)", () => {
     expect(screen.queryByText("PAGE header")).toBeNull();
     expect(window.location.hash).toBe("#/no-such-page");
   });
+  // `App` renders once. Someone who signs in after it mounted (the sign-in page itself is a route of it) and then
+  // types an unknown address must get the signed-in 404, so the token has to be read when the route renders.
   test("the token is read when the route renders, not when the app mounted", async () => {
     localStorage.clear();
-    renderAt("/no-such-page");
-    expect(screen.getByRole("link", { name: "Go to the start page" })).toBeInTheDocument();
+    window.location.hash = "#/";
+    render(
+      <Provider store={makeStore({ fetchLoggedInUserData: { data: userForRole(1) } })}>
+        <App />
+      </Provider>
+    );
+    localStorage.setItem("shoonya_access_token", "t");
+    act(() => {
+      window.location.hash = "#/no-such-page";
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+    expect(await screen.findByText("PAGE header")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Go to your projects" })).toBeInTheDocument();
   });
   test.each(["/projects/9/task", "/datasets/4/other", "/workspaces/3/workspacesetting/x", "/admin/x"])(
     "%s is a 404, not a guarded page",
