@@ -162,6 +162,8 @@ class SeedRows(unittest.TestCase):
             for number, row in enumerate(rows.rows_for(dataset["key"]), 1):
                 for column, value in row.items():
                     where = "%s row %d %s" % (dataset["key"], number, column)
+                    if (dataset["key"], number, column) == EDGE_MARKUP_CELL:
+                        continue  # the one named exception: inert text that the screens must show as text (P-67)
                     if isinstance(value, str):
                         self.assertFalse(value[:1] in ("=", "+", "-", "@", "\t", "\r"), "starts a formula: " + where)
                         self.assertIsNone(markup.search(value), "markup: " + where)
@@ -172,6 +174,15 @@ class SeedRows(unittest.TestCase):
             self.assertIsNotNone(markup.search(bad), bad)
         for fine in ("A & B < C > D", "<wait>", "a < b", "x<>y", "< b>"):
             self.assertIsNone(markup.search(fine), fine)
+        # nowhere else: exactly one cell in all the datasets matches
+        found = [
+            (d["key"], n, c)
+            for d in rows.DATASETS
+            for n, row in enumerate(rows.rows_for(d["key"]), 1)
+            for c, v in row.items()
+            if isinstance(v, str) and markup.search(v)
+        ]
+        self.assertEqual(found, [EDGE_MARKUP_CELL])
 
     def test_unverified_has_the_codes_the_verify_flow_needs(self):
         # the real flow always sets both codes next to unverified_email, and verify_email_updation needs both non-empty
@@ -188,7 +199,7 @@ class SeedRows(unittest.TestCase):
         used = set(rows.PLATFORM_LANGUAGES_USED)
         self.assertEqual(
             used,
-            {"English", "Bengali", "Kokborok", "Chakma", "Hindi", "Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla", "Mymensingh", "Dhakaiya"},
+            {"English", "Bengali", "Kokborok", "Chakma", "Hindi", "Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla", "Mymensingh", "Dhakaiya", "Urdu"},
         )
         for key, account in CATALOGUE["accounts"].items():
             for language in account["languages"]:
@@ -213,7 +224,9 @@ DATASET_KEYS = [
     "speech",
     "ocr-docs",
     "neighbour-sentences",
+    "edge-cases",
 ]
+EDGE_MARKUP_CELL = ("edge-cases", 6, "text")
 DIALECTS = ["Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla", "Mymensingh", "Dhakaiya"]
 BENGALI = re.compile("[ঀ-৿]")
 DEVANAGARI = re.compile("[ऀ-ॿ]")
@@ -275,19 +288,22 @@ class SeedDatasets(unittest.TestCase):
                 "speech": "SpeechConversation",
                 "ocr-docs": "OCRDocument",
                 "neighbour-sentences": "SentenceText",
+                "edge-cases": "TextAudit",
             },
         )
         # what each role will see (visible_datasets): the owner everything, owner_plain everything of its organisation,
         # a manager the datasets it was added to and the ones public to managers
         main = [d for d in rows.DATASETS if d["org"] == "main"]
-        self.assertEqual(len(rows.DATASETS), 12)
-        self.assertEqual(len(main), 11)
+        self.assertEqual(len(rows.DATASETS), 13)
+        self.assertEqual(len(main), 12)
         self.assertEqual(sorted(d["key"] for d in main if "manager" in d["users"] or d["public_to_managers"]), ["bn-sentences", "kok-qa", "kok-sentences"])
+        self.assertEqual(table["edge-cases"]["users"], ["owner"])
+        self.assertEqual(table["edge-cases"]["instance_name"], "Edge-case texts (seed)")
 
     def test_dataset_row_counts(self):
         for dataset in rows.DATASETS:
             self.assertEqual(len(rows.rows_for(dataset["key"])), dataset["rows"], dataset["key"])
-        self.assertEqual(sum(d["rows"] for d in rows.DATASETS), 1433)
+        self.assertEqual(sum(d["rows"] for d in rows.DATASETS), 1441)
         self.assertEqual(
             dict((d["key"], d["rows"]) for d in rows.DATASETS),
             {
@@ -303,6 +319,7 @@ class SeedDatasets(unittest.TestCase):
                 "speech": 5,
                 "ocr-docs": 5,
                 "neighbour-sentences": 5,
+                "edge-cases": 8,
             },
         )
 
@@ -441,9 +458,81 @@ class SeedDatasets(unittest.TestCase):
         self.assertIn(("kok-summaries", "summary"), empty)
         self.assertIn(("en-kok-pairs", "machine_translation"), empty)
         for key, number, row in everything:
-            for value in row.values():
-                if isinstance(value, str):
+            for column, value in row.items():
+                if isinstance(value, str) and (key, number, column) != EDGE_MARKUP_CELL:
                     self.assertNotRegex(value.lower(), r"<script|javascript:|onerror=", "%s %d: markup that would run is not seeded" % (key, number))
+        # the one exception: tag-like text with no attribute, no URL and no event handler (P-67); its tags are inert text
+        edge = rows.rows_for("edge-cases")[5]["text"]
+        self.assertNotRegex(edge.lower(), r"javascript:|onerror=|on[a-z]+\s*=|src\s*=|href\s*=")
+
+    def test_edge_rows(self):
+        edge = rows.rows_for("edge-cases")
+        self.assertEqual(len(edge), 8)
+        text = [MARKER.sub("", r["text"], count=1) for r in edge]
+        for n, row in enumerate(edge, 1):
+            self.assertTrue(row["text"].startswith("[seed %04d] " % n), n)
+        # 1 Urdu-script placeholder syllables, right to left: letters of U+0600-U+06FF only (and spaces), language Urdu
+        self.assertEqual(edge[0]["language"], "Urdu")
+        letters = [c for c in text[0] if not c.isspace()]
+        self.assertGreaterEqual(len(letters), 12)
+        self.assertTrue(all("\u0600" <= c <= "\u06ff" for c in letters), text[0])
+        # 2 the same with an embedded Latin word and digits (bidirectional text)
+        self.assertEqual(edge[1]["language"], "Urdu")
+        self.assertTrue(re.search("[\u0600-\u06ff]", text[1]) and re.search("[A-Za-z]{2}", text[1]) and re.search("[0-9]", text[1]), text[1])
+        # 3 one 300-character word without a space
+        self.assertEqual(len(text[2].strip()), 300)
+        self.assertNotRegex(text[2].strip(), r"\s")
+        # 4 a text of exactly 5,000 characters (marker included), ending in a letter
+        self.assertEqual(len(edge[3]["text"]), 5000)
+        self.assertTrue(edge[3]["text"][-1].isalpha())
+        # 5 emoji joined with ZWJ, and Bengali with ZWNJ
+        self.assertEqual(edge[4]["language"], "Bengali")
+        self.assertIn("\u200d", text[4])
+        self.assertIn("\u200c", text[4])
+        self.assertTrue(BENGALI.search(text[4]) and re.search("[\U0001f300-\U0001faff]", text[4]), text[4])
+        # 6 the literal markup text, shown as text
+        self.assertEqual(text[5].strip(), "<b>not bold</b> <script>not run</script>")
+        # 7 leading and trailing spaces, a tab and two line breaks
+        self.assertTrue(text[6].startswith("   ") and text[6].endswith("   "), repr(text[6]))
+        self.assertIn("\t", text[6])
+        self.assertEqual(text[6].count("\n"), 2)
+        # 8 U+200F and U+202E inside Latin text
+        self.assertIn("\u200f", text[7])
+        self.assertIn("\u202e", text[7])
+        self.assertTrue(re.search("[A-Za-z]{3}", text[7]))
+        # the source file itself names no control character: they are written as escapes (a literal U+202E in a public file
+        # is flagged as hidden text)
+        # (every file of the seed and of its tests, not only seed_rows.py: test_no_hidden_characters_in_any_seed_file)
+        # all of it passes the tripwire and uses platform languages; the CSV round trip keeps every character
+        for row in edge:
+            self.assertEqual(rows.foreign_reference(row["text"]), [])
+            self.assertIn(row["language"], rows.PLATFORM_LANGUAGES_USED)
+        back = list(csv.DictReader(io.StringIO(rows.csv_text("edge-cases"), newline="")))
+        self.assertEqual([r["text"] for r in back], [r["text"] for r in edge])
+
+    def test_no_hidden_characters_in_any_seed_file(self):
+        # zero-width and bidirectional control characters (and the byte-order mark) are written as escapes, never literally, in
+        # every python file of the seed and of its tests: a literal U+202E or U+200D in a public file is hidden text
+        hidden = re.compile("[\u202a-\u202e\u2066-\u2069\u200b-\u200f\u2060-\u2064\ufeff\u061c]")
+        names = sorted(
+            os.path.join(directory, name)
+            for directory in (SEED_DIR, HERE)
+            for name in os.listdir(directory)
+            if name.endswith(".py")
+        )
+        self.assertGreaterEqual(len(names), 12)
+        found = []
+        for path in names:
+            with open(path, encoding="utf-8") as handle:
+                for number, line in enumerate(handle, 1):
+                    for char in hidden.findall(line):
+                        found.append("%s:%d U+%04X" % (os.path.basename(path), number, ord(char)))
+        self.assertEqual(found, [])
+        # the check itself: every character of the class is caught, written here as escapes
+        for code in (0x202A, 0x202E, 0x2066, 0x2069, 0x200B, 0x200D, 0x200F, 0x2060, 0x2064, 0xFEFF, 0x061C):
+            self.assertIsNotNone(hidden.search("a" + chr(code) + "b"), hex(code))
+        for fine in ("a b", "\u2065", "\u200a", "\u2070", "\u061b"):
+            self.assertIsNone(hidden.search(fine), repr(fine))
 
     def test_qa_and_summaries(self):
         qa = rows.rows_for("kok-qa")
@@ -463,7 +552,7 @@ class SeedDatasets(unittest.TestCase):
     def test_csv_text_is_what_the_task_gets(self):
         # the CSV the seed uploads: header = the row keys, "\n" line ends, UTF-8, no BOM, sha256 of those bytes
         text = rows.csv_text("kok-sentences")
-        self.assertFalse(text.startswith("﻿"))
+        self.assertFalse(text.startswith("\ufeff"))
         self.assertEqual(rows.sha256_hex(text), hashlib.sha256(text.encode("utf-8")).hexdigest())
         digests = [rows.sha256_hex(rows.csv_text(d["key"])) for d in rows.DATASETS if d["rows"]]
         self.assertEqual(len(set(digests)), len(digests), "no two datasets share a file")
