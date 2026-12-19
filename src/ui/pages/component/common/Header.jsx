@@ -646,7 +646,7 @@ const handleRTLChange = (event) => {
                   onClose={handleCloseSettingsMenu}
                 >
                   {appSettings.map((setting) => (
-                    <MenuItem key={setting} onClick={setting.onclick}>
+                    <MenuItem key={setting.name} onClick={setting.onclick}>
                       {setting.control ? (
                         <FormControlLabel
                           control={setting.control}
@@ -683,7 +683,7 @@ const handleRTLChange = (event) => {
                   </Typography>
                   <Divider sx={{ mb: 2, mt: 1 }} />
                   {userSettings.map((setting) => (
-                    <MenuItem key={setting} onClick={setting.onclick}>
+                    <MenuItem key={setting.name} onClick={setting.onclick}>
                       <Typography variant="body2" textAlign="center">
                         {setting.name}
                       </Typography>
@@ -707,7 +707,7 @@ const handleRTLChange = (event) => {
                   onClose={handleCloseHelpMenu}
                 >
                   {helpMenu.map((help) => (
-                    <MenuItem key={help} onClick={help.onclick}>
+                    <MenuItem key={help.name} onClick={help.onclick}>
                       {help.control ? (
                         <FormControlLabel
                           control={help.control}
