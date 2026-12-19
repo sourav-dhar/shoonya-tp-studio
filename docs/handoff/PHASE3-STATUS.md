@@ -41,7 +41,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 
 | Task | Title | Inv. | Depends on | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 3a-1.1 | Jest kit: `makeStore`, `renderWithProviders`, `userForRole` (captured `me` bodies), `mockHttp`, `setViewportWidth` | 3a-1 | 3.0-3b merged | in-review | `phase3/3a-1.1-test-kit` | | | | plan: `tasks/3a-1.md` Part 3a-1.1; P-68 to P-71; no visible change; Jest 530 to 578; the `me` bodies were captured from a fresh seed (identical after a second fresh seed); two Landing/LoginSheet tests now use the render's own store |
+| 3a-1.1 | Jest kit: `makeStore`, `renderWithProviders`, `userForRole` (captured `me` bodies), `mockHttp`, `setViewportWidth` | 3a-1 | 3.0-3b merged | in-review | `phase3/3a-1.1-test-kit` | #33 | | | plan: `tasks/3a-1.md` Part 3a-1.1; P-68 to P-71; no visible change; Jest 530 to 578; the `me` bodies were captured from a fresh seed (identical after a second fresh seed); two Landing/LoginSheet tests now use the render's own store |
 | 3a-1.2 | Shell pinned: Header, MobileNavbar, Layout, unknown route (tests only) | 3a-1 | 3a-1.1 on master | todo | `phase3/3a-1.2-shell-pins` | | | | plan: `tasks/3a-1.md` Part 3a-1.2; the characterization check runs pins against the base's code, so `makeStore` must be on `master` |
 | 3a-2a | Remove MUI 4 | 3a-2 | 3a-1.1 | todo | `phase3/3a-2a-remove-mui4` | | | | plan: `tasks/3a-2a.md` |
 | 3a-2b.1 | Theme cleanup: dead and duplicate keys, colour literals to `tokens.legacy`, typography pin | 3a-2 | 3a-2a | todo | `phase3/3a-2b.1-theme-cleanup` | | | | plan: `tasks/3a-2b.md`; P-60 |
