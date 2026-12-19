@@ -2,7 +2,8 @@ import { createTheme } from "@mui/material/styles";
 import Card from "../../assets/Card.svg";
 import { tokens } from "./tokens";
 
-const themeDefault = createTheme({
+// The options are exported so tests can read the overrides as written (theme.test.js); the app uses the created theme.
+export const themeOptions = {
   palette: {
     primary: {
       light: tokens.color.contour,
@@ -159,34 +160,10 @@ const themeDefault = createTheme({
         },
       },
     },
-    MUIDataTablePagination: {
-      styleOverrides: {
-        backgroundColor: "#fff",
-      },
-    },
-    MUIDataTableFilterList: {
-      styleOverrides: {
-        chip: {
-          display: "none",
-        },
-      },
-    },
     MuiMenu: {
       styleOverrides: {
         list: {
           minWidth: "210px",
-        },
-      },
-    },
-    MUIDataTableFilter: {
-      styleOverrides: {
-        root: {
-          backgroundColor: "white",
-          width: "80%",
-          fontFamily: tokens.font.body,
-        },
-        checkboxFormControl: {
-          minWidth: "200px",
         },
       },
     },
@@ -210,51 +187,6 @@ const themeDefault = createTheme({
             padding: "0px",
             paddingLeft: "9px",
           },
-        },
-      },
-    },
-    MUIDataTable: {
-      styleOverrides: {
-        paper: {
-          minHeight: "674px",
-          boxShadow: "0px 0px 2px #00000029",
-          border: "0",
-        },
-        responsiveBase: {
-          minHeight: "560px",
-        },
-      },
-    },
-    MUIDataTableToolbar: {
-      styleOverrides: {
-        filterPaper: {
-          width: "310px",
-        },
-        MuiButton: {
-          root: {
-            display: "none",
-          },
-        },
-      },
-    },
-    MUIDataTableBodyCell: {
-      styleOverrides: {
-        root: {
-          padding: ".5rem .5rem .5rem .8rem",
-          textTransform: "capitalize",
-        },
-
-        stackedParent: {
-          "@media (max-width: 400px)": {
-            display: "table-row",
-          },
-        },
-      },
-    },
-    MuiGrid: {
-      styleOverrides: {
-        grid: {
-          maxWidth: "100%",
         },
       },
     },
@@ -337,19 +269,6 @@ const themeDefault = createTheme({
           borderRadius: "none",
           textTransform: "none",
         },
-        label: {
-          textTransform: "none",
-          fontFamily: tokens.font.body,
-          fontSize: "16px",
-          letterSpacing: "0.16px",
-          textAlign: "center",
-          display: "flex",
-          justifyContent: "center",
-          height: "19px",
-          "@media (max-width:640px)": {
-            fontSize: "10px",
-          },
-        },
         sizeLarge: {
           height: "40px",
           borderRadius: "20px",
@@ -405,80 +324,7 @@ const themeDefault = createTheme({
             fontWeight: "bold",
           },
         },
-        wrapper: {
-          alignItems: "flex-start",
-          textTransform: "none",
-        },
       },
-    },
-    MuiBox: {
-      root: {
-        padding: "24px 0px",
-      },
-    },
-    MUIDataTableBodyRow: {
-      root: {
-        "&:nth-of-type(odd)": {
-          backgroundColor: "#D6EAF8",
-        },
-        "&:nth-of-type(even)": {
-          backgroundColor: "#E9F7EF",
-        },
-      },
-    },
-    MUIDataTableFilterList: {
-      chip: {
-        display: "none",
-      },
-    },
-    MUIDataTable: {
-      paper: {
-        minHeight: "674px",
-        boxShadow: "0px 0px 2px #00000029",
-        border: "1px solid #0000001F",
-      },
-      responsiveBase: {
-        minHeight: "560px",
-      },
-    },
-    MUIDataTableToolbar: {
-      filterPaper: {
-        width: "310px",
-      },
-      MuiButton: {
-        root: {
-          display: "none",
-        },
-      },
-    },
-    MUIDataTableFilter: {
-      root: {
-        backgroundColor: "white",
-        width: "80%",
-        fontFamily: tokens.font.body,
-      },
-      checkboxFormControl: {
-        minWidth: "200px",
-      },
-    },
-    MUIDataTableHeadCell: {
-      root: {
-        "&:nth-of-type(1)": {
-          width: "25%",
-        },
-        "&:nth-of-type(2)": {
-          width: "18%",
-        },
-        "&:nth-of-type(3)": {
-          width: "18%",
-        },
-        "&:nth-of-type(4)": {
-          width: "18%",
-        },
-      },
-    },
-    MUIDataTableBodyCell: {
-      root: { padding: ".5rem .5rem .5rem .8rem", textTransform: "capitalize" },
     },
     MuiSelect: {
       styleOverrides: {
@@ -502,7 +348,9 @@ const themeDefault = createTheme({
       }
     }
   },
-});
+};
+
+const themeDefault = createTheme(themeOptions);
 
 themeDefault.container = {
   backgroundImage: `url(${Card})`,

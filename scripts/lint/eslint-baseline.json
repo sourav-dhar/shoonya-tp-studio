@@ -2236,13 +2236,6 @@
         "warnings": 1
       }
     },
-    "src/ui/theme/theme.js": {
-      "no-dupe-keys": {
-        "errors": 0,
-        "suppressed": 0,
-        "warnings": 5
-      }
-    },
     "src/utils/LabelConfig/ConversationTranslation.js": {
       "eqeqeq": {
         "errors": 0,
@@ -2366,8 +2359,8 @@
   },
   "totals": {
     "errors": 30,
-    "files": 204,
+    "files": 203,
     "suppressedSecurity": 8,
-    "warnings": 1148
+    "warnings": 1143
   }
 }
