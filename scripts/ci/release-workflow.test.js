@@ -110,6 +110,40 @@ test("a release is dispatched from master only, and the gate's first step refuse
   assert.doesNotMatch(RELEASE, /if: .*github\.ref/, "the ref is not a skipping condition anywhere: a skipped job reads as passing");
 });
 
+test("I-1: a re-run of an old run cannot release old code: the gate needs the current master tip and a first attempt", () => {
+  const first = stepsOf(GATE)[0];
+  assert.match(first, /RUN_ATTEMPT: \$\{\{ github\.run_attempt \}\}/);
+  assert.match(first, /GH_TOKEN: \$\{\{ github\.token \}\}/);
+  assert.match(first, /\[ "\$RUN_ATTEMPT" != 1 \]/, "a re-run (attempt 2 or later) is refused");
+  assert.match(first, /dispatch a new run/);
+  assert.match(first, /gh api "repos\/\$GITHUB_REPOSITORY\/commits\/master" --jq \.sha/, "the current tip of master is read from GitHub");
+  assert.match(first, /\[ "\$tip" != "\$GITHUB_SHA" \]/, "the run's commit must be that tip");
+  assert.match(first, /not the current tip of master/);
+  const refuse = first.indexOf("exit 1");
+  assert.ok(first.indexOf("RUN_ATTEMPT\" != 1") < first.indexOf("gh api"), "the attempt check needs no network and comes first");
+  assert.ok(refuse > 0);
+  // the signing job refuses a re-run too (a re-run of only that job keeps the first attempt's tag)
+  const sign0 = stepsOf(SIGN)[0];
+  assert.match(sign0, /RUN_ATTEMPT: \$\{\{ github\.run_attempt \}\}/);
+  assert.match(sign0, /\[ "\$RUN_ATTEMPT" = 1 \]/);
+  assert.match(sign0, /\[ "\$REF" = refs\/heads\/master \]/);
+});
+
+test("I-2b: the release build installs with --ignore-scripts (only core-js, core-js-pure and fsevents have install scripts)", () => {
+  const installs = runScripts(BUILD).filter((s) => /npm ci/.test(s));
+  assert.deepEqual(installs, ["npm ci --legacy-peer-deps --ignore-scripts"]);
+});
+
+test("M-6: the release group is keyed on the ref, so a dispatch from another branch never queues behind or ahead of master's; ci.yml's group also holds the event name", () => {
+  assert.match(RELEASE, /^concurrency:\n {2}group: release-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/m);
+  assert.match(CI, /^concurrency:\n(?: {2}#.*\n)* {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| format\('\{0\}-\{1\}', github\.event_name, github\.sha\) \}\}\n/m);
+});
+
+test("M-4d: the mailbox is a plain address (letters, digits and ._%+- before the at sign) in the gate, so no shell metacharacter gets through", () => {
+  assert.match(GATE, /\^\[A-Za-z0-9\._%\+-\]\+@\[A-Za-z0-9\.-\]\+\$/);
+  assert.doesNotMatch(GATE, /\[\^@\[:space:\]:\]/);
+});
+
 test("permissions are least privilege per job; only the signing job can write", () => {
   assert.match(RELEASE, /^permissions:\n {2}contents: read\n/m);
   assert.match(GATE, /^ {4}permissions:\n {6}contents: read\n {6}checks: read\n {6}actions: read\n {4}(?!permissions)/m);
@@ -121,8 +155,8 @@ test("permissions are least privilege per job; only the signing job can write", 
   for (const name of ["gate", "build", "sign"]) assert.match(JOBS[name], /^ {4}runs-on: ubuntu-26\.04$/m, `${name} runs on the pinned image`);
 });
 
-test("one release at a time, never cancelled half way", () => {
-  assert.match(RELEASE, /^concurrency:\n {2}group: release\n {2}cancel-in-progress: false\n/m);
+test("never cancelled half way", () => {
+  assert.match(RELEASE, /^concurrency:\n {2}group: release-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/m);
 });
 
 test("every action is pinned to the full commit sha of an upstream tag, and only three actions are used", () => {
@@ -284,6 +318,7 @@ test("the signing job's steps: master, checkout, tag, download, re-check, sign, 
 test("the token is given only to the steps that call gh, and the signing step has none", () => {
   const holders = Object.entries(JOBS).flatMap(([name, block]) => stepsOf(block).filter((s) => /github\.token/.test(s)).map((s) => `${name}: ${(/name: (.*)/.exec(s) || [])[1] || (/id: (.*)/.exec(s) || [])[1]}`));
   assert.deepEqual(holders, [
+    "gate: Releases run from master, by hand",
     "gate: Every required CI check is green on this commit",
     "sign: Download the unsigned release of this run",
     "sign: Publish (draft, read back, then public)",
@@ -305,5 +340,5 @@ test("the release jobs are not named like a required check, so they can neither 
 });
 
 test("K-55(b): a push to master has its own CI concurrency group, a pull request keeps its number", () => {
-  assert.match(CI, /^concurrency:\n(?: {2}#.*\n)* {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}\n/m);
+  assert.match(CI, /^concurrency:\n(?: {2}#.*\n)* {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| format\('\{0\}-\{1\}', github\.event_name, github\.sha\) \}\}\n {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}\n/m);
 });

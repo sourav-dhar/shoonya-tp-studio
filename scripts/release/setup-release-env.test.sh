@@ -51,7 +51,7 @@ setup() {
   local input="$1"
   shift
   OUT="$(printf '%s\n' "$input" | env PATH="$T/fakebin:$PATH" HOME="$T/home" TMPDIR="$T/tmp" FAKE_GH_STATE="$T/gh" \
-    SETUP_RELEASE_ENV_TEST_REPO="$REPO_NAME" bash "$T/repo/scripts/release/setup-release-env.sh" "$@" 2>&1)"
+    SETUP_RELEASE_ENV_TEST=1 SETUP_RELEASE_ENV_TEST_REPO="$REPO_NAME" bash "$T/repo/scripts/release/setup-release-env.sh" "$@" 2>&1)"
   RC=$?
 }
 
@@ -66,7 +66,8 @@ case_creates_everything() {
   chk "exit 0" [ "$RC" -eq 0 ]
   chk "the environment was created with the committed payload (admins cannot bypass, custom branch policy)" \
     jq -e '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies == true and .deployment_branch_policy.protected_branches == false and (.reviewers | length) == 0' "$T/gh/put-body.json"
-  chk "the branch policy is master only" [ "$(tr '\n' ' ' < "$T/gh/policies")" = "master " ]
+  chk "the posted policy is name=master, type=branch (as sent, not just that something was posted)" bash -c 'grep -qx "master branch" "$1"' _ "$T/gh/policies"
+  chk "the branch policy is master only" [ "$(cat "$T/gh/policies")" = "master branch" ]
   chk "the signing key is in the environment" grep -qx RELEASE_SIGNING_KEY "$T/gh/secrets-env"
   chk "the two build values are repository secrets" bash -c 'grep -qx REACT_APP_BASE_URL "$1" && grep -qx REACT_APP_JOIN_EMAIL "$1"' _ "$T/gh/secrets-repo"
   chk "the signing key is not a repository secret" bash -c '! grep -qx RELEASE_SIGNING_KEY "$1"' _ "$T/gh/secrets-repo"
@@ -105,7 +106,7 @@ case_nothing_without_yes() {
 case_key_never_leaks() {
   repo_copy
   OUT="$(printf '%s\n' "$GOOD_INPUT" | env PATH="$T/fakebin:$PATH" HOME="$T/home" TMPDIR="$T/tmp" FAKE_GH_STATE="$T/gh" FAKE_GH_SAVE_STDIN=1 \
-    SETUP_RELEASE_ENV_TEST_REPO="$REPO_NAME" bash -x "$T/repo/scripts/release/setup-release-env.sh" 2>&1)"
+    SETUP_RELEASE_ENV_TEST=1 SETUP_RELEASE_ENV_TEST_REPO="$REPO_NAME" bash -x "$T/repo/scripts/release/setup-release-env.sh" 2>&1)"
   RC=$?
   chk "exit 0 under bash -x" [ "$RC" -eq 0 ]
   local keyfile last body pubbody
@@ -195,13 +196,13 @@ case_lost_secret_is_replaced() {
 case_value_validation() {
   repo_copy
   local input
-  input="$(printf '%s\n' yes "http://api.example.invalid" "ftp://api.example.invalid" "https://api.example.invalid:8443" "https://api.example.invalid/path" "api.example.invalid" "$API_VALUE" "mailto:$MAIL_VALUE" "not an address" "a@b@c" "$MAIL_VALUE")"
+  input="$(printf '%s\n' yes "http://api.example.invalid" "ftp://api.example.invalid" "https://api.example.invalid:8443" "https://api.example.invalid/path" "api.example.invalid" "$API_VALUE" "mailto:$MAIL_VALUE" "not an address" "a@b@c" "a;b@c.invalid" 'a$(x)@c.invalid' 'a`b`@c.invalid' "a'b@c.invalid" "a b@c.invalid" "$MAIL_VALUE")"
   FAKE_GH_SAVE_STDIN=1 setup "$input"
   chk "exit 0" [ "$RC" -eq 0 ]
   chk "the accepted address is the https one with no port and no path" [ "$(cat "$T/gh/stdin/REACT_APP_BASE_URL")" = "$API_VALUE" ]
   chk "the accepted mailbox is the bare address" [ "$(cat "$T/gh/stdin/REACT_APP_JOIN_EMAIL")" = "$MAIL_VALUE" ]
-  chk "five refusals for the address and three for the mailbox, each said without repeating the value" [ "$(grep -c 'not accepted' <<<"$OUT")" -eq 8 ]
-  chk "no refused value is echoed" bash -c '! grep -qF -e "http://api" -e "ftp://" -e ":8443" -e "/path" -e "mailto:" -e "not an address" -e "a@b@c" <<<"$1"' _ "$OUT"
+  chk "five refusals for the address and eight for the mailbox (shell metacharacters among them), each said without repeating the value" [ "$(grep -c 'not accepted' <<<"$OUT")" -eq 13 ]
+  chk "no refused value is echoed" bash -c '! grep -qF -e "http://api" -e "ftp://" -e ":8443" -e "/path" -e "mailto:" -e "not an address" -e "a@b@c" -e "a;b" -e "x)@" <<<"$1"' _ "$OUT"
   chk "the accepted values are not echoed either" bash -c '! grep -qF -e "$2" -e "$3" <<<"$1"' _ "$OUT" "$API_VALUE" "$MAIL_VALUE"
   # the prompts read without echo: both use read -s, and no other read takes a value
   chk "the value prompt reads with read -rs (no echo): every other read is the yes answer or walks a list" bash -c 'f="$1"; [ "$(grep -c "IFS= read -rs" "$f")" -eq 1 ] && [ -z "$(grep "IFS= read" "$f" | grep -v "^[[:space:]]*#" | grep -v "read -rs" | grep -v "read -r answer" | grep -v "while IFS= read -r")" ]' _ "$ROOT/scripts/release/setup-release-env.sh"
@@ -245,7 +246,7 @@ case_refusals() {
     repo_copy
     cp "$T/repo/ops/release/allowed_signers" "$T/signers.before"
     OUT="$(printf '%s\n' "$GOOD_INPUT" | env "$env_assign" PATH="$T/fakebin:$PATH" HOME="$T/home" TMPDIR="$T/tmp" FAKE_GH_STATE="$T/gh" \
-      SETUP_RELEASE_ENV_TEST_REPO="$REPO_NAME" bash "$T/repo/scripts/release/setup-release-env.sh" 2>&1)"
+      SETUP_RELEASE_ENV_TEST=1 SETUP_RELEASE_ENV_TEST_REPO="$REPO_NAME" bash "$T/repo/scripts/release/setup-release-env.sh" 2>&1)"
     RC=$?
     chk "$label: exit 3" [ "$RC" -eq 3 ]
     chk "$label: nothing written" no_writes
@@ -301,7 +302,7 @@ case_unexpected_policy() {
   chk "another branch policy: exit 4" [ "$RC" -eq 4 ]
   chk "it names the policy" grep -q 'develop' <<<"$OUT"
   chk "nothing was deleted and no key was made" bash -c '! grep -qE -- "-X DELETE|secret set" "$1"' _ "$T/gh/gh.log"
-  chk "the branch policy stays as it was" [ "$(tr '\n' ' ' < "$T/gh/policies")" = "develop " ]
+  chk "the branch policy stays as it was" [ "$(cat "$T/gh/policies")" = "develop branch" ]
 }
 
 case_secret_failure() {
@@ -312,6 +313,67 @@ case_secret_failure() {
   chk "the public line is not written when the secret was not stored" cmp -s "$T/signers.before" "$T/repo/ops/release/allowed_signers"
   chk "the private key's temporary directory is gone" tmp_empty
   chk "no DONE line" bash -c '! grep -q "setup-release-env: DONE" <<<"$1"' _ "$OUT"
+}
+
+
+case_check_verifies_policy_and_secret_scope() {
+  repo_copy
+  setup "$GOOD_INPUT"
+  setup "" --check
+  chk "control: a complete setup checks out" [ "$RC" -eq 0 ]
+  local label edit
+  while IFS='|' read -r label edit; do
+    [ -n "$label" ] || continue
+    setup "$GOOD_INPUT"
+    eval "$edit"
+    setup "" --check
+    chk "$label: INCOMPLETE, exit 7" [ "$RC" -eq 7 ]
+    chk "$label: not CHECK OK" bash -c '! grep -q "CHECK OK" <<<"$1"' _ "$OUT"
+  done <<'LIST'
+a tag policy named master|echo "master tag" > "$T/gh/policies"
+a branch policy named main|echo "main branch" > "$T/gh/policies"
+a second policy next to master|echo "develop branch" >> "$T/gh/policies"
+a wildcard policy|echo "* branch" > "$T/gh/policies"
+custom branch policies switched off|jq '.deployment_branch_policy.custom_branch_policies = false' "$T/gh/env.json" > "$T/gh/e.new" && mv "$T/gh/e.new" "$T/gh/env.json"
+protected-branches mode|jq '.deployment_branch_policy = {protected_branches: true, custom_branch_policies: false}' "$T/gh/env.json" > "$T/gh/e.new" && mv "$T/gh/e.new" "$T/gh/env.json"
+the signing key also a repository-level secret|echo RELEASE_SIGNING_KEY >> "$T/gh/secrets-repo"
+LIST
+}
+
+case_reviewers_are_preserved() {
+  repo_copy
+  setup "$GOOD_INPUT"
+  chk "a new environment is created with no reviewer" jq -e '.reviewers == []' "$T/gh/put-body.json"
+  # someone adds a required reviewer in the settings; running the script again must not remove it
+  jq '.protection_rules = [{type: "required_reviewers", reviewers: [{type: "User", reviewer: {id: 4242}}, {type: "Team", reviewer: {id: 77}}]}]' "$T/gh/env.json" > "$T/gh/e.new" && mv "$T/gh/e.new" "$T/gh/env.json"
+  setup "$(printf 'yes\n\n')" --skip-build-values
+  chk "exit 0" [ "$RC" -eq 0 ]
+  chk "the re-run sends the reviewers that exist" jq -e '.reviewers == [{type: "User", id: 4242}, {type: "Team", id: 77}]' "$T/gh/put-body.json"
+  chk "and the rest of the committed payload" jq -e '.can_admins_bypass == false and .deployment_branch_policy.custom_branch_policies == true' "$T/gh/put-body.json"
+}
+
+case_origin_and_override_rules() {
+  repo_copy
+  git -C "$T/repo" remote remove origin
+  setup "$GOOD_INPUT"
+  chk "a checkout without an origin remote: exit 3" [ "$RC" -eq 3 ]
+  chk "a checkout without an origin remote: nothing written" no_writes
+  # the repository override is for tests only: without the explicit test switch it is ignored
+  rm -rf "$T/gh" "$T/repo"
+  repo_copy
+  git -C "$T/repo" remote set-url origin "https://github.com/sourav-dhar/shoonya-tp-studio.git"
+  OUT="$(printf '%s\n' "$GOOD_INPUT" | env PATH="$T/fakebin:$PATH" HOME="$T/home" TMPDIR="$T/tmp" FAKE_GH_STATE="$T/gh" \
+    SETUP_RELEASE_ENV_TEST_REPO="$REPO_NAME" bash "$T/repo/scripts/release/setup-release-env.sh" 2>&1)"
+  RC=$?
+  chk "an override without SETUP_RELEASE_ENV_TEST=1 is ignored: the fixed repository is asked about" grep -q 'repos/sourav-dhar/shoonya-tp-studio' <<<"$(gh_log)"
+  chk "...and the checkout of the other repository is refused when the override would have matched it" bash -c '! grep -q "repos/example/example" "$1"' _ "$T/gh/gh.log"
+  rm -rf "$T/gh" "$T/repo"
+  repo_copy
+  OUT="$(printf '%s\n' "$GOOD_INPUT" | env PATH="$T/fakebin:$PATH" HOME="$T/home" TMPDIR="$T/tmp" FAKE_GH_STATE="$T/gh" \
+    SETUP_RELEASE_ENV_TEST_REPO="$REPO_NAME" bash "$T/repo/scripts/release/setup-release-env.sh" 2>&1)"
+  RC=$?
+  chk "with an origin of the override's repository but no test switch: exit 3" [ "$RC" -eq 3 ]
+  chk "...and nothing written" no_writes
 }
 
 # --- runner --------------------------------------------------------------------------------------------------------
@@ -343,6 +405,9 @@ run_case case_lost_secret_is_replaced "a lost secret is replaced by re-running, 
 run_case case_value_validation "refuses http, a port, a path and mailto, accepts good values, never echoes, tolerates an empty mailbox"
 run_case case_check_changes_nothing "--check changes nothing and reports from what exists"
 run_case case_refusals "refuses when gh is not logged in, not an admin, the wrong repository or another checkout"
+run_case case_check_verifies_policy_and_secret_scope "--check verifies the policy's name and type, custom branch policies and that the key is not a repository secret"
+run_case case_reviewers_are_preserved "a re-run keeps the reviewers that exist and a new environment has none"
+run_case case_origin_and_override_rules "refuses a checkout without an origin; the repository override needs the explicit test switch"
 run_case case_bypass_reporting "reports honestly whether admins can bypass"
 run_case case_unexpected_policy "stops on a branch policy it did not create (exit 4)"
 run_case case_secret_failure "writes no public line when the secret was not stored"

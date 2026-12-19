@@ -7,12 +7,12 @@
 # Switches (environment): FAKE_GH_AUTH_FAIL=1 (not logged in), FAKE_GH_ADMIN=false, FAKE_GH_REPO_NAME=<owner/name> (what
 # every repository answers to), FAKE_GH_PUT_REJECTS_BYPASS=1 (the environment call fails when its body has
 # can_admins_bypass), FAKE_GH_BYPASS_IGNORED=1 (the API accepts the key and leaves admins able to bypass),
-# FAKE_GH_EXTRA_POLICY=<name> (a branch policy that already exists), FAKE_GH_SECRET_FAIL=<name> (setting that secret fails).
+# FAKE_GH_EXTRA_POLICY=<name> (a branch policy that already exists; policies.txt lines are "<name> <type>"), FAKE_GH_SECRET_FAIL=<name> (setting that secret fails).
 set -u
 S="${FAKE_GH_STATE:?}"
 mkdir -p "$S/stdin"
 for f in policies secrets-env secrets-repo; do [ -f "$S/$f" ] || : > "$S/$f"; done
-[ -z "${FAKE_GH_EXTRA_POLICY:-}" ] || grep -qxF "$FAKE_GH_EXTRA_POLICY" "$S/policies" || echo "$FAKE_GH_EXTRA_POLICY" >> "$S/policies"
+[ -z "${FAKE_GH_EXTRA_POLICY:-}" ] || grep -q "^$FAKE_GH_EXTRA_POLICY " "$S/policies" || echo "$FAKE_GH_EXTRA_POLICY branch" >> "$S/policies"
 args=("$@")
 jqf=""
 for ((i = 0; i < ${#args[@]}; i++)); do
@@ -73,13 +73,25 @@ case "$method $path" in
     cp "$input" "$S/put-body.json"
     bypass=true
     if [ -z "${FAKE_GH_BYPASS_IGNORED:-}" ] && grep -q '"can_admins_bypass": false' "$input"; then bypass=false; fi
-    jq -n --argjson b "$bypass" '{name: "release", can_admins_bypass: $b}' > "$S/env.json" ;;
+    # what GitHub would store: the branch-policy mode and the required reviewers of the body
+    jq -n --argjson b "$bypass" --slurpfile body "$input" '{name: "release", can_admins_bypass: $b,
+      deployment_branch_policy: ($body[0].deployment_branch_policy // null),
+      protection_rules: (if (($body[0].reviewers // []) | length) > 0
+        then [{type: "required_reviewers", reviewers: [($body[0].reviewers[] | {type: .type, reviewer: {id: .id}})]}] else [] end)}' > "$S/env.json" ;;
   "GET environments/release")
     [ -f "$S/env.json" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     out < "$S/env.json" ;;
   "GET environments/release/deployment-branch-policies")
-    jq -R -s '{total_count: (split("\n") | map(select(length > 0)) | length), branch_policies: (split("\n") | map(select(length > 0) | {name: ., type: "branch"}))}' "$S/policies" | out ;;
+    jq -R -s '{branch_policies: (split("\n") | map(select(length > 0) | split(" ") | {name: .[0], type: .[1]}))}' "$S/policies" | out ;;
   "POST environments/release/deployment-branch-policies")
-    echo master >> "$S/policies" ;;
+    # the posted fields are recorded as sent: a test asserts them
+    pname="" ptype=""
+    for ((i = 1; i < ${#args[@]}; i++)); do
+      case "${args[i]}" in
+        name=*) pname="${args[i]#name=}" ;;
+        type=*) ptype="${args[i]#type=}" ;;
+      esac
+    done
+    echo "$pname $ptype" >> "$S/policies" ;;
   *) echo "fake gh: unexpected api call: $method $path" >&2; exit 9 ;;
 esac

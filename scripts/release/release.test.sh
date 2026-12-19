@@ -1161,6 +1161,8 @@ case_gate_only_ci_runs() {
 a workflow_dispatch run of ci.yml|.workflow_runs[0].event = "workflow_dispatch"
 a schedule run|.workflow_runs[0].event = "schedule"
 a run of another workflow file|.workflow_runs[0].path = ".github/workflows/release.yml"
+a workflow file whose name only starts with ci.yml|.workflow_runs[0].path = ".github/workflows/ci.yml.evil.yml"
+a workflow file with a suffix that is not a ref|.workflow_runs[0].path = ".github/workflows/ci.ymlx@refs/heads/master"
 a run of another commit|.workflow_runs[0].head_sha = "ffffffffffffffffffffffffffffffffffffffff"
 no workflow run at all|.workflow_runs = []
 EOF
