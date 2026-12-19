@@ -10,6 +10,9 @@
 //
 // The pages and the header are replaced by one-line stand-ins: what is pinned is which route component the router
 // mounts inside the real `Layout`, not what the page does (every page has its own tests).
+import fs from "fs";
+import path from "path";
+import { matchPath } from "react-router-dom";
 import { act, render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import App from "./web.route";
@@ -225,4 +228,62 @@ test("a ?next= address in the query is ignored: there is no redirect to it", asy
   renderAt("/admin?next=https://elsewhere.example/", 1);
   expect(await screen.findByRole("heading", { level: 1, name: NOT_AVAILABLE })).toBeInTheDocument();
   expect(window.location.hash).toBe("#/admin?next=https://elsewhere.example/");
+});
+
+// Fail closed by test: a route added to web.route.js without a line in ROUTES above (so without a decision about
+// roles) or without RoleRoute around its page fails the build. The routes that are not guarded on purpose are
+// listed by name here and nowhere else.
+describe("every route of web.route.js is accounted for", () => {
+  const source = fs
+    .readFileSync(path.join(__dirname, "web.route.js"), "utf8")
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, ""); // the commented-out routes
+  const blocks = source.split("<Route").slice(1).filter((b) => /path="/.test(b));
+  const declared = blocks.map((block) => {
+    const pattern = block.match(/path="([^"]+)"/)[1];
+    return { pattern: pattern.startsWith("/") ? pattern : `/${pattern}`, signedIn: block.includes("<Layout") };
+  });
+
+  // Not signed in: the start page, its sibling auth pages, and the catch-all (which is the 404 route).
+  const PUBLIC = ["/", "/forgot-password", "/forget-password/confirm/:key/:token", "/invite/:inviteCode", "/*"];
+  // Signed in but outside Phase 3 (Label Studio, audio, OCR, CL-transcription): unguarded on purpose.
+  const UNGUARDED_ON_PURPOSE = [
+    "/projects/:projectId/task/:taskId",
+    "/projects/:projectId/review/:taskId",
+    "/projects/:projectId/Alltask/:taskId",
+    "/projects/:projectId/SuperChecker/:taskId",
+    "/projects/:projectId/OCRTable/:taskId",
+    "/projects/:projectId/AudioTranscriptionLandingPage/:taskId",
+    "/projects/:projectId/ReviewAudioTranscriptionLandingPage/:taskId",
+    "/projects/:projectId/SuperCheckerAudioTranscriptionLandingPage/:taskId",
+    "/projects/:projectId/AllAudioTranscriptionLandingPage/:taskId",
+  ];
+
+  test("the source was parsed", () => {
+    expect(declared.length).toBeGreaterThanOrEqual(35);
+  });
+
+  test("every route is public, unguarded on purpose, or has a line in ROUTES", () => {
+    const missing = declared
+      .filter(({ pattern }) => !PUBLIC.includes(pattern) && !UNGUARDED_ON_PURPOSE.includes(pattern))
+      .filter(({ pattern }) => !ROUTES.some(([url]) => matchPath({ path: pattern, end: true }, url)))
+      .map(({ pattern }) => pattern);
+    expect(missing).toEqual([]);
+  });
+
+  test("every allow-list entry is a route that exists", () => {
+    const patterns = declared.map(({ pattern }) => pattern);
+    expect([...PUBLIC, ...UNGUARDED_ON_PURPOSE].filter((p) => !patterns.includes(p))).toEqual([]);
+  });
+
+  test("every signed-in route outside the allow-list wraps its page in RoleRoute", () => {
+    const unwrapped = blocks
+      .filter((block) => block.includes("<Layout"))
+      .filter((block) => {
+        const pattern = block.match(/path="([^"]+)"/)[1];
+        const full = pattern.startsWith("/") ? pattern : `/${pattern}`;
+        return !UNGUARDED_ON_PURPOSE.includes(full) && !block.includes("<RoleRoute>");
+      })
+      .map((block) => block.match(/path="([^"]+)"/)[1]);
+    expect(unwrapped).toEqual([]);
+  });
 });
