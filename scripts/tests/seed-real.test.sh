@@ -3,7 +3,7 @@
 # nothing, no mail is sent and no Celery task reaches the worker, every login answers as designed, each role sees what it
 # should (workspaces, users, datasets, projects, tasks), nothing prints a password, a refusal writes no dataset, the upload
 # task's duplicate guard holds, and a seed that fails halfway leaves nothing behind.
-#   npm run test:seed-real          (local only until 3.0-5; needs Docker and the preview's ports 8010 and 8025)
+#   npm run test:seed-real          (locally; CI runs it as the job seed-real; needs Docker and the preview's ports 8010 and 8025)
 # It starts with `scripts/preview.sh up --reset --no-frontend --no-seed` (a migrated database holding only the bootstrap
 # login), uses only the compose project shoonya-preview*, and leaves the stack running (scripts/preview.sh down stops it).
 # The last line is "PASS <passed>/<total>"; the exit code is 1 when a case failed. Bash 3.2 compatible (macOS).
