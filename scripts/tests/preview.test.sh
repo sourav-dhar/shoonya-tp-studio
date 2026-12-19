@@ -8,6 +8,8 @@ set -u
 
 SRC_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export GIT_CONFIG_NOSYSTEM=1
+# Hermetic: nothing from the caller's shell may steer the script under test.
+unset PREVIEW_PROJECT PREVIEW_API_PORT PREVIEW_WEB_PORT PREVIEW_MAIL_PORT PREVIEW_DRY_RUN PREVIEW_CORE_URL PREVIEW_HEALTH_TIMEOUT PREVIEW_WEB_TIMEOUT CORE_DIR CORE_SHA
 REAL_GIT="$(command -v git)"
 export REAL_GIT
 
@@ -16,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=14
+TOTAL=20
 PASSED=0
 N=0
 OUT=""
@@ -78,7 +80,7 @@ cat > "$BIN/git" <<'STUB'
 #!/usr/bin/env bash
 echo "git $*" >> "$STUB_LOG"
 for a in "$@"; do
-  case "$a" in clone|fetch) exit "${STUB_GIT_NET:-0}" ;; esac
+  case "$a" in clone|fetch) exit "${STUB_GIT_NET:-0}" ;; ls-remote|pull|push|submodule) echo "git $a is not allowed in the preview test" >&2; exit 1 ;; esac
 done
 exec "$REAL_GIT" "$@"
 STUB
@@ -119,6 +121,7 @@ fixture() {
     echo c > backend/side.txt
     G add -A && G commit -q -m C
     "$REAL_GIT" checkout -q master
+    "$REAL_GIT" remote add origin https://github.com/sourav-dhar/shoonya-tp-core.git
   )
   SHA_A="$("$REAL_GIT" -C "$CORE" rev-parse master~1)"
   SHA_B="$("$REAL_GIT" -C "$CORE" rev-parse master)"
@@ -145,6 +148,8 @@ pv() {
 }
 
 calls() { cat "$D/calls.log"; }
+# The dev server stub runs in the background of the script under test: give it up to 3 s to log its call.
+wait_call() { local n=0; while [ "$n" -lt 30 ] && ! grep -qF -- "$1" "$D/calls.log"; do sleep 0.1; n=$((n + 1)); done; }
 
 finish() { # <name> <ok: 0 passes>
   if [ "$2" -eq 0 ]; then
@@ -152,7 +157,7 @@ finish() { # <name> <ok: 0 passes>
     echo "ok   $1"
   else
     echo "FAIL $1: ${MISSING:-?}"
-    [ -n "${DEBUG_PREVIEW_TEST:-}" ] && { printf '%s\n--- stderr\n%s\n' "$OUT" "$ERR"; }
+    [ -n "${DEBUG_PREVIEW_TEST:-}" ] && { printf '%s\n--- stderr\n%s\n--- calls\n%s\n' "$OUT" "$ERR" "$(calls)"; }
   fi
   MISSING=""
 }
@@ -186,7 +191,7 @@ expect_code 0 || ok=1
   "+ $C run --rm --no-deps web python manage.py migrate --noinput" \
   "+ $C up -d --wait --wait-timeout 180 web celery" \
   "exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c" \
-  "REACT_APP_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start" || ok=1; }
+  "REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start" || ok=1; }
 finish "up --reset prints the full sequence" $ok
 
 # 2
@@ -249,6 +254,7 @@ ok=0
 expect_code 4 || ok=1
 expect_err "start Docker Desktop: open -a Docker" || ok=1
 calls | grep -q 'compose' && { ok=1; MISSING="no compose call (calls: $(calls | tr '\n' '|'))"; }
+calls | grep -qE '^git .*(fetch|clone|checkout)' && { ok=1; MISSING="Docker is checked before the clone is fetched or checked out"; }
 finish "Docker not running is explained" $ok
 
 # 8
@@ -264,6 +270,8 @@ fixture; pv "STUB_PORTS_TAKEN=8010 8025" STUB_COMPOSE_PS=abc123 up
 ok=0
 expect_code 0 || ok=1
 expect_out "Preview ready" || ok=1
+wait_call 'nohup env '
+calls | grep -qF 'nohup env REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start' || { ok=1; MISSING="calls.log holds the real nohup launch line with both API variables (calls: $(calls | grep nohup))"; }
 finish "our own running stack is not a clash" $ok
 
 # 10
@@ -355,6 +363,87 @@ if [ "$ok" -eq 0 ]; then
   grep -q 'PROD_SECURITY' "$SRC_ROOT/ops/preview/preview.env" && { ok=1; MISSING="preview.env has no PROD_SECURITY"; }
 fi
 finish "the preview names nothing real" $ok
+
+# 15
+fixture; ok=0
+mkdir -p "$STATE" "$D/fake"
+ln -s "$(command -v sleep)" "$D/fake/node"
+"$D/fake/node" 300 &
+FAKE=$!
+printf '%s\n' "$FAKE" > "$STATE/frontend.pid"
+pv down
+expect_code 0 || ok=1
+kill -0 "$FAKE" 2> /dev/null || { ok=1; MISSING="an unrelated process named like node, with a stale pid file, is not killed"; }
+[ ! -f "$STATE/frontend.pid" ] || { ok=1; MISSING="the stale pid file is removed"; }
+printf '%s\n%s\n' "$FAKE" "Thu Jan  1 00:00:00 1970" > "$STATE/frontend.pid"
+pv down
+kill -0 "$FAKE" 2> /dev/null || { ok=1; MISSING="a pid file with the wrong start time does not match (the process was killed)"; }
+kill "$FAKE" 2> /dev/null; wait "$FAKE" 2> /dev/null
+finish "a stale pid file never kills an unrelated process" $ok
+
+# 16
+fixture; ok=0
+mkdir -p "$STATE" "$D/fake"
+ln -s "$(command -v sleep)" "$D/fake/node"
+"$D/fake/node" 300 &
+FAKE=$!
+printf '%s\n%s\n' "$FAKE" "$(ps -p "$FAKE" -o lstart= | sed 's/^ *//')" > "$STATE/frontend.pid"
+pv status
+expect_out "dev server: running (pid $FAKE" || ok=1
+pv down
+expect_code 0 || ok=1
+sleep 1
+kill -0 "$FAKE" 2> /dev/null && { ok=1; MISSING="the dev server recorded with its start time is stopped by down"; kill -9 "$FAKE" 2> /dev/null; }
+wait "$FAKE" 2> /dev/null
+finish "down stops the dev server it started" $ok
+
+# 17
+fixture; ok=0
+pv PREVIEW_PROJECT=other-stack up --reset --no-frontend
+expect_code 2 || ok=1
+expect_err "PREVIEW_PROJECT must start with shoonya-preview" || ok=1
+calls | grep -q 'compose' && { ok=1; MISSING="no compose call for a foreign project name"; }
+pv PREVIEW_PROJECT=other-stack down
+expect_code 2 || ok=1
+pv PREVIEW_DRY_RUN=1 PREVIEW_PROJECT=shoonya-preview-2 up --no-frontend
+expect_code 0 || ok=1
+expect_out "docker compose -p shoonya-preview-2 -f ops/preview/compose.preview.yml" || ok=1
+finish "a project name outside shoonya-preview* is refused" $ok
+
+# 18
+ok=0
+if command -v python3 > /dev/null 2>&1; then
+  python3 -I "$SRC_ROOT/scripts/tests/preview-bootstrap.test.py" > "$WORK/boot.txt" 2>&1 || { ok=1; MISSING="bootstrap.py guard tests: $(tail -5 "$WORK/boot.txt" | tr '\n' '|')"; }
+else
+  ok=1; MISSING="python3 is needed for the bootstrap guard tests"
+fi
+finish "the bootstrap guards refuse before any write (fake Django)" $ok
+
+# 19
+fixture; ok=0
+"$REAL_GIT" -C "$CORE" remote set-url origin https://example.invalid/other.git
+pv up --no-frontend
+expect_code 3 || ok=1
+expect_err "has origin https://example.invalid/other.git, not https://github.com/sourav-dhar/shoonya-tp-core.git" || ok=1
+"$REAL_GIT" -C "$CORE" remote set-url origin https://github.com/sourav-dhar/shoonya-tp-core.git
+OLDCORE="$CORE"
+mkdir -p "$D/elsewhere"
+CORE="$D/elsewhere/backend-repo"
+mv "$OLDCORE" "$CORE"
+pv up --no-frontend
+expect_code 3 || ok=1
+expect_err "never use a working checkout" || ok=1
+finish "a clone with another origin or a working checkout is refused" $ok
+
+# 20
+fixture; ok=0
+pv logs 'web;touch-pwned'
+expect_code 2 || ok=1
+calls | grep -q 'compose' && { ok=1; MISSING="no compose call for a bad service name"; }
+pv PREVIEW_DRY_RUN=1 logs web
+expect_code 0 || ok=1
+expect_out "+ $C logs --tail 200 web" || ok=1
+finish "logs accepts only a service name" $ok
 
 echo "PASS $PASSED/$TOTAL"
 [ "$PASSED" -eq "$TOTAL" ] || exit 1
