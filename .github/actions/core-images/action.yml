@@ -1,0 +1,112 @@
+name: Pinned backend and service images
+description: >
+  Restores the backend image (shoonya-core:preview at the sha in ops/ci/core-ref) and the postgres, redis and mailpit
+  images of ops/preview/compose.preview.yml from one zstd tarball in the Actions cache, or builds them once and saves
+  the tarball. Exact key (backend sha, compose file hash, runner OS and architecture), no restore keys. After either
+  path the image label org.shoonya.core-sha must equal the sha, or the step fails. Docs: docs/handoff/TESTING.md.
+inputs:
+  core-ref:
+    description: "Full backend sha to use instead of ops/ci/core-ref (empty: the committed pin). Dispatch it on a throwaway branch only."
+    required: false
+    default: ""
+outputs:
+  cache-hit:
+    description: "true when the images came from the cache"
+    value: ${{ steps.restore.outputs.cache-hit == 'true' }}
+  sha:
+    description: "the backend sha the images carry"
+    value: ${{ steps.resolve.outputs.sha }}
+runs:
+  using: composite
+  steps:
+    - id: resolve
+      name: Resolve the backend sha
+      shell: bash
+      env:
+        INPUT_CORE_REF: ${{ inputs.core-ref }}
+      run: |
+        set -euo pipefail
+        sha="${INPUT_CORE_REF:-$(cat ops/ci/core-ref)}"
+        if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{40}$'; then
+          echo "the backend sha must be 40 lowercase hex characters" >&2
+          exit 1
+        fi
+        if [ -n "$INPUT_CORE_REF" ]; then
+          # This runner's copy only: scripts/preview.sh reads the pin from this file.
+          printf '%s\n' "$sha" > ops/ci/core-ref
+          echo "Backend: ${sha:0:7} (dispatch override)" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        echo "sha=$sha" >> "$GITHUB_OUTPUT"
+        # One definition of the mailpit reference: the compose file (the key and the saved list cannot disagree).
+        mailpit="$(sed -n 's/^ *image: *\(axllent\/mailpit@sha256:[0-9a-f]*\).*/\1/p' ops/preview/compose.preview.yml)"
+        if [ -z "$mailpit" ]; then
+          echo "no axllent/mailpit@sha256 image in ops/preview/compose.preview.yml" >&2
+          exit 1
+        fi
+        echo "mailpit=$mailpit" >> "$GITHUB_OUTPUT"
+        echo "CORE_DIR=${CORE_DIR:-$RUNNER_TEMP/backend-preview}" >> "$GITHUB_ENV"
+    - id: restore
+      name: Restore the images (one tarball, exact key)
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ runner.temp }}/core-images.tar.zst
+        key: core-images-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.resolve.outputs.sha }}-${{ hashFiles('ops/preview/compose.preview.yml') }}
+    - name: Load the cached images
+      if: steps.restore.outputs.cache-hit == 'true'
+      shell: bash
+      env:
+        TARBALL: ${{ runner.temp }}/core-images.tar.zst
+        MAILPIT: ${{ steps.resolve.outputs.mailpit }}
+      run: |
+        set -euo pipefail
+        start=$SECONDS
+        size=$(stat -c %s "$TARBALL")
+        zstd -dc "$TARBALL" | docker load
+        echo "images: cache hit, tarball $((size / 1048576)) MiB, loaded in $((SECONDS - start)) s" | tee -a "$GITHUB_STEP_SUMMARY"
+        # A digest reference may not survive docker load (image store differences): then compose pulls the 30 MB image.
+        if ! docker image inspect "$MAILPIT" > /dev/null 2>&1; then
+          echo "note: $MAILPIT did not resolve after docker load; compose will pull it" | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+    - name: Build the images (cache miss)
+      if: steps.restore.outputs.cache-hit != 'true'
+      shell: bash
+      # K-56: the backend build downloads nltk data at build time and can stall: the build line is bounded to 20 minutes
+      # (composite steps take no timeout-minutes); one re-run is the policy.
+      env:
+        CORE_SHA: ${{ steps.resolve.outputs.sha }}
+        MAILPIT: ${{ steps.resolve.outputs.mailpit }}
+        TARBALL: ${{ runner.temp }}/core-images.tar.zst
+      run: |
+        set -euo pipefail
+        start=$SECONDS
+        df -h / | tail -1
+        core_dir="${CORE_DIR:-$RUNNER_TEMP/backend-preview}"
+        # The same URL as scripts/preview.sh, so its origin check passes when it finds this clone.
+        git clone --quiet https://github.com/sourav-dhar/shoonya-tp-core.git "$core_dir"
+        git -C "$core_dir" checkout --quiet --detach "$CORE_SHA"
+        compose="docker compose -p shoonya-preview -f ops/preview/compose.preview.yml"
+        export CORE_DIR="$core_dir" CORE_SHA
+        timeout 1200 $compose build web
+        $compose pull db redis mailpit
+        docker save shoonya-core:preview postgres:11 redis:7-alpine "$MAILPIT" | zstd -T0 -3 -o "$TARBALL"
+        size=$(stat -c %s "$TARBALL")
+        echo "images: cache miss, built and saved in $((SECONDS - start)) s, tarball $((size / 1048576)) MiB" | tee -a "$GITHUB_STEP_SUMMARY"
+        df -h / | tail -1
+    - name: The images carry the pinned backend
+      shell: bash
+      env:
+        CORE_SHA: ${{ steps.resolve.outputs.sha }}
+      run: |
+        set -euo pipefail
+        label="$(docker image inspect -f '{{ index .Config.Labels "org.shoonya.core-sha" }}' shoonya-core:preview)"
+        if [ "$label" != "$CORE_SHA" ]; then
+          echo "the cached image is not the backend ${CORE_SHA:0:7}" >&2
+          exit 1
+        fi
+        echo "shoonya-core:preview is the backend ${CORE_SHA:0:7}"
+    - name: Keep the images for the next run
+      if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ runner.temp }}/core-images.tar.zst
+        key: core-images-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.resolve.outputs.sha }}-${{ hashFiles('ops/preview/compose.preview.yml') }}
