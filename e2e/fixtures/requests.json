@@ -1,0 +1,488 @@
+[
+  {
+    "key": "GET /data/instances/",
+    "method": "GET",
+    "path": "/data/instances/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /data/instances/5",
+    "method": "GET",
+    "path": "/data/instances/5",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /data/instances/5/pipeline_dataset_stats/",
+    "method": "GET",
+    "path": "/data/instances/5/pipeline_dataset_stats/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /data/instances/5/users/",
+    "method": "GET",
+    "path": "/data/instances/5/users/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /data/instances/?dataset_type=SpeechConversation",
+    "method": "GET",
+    "path": "/data/instances/?dataset_type=SpeechConversation",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /data/instances/dataset_types/",
+    "method": "GET",
+    "path": "/data/instances/dataset_types/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /functions/get_indic_trans_supported_languages",
+    "method": "GET",
+    "path": "/functions/get_indic_trans_supported_languages",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /notifications/",
+    "method": "GET",
+    "path": "/notifications/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /organizations/public/1/cumulative_tasks_count/?project_type_filter=ContextualTranslationEditing",
+    "method": "GET",
+    "path": "/organizations/public/1/cumulative_tasks_count/?project_type_filter=ContextualTranslationEditing",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /projects/1",
+    "method": "GET",
+    "path": "/projects/1",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /projects/language_choices/",
+    "method": "GET",
+    "path": "/projects/language_choices/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /projects/projects_list/optimized/",
+    "method": "GET",
+    "path": "/projects/projects_list/optimized/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /projects/types/",
+    "method": "GET",
+    "path": "/projects/types/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /projects/user-projects/",
+    "method": "GET",
+    "path": "/projects/user-projects/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /task/?annotation_status=%5B%22unlabeled%22%5D&page=1&project_id=1&records=10",
+    "method": "GET",
+    "path": "/task/?project_id=1&page=1&records=10&annotation_status=[%22unlabeled%22]",
+    "roles": [
+      1,
+      2,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&task_type=annotation&user_id=2",
+    "method": "GET",
+    "path": "/task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&user_id=2&task_type=annotation",
+    "roles": [
+      5
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&task_type=annotation&user_id=4",
+    "method": "GET",
+    "path": "/task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&user_id=4&task_type=annotation",
+    "roles": [
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&task_type=annotation&user_id=5",
+    "method": "GET",
+    "path": "/task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&user_id=5&task_type=annotation",
+    "roles": [
+      4
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&task_type=annotation&user_id=6",
+    "method": "GET",
+    "path": "/task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&user_id=6&task_type=annotation",
+    "roles": [
+      1
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&task_type=annotation&user_id=7",
+    "method": "GET",
+    "path": "/task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&user_id=7&task_type=annotation",
+    "roles": [
+      2,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&task_type=annotation&user_id=8",
+    "method": "GET",
+    "path": "/task/annotated_and_reviewed_tasks/get_users_recent_tasks/?page=1&records=10&user_id=8&task_type=annotation",
+    "roles": [
+      3
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/2/get_scheduled_mails/",
+    "method": "GET",
+    "path": "/users/2/get_scheduled_mails/",
+    "roles": [
+      5
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/4/get_scheduled_mails/",
+    "method": "GET",
+    "path": "/users/4/get_scheduled_mails/",
+    "roles": [
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/5/get_scheduled_mails/",
+    "method": "GET",
+    "path": "/users/5/get_scheduled_mails/",
+    "roles": [
+      4
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/account/2/fetch/",
+    "method": "GET",
+    "path": "/users/account/2/fetch/",
+    "roles": [
+      5
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/account/4/fetch/",
+    "method": "GET",
+    "path": "/users/account/4/fetch/",
+    "roles": [
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/account/5/fetch/",
+    "method": "GET",
+    "path": "/users/account/5/fetch/",
+    "roles": [
+      4
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/account/6/fetch/",
+    "method": "GET",
+    "path": "/users/account/6/fetch/",
+    "roles": [
+      1
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/account/7/fetch/",
+    "method": "GET",
+    "path": "/users/account/7/fetch/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/account/8/fetch/",
+    "method": "GET",
+    "path": "/users/account/8/fetch/",
+    "roles": [
+      3
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/account/me/fetch/",
+    "method": "GET",
+    "path": "/users/account/me/fetch/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /users/languages/fetch/",
+    "method": "GET",
+    "path": "/users/languages/fetch/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /workspaces/",
+    "method": "GET",
+    "path": "/workspaces/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /workspaces/1",
+    "method": "GET",
+    "path": "/workspaces/1",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /workspaces/1/projects/",
+    "method": "GET",
+    "path": "/workspaces/1/projects/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /workspaces/2",
+    "method": "GET",
+    "path": "/workspaces/2",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /workspaces/user-workspaces/loggedin-user-workspaces/",
+    "method": "GET",
+    "path": "/workspaces/user-workspaces/loggedin-user-workspaces/",
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "POST /data/dataitems/get_data_items/ #5cada021d6",
+    "method": "POST",
+    "path": "/data/dataitems/get_data_items/",
+    "body": {
+      "instance_ids": [],
+      "search_keys": {}
+    },
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "POST /data/dataitems/get_data_items/?page=1&records=10 #5bc7d26daa",
+    "method": "POST",
+    "path": "/data/dataitems/get_data_items/?&page=1&records=10",
+    "body": {
+      "instance_ids": "5",
+      "search_keys": {}
+    },
+    "roles": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  }
+]

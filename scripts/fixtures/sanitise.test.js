@@ -678,3 +678,49 @@ test("sanitise throws on a value nested too deeply instead of passing it", () =>
   for (let i = 0; i < 100000; i += 1) deep = [deep];
   assert.throws(() => sanitise(deep), RangeError);
 });
+
+// ---- what a server error page or a debug view leaks (3.0-4b1 review): reported, masked, never written ----------------
+
+test("traceback: a Python traceback is reported and masked", () => {
+  const head = ["Trace", "back (most recent call last):"].join("");
+  for (const [name, text] of Object.entries({
+    header: `${head}\n  File "x", line 3, in view`,
+    "a frame alone": `  File "${["/ap", "p/backend/views.py"].join("")}", line 41, in get`,
+  })) {
+    const { body, findings } = sanitiseCopy({ detail: text });
+    assert.ok(findings.some((f) => f.path === "$.detail" && f.kind === "traceback"), name);
+    assert.equal(body.detail.includes("line 3") || body.detail.includes("line 41"), false, `${name}: masked`);
+  }
+  assert.deepEqual(sanitiseCopy({ detail: "File not found, line of work" }).findings, []);
+});
+
+test("fs-path: an absolute filesystem path of a server or a Windows drive is reported and masked", () => {
+  for (const [name, text] of Object.entries({
+    app: ["/ap", "p/backend/x.py"].join(""),
+    usr: ["/us", "r/lib/python3.7/site.py"].join(""),
+    var: ["/va", "r/log/x"].join(""),
+    opt: ["/op", "t/x/y"].join(""),
+    "drive, backslash": ["C:", "Windows", "System32"].join("\\"),
+    "drive, slash": ["D:", "data", "x.csv"].join("/"),
+    "inside a sentence": `error in ${["/ap", "p/backend/x.py"].join("")} at load`,
+  })) {
+    const { body, findings } = sanitiseCopy({ a: text });
+    assert.deepEqual(findings, [{ path: "$.a", kind: "fs-path" }], name);
+    assert.ok(!/(backend|lib|log|System32|data)/.test(body.a.replace(/error in|at load/g, "")), `${name}: masked`);
+  }
+  // ordinary API paths and URLs are not filesystem paths
+  for (const ok of ["/projects/1/", "/data/instances/5", "/media/a.png", "http://api.test/app/x", "/users/account/me/fetch/", "see page 3: /help", "note:/x"]) {
+    assert.deepEqual(sanitiseCopy({ a: ok }).findings, [], ok);
+  }
+});
+
+test("server-banner: a server or framework version banner is reported and masked", () => {
+  for (const text of ["nginx/1.18.0", "gunicorn/20.1.0", "Django/3.2.4", "Python/3.7.9", "Server: nginx", "built with Werkzeug/2.0.1"]) {
+    const { body, findings } = sanitiseCopy({ a: text });
+    assert.deepEqual(findings, [{ path: "$.a", kind: "server-banner" }], text);
+    assert.ok(!/\d/.test(body.a) || /<redacted>/.test(body.a), `${text}: masked`);
+  }
+  for (const ok of ["Django is a framework", "Python and nginx", "the server is busy", "version 3.2"]) {
+    assert.deepEqual(sanitiseCopy({ a: ok }).findings, [], ok);
+  }
+});

@@ -18,3 +18,7 @@ coverage/
 
 # Python bytecode (the seed tests set dont_write_bytecode; a stray run elsewhere must not dirty the tree)
 __pycache__/
+
+# a crashed fixture recording leaves its temporary or parked directory behind: it holds data that has not had the second scan
+e2e/fixtures/real.tmp-*/
+e2e/fixtures/real.old-*/
