@@ -1072,10 +1072,307 @@ case_check_build_allow_list() {
   chk "control: favicon, robots.txt, manifest.json and a LICENSE.txt pass" [ "$RC" -eq 0 ]
 }
 
+# --- cases: the CI gate (ci-green.sh) ------------------------------------------------------------------------------
+
+FIXTURES="$HERE/fixtures/ci-green"
+GATE_SHA="0123456789abcdef0123456789abcdef01234567"
+REQUIRED='["unit", "lint", "build", "e2e-mocked"]'
+
+# gate_dir: a private copy of the baseline fixtures in $T/fx plus the required list in $T/fx/required.json.
+gate_dir() {
+  mkdir -p "$T/fx"
+  cp "$FIXTURES/check-runs.json" "$FIXTURES/workflow-runs.json" "$T/fx/"
+  printf '%s\n' "$REQUIRED" > "$T/fx/required.json"
+}
+
+# edit <file> <jq-filter> [jq args...]: rewrites a fixture in place.
+edit() {
+  local f="$T/fx/$1" filter="$2"
+  shift 2
+  jq "$@" "$filter" "$f" > "$f.new" && mv "$f.new" "$f"
+}
+
+gate() { run bash "$REL/ci-green.sh" "${1:-$GATE_SHA}" "$T/fx/required.json" --from-dir "$T/fx"; }
+
+case_gate_green() {
+  gate_dir
+  gate
+  chk "exit 0" [ "$RC" -eq 0 ]
+  chk "prints ci-green: OK 4 checks" [ "$OUT" = "ci-green: OK 4 checks" ]
+  # a check that is not required (build-e2e) may be red
+  edit check-runs.json '(.check_runs[] | select(.name == "build-e2e")) |= (.conclusion = "failure")'
+  gate
+  chk "a red check that is not required does not matter" [ "$RC" -eq 0 ]
+  # the pages of a paginated listing arrive as several JSON documents in one file
+  edit check-runs.json '{total_count: 5, check_runs: .check_runs[0:2]}'
+  jq '{total_count: 5, check_runs: .check_runs[2:]}' "$FIXTURES/check-runs.json" >> "$T/fx/check-runs.json"
+  gate
+  chk "pages joined: the gate sees runs from every page" [ "$RC" -eq 0 ]
+}
+
+case_gate_rerun_failed() {
+  gate_dir
+  # unit passed, then a re-run of it failed: the newest run decides
+  edit check-runs.json '.check_runs += [(.check_runs[] | select(.name == "unit") | .id = 200 | .conclusion = "failure")]'
+  gate
+  chk "a failed re-run after a success is not green" [ "$RC" -eq 1 ]
+  chk "the output names the check" grep -q 'unit' <<<"$OUT"
+  chk "the output never says OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  # the other way round: failed first, green on re-run
+  gate_dir
+  edit check-runs.json '(.check_runs[] | select(.name == "unit")) |= (.conclusion = "failure") | .check_runs += [(.check_runs[] | select(.name == "unit") | .id = 200 | .conclusion = "success")]'
+  gate
+  chk "a green re-run after a failure is green (control)" [ "$RC" -eq 0 ]
+}
+
+case_gate_missing_or_wrong() {
+  local filter label
+  while IFS='|' read -r label filter; do
+    [ -n "$label" ] || continue
+    gate_dir
+    edit check-runs.json "$filter"
+    gate
+    chk "$label: exit 1" [ "$RC" -eq 1 ]
+    chk "$label: not OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  done <<'EOF'
+a required check is missing|.check_runs |= map(select(.name != "lint"))
+a check from another app|(.check_runs[] | select(.name == "lint") | .app.slug) = "other-app"
+a name that only contains the required name|(.check_runs[] | select(.name == "lint") | .name) = "lint-extra"
+a name in another case|(.check_runs[] | select(.name == "lint") | .name) = "Lint"
+a check still running|(.check_runs[] | select(.name == "build")) |= (.status = "in_progress" | .conclusion = null)
+a check that is not completed although its conclusion says success|(.check_runs[] | select(.name == "build") | .status) = "queued"
+a skipped check|(.check_runs[] | select(.name == "build") | .conclusion) = "skipped"
+a cancelled check|(.check_runs[] | select(.name == "build") | .conclusion) = "cancelled"
+a neutral check|(.check_runs[] | select(.name == "build") | .conclusion) = "neutral"
+a check run of another commit|(.check_runs[] | select(.name == "e2e-mocked") | .head_sha) = "ffffffffffffffffffffffffffffffffffffffff"
+EOF
+}
+
+case_gate_only_ci_runs() {
+  local filter label
+  while IFS='|' read -r label filter; do
+    [ -n "$label" ] || continue
+    gate_dir
+    edit workflow-runs.json "$filter"
+    gate
+    chk "$label: exit 1" [ "$RC" -eq 1 ]
+    chk "$label: not OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  done <<'EOF'
+a workflow_dispatch run of ci.yml|.workflow_runs[0].event = "workflow_dispatch"
+a schedule run|.workflow_runs[0].event = "schedule"
+a run of another workflow file|.workflow_runs[0].path = ".github/workflows/release.yml"
+a workflow file whose name only starts with ci.yml|.workflow_runs[0].path = ".github/workflows/ci.yml.evil.yml"
+a workflow file with a suffix that is not a ref|.workflow_runs[0].path = ".github/workflows/ci.ymlx@refs/heads/master"
+a run of another commit|.workflow_runs[0].head_sha = "ffffffffffffffffffffffffffffffffffffffff"
+no workflow run at all|.workflow_runs = []
+EOF
+  # control: a pull_request run of ci.yml on that commit counts
+  gate_dir
+  edit workflow-runs.json '.workflow_runs[0].event = "pull_request" | .workflow_runs[0].path = ".github/workflows/ci.yml@refs/pull/1/merge"'
+  gate
+  chk "control: a pull_request run of ci.yml counts" [ "$RC" -eq 0 ]
+  # the release workflow's own jobs (named like a required check, running now) do not break or satisfy the gate
+  gate_dir
+  edit check-runs.json '.check_runs += [{id: 900, name: "build", head_sha: $sha, status: "in_progress", conclusion: null, app: {slug: "github-actions"}, check_suite: {id: 99}, details_url: "https://github.com/example/example/actions/runs/2002/job/9"}]' --arg sha "$GATE_SHA"
+  edit workflow-runs.json '.workflow_runs += [{id: 2002, event: "workflow_dispatch", head_sha: $sha, path: ".github/workflows/release.yml", check_suite_id: 99}]' --arg sha "$GATE_SHA"
+  gate
+  chk "a running job of the release workflow named build is ignored" [ "$RC" -eq 0 ]
+  gate_dir
+  edit check-runs.json '(.check_runs[] | select(.name == "build")) |= (.id = 900 | .details_url = "https://github.com/example/example/actions/runs/2002/job/9")'
+  edit workflow-runs.json '.workflow_runs += [{id: 2002, event: "workflow_dispatch", head_sha: $sha, path: ".github/workflows/release.yml", check_suite_id: 99}]' --arg sha "$GATE_SHA"
+  gate
+  chk "a green build from a run that is not ci.yml on push or pull_request does not satisfy build" [ "$RC" -eq 1 ]
+}
+
+case_gate_arguments() {
+  gate_dir
+  run bash "$REL/ci-green.sh"
+  chk "no arguments: exit 2" [ "$RC" -eq 2 ]
+  run bash "$REL/ci-green.sh" "not-a-sha" "$T/fx/required.json" --from-dir "$T/fx"
+  chk "a sha that is not 40 hex digits: exit 2" [ "$RC" -eq 2 ]
+  run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/missing.json" --from-dir "$T/fx"
+  chk "a missing required list: exit 2" [ "$RC" -eq 2 ]
+  local bad
+  for bad in '[]' '{"a": 1}' '["unit", 3]' '["unit", ""]' 'not json' '["un it; x"]'; do
+    printf '%s\n' "$bad" > "$T/fx/bad.json"
+    run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/bad.json" --from-dir "$T/fx"
+    chk "a required list that is $bad: exit 2" [ "$RC" -eq 2 ]
+  done
+  rm "$T/fx/workflow-runs.json"
+  gate
+  chk "a missing fixture file: exit 2" [ "$RC" -eq 2 ]
+}
+
+# fake_gh_ci <mode>: a gh that serves the fixtures for the two listings the gate asks for and logs its arguments.
+fake_gh_ci() {
+  mkdir -p "$T/fakebin"
+  cat > "$T/fakebin/gh" <<EOF
+#!/bin/bash
+echo "\$*" >> "$T/gh.log"
+case "\$*" in
+  *"commits/$GATE_SHA/check-runs"*"--paginate"*) [ "$1" = failcheck ] && exit 1; cat "$T/fx/check-runs.json" ;;
+  *"actions/runs?head_sha=$GATE_SHA"*"--paginate"*) [ "$1" = failruns ] && exit 1; cat "$T/fx/workflow-runs.json" ;;
+  *) echo "unexpected gh call" >&2; exit 9 ;;
+esac
+EOF
+  chmod +x "$T/fakebin/gh"
+}
+
+case_gate_live_listing() {
+  gate_dir
+  fake_gh_ci ok
+  PATH="$T/fakebin:$PATH" GITHUB_REPOSITORY="example/example" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
+  chk "the live path reads both listings and passes" [ "$RC" -eq 0 ]
+  chk "it asked for the commit's check runs, all of them, paginated" grep -qE "repos/example/example/commits/$GATE_SHA/check-runs\?per_page=100&filter=all .*--paginate|--paginate .*repos/example/example/commits/$GATE_SHA/check-runs\?per_page=100&filter=all" "$T/gh.log"
+  chk "it asked for the workflow runs of that commit, paginated" grep -qE "repos/example/example/actions/runs\?head_sha=$GATE_SHA&per_page=100" "$T/gh.log"
+  local mode
+  for mode in failcheck failruns; do
+    fake_gh_ci "$mode"
+    PATH="$T/fakebin:$PATH" GITHUB_REPOSITORY="example/example" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
+    chk "$mode: a gh that fails is never green (exit 1)" [ "$RC" -eq 1 ]
+    chk "$mode: reported as a listing that could not be read" grep -q 'could not be listed' <<<"$OUT"
+    chk "$mode: never prints OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  done
+  PATH="$T/fakebin:$PATH" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
+  chk "without GITHUB_REPOSITORY and without --from-dir: exit 2" [ "$RC" -eq 2 ]
+}
+
+case_required_file() {
+  local f="$HERE/../../ops/release/required-checks.json" ci="$HERE/../../.github/workflows/ci.yml" n
+  chk "required-checks.json is a non-empty list of names" jq -e 'type == "array" and length > 0 and all(type == "string" and test("^[A-Za-z0-9_.-]+$"))' "$f"
+  for n in $(jq -r '.[]' "$f"); do
+    chk "ci.yml has a job named $n" grep -qE "^    name: $n\$" "$ci"
+  done
+}
+
+# --- cases: publishing (publish.sh, against a fake gh) ---------------------------------------------------------------
+
+PUB_SHA="abc1234000000000000000000000000000000000"
+
+# publish_env: a release signed with k1 in $T/out, the fake gh first on PATH, an empty fake GitHub in $T/gh.
+publish_env() {
+  keys
+  release "$T/out" || { echo "    release failed"; : > "$T/FAILED"; return 1; }
+  mkdir -p "$T/fakebin" "$T/gh"
+  cp "$HERE/fixtures/fake-gh-publish.sh" "$T/fakebin/gh"
+  chmod +x "$T/fakebin/gh"
+}
+
+publish() {
+  PATH="$T/fakebin:$PATH" FAKE_GH_STATE="$T/gh" GITHUB_REPOSITORY="example/example" GITHUB_SHA="${PUB_SHA_OVERRIDE:-$PUB_SHA}" \
+    run bash "$REL/publish.sh" "${1:-$T/out}" "${2:-$TAG}" "${3:-$T/allowed}"
+}
+
+ghlog() { cat "$T/gh/gh.log" 2>/dev/null; }
+
+case_publish_happy() {
+  publish_env || return
+  publish
+  chk "exit 0" [ "$RC" -eq 0 ]
+  chk "says published and the tag" [ "$OUT" = "publish: published $TAG" ]
+  chk "the release is public, not a prerelease, for the commit" jq -e --arg t "$TAG" --arg s "$PUB_SHA" '.[0] | .tag_name == $t and .draft == false and .prerelease == false and .target_commitish == $s' "$T/gh/releases.json"
+  chk "it has the archive, SHA256SUMS and the signature" jq -e --arg a "$TAG.tar.gz" '[.[0].assets[].name] | sort == ["SHA256SUMS", "SHA256SUMS.sig", $a]' "$T/gh/releases.json"
+  chk "it is the latest release" [ "$(cat "$T/gh/latest")" = "$TAG" ]
+  # order: it is created as a draft first, the assets are read back, only then is it published
+  chk "created as a draft, targeting the commit" grep -qE "^release create $TAG .*--draft" <<<"$(ghlog)"
+  chk "created with --target of the commit" grep -q -- "--target $PUB_SHA" <<<"$(ghlog)"
+  local create dl patch
+  create="$(ghlog | grep -n '^release create' | head -1 | cut -d: -f1)"
+  dl="$(ghlog | grep -n 'releases/assets/' | head -1 | cut -d: -f1)"
+  patch="$(ghlog | grep -n 'PATCH' | head -1 | cut -d: -f1)"
+  chk "draft, then the read-back, then the publishing call" [ -n "$create" ] && [ -n "$dl" ] && [ -n "$patch" ] && [ "$create" -lt "$dl" ] && [ "$dl" -lt "$patch" ]
+  chk "the notes name no server" bash -c '! grep -qiE "https?://|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+" <<<"$(grep -m1 "^release create" "$1")"' _ "$T/gh/gh.log"
+  chk "no delete call" bash -c '! grep -q DELETE "$1"' _ "$T/gh/gh.log"
+}
+
+case_publish_refuses_existing() {
+  publish_env || return
+  printf '%s %s\n' "$TAG" "$PUB_SHA" > "$T/gh/tags"
+  publish
+  chk "an existing tag: exit 1" [ "$RC" -eq 1 ]
+  chk "an existing tag: nothing created" bash -c '! grep -q "^release create" "$1"' _ "$T/gh/gh.log"
+  rm -rf "$T/gh"; mkdir -p "$T/gh"
+  jq -n --arg t "$TAG" '[{id: 7, tag_name: $t, draft: true, prerelease: false, assets: []}]' > "$T/gh/releases.json"
+  publish
+  chk "an existing draft of that tag: exit 1" [ "$RC" -eq 1 ]
+  chk "an existing draft of that tag: nothing created" bash -c '! grep -q "^release create" "$1"' _ "$T/gh/gh.log"
+  chk "an existing draft is not deleted either" bash -c '! grep -q DELETE "$1"' _ "$T/gh/gh.log"
+}
+
+case_publish_bad_upload() {
+  local what
+  publish_env || return
+  for what in FAKE_GH_CORRUPT_ASSET FAKE_GH_DROP_ASSET; do
+    rm -rf "$T/gh"; mkdir -p "$T/gh"
+    env "$what=1" PATH="$T/fakebin:$PATH" FAKE_GH_STATE="$T/gh" GITHUB_REPOSITORY="example/example" GITHUB_SHA="$PUB_SHA" \
+      bash "$REL/publish.sh" "$T/out" "$TAG" "$T/allowed" >"$T/pub.out" 2>&1
+    RC=$?
+    OUT="$(cat "$T/pub.out")"
+    chk "$what: exit 1" [ "$RC" -eq 1 ]
+    chk "$what: never published" bash -c '! grep -q PATCH "$1"' _ "$T/gh/gh.log"
+    chk "$what: the draft is deleted" jq -e 'length == 0' "$T/gh/releases.json"
+    chk "$what: no tag was made" test ! -s "$T/gh/tags"
+  done
+}
+
+case_publish_patch_fails() {
+  publish_env || return
+  FAKE_GH_PATCH_FAIL=1 publish
+  chk "the publishing call fails: exit 1" [ "$RC" -eq 1 ]
+  chk "the draft is deleted" jq -e 'length == 0' "$T/gh/releases.json"
+}
+
+case_publish_not_latest_keeps_release() {
+  publish_env || return
+  FAKE_GH_PATCH_LIES=1 publish
+  chk "published but not the latest: exit 1" [ "$RC" -eq 1 ]
+  chk "a published release is never deleted" bash -c '! grep -q DELETE "$1"' _ "$T/gh/gh.log"
+  chk "the published release is still there" jq -e 'length == 1 and .[0].draft == false' "$T/gh/releases.json"
+}
+
+case_publish_odd_outcomes() {
+  publish_env || return
+  FAKE_GH_TAG_WRONG=1 publish
+  chk "a tag at another commit: exit 1" [ "$RC" -eq 1 ]
+  chk "a tag at another commit: the public release is not deleted" bash -c '! grep -q DELETE "$1"' _ "$T/gh/gh.log"
+  rm -rf "$T/gh"; mkdir -p "$T/gh"
+  FAKE_GH_PATCH_THEN_ERROR=1 publish
+  chk "a lost response after publishing: exit 1" [ "$RC" -eq 1 ]
+  chk "a lost response after publishing: the public release is not deleted" jq -e 'length == 1 and .[0].draft == false' "$T/gh/releases.json"
+  rm -rf "$T/gh"; mkdir -p "$T/gh"
+  FAKE_GH_PRERELEASE=1 publish
+  chk "a prerelease draft: exit 1" [ "$RC" -eq 1 ]
+  chk "a prerelease draft: nothing published, draft deleted" jq -e 'length == 0' "$T/gh/releases.json"
+}
+
+case_publish_refusals_before_gh() {
+  publish_env || return
+  rm -f "$T/gh/gh.log"
+  publish "$T/out" "frontend-latest"
+  chk "a bad tag: exit 2" [ "$RC" -eq 2 ]
+  PUB_SHA_OVERRIDE="deadbee000000000000000000000000000000000" publish
+  chk "a commit that is not the tag's: exit 2" [ "$RC" -eq 2 ]
+  PUB_SHA_OVERRIDE="abc1234" publish
+  chk "a commit that is not 40 hex digits: exit 2" [ "$RC" -eq 2 ]
+  PATH="$T/fakebin:$PATH" FAKE_GH_STATE="$T/gh" GITHUB_SHA="$PUB_SHA" run bash "$REL/publish.sh" "$T/out" "$TAG" "$T/allowed"
+  chk "no repository: exit 2" [ "$RC" -eq 2 ]
+  run bash "$REL/publish.sh" "$T/out" "$TAG"
+  chk "missing argument: exit 2" [ "$RC" -eq 2 ]
+  # a release that does not verify is not published
+  publish "$T/out" "$TAG" "$T/allowed2"
+  chk "signed by a key the committed file does not list: exit 1" [ "$RC" -eq 1 ]
+  printf x >> "$T/out/$TAG.tar.gz"
+  publish
+  chk "a tampered archive: exit 1" [ "$RC" -eq 1 ]
+  chk "none of these called gh" test ! -e "$T/gh/gh.log"
+}
+
 # --- runner ------------------------------------------------------------------------------------------------------
 
 run_case() {
   local fn="$1" name="$2"
+  # RELEASE_TEST_ONLY=<regex on case function names> runs only those cases (a quick loop for mutation checks).
+  if [ -n "${RELEASE_TEST_ONLY:-}" ] && ! [[ "$fn" =~ $RELEASE_TEST_ONLY ]]; then return; fi
   TOTAL=$((TOTAL + 1))
   echo "== $name"
   if (
@@ -1083,7 +1380,7 @@ run_case() {
     export T
     export TMPDIR="$T/tmp"
     mkdir -p "$TMPDIR"
-    unset CI RELEASE_MODE RELEASE_SIGNING_KEY RELEASE_ALLOWED_SIGNERS RELEASE_MAX_UNPACKED_BYTES RELEASE_MAX_ARCHIVE_BYTES RELEASE_MAX_MEMBERS
+    unset CI RELEASE_MODE RELEASE_SIGNING_KEY RELEASE_ALLOWED_SIGNERS RELEASE_MAX_UNPACKED_BYTES RELEASE_MAX_ARCHIVE_BYTES RELEASE_MAX_MEMBERS GITHUB_REPOSITORY GITHUB_SHA GH_TOKEN GITHUB_TOKEN  # a CI runner sets several of these: every case starts without them
     "$fn"
     [ ! -e "$T/FAILED" ]
   ); then
@@ -1132,6 +1429,20 @@ run_case case_check_build_allow_list "check-build refuses dot files, service wor
 run_case case_check_build_ok "check-build accepts the fake build"
 run_case case_check_build_refusals "check-build refuses a bad root, title, script, manifest, map file, origin or size"
 run_case case_check_build_silent "check-build never prints the API origin"
+run_case case_gate_green "ci-green passes when every required check's newest run succeeded"
+run_case case_gate_rerun_failed "ci-green fails when a re-run of a required check failed after an earlier success"
+run_case case_gate_missing_or_wrong "ci-green fails on a missing check, another app, a look-alike name, an unfinished, skipped or other-commit check"
+run_case case_gate_only_ci_runs "ci-green counts only ci.yml runs of push or pull_request events on that commit"
+run_case case_gate_arguments "ci-green refuses bad arguments, a bad required list and missing fixtures"
+run_case case_gate_live_listing "ci-green reads both listings with gh and fails closed when gh fails"
+run_case case_required_file "required-checks.json names jobs that ci.yml has"
+run_case case_publish_happy "publish creates a draft, reads the assets back, then publishes and confirms"
+run_case case_publish_refuses_existing "publish refuses a tag or draft that already exists and touches nothing"
+run_case case_publish_bad_upload "publish deletes its draft and never publishes when an asset is corrupted or missing"
+run_case case_publish_patch_fails "publish deletes its draft when publishing fails"
+run_case case_publish_not_latest_keeps_release "publish never deletes a release that is already public"
+run_case case_publish_odd_outcomes "publish never deletes a public release (tag at another commit, a lost response) and refuses a prerelease"
+run_case case_publish_refusals_before_gh "publish refuses bad arguments and unverifiable releases before it calls gh"
 
 echo
 if [ "$PASSED" -eq "$TOTAL" ]; then

@@ -1,0 +1,80 @@
+{
+  "total_count": 5,
+  "check_runs": [
+    {
+      "id": 100,
+      "name": "unit",
+      "head_sha": "0123456789abcdef0123456789abcdef01234567",
+      "status": "completed",
+      "conclusion": "success",
+      "app": {
+        "slug": "github-actions",
+        "id": 15368
+      },
+      "check_suite": {
+        "id": 10010
+      },
+      "details_url": "https://github.com/example/example/actions/runs/1001/job/7100"
+    },
+    {
+      "id": 101,
+      "name": "lint",
+      "head_sha": "0123456789abcdef0123456789abcdef01234567",
+      "status": "completed",
+      "conclusion": "success",
+      "app": {
+        "slug": "github-actions",
+        "id": 15368
+      },
+      "check_suite": {
+        "id": 10010
+      },
+      "details_url": "https://github.com/example/example/actions/runs/1001/job/7101"
+    },
+    {
+      "id": 102,
+      "name": "build",
+      "head_sha": "0123456789abcdef0123456789abcdef01234567",
+      "status": "completed",
+      "conclusion": "success",
+      "app": {
+        "slug": "github-actions",
+        "id": 15368
+      },
+      "check_suite": {
+        "id": 10010
+      },
+      "details_url": "https://github.com/example/example/actions/runs/1001/job/7102"
+    },
+    {
+      "id": 103,
+      "name": "build-e2e",
+      "head_sha": "0123456789abcdef0123456789abcdef01234567",
+      "status": "completed",
+      "conclusion": "success",
+      "app": {
+        "slug": "github-actions",
+        "id": 15368
+      },
+      "check_suite": {
+        "id": 10010
+      },
+      "details_url": "https://github.com/example/example/actions/runs/1001/job/7103"
+    },
+    {
+      "id": 104,
+      "name": "e2e-mocked",
+      "head_sha": "0123456789abcdef0123456789abcdef01234567",
+      "status": "completed",
+      "conclusion": "success",
+      "app": {
+        "slug": "github-actions",
+        "id": 15368
+      },
+      "check_suite": {
+        "id": 10010
+      },
+      "details_url": "https://github.com/example/example/actions/runs/1001/job/7104"
+    }
+  ]
+}

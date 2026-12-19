@@ -1,0 +1,187 @@
+name: Release
+# A signed frontend release, dispatched by hand from master (D13: once per stage, plus urgent fixes; never on a push).
+# Three jobs, each with only the permissions it needs; docs/handoff/RELEASE.md has the procedure and the threat model.
+#   release-gate  repository scripts only, no npm, no key: master and a committed public key, every required CI check
+#                 green on this commit, build values well formed, and it chooses the tag for both later jobs.
+#   release-build npm and the production build. No signing key, read-only token: it can produce the unsigned files and
+#                 nothing else, and the next job does not trust them.
+#   release-sign  environment "release" (deployment branch master only, admins cannot bypass) holds RELEASE_SIGNING_KEY.
+#                 Runs only scripts/release (never npm, npx or node): re-checks the archive, signs, verifies, publishes.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build, sign and verify; publish nothing"
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  # One release at a time per ref: a dispatch from another branch (refused in its gate) never waits behind master's.
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: release-gate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - name: Releases run from master, by hand
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$EVENT" != workflow_dispatch ] || [ "$REF" != refs/heads/master ]; then
+            echo "::error::a release is dispatched from master only"
+            exit 1
+          fi
+          # A re-run of an old run keeps its commit and its ref: it would build old code under today's date.
+          if [ "$RUN_ATTEMPT" != 1 ]; then
+            echo "::error::a re-run is refused (it would release the old commit under a new date): dispatch a new run"
+            exit 1
+          fi
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::error::this run's commit is not the current tip of master: dispatch a new run"
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release
+            ops/release
+          sparse-checkout-cone-mode: false
+      - name: The signing public key is committed
+        run: |
+          grep -qE '^frontend-release namespaces="shoonya-frontend-release" ssh-ed25519 [A-Za-z0-9+/=]+( [^ ]+)?$' ops/release/allowed_signers \
+            || { echo "::error::ops/release/allowed_signers holds no signing key yet: run scripts/release/setup-release-env.sh (docs/handoff/RELEASE.md)"; exit 1; }
+      - name: Every required CI check is green on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release/ci-green.sh "$GITHUB_SHA" ops/release/required-checks.json
+      - name: The build values are set and well formed (they stay masked)
+        env:
+          BASE_URL: ${{ secrets.REACT_APP_BASE_URL }}
+          JOIN_EMAIL: ${{ secrets.REACT_APP_JOIN_EMAIL }}
+        run: |
+          [[ "$BASE_URL" =~ ^https://[A-Za-z0-9.-]+$ ]] || { echo "::error::the REACT_APP_BASE_URL secret is missing or is not https://host"; exit 1; }
+          [[ -z "$JOIN_EMAIL" || "$JOIN_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "::error::the REACT_APP_JOIN_EMAIL secret is not a bare address"; exit 1; }
+      - id: tag
+        name: Choose the tag once, here (the signing job never takes it from the build job)
+        run: |
+          tag="frontend-$(date -u +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          [[ "$tag" =~ ^frontend-[0-9]{8}-[0-9]{4}-[0-9a-f]{7}$ ]] || { echo "::error::the tag is not well formed"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: release-build
+    needs: gate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.gate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22 }
+      # --ignore-scripts: the build needs no install script (only core-js, core-js-pure and fsevents have one in the lockfile)
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - name: Production build
+        run: npx react-scripts build
+        env:
+          CI: false
+          DISABLE_ESLINT_PLUGIN: true
+          GENERATE_SOURCEMAP: false
+          PUBLIC_URL: /
+          NODE_OPTIONS: --max_old_space_size=4096
+          REACT_APP_BASE_URL: ${{ secrets.REACT_APP_BASE_URL }}
+          REACT_APP_JOIN_EMAIL: ${{ secrets.REACT_APP_JOIN_EMAIL }}
+      - name: The bundle is what the server will accept
+        env:
+          BASE_URL: ${{ secrets.REACT_APP_BASE_URL }}
+        run: scripts/release/check-build.sh build "$BASE_URL"
+      - name: Smoke-test the shipped bundle (no network, enforced CSP)
+        run: npx playwright install --with-deps chromium && npx playwright test --config e2e-release/playwright.config.js
+      - name: Pack
+        run: scripts/release/package.sh build "$TAG" dist
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-unsigned
+          path: dist
+          retention-days: 7
+          if-no-files-found: error
+
+  sign:
+    name: release-sign
+    needs: [gate, build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+      actions: read
+    env:
+      TAG: ${{ needs.gate.outputs.tag }}
+    steps:
+      - name: Releases run from master, first attempt (the environment enforces the branch as well)
+        env:
+          REF: ${{ github.ref }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: '[ "$REF" = refs/heads/master ] && [ "$RUN_ATTEMPT" = 1 ]'
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/release
+            ops/release
+          sparse-checkout-cone-mode: false
+      - name: The tag is the gate's, well formed, and for this commit
+        run: |
+          [[ "$TAG" =~ ^frontend-[0-9]{8}-[0-9]{4}-[0-9a-f]{7}$ ]] && [ "${TAG##*-}" = "${GITHUB_SHA::7}" ]
+      - name: Download the unsigned release of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name release-unsigned --dir dist
+      - name: Re-check the archive (contents and the API origin) before the key is used
+        env:
+          BASE_URL: ${{ secrets.REACT_APP_BASE_URL }}
+        run: |
+          python3 -I scripts/release/archive.py inspect "dist/$TAG.tar.gz"
+          mkdir "$RUNNER_TEMP/unpacked"
+          tar -xzf "dist/$TAG.tar.gz" -C "$RUNNER_TEMP/unpacked" --no-same-owner --no-same-permissions
+          scripts/release/check-build.sh "$RUNNER_TEMP/unpacked" "$BASE_URL"
+      - name: Sign (the only step that sees the key)
+        env:
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+          RELEASE_ALLOWED_SIGNERS: ops/release/allowed_signers
+        run: scripts/release/sign.sh dist "$TAG"
+      - name: Verify with the committed public key
+        env:
+          RELEASE_MODE: "1"
+        run: scripts/release/verify.sh dist ops/release/allowed_signers "$TAG"
+      - name: Keep the signed files of a dry run
+        if: ${{ inputs.dry_run }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-dry-run
+          path: dist
+          retention-days: 7
+          if-no-files-found: error
+      - name: Publish (draft, read back, then public)
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/release/publish.sh dist "$TAG" ops/release/allowed_signers
