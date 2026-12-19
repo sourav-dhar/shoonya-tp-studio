@@ -5,6 +5,7 @@
 //
 //   node scripts/fixtures/record.js [--api http://localhost:8010] [--out e2e/fixtures]
 //        [--root <repo>] [--state-dir <dir>] [--core-dir <backend clone>]        (the last three: tests and odd layouts)
+//        [--no-denylist]        record without SHOONYA_FIXTURE_DENYLIST (the live host, address and mailbox are then NOT checked)
 //
 // Fail-closed (P-116). Nothing is written unless every check passes, and the checks run in this order:
 //   1. --api must be localhost or 127.0.0.1 (exit 2); SHOONYA_FIXTURE_DENYLIST, when set, must be readable (exit 2).
@@ -31,7 +32,7 @@ const { requestKey } = require("../../e2e/support/requestKey");
 const { RECORDER_LIMIT } = require("../../e2e/support/clock");
 const { ROLE_ACCOUNTS, accountFor } = require("../../e2e/support/roles");
 const { isReplayable, stableStringify } = require("./requests");
-const { isReadOnly } = require("./classify");
+const { isReadOnly, lastSegment } = require("./classify");
 const { sanitise: realSanitise, readDummySecrets, readDenylist } = require("./sanitise");
 const { scanFiles: realScanFiles } = require("./scan");
 const { readSnapshot } = require("./backend-routes");
@@ -51,11 +52,6 @@ class Refusal extends Error {
 // `$.key: <timestamp> after <limit>, set to the anchor` is the one warning the sanitiser may give (P-93): the server's own
 // now(). Anything else (a key collision, a short literal) is a problem to look at.
 const TIMESTAMP_WARNING = /^\$[A-Za-z0-9_.[\]]*: \d{4}-\d{2}-\d{2}[T 0-9:.+Z-]* after \d{4}-\d{2}-\d{2}T[0-9:.]+Z, set to the anchor$/;
-
-function lastSegment(requestPath) {
-  const segments = String(requestPath).split(/[?#]/)[0].split("/").filter(Boolean);
-  return segments.length ? segments[segments.length - 1] : "";
-}
 
 // The last segments of GET routes that the backend's route table marks as mutating, or has not judged yet.
 function mutatingSegments(snapshot) {
@@ -168,6 +164,26 @@ async function replay({ api, entry, access, fetchFn, isAllowed }) {
   }
 }
 
+// Before anything is replayed: the account this token belongs to must be the seeded one of the role (the id of the seed
+// manifest, the address of the committed catalogue). A stack that was reset by someone else, another seed or another
+// database would otherwise be recorded as if it were this one.
+async function confirmIdentity({ base, role, access, manifest, fetchFn }) {
+  const expectedId = manifest && manifest.users ? manifest.users[ROLE_ACCOUNTS[role]] : undefined;
+  if (typeof expectedId !== "number") throw new Refusal(1, [`backend identity: the seed manifest has no user for role ${role}`]);
+  let who = null;
+  try {
+    const response = await fetchFn(`${base}/users/account/me/fetch/`, { method: "GET", redirect: "manual", headers: { Authorization: `JWT ${access}` } });
+    if (response.status === 200) who = await response.json();
+  } catch (error) {
+    who = null;
+  }
+  if (!who || typeof who !== "object") throw new Refusal(1, [`backend identity: role ${role}: the answer of /users/account/me/fetch/ was not understood`]);
+  const email = String(who.email || "").toLowerCase();
+  if (who.id !== expectedId || email !== accountFor(role).email.toLowerCase()) {
+    throw new Refusal(1, [`backend identity: role ${role} does not match the seed manifest: scripts/preview.sh up --reset --ci-env`]);
+  }
+}
+
 function contentTypeOf(response) {
   const type = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
   return /^[a-z0-9.+/-]{1,60}$/.test(type) ? type : "unknown";
@@ -217,6 +233,15 @@ async function record({ api, out, stateDir, coreDir, root = ROOT, io, ...deps })
   } catch (error) {
     throw new Refusal(2, [/^SHOONYA_FIXTURE_DENYLIST/.test(error.message) ? error.message : "the committed dummy secrets cannot be read"]);
   }
+  // Without a private deny list the live host, address and mailbox are NOT checked: say so, and go on only when asked to.
+  if (denylist.length === 0) {
+    if (!deps.noDenylist) {
+      throw new Refusal(2, [
+        "no deny list: private literals are NOT checked. Set SHOONYA_FIXTURE_DENYLIST to a file outside git (one literal per line), or pass --no-denylist to record without one.",
+      ]);
+    }
+    if (io) io.err("no deny list: private literals are NOT checked (--no-denylist)");
+  }
   const options = { apiOrigin: base, webOrigin: WEB_ORIGIN, limit: RECORDER_LIMIT, dummySecrets, denylist };
 
   // 2. Which backend
@@ -229,6 +254,14 @@ async function record({ api, out, stateDir, coreDir, root = ROOT, io, ...deps })
   const refused = checkEntries(entries, { snapshot, sanitise, options });
   if (refused.length) throw new Refusal(1, refused);
   const replayable = entries.filter((entry) => entry.readOnly === true).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+
+  let manifest;
+  const manifestBytes = fs.readFileSync(path.join(stateDir, "manifest.json"));
+  try {
+    manifest = JSON.parse(manifestBytes.toString("utf8"));
+  } catch (error) {
+    throw new Refusal(1, ["the seed manifest is not JSON"]);
+  }
 
   // 4. Replay, role by role. A redirect target is allowed only when it would have been allowed as an entry.
   const blockedSegments = mutatingSegments(snapshot);
@@ -259,6 +292,7 @@ async function record({ api, out, stateDir, coreDir, root = ROOT, io, ...deps })
       throw new Refusal(1, [error.message]);
     }
     secrets.push(tokens.access, tokens.refresh);
+    await confirmIdentity({ base, role, access: tokens.access, manifest, fetchFn });
     for (const entry of wanted) {
       let response;
       let text;
@@ -301,13 +335,6 @@ async function record({ api, out, stateDir, coreDir, root = ROOT, io, ...deps })
 
   const timestampWarnings = warnings.filter((warning) => TIMESTAMP_WARNING.test(warning.text)).map((warning) => `${warning.where}: ${warning.text}`);
   const otherWarnings = [...new Set(warnings.filter((warning) => !TIMESTAMP_WARNING.test(warning.text)).map((warning) => `${warning.where}: ${warning.text}`))];
-  const manifestBytes = fs.readFileSync(path.join(stateDir, "manifest.json"));
-  let manifest;
-  try {
-    manifest = JSON.parse(manifestBytes.toString("utf8"));
-  } catch (error) {
-    throw new Refusal(1, ["the seed manifest is not JSON"]);
-  }
   const pin = fs.readFileSync(path.join(root, "ops", "ci", "core-ref"), "utf8").trim();
   const meta = stableStringify({ coreRef: pin, seedVersion: manifest.seedVersion });
 
@@ -348,7 +375,8 @@ async function record({ api, out, stateDir, coreDir, root = ROOT, io, ...deps })
 
 function parseArgs(argv) {
   const known = { "--api": "api", "--out": "out", "--root": "root", "--state-dir": "stateDir", "--core-dir": "coreDir" };
-  const args = { api: "http://localhost:8010" };
+  const args = { api: "http://localhost:8010", noDenylist: argv.includes("--no-denylist") };
+  argv = argv.filter((arg) => arg !== "--no-denylist");
   for (let i = 0; i < argv.length; i += 2) {
     const name = known[argv[i]];
     if (!name || argv[i + 1] === undefined) return null;
@@ -361,7 +389,7 @@ async function main(argv, deps = {}) {
   const io = deps.io || { out: (line) => console.log(line), err: (line) => console.error(line) };
   const args = parseArgs(argv);
   if (!args) {
-    io.err("usage: record.js [--api <url>] [--out <dir>] [--root <repo>] [--state-dir <dir>] [--core-dir <clone>]");
+    io.err("usage: record.js [--api <url>] [--out <dir>] [--root <repo>] [--state-dir <dir>] [--core-dir <clone>] [--no-denylist]");
     return 2;
   }
   try {
@@ -372,7 +400,7 @@ async function main(argv, deps = {}) {
     // refuse a non-local API before anything else, including the git calls that find the backend clone
     localOnly(args.api);
     const coreDir = path.resolve(args.coreDir || coreDirDefault(root, env));
-    const result = await record({ api: args.api, out, stateDir, coreDir, root, io, ...deps });
+    const result = await record({ api: args.api, out, stateDir, coreDir, root, io, noDenylist: args.noDenylist, ...deps });
     for (const warning of result.skipped) io.out(warning);
     for (const warning of result.warnings) io.out(`warning ${warning}`);
     for (const role of ROLES) io.out(`role ${role}: recorded ${result.perRole[role]} responses`);
