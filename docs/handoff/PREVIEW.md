@@ -59,7 +59,7 @@ sha). It never builds from, mounts or changes the owner's own backend checkout.
 | `scripts/preview.sh down` | stop the dev server and the containers; the database volume is kept | 3.0-2a |
 | `scripts/preview.sh up --ci-env` | run the backend as CI does: `ENV=ci`, DEBUG off, `ALLOWED_HOSTS` with `testserver` (the override `ops/ci/compose.ci.yml`, added to every compose call and to `scripts/seed/run-seed.sh`); the summary says `ENV ci` and `.state/env` records it, so `seed`, `logs`, `status` and `down` follow it. Not sticky: a plain `up` returns to `ENV dev` (compose recreates `web` and `celery` by itself). Fixture recording (3.0-4b) starts from `up --reset --ci-env` | 3.0-2b |
 | `scripts/preview.sh up --bundle <dir>` | serve a production build (`npm run build:preview`, which calls `http://localhost:8010`) from `<dir>` (relative to where you stand) instead of the dev server, on `127.0.0.1:3010` only (`node_modules/.bin/serve`, about 0.1 GB instead of 2.6 GB). Refused (exit 2) unless `<dir>` holds `index.html` and a `static/js/main.*.js` that contains `"http://localhost:<API port>"`: a plain `npm run build` (calls port 8000) or an e2e bundle is not served. `up` replaces a running dev server by the bundle server and back; `status` says which runs. Not with `--no-frontend` | 3.0-2b |
-| `scripts/preview.sh up --pr <n>` | download the `preview-bundle` of the newest **successful** `CI` run of PR `<n>`'s branch and serve it like `--bundle` (what the owner uses to check a PR; see "Preview a pull request"). Needs `gh` logged in; only pull requests of this fork's own branches (a PR from another repository is refused). Run again, it reuses the download while the newest run is the same | 3.0-2b |
+| `scripts/preview.sh up --pr <n>` | download the `preview-bundle` of the **successful** `CI` run of PR `<n>`'s head commit and serve it like `--bundle` (what the owner uses to check a PR; see "Preview a pull request"). Needs `gh` logged in; only pull requests of this fork's own branches (a PR from another repository is refused); the run is selected by the PR's head commit. Run again, it reuses the download while the run is the same | 3.0-2b |
 
 URLs: app `http://localhost:3010`, API `http://localhost:8010`, mail (Mailpit) `http://localhost:8025`. Environment
 variables: `CORE_DIR`, `PREVIEW_CORE_URL`, `PREVIEW_PROJECT`, `PREVIEW_API_PORT`, `PREVIEW_WEB_PORT`,
@@ -118,7 +118,7 @@ fail: Organization settings (`OrganizationSettings.jsx:17-18`) and the Progress 
 | Memory, dev server (host) | about 2.0 GB resident |
 | `up --reset --ci-env --no-frontend` (3.0-2b, 2026-12-19) | 62 s to the summary with image and clone present; the seed ran with DEBUG off (`SEED OK (52 created, 0 already there)`); inside `web`: `DEBUG False`, `ALLOWED_HOSTS ['localhost', '127.0.0.1', 'web', 'testserver']`; health 401; `seed` again 4.6 s (`0 created, 52 already there`) |
 | `up --pr <n>` (3.0-2b) | on a running stack (compose recreated `web` and `celery` from `ENV=ci` to `ENV=dev`, seed rerun, bundle server started): 30 s from the command to the summary; the same command again (`reusing the bundle of CI run <id>`): 13 s; the download itself: 11 MB, a few seconds; login as `owner` ended on `#/projects` with 0 page errors; the bundle server listens on `127.0.0.1:3010` only |
-| `up --bundle build` after `npm run build:preview` (3.0-2b) | build 65 s; `up --bundle build` 14 s; a plain `up` afterwards stopped the bundle server and compiled the dev server in 33 s (the dev server listened on `*:3010`: K-73) |
+| `up --bundle build` after `npm run build:preview` (3.0-2b) | build 65 s; `up --bundle build` 14 s; a plain `up` afterwards stopped the bundle server and compiled the dev server in 33 s (the dev server now binds `127.0.0.1:3010`: K-73 resolved) |
 
 ## Other stacks on this machine
 
@@ -256,19 +256,25 @@ next seed refuse (exit 10; `up --reset` recovers).
 `scripts/preview.sh up --pr <n>` serves what CI built for pull request `<n>` (it is the "Preview:" line of a "ready for
 your go" message). It needs the GitHub CLI logged in (`brew install gh`, `gh auth login`); the repository is fixed to
 `sourav-dhar/shoonya-tp-studio`. What it does, in order: starts the backend (as every `up`), asks `gh` for the PR's head
-branch, picks the newest **successful** run of the `CI` workflow on that branch, downloads its `preview-bundle` artifact
+commit, picks the successful run of the `CI` workflow **for that commit** (selected by commit, never by branch name: a
+fork's PR can use the same branch name), downloads its `preview-bundle` artifact
 (11 MB, a few seconds) into `ops/preview/.state/bundle-pr<n>` and serves it on `127.0.0.1:3010` (`App:  http://localhost:3010
-(PR <n>: CI run <id> of <sha7>)`). A second `up --pr <n>` with the same newest run prints `reusing the bundle of CI run
-<id>` and downloads nothing.
+(PR <n>: CI run <id> of <sha7>)`). A second `up --pr <n>` with the same run prints `reusing the bundle of CI run
+<id>` and downloads nothing (the kept bundle is checked against the API port again).
 
-- The bundle is CI's build of the pull request merged into the base branch at the time of that run, not necessarily the
-  branch head: when the newest successful run is for an older commit than the PR head (CI still running, or red since)
-  `up` warns `the newest successful run is for <sha7>, the PR head is <sha7>`. A PR whose CI has not passed has no
-  bundle: `no successful CI run for PR <n> yet` (exit 3; `gh pr checks <n> --repo sourav-dhar/shoonya-tp-studio`). A
-  manual way around a red run: `gh run download <id> --repo sourav-dhar/shoonya-tp-studio -n preview-bundle -D
+- The bundle is CI's build of the pull request merged into the base branch at the time of that run. Only a run for the
+  PR's current head commit is served: while CI runs for a new push, or when it is red, `up` stops with `no successful
+  CI run for the head of PR <n> (<sha7>) yet` (exit 3; `gh pr checks <n> --repo sourav-dhar/shoonya-tp-studio`); it
+  never serves an older commit's bundle. A manual way around a red run: `gh run download <id> --repo sourav-dhar/shoonya-tp-studio -n preview-bundle -D
   /tmp/pr<n>` and `scripts/preview.sh up --bundle /tmp/pr<n>`.
 - It is somebody's code running in your browser next to the throwaway logins, so only pull requests from branches of
   this repository are served (CI already ran that code); a PR from a fork is refused (exit 2).
+- **A served bundle is arbitrary JavaScript at `http://localhost:3010`.** It can call the preview API at 8010 as the
+  logged-in preview user, read the non-HttpOnly cookies and `localStorage` of other pages on `localhost` (cookies are
+  shared between ports), send requests to other `localhost` ports and to the internet. The check of `static/js/main.*.js`
+  for `"http://localhost:<port>"` is a string check, not an integrity check; a downloaded artifact is also refused when
+  it holds a link or a special file. Use a browser profile with no other `localhost` sessions for previews, and only
+  preview code you or CI have seen.
 - The bundle calls the preview API at `http://localhost:8010` (CI builds it with `npm run build:preview`); with another
   `PREVIEW_API_PORT` it is refused (`was not built for http://localhost:<port>`).
 - CI keeps artifacts 14 days: after that `could not be downloaded` (exit 3); `gh run rerun <id> --repo
@@ -291,12 +297,12 @@ branch, picks the newest **successful** run of the `CI` workflow on that branch,
 |---|---|
 | usage printed (exit 2) | an unknown command or option; the usage text lists them |
 | "ops/ci/core-ref must hold one full 40-character sha" (exit 2) | the file must hold exactly one lowercase 40-character sha and a newline; a short sha or a branch name is refused |
-| "PREVIEW_PROJECT must start with shoonya-preview" (exit 2) | unset `PREVIEW_PROJECT`, or name it `shoonya-preview-<something>`; the script never touches another compose project |
+| "PREVIEW_PROJECT must start with shoonya-preview" (exit 2) | unset `PREVIEW_PROJECT`, or name it `shoonya-preview-<something>` (letters, digits, `-` and `_` only, no spaces); the script never touches another compose project |
 | "node_modules is missing" (exit 2) | `npm ci --legacy-peer-deps`, or `--no-frontend` |
 | "the backend clone ... has origin ..., not ..." or "looks like a working checkout" (exit 3) | `CORE_DIR` points at something that is not a clone of the backend fork: remove it, or point `CORE_DIR` at a throwaway clone (or unset it) |
 | "backend clone not found ... git clone failed" or "cannot fetch ..." (exit 3) | check the network; or set `CORE_DIR` to an existing clone of the backend fork |
 | "start Docker Desktop" (exit 4) | `open -a Docker`, wait until it is running, retry |
-| "no successful CI run for PR <n> yet" (`--pr`, exit 3) | CI is still running or red: `gh pr checks <n> --repo sourav-dhar/shoonya-tp-studio`; wait for green, or use the manual workaround in "Preview a pull request" |
+| "no successful CI run for the head of PR <n> (<sha7>) yet" (`--pr`, exit 3) | CI is still running for the newest push, or red: `gh pr checks <n> --repo sourav-dhar/shoonya-tp-studio`; wait for green, or use the manual workaround in "Preview a pull request" |
 | "the preview-bundle of CI run <id> could not be downloaded" or "cannot read PR <n>" (`--pr`, exit 3) | the artifact is older than 14 days (`gh run rerun <id> --repo sourav-dhar/shoonya-tp-studio`), the PR number is wrong, or `gh` is not logged in (`gh auth status`, `gh auth login`) |
 | "was not built for http://localhost:<port>" (`--bundle`, `--pr`, exit 2) | the bundle calls another API: build with `npm run build:preview` (port 8010), or with `REACT_APP_BASE_URL=http://localhost:<port>` and use the same `PREVIEW_API_PORT` |
 | "comes from another repository" (`--pr`, exit 2) | `--pr` serves only branches of this repository; for a fork's PR read its code first, then download its bundle yourself and use `--bundle` |
