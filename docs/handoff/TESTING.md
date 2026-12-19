@@ -175,8 +175,9 @@ Rules for the kit:
   prefixes the key. A route is `{ status = 200, body }` or `(req) => ({ status, body })`. Known differences from
   `e2e/support/requestKey.js` (P-103): a `URLSearchParams`, `FormData` or `Blob` body adds no hash; a `Request` object
   passed to `fetch` is read by url and method and **its body is ignored**; axios `params` are appended as axios
-  serialises them (`null` and `undefined` skipped, arrays as `name[]`). The agreement test (both `requestKey`
-  functions over one table) is owed by the first PR after 3.0-4a (#30) merges.
+  serialises them (`null` and `undefined` skipped, arrays as `name[]`). The agreement test
+  `src/test-utils/requestKeyAgreement.test.js` (3a-1.2) runs both `requestKey` functions over 28 requests and lists
+  these differences as expected; change either module and it fails until the other follows.
 - **`unmatched`.** `"throw"` (default): an unmatched call rejects with `mockHttp: no route for <key>` **and** `restore()`
   throws the list, so call `restore()` in `afterEach`: the test fails even when a component swallows the rejection.
   `"empty"`: 200 with `[]` for GET and `{}` otherwise. `axios.create()` instances and `axios(config)` are not covered.
@@ -189,6 +190,7 @@ Rules for the kit:
   returns. Tests of such code import `store` from `src/redux/store/store.js` themselves and reset what they set.
 - **The capture script** (`capture-me.js`) refuses redirects, accepts only `--out` inside `src/test-utils/fixtures`, checks every
   body against `scripts/seed/accounts.json` and a top-level key allow-list, and writes all six files or none.
+- Jest cannot parse `date-fns/esm` (K-107): a test that imports `web.route.js` or one of the eleven screens that use it mocks it with `jest.mock("date-fns/esm", () => jest.requireActual("date-fns"))`.
 - Header refetches `me` on mount and the answer replaces the store's user: route `GET /users/account/me/fetch/` to the
   same `userForRole` in every shell test.
 
