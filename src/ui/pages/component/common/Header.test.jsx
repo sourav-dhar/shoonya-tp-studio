@@ -57,6 +57,8 @@ afterEach(() => {
 
 const open = async (name) => userEvent.click(await screen.findByRole("button", { name }));
 const meCalls = () => http.calls.filter((c) => c.key === ME);
+// the bar's links without the brand (the brand is a link since the fix in 3a-3.1)
+const navLinks = (banner) => within(banner).queryAllByRole("link").filter((link) => link.textContent !== "Shoonya");
 
 test("Header renders at 1440 without a crash", async () => {
   http = shellHttp(userForRole(5));
@@ -87,7 +89,7 @@ test.each([
   renderWithProviders(<Header />, { role });
   const banner = await screen.findByRole("banner");
   await waitFor(() =>
-    expect(within(banner).queryAllByRole("link").map((link) => link.textContent)).toEqual(names)
+    expect(navLinks(banner).map((link) => link.textContent)).toEqual(names)
   );
 });
 
@@ -108,20 +110,16 @@ test("before me has answered the bar shows no links (today)", async () => {
   http = shellHttp(userForRole(5));
   renderWithProviders(<Header />); // no role: the store's user is still `[]`
   const banner = screen.getByRole("banner");
-  expect(within(banner).queryAllByRole("link")).toHaveLength(0);
+  expect(navLinks(banner)).toHaveLength(0);
   await waitFor(() => expect(meCalls().length).toBe(1));
-  await waitFor(() => expect(within(banner).queryAllByRole("link").length).toBeGreaterThan(0));
+  await waitFor(() => expect(navLinks(banner).length).toBeGreaterThan(0));
 });
 
 test("the desktop links point at today's routes", async () => {
   http = shellHttp(userForRole(6));
   renderWithProviders(<Header />, { role: 6 });
   const banner = await screen.findByRole("banner");
-  const hrefs = Object.fromEntries(
-    within(banner)
-      .getAllByRole("link")
-      .map((link) => [link.textContent, link.getAttribute("href")])
-  );
+  const hrefs = Object.fromEntries(navLinks(banner).map((link) => [link.textContent, link.getAttribute("href")]));
   expect(hrefs).toEqual({
     Organization: `/my-organization/${userForRole(6).organization.id}`,
     Projects: "/projects",
@@ -132,11 +130,11 @@ test("the desktop links point at today's routes", async () => {
   await waitFor(() => expect(meCalls().length).toBe(1));
 });
 
-test("the brand is a click target, not a link (today), and goes to the projects", async () => {
+test("the brand is a link and a click goes to the projects", async () => {
   http = shellHttp(userForRole(1));
   const { getLocation } = renderWithProviders(<Header />, { role: 1, route: "/analytics" });
   const banner = await screen.findByRole("banner");
-  expect(within(banner).queryByRole("link", { name: /shoonya/i })).toBeNull();
+  expect(within(banner).getByRole("link", { name: /shoonya/i })).toBeInTheDocument();
   await userEvent.click(within(banner).getByText("Shoonya"));
   expect(getLocation().pathname).toBe("/projects");
   await waitFor(() => expect(meCalls().length).toBe(1));

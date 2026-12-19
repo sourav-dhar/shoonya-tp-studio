@@ -497,15 +497,17 @@ const handleRTLChange = (event) => {
                   width: "fit-content",
                 }}
               >
-                <a
+                <Link
+                  to="/projects"
                   style={{
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     cursor: "pointer",
                     gap: "10px",
+                    textDecoration: "none",
+                    color: "inherit",
                   }}
-                  onClick={() => navigate("/projects")}
                 >
                   <img
                     src={Shoonya_Logo}
@@ -516,7 +518,7 @@ const handleRTLChange = (event) => {
                   <Typography variant="h4" className={classes.headerTitle}>
                     Shoonya
                   </Typography>
-                </a>
+                </Link>
               </Grid>
               {navTabs.length > 0 && (
                 <Grid
