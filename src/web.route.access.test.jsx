@@ -111,17 +111,25 @@ afterEach(() => {
 });
 
 describe.each(ALL)("role %i", (role) => {
-  test.each(ROUTES)("%s", async (url, page, roles) => {
+  const allowed = ROUTES.filter(([, , roles]) => roles.includes(role));
+  const denied = ROUTES.filter(([, , roles]) => !roles.includes(role));
+
+  test.each(allowed)("%s renders its page", async (url, page) => {
     renderAt(url, role);
-    if (roles.includes(role)) {
-      expect(await screen.findByText(`PAGE ${page}`)).toBeInTheDocument();
-      expect(screen.queryByText(NOT_AVAILABLE)).toBeNull();
-    } else {
-      expect(await screen.findByRole("heading", { level: 1, name: NOT_AVAILABLE })).toBeInTheDocument();
-      expect(screen.queryByText(`PAGE ${page}`)).toBeNull();
-    }
+    expect(await screen.findByText(`PAGE ${page}`)).toBeInTheDocument();
+    expect(screen.queryByText(NOT_AVAILABLE)).toBeNull();
     expect(await screen.findByText("PAGE header")).toBeInTheDocument();
   });
+
+  // `test.each` throws on an empty table: role 6 is denied nothing.
+  if (denied.length) {
+    test.each(denied)("%s is Not available", async (url, page) => {
+      renderAt(url, role);
+      expect(await screen.findByRole("heading", { level: 1, name: NOT_AVAILABLE })).toBeInTheDocument();
+      expect(screen.queryByText(`PAGE ${page}`)).toBeNull();
+      expect(await screen.findByText("PAGE header")).toBeInTheDocument();
+    });
+  }
 });
 
 // The same URL spelled another way reaches the same route in the router, so it must meet the same guard: upper case,
@@ -132,12 +140,13 @@ describe.each([1, 4, 5])("role %i, other spellings of a guarded URL", (role) => 
     ["trailing slash", (url) => (url.endsWith("/") ? url : `${url}/`)],
     ["a percent escape", (url) => url.replace(/[a-z]/, (c) => `%${c.charCodeAt(0).toString(16)}`)],
   ];
-  test.each(GUARDED.flatMap((route) => SPELLINGS.map(([name, spell]) => [route[0], name, spell(route[0]), route])))(
-    "%s, %s",
-    async (_url, name, spelled, [, page, roles]) => {
+  const denied = GUARDED.filter(([, , roles]) => !roles.includes(role));
+  test.each(denied.flatMap((route) => SPELLINGS.map(([name, spell]) => [route[0], name, spell(route[0]), route[1]])))(
+    "%s, %s never renders the page",
+    async (_url, _name, spelled, page) => {
       renderAt(spelled, role);
       await screen.findAllByText(/PAGE header|Page not found|Not available/);
-      if (!roles.includes(role)) expect(screen.queryByText(`PAGE ${page}`)).toBeNull();
+      expect(screen.queryByText(`PAGE ${page}`)).toBeNull();
     }
   );
 });
