@@ -88,16 +88,24 @@ that is not in `DECISIONS.md` fails the check, and so does an overlay with a tas
 duplicate id, a task that differs from the id's scope, a numeric id above the ceiling, a missing field or section, an
 unknown field or section, a bad date, status or kind, an overlay of an unknown row, a `<fill in>` left in a file, a
 file under `docs/handoff/generated/` that git tracks, and (with `--against <ref>`) a change to `DECISIONS.md` or
-`KNOWN-ISSUES.md` in a pull request none of whose commits has a line `Handoff-legacy-edit: <reason>`.
+`KNOWN-ISSUES.md` in a pull request none of whose commits has a line `Handoff-legacy-edit: <reason>` (a reason of at
+least 10 characters). When the entries are invalid, `npm run handoff:index` and the handoff check remove the old
+`docs/handoff/generated/` tables and write `generated/INVALID.txt`, so an outdated table is never read as current.
 
 ## An older branch that still edits the tables
 
+Run `convert` from a **new branch cut from master**, never on the old branch itself (and never after merging master
+into it): a ref that HEAD already contains has no changes of its own to compare, so `convert` refuses it.
+
 ```bash
-git merge origin/master        # the table conflicts: take master's tables
-git checkout origin/master -- docs/handoff/DECISIONS.md docs/handoff/KNOWN-ISSUES.md
-npm run handoff:convert -- --ref <the branch's last commit before the merge> --task <task>
+git fetch origin
+git switch -c <new-branch> origin/master
+npm run handoff:convert -- --ref <the old branch> --task <task>   # its new rows become files, its changed cells overlays
+git merge <the old branch>                                        # the table files conflict:
+git checkout origin/master -- docs/handoff/DECISIONS.md docs/handoff/KNOWN-ISSUES.md   # take master's tables, commit
 npm run handoff:check
 ```
 
-`convert` writes the branch's new rows as files (numeric ids stay valid up to the ceiling) and its changed cells as
-overlays, and writes nothing if any row cannot be converted.
+`convert` compares the old branch with its merge base with master, so a row master changed after the branch was cut is
+left alone. Numeric ids stay valid up to the ceiling; it writes nothing if any row cannot be converted (an id master
+already has with other content, an id above the ceiling, a row that names no task and no `--task`).

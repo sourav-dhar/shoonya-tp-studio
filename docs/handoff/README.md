@@ -138,7 +138,7 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
   with its test), `ci(<id>): ...`, `docs(<id>): ...`, `chore(<id>): ...`.
 - A commit that edits a characterization test carries a body line `Characterization-change: <reason>` (for example
   `Characterization-change: D4 unifies desktop and mobile navigation`).
-- A commit that edits a frozen table (`DECISIONS.md`, `KNOWN-ISSUES.md`) carries `Handoff-legacy-edit: <reason>`; without
+- A commit that edits a frozen table (`DECISIONS.md`, `KNOWN-ISSUES.md`) carries `Handoff-legacy-edit: <reason, 10+ characters>`; without
   it the `unit` job fails and names `npm run handoff:new` and `npm run handoff:convert`.
 - A commit that touches `.github/`, `scripts/ci/`, `scripts/lint/`, `scripts/handoff-check.sh`, `scripts/tests/`,
   `package.json` or `docs/handoff/coverage-baseline.json` carries `Gate-change: <reason, 10+ characters>` (enforced from
@@ -211,7 +211,7 @@ grep '^| P-' docs/handoff/generated/DECISIONS.md    # as before, on the generate
 
 A change to an old row (a `K` resolved, a `D` answered, a `P` superseded) is an overlay file with the old id. A branch
 that still edits the tables fails CI with the command to run: `npm run handoff:convert -- --ref <branch>` moves its
-rows into files. Formats and rules: `decisions/README.md`, `issues/README.md`. Frozen tables change only in a commit
+rows into files (run it from a new branch cut from `origin/master`, steps in `decisions/README.md`). Formats and rules: `decisions/README.md`, `issues/README.md`. Frozen tables change only in a commit
 with `Handoff-legacy-edit: <reason>`.
 
 ## Updating status
