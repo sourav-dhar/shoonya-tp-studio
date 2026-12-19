@@ -14,7 +14,8 @@
 //      it may be replayed (`isReplayable`: a stale `readOnly: true` is refused), a GET whose last segment the route
 //      snapshot (`backend-get-routes.json`) marks as mutating (or has not judged) is refused, a key must match its
 //      request, and the keys, paths and bodies must pass the sanitiser unchanged.
-//   4. Replay with Node fetch (redirects are errors), as each role, in key order. A non-JSON answer is skipped with a
+//   4. Replay with Node fetch as each role, in key order; a same-origin GET redirect (Django's slash) is followed by hand,
+//      its target checked like an entry, any other redirect refused. A non-JSON answer is skipped with a
 //      warning; 204 is stored as a null body.
 //   5. Every body is sanitised. A finding, any sanitiser warning that is not a timestamp rewrite, a response-map key the
 //      sanitiser would report or change, or any literal of this run's six passwords and twelve tokens in anything to be
@@ -30,6 +31,7 @@ const { requestKey } = require("../../e2e/support/requestKey");
 const { RECORDER_LIMIT } = require("../../e2e/support/clock");
 const { ROLE_ACCOUNTS, accountFor } = require("../../e2e/support/roles");
 const { isReplayable, stableStringify } = require("./requests");
+const { isReadOnly } = require("./classify");
 const { sanitise: realSanitise, readDummySecrets, readDenylist } = require("./sanitise");
 const { scanFiles: realScanFiles } = require("./scan");
 const { readSnapshot } = require("./backend-routes");
@@ -135,12 +137,35 @@ function readRequests(out) {
   return parsed;
 }
 
-async function replay({ api, entry, access, fetchFn }) {
+// Django answers `GET /projects/1` with a 301 to `/projects/1/`, and the browser follows it. The recorder follows such a
+// redirect itself, by hand and only as far as it is safe: a GET or HEAD, to the same origin, at most MAX_HOPS times, and
+// the target is asked the same two questions as any request (the classifier, the route table). Anything else is a refusal
+// (a redirect to another host would carry the token there). The answer is stored under the key the screen sent.
+const MAX_HOPS = 3;
+
+async function replay({ api, entry, access, fetchFn, isAllowed }) {
   const headers = { Authorization: `JWT ${access}`, "Content-Type": "application/json" };
-  const init = { method: entry.method, headers, redirect: "error" };
-  if (entry.body !== undefined) init.body = typeof entry.body === "string" ? entry.body : JSON.stringify(entry.body);
-  const response = await fetchFn(`${api}${entry.path}`, init);
-  return response;
+  let method = entry.method;
+  let target = `${api}${entry.path}`;
+  let body;
+  if (entry.body !== undefined) body = typeof entry.body === "string" ? entry.body : JSON.stringify(entry.body);
+  for (let hop = 0; ; hop += 1) {
+    const init = { method, headers, redirect: "manual" };
+    if (body !== undefined) init.body = body;
+    const response = await fetchFn(target, init);
+    if (![301, 302, 303, 307, 308].includes(response.status)) return response;
+    const verb = method.toUpperCase();
+    if (hop >= MAX_HOPS || (verb !== "GET" && verb !== "HEAD")) throw new Error("redirect refused");
+    let next;
+    try {
+      next = new URL(response.headers.get("location") || "", target);
+    } catch (error) {
+      throw new Error("redirect refused");
+    }
+    if (next.origin !== api || !isAllowed(method, next.pathname + next.search)) throw new Error("redirect refused");
+    target = next.href;
+    body = undefined;
+  }
 }
 
 function contentTypeOf(response) {
@@ -205,7 +230,9 @@ async function record({ api, out, stateDir, coreDir, root = ROOT, io, ...deps })
   if (refused.length) throw new Refusal(1, refused);
   const replayable = entries.filter((entry) => entry.readOnly === true).sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 
-  // 4. Replay, role by role
+  // 4. Replay, role by role. A redirect target is allowed only when it would have been allowed as an entry.
+  const blockedSegments = mutatingSegments(snapshot);
+  const isAllowed = (method, requestPath) => isReadOnly(method, requestPath) && !blockedSegments.has(lastSegment(requestPath));
   const accountsFile = path.join(stateDir, "accounts.local.json");
   const passwords = {};
   for (const role of ROLES) {
@@ -236,7 +263,7 @@ async function record({ api, out, stateDir, coreDir, root = ROOT, io, ...deps })
       let response;
       let text;
       try {
-        response = await replay({ api: base, entry, access: tokens.access, fetchFn });
+        response = await replay({ api: base, entry, access: tokens.access, fetchFn, isAllowed });
         text = await response.text();
       } catch (error) {
         throw new Refusal(1, [`role ${role}: request failed for ${entry.key}`]);
