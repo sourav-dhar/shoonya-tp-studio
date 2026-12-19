@@ -558,7 +558,7 @@ test("refuses on a warning that is not a timestamp rewrite", async () => {
   const world = makeWorld({ entries: [get] });
   await withStub(world, () => ({ json: { id: 1 } }), async (stub) => {
     // a deny-list literal shorter than six characters makes the sanitiser warn about every body
-    const { code, text } = await run(world, stub, { deps: { denylist: ["ab"] } });
+    const { code, text } = await run(world, stub, { deps: { denylist: ["zq"] } });
     assert.equal(code, 1);
     assert.match(text, /warning .*shorter than 6 characters/);
     assert.deepEqual(listing(world.out), ["requests.json"]);

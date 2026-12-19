@@ -169,9 +169,11 @@ test("plantTokens plants once per tab, as the app's own session guard expects", 
   };
   const session = store();
   const local = store();
-  const before = { sessionStorage: global.sessionStorage, localStorage: global.localStorage };
-  global.sessionStorage = session;
-  global.localStorage = local;
+  // Node 22+ has its own `localStorage` getter that warns when read: save and restore the property descriptors instead
+  const names = ["sessionStorage", "localStorage"];
+  const before = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name));
+  Object.defineProperty(globalThis, "sessionStorage", { value: session, configurable: true, writable: true });
+  Object.defineProperty(globalThis, "localStorage", { value: local, configurable: true, writable: true });
   try {
     plantTokens({ email: "owner@preview.shoonya.invalid", access: "A1", refresh: "R1" });
     assert.equal(local.data.shoonya_access_token, "A1");
@@ -181,8 +183,7 @@ test("plantTokens plants once per tab, as the app's own session guard expects", 
     plantTokens({ email: "owner@preview.shoonya.invalid", access: "A1", refresh: "R1" });
     assert.equal(local.data.shoonya_access_token, undefined, "a cleared session is not planted again on reload");
   } finally {
-    global.sessionStorage = before.sessionStorage;
-    global.localStorage = before.localStorage;
+    names.forEach((name, i) => (before[i] ? Object.defineProperty(globalThis, name, before[i]) : delete globalThis[name]));
   }
 });
 
