@@ -528,16 +528,52 @@ test("a 204 is stored with a null body and an error status keeps its body", asyn
   });
 });
 
-test("a redirect is refused, never followed", async () => {
+test("a redirect to another origin is refused and never followed", async () => {
   const get = entry("GET", ME_PATH, [5]);
   const world = makeWorld({ entries: [get] });
-  await withStub(world, () => ({ status: 302, headers: { Location: "http://127.0.0.1:1/elsewhere" }, json: {} }), async (stub) => {
+  const other = await startStub(() => ({ json: { followed: true } }), world);
+  try {
+    await withStub(world, () => ({ status: 302, headers: { Location: `${other.api}/elsewhere/` }, json: {} }), async (stub) => {
+      const { code, text } = await run(world, stub);
+      assert.equal(code, 1);
+      assert.ok(!text.includes("elsewhere"));
+      assert.equal(stub.apiCalls().length, 1);
+      assert.equal(other.seen.length, 0, "the other origin never saw the request, let alone the token");
+      assert.deepEqual(listing(world.out), ["requests.json"]);
+    });
+  } finally {
+    await other.close();
+  }
+});
+
+test("a same-origin redirect (Django's slash) is followed by hand and stored under the key the screen sent", async () => {
+  const get = entry("GET", "/projects/1", [5]);
+  const world = makeWorld({ entries: [get] });
+  await withStub(world, (req) => (req.url === "/projects/1" ? { status: 301, headers: { Location: "/projects/1/" }, json: {} } : { json: { id: 1 } }), async (stub) => {
     const { code, text } = await run(world, stub);
-    assert.equal(code, 1);
-    assert.ok(!text.includes("elsewhere"));
-    assert.equal(stub.apiCalls().length, 1);
-    assert.deepEqual(listing(world.out), ["requests.json"]);
+    assert.equal(code, 0, text);
+    assert.deepEqual(stub.apiCalls().map((r) => r.url), ["/projects/1", "/projects/1/"]);
+    assert.ok(stub.apiCalls().every((r) => r.auth.startsWith("JWT ")));
+    const file = JSON.parse(fs.readFileSync(path.join(world.out, "real", "role-5.json"), "utf8"));
+    assert.deepEqual(file["GET /projects/1"], { status: 200, body: { id: 1 } });
   });
+});
+
+test("a redirect to a mutating route, a loop, or a redirect of a POST is refused", async () => {
+  for (const [name, entries, answer] of [
+    ["to a route the classifier rejects", [entry("GET", "/projects/1", [5])], (req) => (req.url === "/projects/1" ? { status: 301, headers: { Location: "/projects/1/archive/" }, json: {} } : { json: {} })],
+    ["a loop", [entry("GET", "/loop/", [5])], () => ({ status: 301, headers: { Location: "/loop/" }, json: {} })],
+    ["of a POST", [entry("POST", "/workspaces/3/get_analytics/", [5], { body: { a: 1 } })], () => ({ status: 307, headers: { Location: "/workspaces/3/get_analytics/" }, json: {} })],
+  ]) {
+    const world = makeWorld({ entries });
+    await withStub(world, answer, async (stub) => {
+      const { code } = await run(world, stub);
+      assert.equal(code, 1, name);
+      assert.ok(!stub.apiCalls().some((r) => r.url.includes("archive")), `${name}: the target was never requested`);
+      assert.ok(stub.apiCalls().length <= 4, name);
+      assert.deepEqual(listing(world.out), ["requests.json"]);
+    });
+  }
 });
 
 test("a timestamp rewrite is a non-fatal warning", async () => {
@@ -644,5 +680,67 @@ test("record() reports per-role counts, and a login failure names the role, neve
     assert.match(text, /login failed for role 1: HTTP 401/);
     for (const account of Object.values(wrong.state.accounts)) if (account.password) assert.ok(!text.includes(account.password));
     assert.deepEqual(listing(wrong.out), ["requests.json"]);
+  });
+});
+
+// ---- survivors of the first mutation run (each line removed from record.js, a test must fail) ------------------------
+
+test("refuses an entry whose key, path or body the sanitiser would rewrite", async () => {
+  for (const [method, requestPath, body] of [
+    ["GET", "/reports/?until=2030-01-01T00:00:00Z", undefined],
+    ["POST", "/workspaces/3/get_analytics/", { to_date: "2030-01-01T00:00:00Z" }],
+  ]) {
+    const world = makeWorld({ entries: [entry(method, requestPath, [5], { body })] });
+    await withStub(world, () => ({ json: {} }), async (stub) => {
+      const { code, text } = await run(world, stub);
+      assert.equal(code, 1, requestPath);
+      assert.match(text, /would be rewritten by the sanitiser/);
+      assert.equal(stub.seen.length, 0);
+      assert.deepEqual(listing(world.out), ["requests.json"]);
+    });
+  }
+});
+
+test("refuses when the seed manifest holds a password of this run", async () => {
+  const plain = "orchid lantern vessel nine";
+  const passwords = {};
+  for (const key of Object.values(ROLE_ACCOUNTS)) passwords[key] = `${plain} ${key}`;
+  const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])], passwords, manifest: { seedVersion: 1, note: `${plain} ${ROLE_ACCOUNTS[5]}` } });
+  await withStub(world, () => ({ json: { id: 1 } }), async (stub) => {
+    const { code, text } = await run(world, stub);
+    assert.equal(code, 1);
+    assert.match(text, /0 manifest\.json \$ secret-literal/);
+    assert.ok(!text.includes(plain));
+    assert.deepEqual(listing(world.out), ["requests.json"]);
+  });
+});
+
+test("record() itself refuses a non-local API, whoever calls it", async () => {
+  const world = makeWorld({ entries: [entry("GET", ME_PATH, [5])] });
+  const calls = [];
+  await assert.rejects(
+    record({ api: "http://example.org:8010", out: world.out, stateDir: world.stateDir, coreDir: world.coreDir, root: world.root, io: makeIo(), denylist: [], fetch: async (...a) => calls.push(a) }),
+    (error) => error.exit === 2 && /only localhost or 127\.0\.0\.1/.test(error.message)
+  );
+  assert.equal(calls.length, 0);
+});
+
+test("the response map's keys are sanitised again after the replay", async () => {
+  const get = entry("GET", ME_PATH, [5]);
+  const world = makeWorld({ entries: [get] });
+  const real = require("./sanitise").sanitise;
+  const isKeyProbe = (value) => value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length > 0 && Object.values(value).every((v) => v === 0);
+  await withStub(world, () => ({ json: { id: 1 } }), async (stub) => {
+    // a finding in a key
+    const found = (value, options) => (isKeyProbe(value) ? { body: value, warnings: [], findings: [{ path: "$[k0]", kind: "email" }] } : real(value, options));
+    let result = await run(world, stub, { deps: { sanitise: found } });
+    assert.equal(result.code, 1);
+    assert.match(result.text, /5 \[keys\] \$\[k0\] email/);
+    // a key the sanitiser would change
+    const changed = (value, options) => (isKeyProbe(value) ? { body: { renamed: 0 }, warnings: [], findings: [] } : real(value, options));
+    result = await run(world, stub, { deps: { sanitise: changed } });
+    assert.equal(result.code, 1);
+    assert.match(result.text, /5 \[keys\] \$ key-rewritten/);
+    assert.deepEqual(listing(world.out), ["requests.json"]);
   });
 });
