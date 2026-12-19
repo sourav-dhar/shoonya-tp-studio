@@ -64,7 +64,7 @@ rm -f -- "$sig"
 [ ! -e "$sig" ] && [ ! -L "$sig" ] || refuse "could not remove the old signature"
 
 umask 077
-tmp="$(mktemp -d)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/release-sign.XXXXXX")"
 printf '%s\n' "$RELEASE_SIGNING_KEY" > "$tmp/k"
 chmod 600 "$tmp/k"
 
