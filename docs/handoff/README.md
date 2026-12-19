@@ -31,7 +31,7 @@ Every session starts here, works on exactly one task, and ends by updating the f
 | `KNOWN-ISSUES.md` | issues `K-<n>` and the design trap list, each with its owning card | every new trap or fix |
 | `TESTING.md` | layers, CI jobs, ratchets, fixtures, views, real-backend rules and reserved entities | when the pipeline changes |
 | `PREVIEW.md` | preview commands, accounts, seeded data, troubleshooting | when the stack or seed changes |
-| `RELEASE.md` | releases, signing, rollback (created by 3.0-7) | when release handling changes |
+| `RELEASE.md` | releases, signing, the owner's one-time setup, rotation, compromise, the dry run (3.0-7b) | when release handling changes |
 | `sessions/TEMPLATE.md`, `sessions/<date>-<task>.md` | one note per session | end of every session |
 | `CLAUDE-MEMORY-POINTER.md` | the exact text a Claude session stores in its memory | when the entry point or rules change |
 | `phase3-inventory.md` | the code survey (facts; its corrections section wins) | not edited except corrections |
@@ -144,8 +144,9 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | 3.0-5 |
 | Bundle budget | `npm run build:preview && npm run bundle:check` | 3.0-1b |
 | Coverage, characterization check | part of the `unit` job (`check-coverage.js`, `check-characterization.js`) | 3.0-1b |
-| Release scripts (throwaway keys, no network) | `npm run test:release` | 3.0-7a |
+| Release scripts, gate, publish and setup script (throwaway keys, fake `gh`, no network) | `npm run test:release` | 3.0-7a, 3.0-7b |
 | Release smoke (no network, enforced CSP, port 4176; after a production build) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7a |
+| Release workflow structure (`release.yml`) | `npm run test:scripts` (`scripts/ci/release-workflow.test.js`) | 3.0-7b |
 | Repo state | `scripts/handoff-check.sh` | 3.0-1b |
 | Preview script test (and the seed's no-Docker tests) | `npm run test:preview` | 3.0-2a, 3.0-3a |
 | Seed against Docker (local; CI job `seed-real`) | `npm run test:seed-real` | 3.0-3a, 3.0-3a2; CI 3.0-5a |
