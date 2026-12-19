@@ -5,8 +5,8 @@ import axios from "axios";
 // then "?" and the query pairs sorted by name then value, then " #" and the first 10 hex of the sha1 of the body's
 // canonical JSON (a Date hashes as its ISO string, like `toJSON`). The host is ignored. Deliberate differences from
 // e2e/support/requestKey.js: a URLSearchParams, FormData or Blob body adds no hash here (the e2e key would hash its
-// empty own-property object). 3.0-4a (PR #30) merges the e2e module; the agreement test over a table of requests is
-// a follow-up in `PHASE3-STATUS.md` (P-103).
+// empty own-property object). `src/test-utils/requestKeyAgreement.test.js` runs both
+// functions over a table of requests and lists these differences (P-103).
 
 const AXIOS_METHODS = ["get", "post", "put", "patch", "delete"];
 

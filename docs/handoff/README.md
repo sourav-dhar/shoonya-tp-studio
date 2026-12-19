@@ -148,7 +148,7 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
 | Release smoke (no network, enforced CSP, port 4176; after a production build) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7a |
 | Repo state | `scripts/handoff-check.sh` | 3.0-1b |
 | Preview script test (and the seed's no-Docker tests) | `npm run test:preview` | 3.0-2a, 3.0-3a |
-| Seed against Docker (local) | `npm run test:seed-real` | 3.0-3a, 3.0-3a2 |
+| Seed against Docker (local; CI job `seed-real`) | `npm run test:seed-real` | 3.0-3a, 3.0-3a2; CI 3.0-5a |
 
 Details, baselines and how to refresh fixtures: `TESTING.md`.
 
