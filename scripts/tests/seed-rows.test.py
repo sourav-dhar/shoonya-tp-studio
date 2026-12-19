@@ -9,7 +9,10 @@ import importlib.util
 import json
 import os
 import re
+import sys
 import unittest
+
+sys.dont_write_bytecode = True  # the seed directory stays clean
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEED_DIR = os.path.join(HERE, "..", "seed")
