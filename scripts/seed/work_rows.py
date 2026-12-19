@@ -259,6 +259,14 @@ EXPECTED = {
         "annotator": {"labeled": 2, "unlabeled": 3},
     },
 }
+# The notifications the views produce for the projects above on a fresh database (3.0-3b2 adds the owner's own): a row
+# per notification (type counted once, a receiver counted per notification it received). Notifications whose project no
+# longer exists (a project deleted and made again) are not counted: verify_seed.py ignores them.
+EXPECTED_NOTIFICATIONS = {
+    "total": 31,
+    "types": {"add_member": 16, "publish_project": 12, "remove_member": 1, "project_update": 1, "task_update": 1},
+    "receivers": {"annotator": 26, "manager": 21, "reviewer": 12, "frozen": 3, "neighbour_owner": 2, "superchecker": 2, "photo": 1},
+}
 TOTAL_TASKS = 311
 TOTAL_ANNOTATIONS = 325
 

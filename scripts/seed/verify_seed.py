@@ -10,6 +10,7 @@ or "verify: FAILED (<k> of <n> checks)" (exit 1). It writes nothing and prints n
 import datetime
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -128,6 +129,7 @@ def _histogram(queryset, field):
 def verify_work(seed_rows, work_rows, orgs, users, workspaces, instances, limit, domain):
     """The work of seed_work.py (3.0-3b): every project as planned, its members, task and annotation states, the loops'
     counters, what was exported, bookmarks, notifications, dates, and nothing left behind by the Celery tasks."""
+    from django.db.models import F
     from django_celery_beat.models import PeriodicTask
     from django_celery_results.models import TaskResult
     from notifications.models import Notification
@@ -215,6 +217,46 @@ def verify_work(seed_rows, work_rows, orgs, users, workspaces, instances, limit,
     stamps = list(Annotation.objects.filter(task__project_id__in=seeded).values_list("updated_at", flat=True))
     check("annotations span at least 90 days", bool(stamps) and (max(stamps) - min(stamps)).days >= 90, "%s" % ((max(stamps) - min(stamps)) if stamps else "none"))
     check("no work date lies in the future", not Project.objects.filter(published_at__gt=limit).exists())
+
+    # the notifications of the projects that exist (those of a project deleted and made again are not counted)
+    live = set(p.pk for p in projects.values())
+    mine = []
+    for n in Notification.objects.all():
+        found = re.match(r"/projects/(\d+)", n.on_click or "")
+        if found and int(found.group(1)) in live:
+            mine.append(n)
+    expected_notes = work_rows.EXPECTED_NOTIFICATIONS
+    types = {}
+    receivers = {}
+    for n in mine:
+        types[n.notification_type] = types.get(n.notification_type, 0) + 1
+        for person in n.reciever_user_id.all():
+            receivers[person.username] = receivers.get(person.username, 0) + 1
+    check("notifications of the projects: %d in all" % expected_notes["total"], len(mine) == expected_notes["total"], "%d" % len(mine))
+    check("notifications by type", types == expected_notes["types"], str(sorted(types.items())))
+    check("notifications by receiver", receivers == expected_notes["receivers"], str(sorted(receivers.items())))
+
+    # who did the work: the annotations' authors and the tasks' reviewer links follow the script
+    for key, project in projects.items():
+        steps = [st for st in work_rows.SCRIPT if st["project"] == key]
+        removed = set(st["user"] for st in steps if st["do"] == "remove_annotator")
+        wanted = {
+            1: set(st["actor"] for st in steps if st["do"] == "pull") - removed,
+            2: set(st["actor"] for st in steps if st["do"] == "pull_review"),
+            3: set(st["actor"] for st in steps if st["do"] == "pull_supercheck"),
+        }
+        for kind, name in ((1, "annotator"), (2, "reviewer"), (3, "super-check")):
+            authors = set(Annotation.objects.filter(task__project_id=project.pk, annotation_type=kind).values_list("completed_by__username", flat=True))
+            check("project %s: %s annotations are by %s" % (key, name, sorted(wanted[kind])), authors == wanted[kind], str(sorted(authors)))
+        wrong = []
+        for task in Task.objects.filter(project_id=project.pk):
+            for kind, field in ((2, "review_user_id"), (3, "super_check_user_id")):
+                author = Annotation.objects.filter(task_id=task.pk, annotation_type=kind).values_list("completed_by_id", flat=True).first()
+                if getattr(task, field) != author:
+                    wrong.append((task.pk, field))
+        check("project %s: review and super-check users of the tasks follow the annotations" % key, not wrong, str(wrong[:3]))
+        bad_parent = Annotation.objects.filter(task__project_id=project.pk, annotation_type__in=(2, 3)).exclude(parent_annotation__task_id=F("task_id")).count()
+        check("project %s: every review and super-check has a parent on the same task" % key, bad_parent == 0, "%d" % bad_parent)
 
     check("no Celery result row (nothing reached the worker)", TaskResult.objects.count() == 0, "%d rows" % TaskResult.objects.count())
     own = PeriodicTask.objects.exclude(name="celery.backend_cleanup")

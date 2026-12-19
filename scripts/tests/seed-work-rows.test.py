@@ -312,6 +312,21 @@ class WorkRows(unittest.TestCase):
             self.assertNotRegex(text, r"[<>]")
         self.assertTrue(work.UPDATE_DESCRIPTION.startswith("[seed]"))
 
+    def test_expected_notifications(self):
+        expected = work.EXPECTED_NOTIFICATIONS
+        self.assertEqual(sum(expected["types"].values()), expected["total"])
+        self.assertEqual(expected["total"], 31)
+        # one publish notification per published project, one add-member per member call (annotators of 12 projects, the
+        # reviewers of 2, the super-checker of 1) and the photo added after publishing
+        published = [p for p in work.PROJECTS if p["publish"]]
+        self.assertEqual(expected["types"]["publish_project"], len(published))
+        calls = sum(1 for p in work.PROJECTS if p["annotators"]) + sum(1 for p in work.PROJECTS if p["reviewers"]) + sum(1 for p in work.PROJECTS if p["supercheckers"])
+        later = sum(1 for s in work.SCRIPT if s["do"] == "add_annotators")
+        self.assertEqual(expected["types"]["add_member"], calls + later)
+        for person in expected["receivers"]:
+            self.assertIn(person, ACCOUNTS)
+        self.assertNotIn("owner", expected["receivers"], "the owner is a member of no project")
+
     def test_expected_matches_the_plan(self):
         # spot checks of the numbers the walk in docs/handoff/PREVIEW.md quotes
         e = work.EXPECTED

@@ -24,7 +24,7 @@ STATE="ops/preview/.state"
 ACC="$STATE/accounts.local.json"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-TOTAL=19
+TOTAL=20
 PASSED=0
 : > "$WORK/captured.txt"
 
@@ -301,7 +301,15 @@ C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verif
 [ "$?" -eq 1 ] || ok=1  # the rerun does not repair it
 sql "update tasks_task set task_status = 'annotated' where id = $DRIFT_TASK" > /dev/null
 C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify3d.txt" 2>&1 || ok=1
-finish "12 verify names drift and a rerun restores the membership" $ok "verify exit 1 naming the workspace, then OK after the rerun ($(tail -1 "$WORK/verify3.txt")); a task sent back by hand fails the task statuses of its project, a rerun leaves it, putting it back passes"
+# and a notification changed by hand: verify names the notification types
+NOTE_ID="$(sql "select id from notifications_notification where notification_type = 'add_member' order by id desc limit 1")"
+sql "update notifications_notification set notification_type = 'task_update' where id = $NOTE_ID" > /dev/null
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify3e.txt" 2>&1
+[ "$?" -eq 1 ] || ok=1
+grep -qE '^FAIL notifications by type' "$WORK/verify3e.txt" || ok=1
+sql "update notifications_notification set notification_type = 'add_member' where id = $NOTE_ID" > /dev/null
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify3f.txt" 2>&1 || ok=1
+finish "12 verify names drift and a rerun restores the membership" $ok "verify exit 1 naming the workspace, then OK after the rerun ($(tail -1 "$WORK/verify3.txt")); a task sent back by hand fails the task statuses of its project, a rerun leaves it, putting it back passes; a notification of another type fails the notification types"
 
 # 13: the seeded e-mail change can be verified (both codes are set, as the real flow does), then the row is restored
 ok=0
@@ -484,6 +492,41 @@ ok=0
 [ "$FIRST_MS" -lt 60000 ] || ok=1
 [ "$SECOND_MS" -lt 30000 ] || ok=1
 finish "19 the seed stays fast (first ${FIRST_MS} ms under 60000, rerun ${SECOND_MS} ms under 30000)" $ok "first run under 60 s, rerun under 30 s"
+
+# 20: a seed that fails AFTER the whole work (a mutated copy raises after the dates, the last statement of the transaction) writes
+# nothing: no project, task, annotation, notification or bookmark, and a clean rerun builds everything. The projects that can be
+# deleted (K-70: those without reviews) go first, so the mutated run has the work to build and to roll back.
+ok=0
+WHY=""
+C exec -T web python manage.py shell -c "from projects.models import Project; Project.objects.exclude(title__in=['English to Kokborok translation (seed)', 'Text audit with super-check (seed)']).delete()" < /dev/null > /dev/null 2>&1
+wsnap() { sql 'select (select count(*) from projects_project), (select count(*) from tasks_task), (select count(*) from tasks_annotation), (select count(*) from notifications_notification), (select count(*) from notifications_notification_reciever_user_id), (select count(*) from projects_projectbookmark), (select count(*) from tasks_task_annotation_users), (select count(*) from projects_project_annotators), (select count(*) from projects_projecttaskrequestlock)'; }
+BEFORE20="$(wsnap)"
+[ "$(pcounts)" = "2|131|198" ] || { ok=1; WHY="$WHY [after the deletes: $(pcounts)]"; }
+mkdir -p "$WORK/mut20"
+cp scripts/seed/seed_preview.py scripts/seed/seed_rows.py scripts/seed/work_rows.py scripts/seed/seed_work.py scripts/seed/backend_calls.py scripts/seed/accounts.json "$WORK/mut20/"
+python3 -I - "$WORK/mut20/seed_preview.py" << 'PY'
+import sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+old = '        seed_work.fix_work_dates(work["projects"])\n'
+assert old in text, "the date step changed: update this test"
+open(path, "w", encoding="utf-8").write(text.replace(old, old + '        raise RuntimeError("after the work")\n', 1))
+PY
+WEB="$(C ps -q web)"
+docker exec "$WEB" rm -rf /tmp/mut20
+docker cp "$WORK/mut20" "$WEB:/tmp/mut20" > /dev/null
+C exec -T web python manage.py shell -c "import runpy; runpy.run_path('/tmp/mut20/seed_preview.py', run_name='__main__')" < "$ACC" > "$WORK/o20.out" 2> "$WORK/o20.err"
+rc=$?
+docker exec "$WEB" rm -rf /tmp/mut20
+cat "$WORK/o20.out" "$WORK/o20.err" >> "$WORK/captured.txt"
+[ "$rc" -eq 1 ] || { ok=1; WHY="$WHY [exit $rc, want 1]"; }
+grep -qF "seed failed: RuntimeError: after the work" "$WORK/o20.err" || { ok=1; WHY="$WHY [no 'seed failed: RuntimeError': $(tail -2 "$WORK/o20.err" | tr '\n' ' ')]"; }
+grep -q "^SEED OK" "$WORK/o20.out" && { ok=1; WHY="$WHY [it printed SEED OK]"; }
+[ "$(wsnap)" = "$BEFORE20" ] || { ok=1; WHY="$WHY [something was written: $BEFORE20 -> $(wsnap)]"; }
+scripts/preview.sh seed > "$WORK/o20b.out" 2> "$WORK/o20b.err" || { ok=1; WHY="$WHY [the real rerun failed]"; }
+[ "$(pcounts)" = "13|311|325" ] || { ok=1; WHY="$WHY [after the real rerun: $(pcounts)]"; }
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify9.txt" 2>&1 || { ok=1; WHY="$WHY [verify: $(grep -v '^ok ' "$WORK/verify9.txt" | head -2 | tr '\n' '|')]"; }
+finish "20 a seed that fails after the whole work writes nothing, and a rerun builds it" $ok "exit 1, 'seed failed: RuntimeError', projects, tasks, annotations, notifications, bookmarks, assignments and locks unchanged ($BEFORE20), then a real rerun restores 13|311|325 and verify passes $WHY"
 
 echo "timing: first seed ${FIRST_MS} ms, second ${SECOND_MS} ms (both include docker compose and Django start-up)"
 echo "PASS $PASSED/$TOTAL"
