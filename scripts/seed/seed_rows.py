@@ -3,7 +3,8 @@
 Everything is fixed: names, memberships, dates and the dataset rows (index-based, no randomness). Item i of a table is
 dated (i * 7) % 120 days before the anchor. The dataset rows are SYNTHETIC: invented short sentences in English and
 Bengali, and syllable placeholders (not real words, no claim to be the language) for Kokborok, the Bengali dialects,
-Chakma and Hindi; every text starts "[seed NNNN]" and every row carries {"seed": true} in metadata_json.
+Chakma, Hindi and Urdu; every text starts "[seed NNNN]" and every row carries {"seed": true} in metadata_json. Control
+characters (joiners, bidirectional marks) are written as \\u escapes here, never as the character itself.
 """
 import csv
 import datetime
@@ -34,6 +35,7 @@ PLATFORM_LANGUAGES_USED = (
     "Cumilla",
     "Mymensingh",
     "Dhakaiya",
+    "Urdu",
 )
 
 # In creation order. `created_by` is also a member (the create view adds the creator); `owner` is a member of every
@@ -142,6 +144,9 @@ DATASETS = [
      "users": ["owner"], "public_to_managers": False, "parent": None, "rows": 5},
     {"key": "neighbour-sentences", "instance_name": "Neighbour sentences (seed)", "dataset_type": "SentenceText", "org": "neighbour",
      "users": ["neighbour_owner"], "public_to_managers": False, "parent": None, "rows": 5},
+    # 3.0-3b2: texts that stress the screens (right to left, a 5,000-character text, a 300-character word, tag-like text)
+    {"key": "edge-cases", "instance_name": "Edge-case texts (seed)", "dataset_type": "TextAudit", "org": "main",
+     "users": ["owner"], "public_to_managers": False, "parent": None, "rows": 8},
 ]
 
 # Sentences written for the seed: plain, invented, in the same order in both languages.
@@ -170,6 +175,10 @@ LATIN_SYLLABLES = ("ba", "ra", "tu", "ko", "mi", "ha", "sa", "ni", "pu", "la", "
 BENGALI_SYLLABLES = ("কা", "রি", "মো", "তু", "নি", "হা", "সে", "বু", "লা", "পি", "দো", "গু")
 DEVANAGARI_SYLLABLES = ("का", "री", "मो", "तु", "नि", "हा", "से", "बु", "ला", "पि")
 CHAKMA_SYLLABLES = tuple(chr(code) for code in range(0x11103, 0x11127))  # the Chakma letters U+11103-U+11126
+# Arabic-script letters (U+0600-U+06FF) in pairs: they read right to left and are not words of any language
+URDU_SYLLABLES = ("\u0628\u0627", "\u0631\u0627", "\u062a\u0648", "\u06a9\u0648", "\u0645\u06cc", "\u06c1\u0627", "\u0633\u0627",
+                  "\u0646\u06cc", "\u067e\u0648", "\u0644\u0627", "\u0645\u0627", "\u062a\u06cc")
+ZWJ, ZWNJ, RLM, RLO = "\u200d", "\u200c", "\u200f", "\u202e"
 
 
 def marker(n):
@@ -367,6 +376,36 @@ def _neighbour_sentences():
     } for n in range(1, 6)]
 
 
+def _edge_cases():
+    """Eight rows for the screens that must not break (3.0-3b2): right to left text and bidirectional text, one word of
+    300 characters, a text of exactly 5,000 characters, joiners, tag-like text shown as text, spaces, a tab and line
+    breaks, and bidirectional marks inside Latin text. Each starts with the marker; control characters are escapes."""
+    texts = [
+        # 1 right to left: placeholder syllables of Arabic-script letters
+        ("Urdu", phrase(URDU_SYLLABLES, 1, 6)),
+        # 2 the same with a Latin word and digits in the middle (bidirectional text)
+        ("Urdu", phrase(URDU_SYLLABLES, 2, 3) + " tuko 2026 12 " + phrase(URDU_SYLLABLES, 3, 3)),
+        # 3 one word of 300 characters without a space
+        ("Kokborok", long_token(300)),
+    ]
+    # 4 exactly 5,000 characters, the marker included, ending in a letter
+    base = long_text(4, 400)[: 4999 - len(tagged(4, ""))].rstrip(" .")
+    texts.append(("Kokborok", base + "a" * (5000 - len(tagged(4, base)))))
+    # 5 emoji joined with zero-width joiners, and Bengali with zero-width non-joiners
+    family = ZWJ.join(["\U0001f469", "\U0001f469", "\U0001f467", "\U0001f466"])
+    worker = "\U0001f469\U0001f3fd" + ZWJ + "\U0001f4bb"
+    texts.append(("Bengali", family + " " + worker + " " + ZWNJ.join(BENGALI_SYLLABLES[:4]) + " " + ZWNJ.join(BENGALI_SYLLABLES[4:8])))
+    texts += [
+        # 6 tag-like text with no attribute, URL or event handler: the screens must show it as text (K-73)
+        ("English", "<b>not bold</b> <script>not run</script>"),
+        # 7 leading and trailing spaces, a tab and two line breaks
+        ("English", "   padded\twith a tab\n\nand two line breaks   "),
+        # 8 a right-to-left mark and a right-to-left override inside Latin text
+        ("English", "left " + RLM + "mark " + RLO + "override then more latin text"),
+    ]
+    return [{"language": language, "text": tagged(n, text), "metadata_json": _metadata("edge-cases")} for n, (language, text) in enumerate(texts, 1)]
+
+
 _BUILDERS = {
     "kok-sentences": _kok_sentences,
     "bn-sentences": _bn_sentences,
@@ -380,6 +419,7 @@ _BUILDERS = {
     "speech": _speech,
     "ocr-docs": _ocr_docs,
     "neighbour-sentences": _neighbour_sentences,
+    "edge-cases": _edge_cases,
 }
 
 
