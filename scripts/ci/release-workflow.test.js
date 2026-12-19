@@ -135,7 +135,7 @@ test("I-2b: the release build installs with --ignore-scripts (only core-js, core
 });
 
 test("M-6: the release group is keyed on the ref, so a dispatch from another branch never queues behind or ahead of master's; ci.yml's group also holds the event name", () => {
-  assert.match(RELEASE, /^concurrency:\n {2}group: release-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/m);
+  assert.match(RELEASE, /^concurrency:\n(?: {2}#.*\n)* {2}group: release-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/m);
   assert.match(CI, /^concurrency:\n(?: {2}#.*\n)* {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| format\('\{0\}-\{1\}', github\.event_name, github\.sha\) \}\}\n/m);
 });
 
@@ -156,7 +156,7 @@ test("permissions are least privilege per job; only the signing job can write", 
 });
 
 test("never cancelled half way", () => {
-  assert.match(RELEASE, /^concurrency:\n {2}group: release-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/m);
+  assert.match(RELEASE, /^concurrency:\n(?: {2}#.*\n)* {2}group: release-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/m);
 });
 
 test("every action is pinned to the full commit sha of an upstream tag, and only three actions are used", () => {

@@ -18,14 +18,15 @@
 # both present) is kept, and a key whose secret is gone is replaced together with its line.
 # Exit codes: 0 done, 1 not confirmed or a GitHub call failed, 2 bad usage, 3 refused (gh, repository, permissions),
 # 4 an unexpected branch policy, 6 no valid input, 7 --check found something missing.
-# Only for the tests: SETUP_RELEASE_ENV_TEST_REPO=<owner/name> replaces the repository (against a fake gh).
+# Only for the tests: SETUP_RELEASE_ENV_TEST=1 together with SETUP_RELEASE_ENV_TEST_REPO=<owner/name> replaces the
+# repository (against a fake gh); either variable alone is ignored.
 set +x
 set -euo pipefail
 export LC_ALL=C
 umask 077
 
 REPO="sourav-dhar/shoonya-tp-studio"
-[ -z "${SETUP_RELEASE_ENV_TEST_REPO:-}" ] || REPO="$SETUP_RELEASE_ENV_TEST_REPO"
+if [ "${SETUP_RELEASE_ENV_TEST:-}" = 1 ] && [ -n "${SETUP_RELEASE_ENV_TEST_REPO:-}" ]; then REPO="$SETUP_RELEASE_ENV_TEST_REPO"; fi
 NS="shoonya-frontend-release"
 PRINCIPAL="frontend-release"
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -70,10 +71,9 @@ api_name="$(printf '%s' "${info%% *}" | tr 'A-Z' 'a-z')"
 want_name="$(printf '%s' "$REPO" | tr 'A-Z' 'a-z')"
 [ "$api_name" = "$want_name" ] || die 3 "the repository answers to another name than $REPO: stopped"
 origin="$(git -C "$root" remote get-url origin 2>/dev/null || true)"
-if [ -n "$origin" ]; then
-  origin_name="$(printf '%s' "$origin" | sed -E 's#^.*github\.com[:/]##; s#\.git$##; s#/$##' | tr 'A-Z' 'a-z')"
-  [ "$origin_name" = "$want_name" ] || die 3 "this checkout's origin is not $REPO: run the script from a checkout of that repository"
-fi
+[ -n "$origin" ] || die 3 "this checkout has no origin remote: run the script from a clone of $REPO"
+origin_name="$(printf '%s' "$origin" | sed -E 's#^.*github\.com[:/]##; s#\.git$##; s#/$##' | tr 'A-Z' 'a-z')"
+[ "$origin_name" = "$want_name" ] || die 3 "this checkout's origin is not $REPO: run the script from a checkout of that repository"
 if [ "$check" -eq 0 ]; then
   [ "${info#* }" = "true" ] || die 3 "this GitHub account is not an admin of $REPO"
 fi
@@ -106,11 +106,12 @@ print_fingerprints() {
 if [ "$check" -eq 1 ]; then
   missing=""
   if gh api "repos/$REPO/environments/release" --jq .name >/dev/null 2>&1; then
-    policies="$(gh api "repos/$REPO/environments/release/deployment-branch-policies" --jq '.branch_policies[].name' 2>/dev/null || true)"
-    if [ "$policies" = "master" ]; then
+    policies="$(gh api "repos/$REPO/environments/release/deployment-branch-policies" --jq '.branch_policies[] | "\(.name) \(.type)"' 2>/dev/null || true)"
+    modes="$(gh api "repos/$REPO/environments/release" --jq '"\(.deployment_branch_policy.custom_branch_policies) \(.deployment_branch_policy.protected_branches)"' 2>/dev/null || true)"
+    if [ "$policies" = "master branch" ] && [ "$modes" = "true false" ]; then
       echo "release environment: OK (branch policy: master)"
     else
-      echo "release environment: PROBLEM (branch policies are not exactly master)"
+      echo "release environment: PROBLEM (the deployment branch policy is not exactly one branch policy named master with custom branch policies on)"
       missing="$missing environment-policy"
     fi
     bypass="$(gh api "repos/$REPO/environments/release" --jq '.can_admins_bypass | tostring' 2>/dev/null || true)"
@@ -130,6 +131,10 @@ if [ "$check" -eq 1 ]; then
     missing="$missing public-key-line"
   fi
   repo_secrets="$(secret_names_repo)"
+  if has_name RELEASE_SIGNING_KEY "$repo_secrets"; then
+    echo "signing key scope: PROBLEM (RELEASE_SIGNING_KEY also exists as a repository secret, readable by every workflow job: delete it there)"
+    missing="$missing key-scope"
+  fi
   if has_name REACT_APP_BASE_URL "$repo_secrets"; then
     if has_name REACT_APP_JOIN_EMAIL "$repo_secrets"; then echo "build values: set"; else echo "build values: set (no mailbox: the app shows its invitation-only text)"; fi
   else
@@ -163,17 +168,22 @@ fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/setup-release.XXXXXX")"
 
 # ---- 1. the environment and its branch policy ---------------------------------------------------------------------
-if ! gh api -X PUT "repos/$REPO/environments/release" --input "$payload" >/dev/null 2>&1; then
+# The PUT replaces the environment's reviewers with what it carries: keep the ones that exist (a reviewer added later in
+# the settings, OQ-A) and send an empty list only when there are none.
+reviewers="$(gh api "repos/$REPO/environments/release" --jq '[.protection_rules[]? | select(.type == "required_reviewers") | .reviewers[]? | {type: .type, id: .reviewer.id}] | tojson' 2>/dev/null || true)"
+[[ "$reviewers" =~ ^\[[]A-Za-z0-9{}\":,\ []*\]$ ]] || reviewers="[]"
+sed "s|\"reviewers\": \[\]|\"reviewers\": $reviewers|" "$payload" > "$work/environment.json"
+if ! gh api -X PUT "repos/$REPO/environments/release" --input "$work/environment.json" >/dev/null 2>&1; then
   # an API that does not know can_admins_bypass: try again without it (reported below)
-  grep -v '"can_admins_bypass"' "$payload" > "$work/environment.json"
-  gh api -X PUT "repos/$REPO/environments/release" --input "$work/environment.json" >/dev/null || die 1 "could not create the release environment"
+  grep -v '"can_admins_bypass"' "$work/environment.json" > "$work/environment-fallback.json"
+  gh api -X PUT "repos/$REPO/environments/release" --input "$work/environment-fallback.json" >/dev/null || die 1 "could not create the release environment"
 fi
 bypass="$(gh api "repos/$REPO/environments/release" --jq '.can_admins_bypass | tostring' 2>/dev/null || true)"
-policies="$(gh api "repos/$REPO/environments/release/deployment-branch-policies" --jq '.branch_policies[].name' 2>/dev/null)" || die 1 "could not list the environment's branch policies"
+policies="$(gh api "repos/$REPO/environments/release/deployment-branch-policies" --jq '.branch_policies[] | "\(.name) \(.type)"' 2>/dev/null)" || die 1 "could not list the environment's branch policies"
 have_master=0
 while IFS= read -r name; do
   [ -n "$name" ] || continue
-  if [ "$name" = master ]; then
+  if [ "$name" = "master branch" ]; then
     have_master=1
   else
     die 4 "the release environment has a deployment branch policy that this script did not create ($name): it is not removed; delete it in the environment's settings and run again"
@@ -248,7 +258,7 @@ ask_value() {
   [ "$optional" = no ] || hint="$hint (Enter for none)"
   while :; do
     tries=$((tries + 1))
-    [ "$tries" -le 6 ] || die 6 "no valid value for $name after six tries; nothing was set for it"
+    [ "$tries" -le 10 ] || die 6 "no valid value for $name after ten tries; nothing was set for it"
     prompt_value "$prompt$hint: " || die 6 "input ended before $name was given"
     if [ -z "$value" ]; then
       [ "$exists" -eq 1 ] || [ "$optional" = yes ] || { echo "setup-release-env: a value is needed for $name" >&2; continue; }
@@ -270,7 +280,7 @@ if [ "$skip_values" -eq 0 ]; then
   has_name REACT_APP_BASE_URL "$repo_secrets" && base_exists=1
   has_name REACT_APP_JOIN_EMAIL "$repo_secrets" && mail_exists=1
   ask_value REACT_APP_BASE_URL "Live API address, https://host (no port, no path)" '^https://[A-Za-z0-9.-]+$' no "$base_exists"
-  ask_value REACT_APP_JOIN_EMAIL "Project mailbox, a bare address" '^[^@[:space:]:]+@[^@[:space:]]+$' yes "$mail_exists"
+  ask_value REACT_APP_JOIN_EMAIL "Project mailbox, a plain address like name@host" '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$' yes "$mail_exists"
   echo "build values: set"
 else
   echo "build values: skipped (--skip-build-values)"

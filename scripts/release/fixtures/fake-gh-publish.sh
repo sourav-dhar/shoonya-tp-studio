@@ -88,9 +88,13 @@ case "$method $path" in
     [ -n "$r" ] || { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
     out <<<"$r" ;;
   "PATCH releases/"*)
+    # the body GitHub needs to make a draft public, as a real call would be refused without it
+    for field in "draft=false" "prerelease=false" "make_latest=true"; do
+      case " $* " in *" $field "*) ;; *) echo "fake gh: the PATCH body lacks $field" >&2; exit 9 ;; esac
+    done
     [ -z "${FAKE_GH_PATCH_FAIL:-}" ] || { echo "gh: HTTP 500" >&2; exit 1; }
     rid="${path#releases/}"
-    jq --argjson id "$rid" '(.[] | select(.id == $id) | .draft) = false' "$S/releases.json" > "$S/r.new" && mv "$S/r.new" "$S/releases.json"
+    jq --argjson id "$rid" '(.[] | select(.id == $id) | .draft) = false | (.[] | select(.id == $id) | .prerelease) = false' "$S/releases.json" > "$S/r.new" && mv "$S/r.new" "$S/releases.json"
     tag="$(find_release "$rid" | jq -r .tag_name)"
     sha="$(find_release "$rid" | jq -r .target_commitish)"
     [ -z "${FAKE_GH_TAG_WRONG:-}" ] || sha="0000000000000000000000000000000000000000"

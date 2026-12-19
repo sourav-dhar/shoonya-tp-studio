@@ -212,7 +212,7 @@ case_value_validation() {
   chk "an empty mailbox is allowed (the app then shows its invitation-only text)" [ "$RC" -eq 0 ]
   chk "an empty mailbox sets no secret" bash -c '! grep -q "REACT_APP_JOIN_EMAIL" "$1"' _ "$T/gh/secrets-repo"
   rm -rf "$T/gh"; mkdir -p "$T/gh"
-  setup "$(printf 'yes\nx\nx\nx\nx\nx\nx\n')"
+  setup "$(printf 'yes\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\nx\n')"
   chk "an address that never becomes valid stops the run (exit 6), nothing set for it" bash -c '[ "$1" -eq 6 ] && ! grep -q "REACT_APP_BASE_URL" "$2"' _ "$RC" "$T/gh/secrets-repo"
   rm -rf "$T/gh"; mkdir -p "$T/gh"
   setup "yes"
@@ -303,6 +303,12 @@ case_unexpected_policy() {
   chk "it names the policy" grep -q 'develop' <<<"$OUT"
   chk "nothing was deleted and no key was made" bash -c '! grep -qE -- "-X DELETE|secret set" "$1"' _ "$T/gh/gh.log"
   chk "the branch policy stays as it was" [ "$(cat "$T/gh/policies")" = "develop branch" ]
+  # a policy of the right name but the wrong type is not the one this script made
+  rm -rf "$T/gh"; mkdir -p "$T/gh"
+  echo "master tag" > "$T/gh/policies"
+  setup "$GOOD_INPUT"
+  chk "a tag policy named master: exit 4" [ "$RC" -eq 4 ]
+  chk "a tag policy named master: no key made" bash -c '! grep -q "secret set" "$1"' _ "$T/gh/gh.log"
 }
 
 case_secret_failure() {
@@ -324,6 +330,8 @@ case_check_verifies_policy_and_secret_scope() {
   local label edit
   while IFS='|' read -r label edit; do
     [ -n "$label" ] || continue
+    rm -rf "$T/gh" "$T/repo"
+    repo_copy
     setup "$GOOD_INPUT"
     eval "$edit"
     setup "" --check
@@ -357,6 +365,7 @@ case_origin_and_override_rules() {
   git -C "$T/repo" remote remove origin
   setup "$GOOD_INPUT"
   chk "a checkout without an origin remote: exit 3" [ "$RC" -eq 3 ]
+  chk "a checkout without an origin remote: the reason says so" grep -q 'no origin remote' <<<"$OUT"
   chk "a checkout without an origin remote: nothing written" no_writes
   # the repository override is for tests only: without the explicit test switch it is ignored
   rm -rf "$T/gh" "$T/repo"
