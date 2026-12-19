@@ -17,7 +17,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: release
+  # One release at a time per ref: a dispatch from another branch (refused in its gate) never waits behind master's.
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -36,9 +37,21 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$EVENT" != workflow_dispatch ] || [ "$REF" != refs/heads/master ]; then
             echo "::error::a release is dispatched from master only"
+            exit 1
+          fi
+          # A re-run of an old run keeps its commit and its ref: it would build old code under today's date.
+          if [ "$RUN_ATTEMPT" != 1 ]; then
+            echo "::error::a re-run is refused (it would release the old commit under a new date): dispatch a new run"
+            exit 1
+          fi
+          tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::error::this run's commit is not the current tip of master: dispatch a new run"
             exit 1
           fi
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -62,7 +75,7 @@ jobs:
           JOIN_EMAIL: ${{ secrets.REACT_APP_JOIN_EMAIL }}
         run: |
           [[ "$BASE_URL" =~ ^https://[A-Za-z0-9.-]+$ ]] || { echo "::error::the REACT_APP_BASE_URL secret is missing or is not https://host"; exit 1; }
-          [[ -z "$JOIN_EMAIL" || "$JOIN_EMAIL" =~ ^[^@[:space:]:]+@[^@[:space:]]+$ ]] || { echo "::error::the REACT_APP_JOIN_EMAIL secret is not a bare address"; exit 1; }
+          [[ -z "$JOIN_EMAIL" || "$JOIN_EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$ ]] || { echo "::error::the REACT_APP_JOIN_EMAIL secret is not a bare address"; exit 1; }
       - id: tag
         name: Choose the tag once, here (the signing job never takes it from the build job)
         run: |
@@ -84,7 +97,8 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22 }
-      - run: npm ci --legacy-peer-deps
+      # --ignore-scripts: the build needs no install script (only core-js, core-js-pure and fsevents have one in the lockfile)
+      - run: npm ci --legacy-peer-deps --ignore-scripts
       - name: Production build
         run: npx react-scripts build
         env:
@@ -122,10 +136,11 @@ jobs:
     env:
       TAG: ${{ needs.gate.outputs.tag }}
     steps:
-      - name: Releases run from master (the environment enforces it as well)
+      - name: Releases run from master, first attempt (the environment enforces the branch as well)
         env:
           REF: ${{ github.ref }}
-        run: '[ "$REF" = refs/heads/master ]'
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+        run: '[ "$REF" = refs/heads/master ] && [ "$RUN_ATTEMPT" = 1 ]'
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false

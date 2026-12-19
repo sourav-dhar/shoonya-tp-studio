@@ -51,7 +51,7 @@ fi
 verdict="$(jq -n -r --arg sha "$sha" --slurpfile req "$required" --slurpfile cr "$dir/check-runs.json" --slurpfile wr "$dir/workflow-runs.json" '
   ([$wr[].workflow_runs[]?
       | select(.head_sha == $sha and (.event == "push" or .event == "pull_request")
-               and ((.path // "") | startswith(".github/workflows/ci.yml")))
+               and ((.path // "") | test("^\\.github/workflows/ci\\.yml(@.*)?$")))
       | .id]) as $ci_runs
   | ([$cr[].check_runs[]?
       | select(.head_sha == $sha and .app.slug == "github-actions")

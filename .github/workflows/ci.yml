@@ -18,8 +18,9 @@ env:
 concurrency:
   # A pull request keeps one group per number (a newer push replaces its run). Every other run (a push to master, a
   # dispatch) gets its own group per commit: a later push must not replace the pending run of an earlier master commit,
-  # which would then never get the green checks the release gate needs (K-55(b)).
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  # which would then never get the green checks the release gate needs (K-55(b)). The event name keeps a manual dispatch of
+  # this workflow from replacing the pending push run of the same commit.
+  group: ci-${{ github.event.pull_request.number || format('{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
