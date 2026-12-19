@@ -1140,6 +1140,7 @@ a check from another app|(.check_runs[] | select(.name == "lint") | .app.slug) =
 a name that only contains the required name|(.check_runs[] | select(.name == "lint") | .name) = "lint-extra"
 a name in another case|(.check_runs[] | select(.name == "lint") | .name) = "Lint"
 a check still running|(.check_runs[] | select(.name == "build")) |= (.status = "in_progress" | .conclusion = null)
+a check that is not completed although its conclusion says success|(.check_runs[] | select(.name == "build") | .status) = "queued"
 a skipped check|(.check_runs[] | select(.name == "build") | .conclusion) = "skipped"
 a cancelled check|(.check_runs[] | select(.name == "build") | .conclusion) = "cancelled"
 a neutral check|(.check_runs[] | select(.name == "build") | .conclusion) = "neutral"
@@ -1206,10 +1207,9 @@ fake_gh_ci() {
   cat > "$T/fakebin/gh" <<EOF
 #!/bin/bash
 echo "\$*" >> "$T/gh.log"
-[ "$1" = fail ] && exit 1
 case "\$*" in
-  *"commits/$GATE_SHA/check-runs"*"--paginate"*) cat "$T/fx/check-runs.json" ;;
-  *"actions/runs?head_sha=$GATE_SHA"*"--paginate"*) cat "$T/fx/workflow-runs.json" ;;
+  *"commits/$GATE_SHA/check-runs"*"--paginate"*) [ "$1" = failcheck ] && exit 1; cat "$T/fx/check-runs.json" ;;
+  *"actions/runs?head_sha=$GATE_SHA"*"--paginate"*) [ "$1" = failruns ] && exit 1; cat "$T/fx/workflow-runs.json" ;;
   *) echo "unexpected gh call" >&2; exit 9 ;;
 esac
 EOF
@@ -1223,10 +1223,14 @@ case_gate_live_listing() {
   chk "the live path reads both listings and passes" [ "$RC" -eq 0 ]
   chk "it asked for the commit's check runs, all of them, paginated" grep -qE "repos/example/example/commits/$GATE_SHA/check-runs\?per_page=100&filter=all .*--paginate|--paginate .*repos/example/example/commits/$GATE_SHA/check-runs\?per_page=100&filter=all" "$T/gh.log"
   chk "it asked for the workflow runs of that commit, paginated" grep -qE "repos/example/example/actions/runs\?head_sha=$GATE_SHA&per_page=100" "$T/gh.log"
-  fake_gh_ci fail
-  PATH="$T/fakebin:$PATH" GITHUB_REPOSITORY="example/example" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
-  chk "a gh that fails is never green (exit non-zero)" [ "$RC" -ne 0 ]
-  chk "a gh that fails never prints OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  local mode
+  for mode in failcheck failruns; do
+    fake_gh_ci "$mode"
+    PATH="$T/fakebin:$PATH" GITHUB_REPOSITORY="example/example" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
+    chk "$mode: a gh that fails is never green (exit 1)" [ "$RC" -eq 1 ]
+    chk "$mode: reported as a listing that could not be read" grep -q 'could not be listed' <<<"$OUT"
+    chk "$mode: never prints OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  done
   PATH="$T/fakebin:$PATH" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
   chk "without GITHUB_REPOSITORY and without --from-dir: exit 2" [ "$RC" -eq 2 ]
 }
@@ -1295,8 +1299,9 @@ case_publish_refuses_existing() {
 
 case_publish_bad_upload() {
   local what
+  publish_env || return
   for what in FAKE_GH_CORRUPT_ASSET FAKE_GH_DROP_ASSET; do
-    publish_env || return
+    rm -rf "$T/gh"; mkdir -p "$T/gh"
     env "$what=1" PATH="$T/fakebin:$PATH" FAKE_GH_STATE="$T/gh" GITHUB_REPOSITORY="example/example" GITHUB_SHA="$PUB_SHA" \
       bash "$REL/publish.sh" "$T/out" "$TAG" "$T/allowed" >"$T/pub.out" 2>&1
     RC=$?
@@ -1305,7 +1310,6 @@ case_publish_bad_upload() {
     chk "$what: never published" bash -c '! grep -q PATCH "$1"' _ "$T/gh/gh.log"
     chk "$what: the draft is deleted" jq -e 'length == 0' "$T/gh/releases.json"
     chk "$what: no tag was made" test ! -s "$T/gh/tags"
-    rm -rf "$T/gh" "$T/out" "$T/fakebin"
   done
 }
 
@@ -1350,6 +1354,8 @@ case_publish_refusals_before_gh() {
 
 run_case() {
   local fn="$1" name="$2"
+  # RELEASE_TEST_ONLY=<regex on case function names> runs only those cases (a quick loop for mutation checks).
+  if [ -n "${RELEASE_TEST_ONLY:-}" ] && ! [[ "$fn" =~ $RELEASE_TEST_ONLY ]]; then return; fi
   TOTAL=$((TOTAL + 1))
   echo "== $name"
   if (
