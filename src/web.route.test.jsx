@@ -1,7 +1,7 @@
-// Characterization (P1, card 3a-1.2): an address the app does not know renders an empty page, signed in or not (there
-// is no catch-all route and no 404 page). 3a-3.2 adds the 404 page and replaces these two tests on purpose
-// (`Characterization-change: D3 adds the 404 page`).
-import { render } from "@testing-library/react";
+// Characterization (P1, card 3a-1.2): an address the app does not know used to render an empty page, signed in or not
+// (no catch-all route, no 404 page). 3a-3.2 added the 404 page and replaced the first two tests on purpose
+// (`Characterization-change: D3 adds the 404 page`); the third is the control and is unchanged.
+import { render, screen } from "@testing-library/react";
 import { Provider } from "react-redux";
 import App from "./web.route";
 import { makeStore } from "./redux/store/store";
@@ -19,23 +19,26 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-test("an unknown route renders an empty page (today)", () => {
+test("an unknown route renders Page not found", async () => {
   localStorage.setItem("shoonya_access_token", "t");
   const { container } = render(
     <Provider store={makeStore()}>
       <App />
     </Provider>
   );
-  expect(container).toBeEmptyDOMElement();
+  expect(container).not.toBeEmptyDOMElement();
+  expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+  expect(await screen.findByRole("link", { name: "Go to your projects" })).toBeInTheDocument();
 });
 
-test("an unknown route signed out is empty too (today)", () => {
-  const { container } = render(
+test("an unknown route signed out renders Page not found too", () => {
+  render(
     <Provider store={makeStore()}>
       <App />
     </Provider>
   );
-  expect(container).toBeEmptyDOMElement();
+  expect(screen.getByRole("heading", { level: 1, name: "Page not found" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Go to the start page" })).toBeInTheDocument();
 });
 
 test("a known route is not empty (the control for the two tests above)", () => {

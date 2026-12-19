@@ -22,6 +22,8 @@ import Dashboard from "./ui/pages/container/Project/ProjectList"
 import ProgressList from "./ui/pages/container/Progress/ProgressList"
 import DashBoard from "./ui/pages/container/Admin/DashBoard"
 import Layout from "./ui/Layout";
+import RoleRoute from "./ui/navigation/RoleRoute";
+import NotFoundPage from "./ui/pages/container/Errors/NotFoundPage";
 import ProjectSetting from "./ui/pages/container/Project/ProjectSetting"
 import WorkspaceSettingTabs from "./ui/pages/container/Workspace/WorkspaceSettingTabs"
 import DatasetSettingTabs from "./ui/pages/container/Dataset/DatasetSettingTabs"
@@ -86,6 +88,12 @@ const AllAudioTranscriptionLandingPage = React.lazy(() =>
   )
 );
 
+// Signed in the 404 sits inside Layout, so the header stays; signed out it must not go through ProtectedRoute, which
+// would redirect to the start page instead of showing it. The token is read when the route renders, not when App does:
+// App renders once, so a person who signs in afterwards must still get the signed-in version.
+const NotFoundRoute = () =>
+  authenticateUser() ? <Layout component={<NotFoundPage />} /> : <NotFoundPage />;
+
 const App = () => {
   const ProtectedRoute = ({ user, children }) => {
     if (!authenticateUser()) {
@@ -112,39 +120,39 @@ const App = () => {
           <Route
             path="/admin"
             element={ProtectedRouteWrapper(
-              <Layout component={<DashBoard />} />
+              <Layout component={<RoleRoute><DashBoard /></RoleRoute>} />
             )}
           />
 
           <Route
             path="/edit-profile"
             element={ProtectedRouteWrapper(
-              <Layout component={<EditProfile />} Backbutton={true} />
+              <Layout component={<RoleRoute><EditProfile /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="/Change-Password"
             element={ProtectedRouteWrapper(
-              <Layout component={<ChangePassword />} Backbutton={true} />
+              <Layout component={<RoleRoute><ChangePassword /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="/profile/:id"
             element={ProtectedRouteWrapper(
-              <Layout component={<ProfilePage />} Backbutton={true} />
+              <Layout component={<RoleRoute><ProfilePage /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="/projects"
             element={ProtectedRouteWrapper(
-              <Layout component={<Dashboard />} />
+              <Layout component={<RoleRoute><Dashboard /></RoleRoute>} />
             )}
           />
           <Route
             path="projects/:id"
             element={ProtectedRouteWrapper(
               <Layout
-                component={<Projects />}
+                component={<RoleRoute><Projects /></RoleRoute>}
                 Backbutton={true}
                 backPressNavigationPath={"/projects"}
               />
@@ -153,13 +161,13 @@ const App = () => {
           <Route
             path="/progress/:id"
             element={ProtectedRouteWrapper(
-              <Layout component={<ProgressPage />} Backbutton={true} />
+              <Layout component={<RoleRoute><ProgressPage /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="projects/:id/projectsetting"
             element={ProtectedRouteWrapper(
-              <Layout component={<ProjectSetting />} Backbutton={true} />
+              <Layout component={<RoleRoute><ProjectSetting /></RoleRoute>} Backbutton={true} />
             )}
           />
 
@@ -188,68 +196,68 @@ const App = () => {
           <Route
             path="workspaces/:id"
             element={ProtectedRouteWrapper(
-              <Layout component={<WorkSpace />} Backbutton={true} />
+              <Layout component={<RoleRoute><WorkSpace /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="workspaces/:id/workspacesetting"
             element={ProtectedRouteWrapper(
-              <Layout component={<WorkspaceSettingTabs />} Backbutton={true} />
+              <Layout component={<RoleRoute><WorkspaceSettingTabs /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="create-annotation-project/:id"
             element={ProtectedRouteWrapper(
-              <Layout component={<AnnotationProject />} Backbutton={true} />
+              <Layout component={<RoleRoute><AnnotationProject /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="create-collection-project/:id"
             element={ProtectedRouteWrapper(
-              <Layout component={<CollectionProject />} Backbutton={true} />
+              <Layout component={<RoleRoute><CollectionProject /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="workspaces"
             element={ProtectedRouteWrapper(
-              <Layout component={<WorkSpaces />} />
+              <Layout component={<RoleRoute><WorkSpaces /></RoleRoute>} />
             )}
           />
           <Route
             path="my-organization/:orgId"
             element={ProtectedRouteWrapper(
-              <Layout component={<MyOrganization />} />
+              <Layout component={<RoleRoute><MyOrganization /></RoleRoute>} />
             )}
           />
           <Route
             path="datasets"
             element={ProtectedRouteWrapper(
-              <Layout component={<DatasetList />} />
+              <Layout component={<RoleRoute><DatasetList /></RoleRoute>} />
             )}
           />
           <Route
             path="datasets/:datasetId"
             element={ProtectedRouteWrapper(
-              <Layout component={<DatasetDetails />} Backbutton={true} />
+              <Layout component={<RoleRoute><DatasetDetails /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="datasets/:datasetId/datasetsetting"
             element={ProtectedRouteWrapper(
-              <Layout component={<DatasetSettingTabs />} Backbutton={true} />
+              <Layout component={<RoleRoute><DatasetSettingTabs /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="datasets/automate"
             element={ProtectedRouteWrapper(
-              <Layout component={<AutomateDatasets />} Backbutton={true} />
+              <Layout component={<RoleRoute><AutomateDatasets /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="datasets/create-dataset-and-project"
             element={ProtectedRouteWrapper(
               <Layout
-                component={<CreateDatasetAndProject />}
+                component={<RoleRoute><CreateDatasetAndProject /></RoleRoute>}
                 Backbutton={true}
               />
             )}
@@ -257,14 +265,14 @@ const App = () => {
           <Route
             path="transliteration/"
             element={ProtectedRouteWrapper(
-              <Layout component={<Transliteration />} Backbutton={true} />
+              <Layout component={<RoleRoute><Transliteration /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route
             path="create-Dataset-Instance-Button"
             element={ProtectedRouteWrapper(
               <Layout
-                component={<CreateDatasetInstanceButton />}
+                component={<RoleRoute><CreateDatasetInstanceButton /></RoleRoute>}
                 Backbutton={true}
               />
             )}
@@ -273,7 +281,7 @@ const App = () => {
           <Route
             path="analytics"
             element={ProtectedRouteWrapper(
-              <Layout component={<ProgressList />} />
+              <Layout component={<RoleRoute><ProgressList /></RoleRoute>} />
             )}
           />
           <Route
@@ -320,6 +328,8 @@ const App = () => {
               <Layout component={<AllAudioTranscriptionLandingPage />} />
             )}
           />
+          {/* An address no route above matches (D3). */}
+          <Route path="*" element={<NotFoundRoute />} />
         </Routes>
     </HashRouter>
   );
