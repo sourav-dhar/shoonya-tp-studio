@@ -16,6 +16,8 @@ const fixture = (role) => JSON.parse(fs.readFileSync(path.join(FIXTURES, `role-$
 const outside = ["a", "outside.test"].join("@");
 const elsewhere = ["192", "0", "2", "1"].join("."); // a non-loopback address, built at run time
 // Sample sensitive inputs, built at run time so the repository holds no literal IP, home path or password.
+// A non-preview address on a reserved domain, and its spellings; built at run time like `outside`.
+const someone = ["someone", "elsewhere.test"].join("@");
 const sampleIp = ["203", "0", "113", "9"].join(".");
 const sampleHome = ["", "Users", "someone", "project"].join("/");
 const sampleLinuxHome = ["", "home", "someone", ".ssh", "id"].join("/");
@@ -74,14 +76,14 @@ test("captureOne names the account, never the password, when a login is refused"
 // ---- what the sanitiser accepts and refuses (I2) ----------------------------------------------------------------
 
 const refused = [
-  ["an encoded @", { email: "someone%40gmail.com" }, /not a preview address: email/],
-  ["a full-width @ (U+FF20)", { email: "someone\uFF20gmail.com" }, /not a preview address: email/],
-  ["a small commercial at (U+FE6B)", { email: "someone\uFE6Bgmail.com" }, /not a preview address: email/],
-  ["an outside address followed by a preview one", { note: "someone@gmail.com, a@x.invalid" }, /not a preview address: note/],
-  ["an outside address inside prose that ends in .invalid", { note: "mail someone@gmail.com about x.invalid" }, /not a preview address: note/],
+  ["an encoded @", { email: someone.replace("@", "%40") }, /not a preview address: email/],
+  ["a full-width @ (U+FF20)", { email: someone.replace("@", "\uFF20") }, /not a preview address: email/],
+  ["a small commercial at (U+FE6B)", { email: someone.replace("@", "\uFE6B") }, /not a preview address: email/],
+  ["an outside address followed by a preview one", { note: `${someone}, ${["a", "x.invalid"].join("@")}` }, /not a preview address: note/],
+  ["an outside address inside prose that ends in .invalid", { note: `mail ${someone} about x.invalid` }, /not a preview address: note/],
   ["a preview-looking local part with another domain", { email: "a@preview.shoonya.invalid.example" }, /not a preview address: email/],
-  ["an outside address as an object key", { "someone@gmail.com": 1 }, /not a preview address: someone@gmail.com \(key\)/],
-  ["an outside address as a nested object key", { organization: { "someone@gmail.com": 1 } }, /not a preview address: organization.someone@gmail.com \(key\)/],
+  ["an outside address as an object key", { [someone]: 1 }, new RegExp(`not a preview address: ${someone} \\(key\\)`)],
+  ["an outside address as a nested object key", { organization: { [someone]: 1 } }, new RegExp(`not a preview address: organization.${someone} \\(key\\)`)],
   ["a phone number", { phone: "+91 98765 43210" }, /holds a sensitive value: phone/],
   ["a plain phone number under the phone key", { phone: "9876543210" }, /holds a sensitive value: phone/],
   ["an IPv4 address", { note: `from ${sampleIp} today` }, /holds a sensitive value: note/],
