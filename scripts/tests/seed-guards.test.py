@@ -276,6 +276,11 @@ class SeedGuards(unittest.TestCase):
                 handle.write(rows_source + "\nDATASETS[0]['rows'] = 41\n")
             sys.modules.pop("seed_rows", None)
             self.refused(7, "kok-sentences", target=os.path.join(tmp, "seed_preview.py"))
+            # the edge-cases rows are held to the same tripwire as every other cell (3.0-3b2)
+            with open(os.path.join(tmp, "seed_rows.py"), "w", encoding="utf-8") as handle:
+                handle.write(rows_source.replace("<b>not bold</b>", "<b>not bold</b> https://example.invalid/x", 1))
+            sys.modules.pop("seed_rows", None)
+            self.refused(7, "dataset edge-cases row 6 (text)", target=os.path.join(tmp, "seed_preview.py"))
         finally:
             sys.modules.pop("seed_rows", None)
             shutil.rmtree(tmp)
@@ -324,6 +329,19 @@ class SeedGuards(unittest.TestCase):
                 ("a script step for a person who does not exist", lambda t: t + "\nSCRIPT[0]['actor'] = 'ghost'\n", "ghost"),
                 ("a bookmark of a project that does not exist", lambda t: t + "\nBOOKMARKS.append(('owner', 'ghost-project'))\n", "ghost-project"),
                 ("expected states that do not match the task count", lambda t: t + "\nEXPECTED['qa-published']['tasks'] = 61\n", "qa-published"),
+                ("an owner notification of a draft project", lambda t: t + "\nOWNER_NOTIFICATIONS[0]['project'] = 'summaries-draft'\n", "summaries-draft"),
+                ("an owner notification of a project of the neighbour", lambda t: t + "\nOWNER_NOTIFICATIONS[1]['project'] = 'neighbour'\n", "neighbour"),
+                ("an owner notification of an unknown type", lambda t: t + "\nOWNER_NOTIFICATIONS[2]['type'] = 'rejected task'\n", "rejected task"),
+                ("an owner notification that is not 50", lambda t: t + "\nOWNER_NOTIFICATIONS.pop()\n", "50"),
+                ("a notification title naming another host", lambda t: t.replace("rejected by superchecker", "rejected by https://example.invalid/x", 1), "example.invalid"),
+                ("an unread plan for an unknown account", lambda t: t + "\nUNREAD['ghost'] = 1\n", "ghost"),
+                ("an unread plan of more than the owner has", lambda t: t + "\nUNREAD['owner'] = 51\n", "owner"),
+                ("a schedule of an unknown person", lambda t: t + "\nSCHEDULES[0]['user'] = 'ghost'\n", "ghost"),
+                ("a schedule of a person who may not schedule", lambda t: t + "\nSCHEDULES[0]['user'] = 'annotator'\n", "annotator"),
+                ("a schedule of a workspace nobody seeded", lambda t: t + "\nSCHEDULES[2]['scope'] = 'nowhere'\n", "nowhere"),
+                ("a schedule of an unknown type", lambda t: t + "\nSCHEDULES[1]['project_type'] = 'NoSuchType'\n", "NoSuchType"),
+                ("a schedule that is not daily weekly or monthly", lambda t: t + "\nSCHEDULES[1]['schedule'] = 'Hourly'\n", "Hourly"),
+                ("enable_mail for an unknown person", lambda t: t + "\nENABLE_MAIL.append('ghost')\n", "ghost"),
             ]
             for label, mutate, text in mutations:
                 with open(os.path.join(tmp, "work_rows.py"), "w", encoding="utf-8") as handle:
@@ -381,7 +399,9 @@ class SeedGuards(unittest.TestCase):
                 elif isinstance(n, ast.ImportFrom):
                     imported.append(n.module or "")
             self.assertEqual("seed_work" in imported, name == "seed", "seed_work is imported only by seed(): " + name)
-            self.assertEqual("work_rows" in imported, name == "validate_work", "work_rows is imported only by validate_work(): " + name)
+            self.assertEqual("work_rows" in imported, name in ("validate_work", "validate_inbox"), "work_rows is imported only by validate_work() and validate_inbox(): " + name)
+        inbox_calls = [n.func.id for n in ast.walk(functions["validate_work"]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+        self.assertIn("validate_inbox", inbox_calls, "validate_work() checks the inbox tables too, before any write")
         # the work comes after the datasets, and the work's dates are the last write of the transaction
         with open(TARGET, encoding="utf-8") as handle:
             seed_source = ast.get_source_segment(handle.read(), functions["seed"])

@@ -177,6 +177,77 @@ def validate_work(catalogue):
     for user, project in work_rows.BOOKMARKS:
         if user not in accounts or project not in work_rows.PROJECT_INDEX:
             refuse(7, "bookmark %s:%s names an account or a project that does not exist" % (user, project))
+    validate_inbox(catalogue)
+
+
+def validate_inbox(catalogue):
+    """The owner's notifications, who has read what and the scheduled mails (3.0-3b2), checked before any write; exits 7
+    when they are inconsistent or a title names an address or a URL outside the preview domain. Pure Python."""
+    import seed_rows
+    import work_rows
+
+    accounts = catalogue["accounts"]
+    projects = dict((p["key"], p) for p in work_rows.PROJECTS)
+    workspaces = dict((w["key"], w) for w in seed_rows.WORKSPACES)
+    rows = work_rows.OWNER_NOTIFICATIONS
+    if len(rows) != 50:
+        refuse(7, "the owner's notifications are %d, not 50" % len(rows))
+    taken = set()
+    for number, row in enumerate(rows, 1):
+        project = projects.get(row["project"])
+        if row["type"] not in work_rows.NOTIF_TYPES:
+            refuse(7, "owner notification %d: %s is not a notification type" % (number, row["type"]))
+        if project is None or project["org"] != "main" or not project["publish"]:
+            refuse(7, "owner notification %d names project %s, which is not a published project of the main organisation" % (number, row["project"]))
+        if (row["type"], row["project"]) in taken:
+            refuse(7, "owner notification %d (%s, %s) is listed twice" % (number, row["type"], row["project"]))
+        taken.add((row["type"], row["project"]))
+        title = work_rows.notification_title(row["type"], project["title"], 999999)
+        if len(title) > 200:
+            refuse(7, "owner notification %d: the title is over 200 characters" % number)
+        for problem in seed_rows.foreign_reference(title):
+            refuse(7, "owner notification %d: %s" % (number, problem))
+    for person, unread in work_rows.UNREAD.items():
+        account = accounts.get(person)
+        if account is None or account.get("source") != "seed":
+            refuse(7, "the unread plan names %s, who is not a seeded account" % person)
+        have = len(rows) if person == "owner" else work_rows.EXPECTED_NOTIFICATIONS["receivers"].get(person, 0)
+        if not 0 <= unread <= have:
+            refuse(7, "the unread plan keeps %d of %s's %d notifications unread" % (unread, person, have))
+    keys = set()
+    for number, schedule in enumerate(work_rows.SCHEDULES, 1):
+        person = schedule["user"]
+        account = accounts.get(person)
+        if account is None or account.get("source") != "seed":
+            refuse(7, "schedule %d names %s, who is not a seeded account" % (number, person))
+        if account["role"] not in (4, 5):
+            refuse(7, "schedule %d: %s (role %s) may not schedule reports (organisation owners and managers only)" % (number, person, account["role"]))
+        if schedule["level"] == 1:
+            if schedule["scope"] != account["org"]:
+                refuse(7, "schedule %d: %s is not the organisation of %s" % (number, schedule["scope"], person))
+        elif schedule["level"] == 2:
+            workspace = workspaces.get(schedule["scope"])
+            if workspace is None or workspace["org"] != account["org"] or (account["role"] != 5 and person not in workspace["managers"]):
+                refuse(7, "schedule %d: %s is not a workspace of %s that %s manages" % (number, schedule["scope"], account["org"], person))
+        else:
+            refuse(7, "schedule %d: the report level %r is not 1 or 2" % (number, schedule["level"]))
+        if schedule["project_type"] not in work_rows.TYPE_INPUT or schedule["project_type"] in work_rows.PREDICTION_TYPES:
+            refuse(7, "schedule %d: %s is not a project type the seed may use" % (number, schedule["project_type"]))
+        if schedule["schedule"] not in ("Daily", "Weekly", "Monthly"):
+            refuse(7, "schedule %d: %s is not Daily, Weekly or Monthly" % (number, schedule["schedule"]))
+        if (schedule["day"] is None) != (schedule["schedule"] == "Daily") or (schedule["day"] is not None and not str(schedule["day"]).isdigit()):
+            refuse(7, "schedule %d: the day must be a number, and only a Daily schedule has none" % number)
+        if not isinstance(schedule["enabled"], bool):
+            refuse(7, "schedule %d: enabled is not true or false" % number)
+        if (person, schedule["schedule"]) in keys:
+            refuse(7, "schedule %d: %s has two %s schedules (their names would be the same)" % (number, person, schedule["schedule"]))
+        keys.add((person, schedule["schedule"]))
+        for problem in seed_rows.foreign_reference(work_rows.schedule_name(person, schedule["schedule"])):
+            refuse(7, "schedule %d: %s" % (number, problem))
+    for person in work_rows.ENABLE_MAIL:
+        account = accounts.get(person)
+        if account is None or account.get("source") != "seed":
+            refuse(7, "enable_mail names %s, who is not a seeded account" % person)
 
 
 def read_passwords(stream, catalogue):
