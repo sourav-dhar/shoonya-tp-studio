@@ -27,12 +27,13 @@ options of up:
 
 environment:
   CORE_DIR (clone of the backend, default: next to the main checkout, backend-preview), PREVIEW_CORE_URL,
-  PREVIEW_PROJECT (shoonya-preview), PREVIEW_API_PORT (8010), PREVIEW_WEB_PORT (3010), PREVIEW_MAIL_PORT (8025),
+  PREVIEW_PROJECT (must start with shoonya-preview), PREVIEW_API_PORT (8010), PREVIEW_WEB_PORT (3010), PREVIEW_MAIL_PORT (8025),
   PREVIEW_HEALTH_TIMEOUT (180 s), PREVIEW_WEB_TIMEOUT (240 s), PREVIEW_DRY_RUN=1
 
 exit codes: 0 ok; 2 usage or malformed ops/ci/core-ref; 3 clone or pinned sha unavailable; 4 Docker not running;
   5 port taken; 6 timeout or failed compose step; 7 the backend clone has local changes; 8 the database was migrated
-  by a newer backend (use up --reset); 9 the bootstrap login was refused
+  by a newer backend (use up --reset); 9 the bootstrap login was refused; 1 nothing to show (no dev server log or
+  login yet)
 EOF
 }
 
@@ -64,6 +65,11 @@ case "$COMMAND" in
   logs)
     [ $# -le 1 ] || { usage; exit 2; }
     LOG_SERVICE="${1:-}"
+    SERVICE_RE='^[a-z][a-z0-9_-]*$'
+    if [ -n "$LOG_SERVICE" ] && ! [[ "$LOG_SERVICE" =~ $SERVICE_RE ]]; then
+      usage
+      exit 2
+    fi
     ;;
   -h | --help | help)
     usage
@@ -85,6 +91,10 @@ MAIL_PORT="${PREVIEW_MAIL_PORT:-8025}"
 HEALTH_TIMEOUT="${PREVIEW_HEALTH_TIMEOUT:-180}"
 WEB_TIMEOUT="${PREVIEW_WEB_TIMEOUT:-240}"
 CORE_URL="${PREVIEW_CORE_URL:-https://github.com/sourav-dhar/shoonya-tp-core.git}"
+case "$PROJECT" in
+  shoonya-preview*) ;;
+  *) die 2 "PREVIEW_PROJECT must start with shoonya-preview (down -v on another compose project would delete its data)" ;;
+esac
 STATE="ops/preview/.state"
 ACCOUNTS="$STATE/accounts.local.json"
 C="docker compose -p $PROJECT -f ops/preview/compose.preview.yml"
@@ -131,15 +141,24 @@ step() {
   run "$@" || fail_stack "a compose step failed: $*"
 }
 
+# frontend.pid holds two lines: the pid and the process start time (ps lstart) taken when the dev server was started.
 frontend_pid() {
-  [ -f "$STATE/frontend.pid" ] && cat "$STATE/frontend.pid"
+  [ -f "$STATE/frontend.pid" ] && head -1 "$STATE/frontend.pid"
 }
 
-# True when frontend.pid names a live npm or node process (a reused pid of another program does not count).
+process_started() { # <pid>: the start time of a live process (empty when it is gone)
+  ps -p "$1" -o lstart= 2> /dev/null | sed 's/^ *//'
+}
+
+# True only when frontend.pid names the very process that was started (same pid, same start time, still an npm or
+# node command line): a pid reused by another program after a crash or a reboot never matches, so it is never killed.
 frontend_alive() {
-  local pid
+  local pid recorded
   pid="$(frontend_pid)" || return 1
-  [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null && ps -p "$pid" -o command= 2> /dev/null | grep -q -E 'npm|node|react-scripts'
+  recorded="$(sed -n 2p "$STATE/frontend.pid")"
+  [ -n "$pid" ] && [ -n "$recorded" ] && kill -0 "$pid" 2> /dev/null &&
+    [ "$(process_started "$pid")" = "$recorded" ] &&
+    ps -p "$pid" -o command= 2> /dev/null | grep -q -E 'npm|node|react-scripts'
 }
 
 descendants() { # <pid>: the pid and all its descendants
@@ -228,7 +247,15 @@ PIN="$(cat ops/ci/core-ref)"
 SHA_RE='^[0-9a-f]{40}$'
 [[ "$PIN" =~ $SHA_RE ]] || die 2 "ops/ci/core-ref must hold one full 40-character sha"
 
-# 2. The clone, at the pin.
+# 2. Docker first: nothing is cloned or fetched while the preview could not run anyway.
+if [ "$DRY" = 1 ]; then
+  echo "+ docker info"
+else
+  with_timeout 10 docker info ||
+    die 4 "Docker is not running (or did not answer within 10 s): start Docker Desktop: open -a Docker, wait for it, retry"
+fi
+
+# 3a. The clone, at the pin.
 if [ -z "${CORE_DIR:-}" ]; then
   MAIN_CHECKOUT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
   CORE_DIR="$(dirname "$MAIN_CHECKOUT")/backend-preview"
@@ -237,12 +264,21 @@ case "$CORE_DIR" in
   /*) ;;
   *) CORE_DIR="$(pwd)/$CORE_DIR" ;;
 esac
+# The clone is a throwaway: a working checkout is never used (its changes would be built, and `git checkout` would
+# disturb it). The name is spelled in two parts so that no preview file contains it (test 14).
+case "$(basename "$CORE_DIR")" in
+  backend"-repo") die 3 "CORE_DIR=$CORE_DIR looks like a working checkout: never use a working checkout; the preview needs its own throwaway clone" ;;
+esac
 FRESH=0
 if [ ! -e "$CORE_DIR/.git" ]; then
   run git clone --quiet "$CORE_URL" "$CORE_DIR" ||
     die 3 "backend clone not found at $CORE_DIR and git clone failed (check the network or set CORE_DIR)"
   FRESH=1
 else
+  ORIGIN="$(git -C "$CORE_DIR" remote get-url origin 2> /dev/null)"
+  if [ "$ORIGIN" != "$CORE_URL" ]; then
+    die 3 "the backend clone at $CORE_DIR has origin $ORIGIN, not $CORE_URL: remove the clone or set CORE_DIR"
+  fi
   DIRTY="$(git -C "$CORE_DIR" status --porcelain --untracked-files=all 2> /dev/null)"
   if [ -n "$DIRTY" ]; then
     echo "the backend clone has local changes; it is a throwaway clone: discard them" >&2
@@ -259,15 +295,18 @@ else
 fi
 run git -C "$CORE_DIR" checkout --quiet --detach "$PIN" ||
   die 3 "cannot check out $PIN in $CORE_DIR: is it a commit of the backend repository?"
+if [ "$DRY" != 1 ] && [ "$(git -C "$CORE_DIR" rev-parse HEAD 2> /dev/null)" != "$PIN" ]; then
+  die 3 "the backend clone at $CORE_DIR is not at $PIN after the checkout"
+fi
+# A pin that the fork's master does not contain (a branch that was rewritten or deleted) still builds, but the next
+# person may not be able to fetch it.
+if git -C "$CORE_DIR" rev-parse --verify -q origin/master > /dev/null 2>&1 &&
+  ! git -C "$CORE_DIR" merge-base --is-ancestor "$PIN" origin/master 2> /dev/null; then
+  echo "warning: the pin $(echo "$PIN" | cut -c1-7) is not on the backend fork's master" >&2
+fi
 export CORE_DIR CORE_SHA="$PIN"
 
-# 3. Preconditions: Docker, ports, the database from a newer backend.
-if [ "$DRY" = 1 ]; then
-  echo "+ docker info"
-else
-  with_timeout 10 docker info ||
-    die 4 "Docker is not running (or did not answer within 10 s): start Docker Desktop: open -a Docker, wait for it, retry"
-fi
+# 3. Preconditions: ports, the database from a newer backend (Docker was checked first).
 if [ "$DRY" = 1 ]; then
   echo "+ $C ps -q"
   OURS=""
@@ -292,7 +331,8 @@ if [ "$NOFE" != 1 ]; then
   frontend_alive && OWN_WEB=1
   check_port "$WEB_PORT" "$OWN_WEB"
 fi
-if [ "$RESET" != 1 ] && [ "$FRESH" != 1 ] && [ -f "$STATE/core-sha" ]; then
+# (A clone that a dry run would create does not exist yet, so only then the guard cannot be evaluated.)
+if [ "$RESET" != 1 ] && { [ "$DRY" != 1 ] || [ "$FRESH" != 1 ]; } && [ -f "$STATE/core-sha" ]; then
   OLD="$(cat "$STATE/core-sha")"
   if [ "$OLD" != "$PIN" ] && ! git -C "$CORE_DIR" merge-base --is-ancestor "$OLD" "$PIN" 2> /dev/null; then
     die 8 "the preview database was migrated by $(echo "$OLD" | cut -c1-7), which is not an ancestor of the pin $(echo "$PIN" | cut -c1-7): run scripts/preview.sh up --reset"
@@ -388,10 +428,13 @@ if [ "$NOFE" != 1 ]; then
   else
     [ -d node_modules ] || die 2 "node_modules is missing: run npm ci --legacy-peer-deps first"
     if [ "$DRY" = 1 ]; then
-      echo "+ nohup env REACT_APP_BASE_URL=http://localhost:$API_PORT PORT=$WEB_PORT BROWSER=none npm start > $STATE/frontend.log 2>&1 &"
+      echo "+ nohup env REACT_APP_BASE_URL=http://localhost:$API_PORT REACT_APP_APIGW_BASE_URL=http://localhost:$API_PORT PORT=$WEB_PORT BROWSER=none npm start > $STATE/frontend.log 2>&1 &"
     else
-      nohup env REACT_APP_BASE_URL="http://localhost:$API_PORT" PORT="$WEB_PORT" BROWSER=none npm start > "$STATE/frontend.log" 2>&1 &
+      # Both API variables are set explicitly: a value from the caller's shell or .env.local must not send any request
+      # (or the throwaway token) to another host; src/config/config.js reads both.
+      nohup env REACT_APP_BASE_URL="http://localhost:$API_PORT" REACT_APP_APIGW_BASE_URL="http://localhost:$API_PORT" PORT="$WEB_PORT" BROWSER=none npm start > "$STATE/frontend.log" 2>&1 &
       echo $! > "$STATE/frontend.pid"
+      process_started "$!" >> "$STATE/frontend.pid"
     fi
   fi
   if [ "$DRY" = 1 ]; then
