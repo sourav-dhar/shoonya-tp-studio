@@ -1,5 +1,5 @@
 // Which API requests may be replayed against the preview backend: reads only. Matches the LAST path segment exactly
-// (P-63); a substring match once classed `send_user_analytics` (which queues report mails) as a read.
+// (P-94); a substring match once classed `send_user_analytics` (which queues report mails) as a read.
 //
 // The deny list applies to EVERY method, GET and HEAD included: the pinned backend has GET routes that change state
 // (archive a project, export, publish, pull new items, deduplicate a dataset, stop or delete celery jobs).

@@ -8,7 +8,7 @@ const MUTATION_NOTE = "mutation: not recorded; tests give an override";
 const BASE = "http://api.test";
 
 // Two-space JSON with a final newline. Only the top-level object keys are sorted: response bodies keep the backend's
-// key order because screens may render Object.keys order (P-66).
+// key order because screens may render Object.keys order (P-96).
 function stableStringify(value) {
   let out = value;
   if (value !== null && typeof value === "object" && !Array.isArray(value)) {

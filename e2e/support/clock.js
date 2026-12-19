@@ -1,5 +1,5 @@
 // The fixed clock of every role-mode test and every recording: screens build request bodies from `new Date()`, so the
-// fixtures only stay valid if the page's clock never moves (P-62: FIXED_NOW is 2 days 19.5 hours after the seed anchor,
+// fixtures only stay valid if the page's clock never moves (P-93: FIXED_NOW is 2 days 19.5 hours after the seed anchor,
 // 2026-12-12T09:00:00Z).
 "use strict";
 

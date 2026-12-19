@@ -1,4 +1,4 @@
-// The role-to-account map of the seeded preview (P-65). A role is the backend's `role` number of the account that
+// The role-to-account map of the seeded preview (P-95). A role is the backend's `role` number of the account that
 // the view is opened as; the addresses come from the committed catalogue, never typed here.
 "use strict";
 const accounts = require("../../scripts/seed/accounts.json");
