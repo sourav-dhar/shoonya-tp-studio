@@ -188,6 +188,7 @@ Rules for the kit:
   returns. Tests of such code import `store` from `src/redux/store/store.js` themselves and reset what they set.
 - **The capture script** (`capture-me.js`) refuses redirects, accepts only `--out` inside `src/test-utils/fixtures`, checks every
   body against `scripts/seed/accounts.json` and a top-level key allow-list, and writes all six files or none.
+- Jest cannot parse `date-fns/esm` (K-107): a test that imports `web.route.js` or one of the eleven screens that use it mocks it with `jest.mock("date-fns/esm", () => jest.requireActual("date-fns"))`.
 - Header refetches `me` on mount and the answer replaces the store's user: route `GET /users/account/me/fetch/` to the
   same `userForRole` in every shell test.
 
