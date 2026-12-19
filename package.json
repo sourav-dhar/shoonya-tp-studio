@@ -87,6 +87,7 @@
     "bundle:check": "node scripts/bundle/check-bundle-size.js build",
     "bundle:update": "node scripts/bundle/check-bundle-size.js --update",
     "test:handoff": "bash scripts/tests/handoff-check.test.sh",
+    "test:preview": "bash scripts/tests/preview.test.sh",
     "coverage:update": "npm run test:ci -- --coverage --coverageReporters=json-summary && node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json --update",
     "counts:update": "mkdir -p reports && npm run test:ci -- --json --outputFile=reports/jest.json && npx playwright test --list --reporter=json $(node scripts/ci/pw-projects.js flags) > reports/pw-list.json && node scripts/ci/check-test-counts.js --projects $(node scripts/ci/pw-projects.js csv) --jest reports/jest.json --playwright reports/pw-list.json --write docs/handoff/test-baseline.json",
     "counts:update-skipped": "npx playwright test $(node scripts/ci/pw-projects.js flags) && node scripts/ci/check-test-counts.js --projects $(node scripts/ci/pw-projects.js csv) --playwright-results reports/pw-results.json --write docs/handoff/test-baseline.json"

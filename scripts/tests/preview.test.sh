@@ -1,0 +1,457 @@
+#!/usr/bin/env bash
+# Tests of scripts/preview.sh with stubbed docker, lsof, curl, npm, nohup and git (clone and fetch), in throwaway
+# repositories. No Docker, no network, no real dev server (bash 3.2 compatible).
+#   npm run test:preview
+# The last line is "PASS <passed>/<total>"; the exit code is 1 when any case failed (failed cases are named above it).
+# shellcheck disable=SC2030,SC2031,SC2086  # env changes live in subshells on purpose; $FILES splits on purpose
+set -u
+
+SRC_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+export GIT_CONFIG_NOSYSTEM=1
+# Hermetic: nothing from the caller's shell may steer the script under test.
+unset PREVIEW_PROJECT PREVIEW_API_PORT PREVIEW_WEB_PORT PREVIEW_MAIL_PORT PREVIEW_DRY_RUN PREVIEW_CORE_URL PREVIEW_HEALTH_TIMEOUT PREVIEW_WEB_TIMEOUT CORE_DIR CORE_SHA
+REAL_GIT="$(command -v git)"
+export REAL_GIT
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
+
+TOTAL=20
+PASSED=0
+N=0
+OUT=""
+ERR=""
+CODE=0
+MISSING=""
+C="docker compose -p shoonya-preview -f ops/preview/compose.preview.yml"
+
+# --- stubs: first on PATH, every call is appended to $STUB_LOG ------------------------------------------------------
+BIN="$WORK/bin"
+mkdir -p "$BIN"
+cat > "$BIN/docker" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$STUB_LOG"
+case "$1" in
+  info) exit "${STUB_DOCKER_INFO:-0}" ;;
+  image)
+    if [ -n "${STUB_IMAGE_SHA:-}" ]; then echo "$STUB_IMAGE_SHA"; exit 0; fi
+    exit 1 ;;
+  compose)
+    case " $* " in
+      *" ps -q "*) [ -n "${STUB_COMPOSE_PS:-}" ] && printf '%s\n' "$STUB_COMPOSE_PS"; exit 0 ;;
+    esac
+    exit "${STUB_COMPOSE_EXIT:-0}" ;;
+esac
+exit 0
+STUB
+cat > "$BIN/lsof" <<'STUB'
+#!/usr/bin/env bash
+echo "lsof $*" >> "$STUB_LOG"
+for a in "$@"; do
+  case "$a" in -iTCP:*) p="${a#-iTCP:}" ;; esac
+done
+for t in ${STUB_PORTS_TAKEN:-}; do
+  [ "$t" = "${p:-}" ] && echo "node 4242 someone 21u IPv6 0x1 0t0 TCP *:$p (LISTEN)"
+done
+exit 0
+STUB
+cat > "$BIN/curl" <<'STUB'
+#!/usr/bin/env bash
+echo "curl $*" >> "$STUB_LOG"
+url=""
+for a in "$@"; do case "$a" in http*) url="$a" ;; esac; done
+if [ -n "${STUB_HTTP:-}" ]; then printf '%s' "$STUB_HTTP"; exit 0; fi
+case "$url" in
+  *:8010/*) printf '401' ;;
+  *) printf '200' ;;
+esac
+exit 0
+STUB
+for s in npm nohup; do
+  cat > "$BIN/$s" <<STUB
+#!/usr/bin/env bash
+echo "$s \$*" >> "\$STUB_LOG"
+exit 0
+STUB
+done
+cat > "$BIN/git" <<'STUB'
+#!/usr/bin/env bash
+echo "git $*" >> "$STUB_LOG"
+for a in "$@"; do
+  case "$a" in clone|fetch) exit "${STUB_GIT_NET:-0}" ;; ls-remote|pull|push|submodule) echo "git $a is not allowed in the preview test" >&2; exit 1 ;; esac
+done
+exec "$REAL_GIT" "$@"
+STUB
+chmod +x "$BIN"/*
+
+# --- fixture: a repository with the script and ops files, and a fake backend clone ------------------------------------
+# $R repository, $CORE backend clone (commits A and B on master, C on a side branch), $STATE its .state directory.
+fixture() {
+  N=$((N + 1))
+  D="$WORK/case$N"
+  R="$D/repo"
+  CORE="$D/core"
+  STATE="$R/ops/preview/.state"
+  mkdir -p "$D" "$R/scripts" "$R/ops/preview" "$R/ops/ci" "$R/node_modules"
+  "$REAL_GIT" init -q "$R"
+  (
+    cd "$R" || exit 1
+    "$REAL_GIT" symbolic-ref HEAD refs/heads/master
+    [ -f "$SRC_ROOT/scripts/preview.sh" ] && cp "$SRC_ROOT/scripts/preview.sh" scripts/preview.sh
+    for f in "$SRC_ROOT"/ops/preview/*; do [ -f "$f" ] && cp "$f" ops/preview/; done
+    printf 'node_modules\nops/preview/.state/\n' > .gitignore
+    : > "$D/calls.log"
+    printf 'placeholder\n' > ops/ci/core-ref
+    G add -A
+    G commit -q -m "fixture"
+  )
+  "$REAL_GIT" init -q "$CORE"
+  (
+    cd "$CORE" || exit 1
+    "$REAL_GIT" symbolic-ref HEAD refs/heads/master
+    mkdir backend
+    echo a > backend/app.txt
+    G add -A && G commit -q -m A
+    SHA_A="$("$REAL_GIT" rev-parse HEAD)"
+    echo b >> backend/app.txt
+    G add -A && G commit -q -m B
+    "$REAL_GIT" checkout -q -b side "$SHA_A"
+    echo c > backend/side.txt
+    G add -A && G commit -q -m C
+    "$REAL_GIT" checkout -q master
+    "$REAL_GIT" remote add origin https://github.com/sourav-dhar/shoonya-tp-core.git
+  )
+  SHA_A="$("$REAL_GIT" -C "$CORE" rev-parse master~1)"
+  SHA_B="$("$REAL_GIT" -C "$CORE" rev-parse master)"
+  SHA_C="$("$REAL_GIT" -C "$CORE" rev-parse side)"
+  printf '%s\n' "$SHA_B" > "$R/ops/ci/core-ref"
+}
+
+# pv [NAME=value ...] <preview.sh arguments>: runs the script in the fixture; sets OUT, ERR, CODE.
+pv() {
+  (
+    cd "$R" || exit 99
+    export PATH="$BIN:$PATH" CORE_DIR="$CORE" STUB_LOG="$D/calls.log"
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        [A-Z_]*=*) export "${1?}"; shift ;;
+        *) break ;;
+      esac
+    done
+    bash scripts/preview.sh "$@" > "$D/out" 2> "$D/err"
+  )
+  CODE=$?
+  OUT="$(cat "$D/out")"
+  ERR="$(cat "$D/err")"
+}
+
+# A process whose command line contains "node" (a shell script that loops), standing in for a dev server or for an
+# unrelated program. (A symlink named node to sleep is refused by the multi-call coreutils of newer Linux images.)
+make_fake_node() {
+  mkdir -p "$D/fake"
+  printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$D/fake/node"
+  chmod +x "$D/fake/node"
+}
+calls() { cat "$D/calls.log"; }
+# The dev server stub runs in the background of the script under test: give it up to 3 s to log its call.
+wait_call() { local n=0; while [ "$n" -lt 30 ] && ! grep -qF -- "$1" "$D/calls.log"; do sleep 0.1; n=$((n + 1)); done; }
+
+finish() { # <name> <ok: 0 passes>
+  if [ "$2" -eq 0 ]; then
+    PASSED=$((PASSED + 1))
+    echo "ok   $1"
+  else
+    echo "FAIL $1: ${MISSING:-?}"
+    [ -n "${DEBUG_PREVIEW_TEST:-}" ] && { printf '%s\n--- stderr\n%s\n--- calls\n%s\n' "$OUT" "$ERR" "$(calls)"; }
+  fi
+  MISSING=""
+}
+
+expect_code() { [ "$CODE" -eq "$1" ] || { MISSING="exit $1 (got $CODE; stderr: $ERR)"; return 1; }; }
+expect_err() { printf '%s\n' "$ERR" | grep -qF -- "$1" || { MISSING="stderr contains: $1 (got: $ERR)"; return 1; }; }
+expect_out() { printf '%s\n' "$OUT" | grep -qF -- "$1" || { MISSING="stdout contains: $1"; return 1; }; }
+# in_order <text> <fixed pattern>...: each pattern appears on a later line than the previous one.
+in_order() {
+  local text="$1" prev=0 pat n
+  shift
+  for pat in "$@"; do
+    n="$(printf '%s\n' "$text" | grep -n -F -- "$pat" | awk -F: -v p="$prev" '$1 > p { print $1; exit }')"
+    [ -n "$n" ] || { MISSING="'$pat' after line $prev"; return 1; }
+    prev="$n"
+  done
+}
+# GNU stat first: on Linux `stat -f` is the file-system status command and succeeds with other output.
+file_mode() { stat -c %a "$1" 2> /dev/null || stat -f %Lp "$1"; }
+
+# 1
+fixture; pv PREVIEW_DRY_RUN=1 up --reset
+ok=0
+expect_code 0 || ok=1
+[ "$ok" -eq 0 ] && { in_order "$OUT" \
+  "+ git -C $CORE fetch --quiet origin" \
+  "+ git -C $CORE checkout --quiet --detach $SHA_B" \
+  "+ $C down -v --remove-orphans" \
+  "$C build web" \
+  "+ $C up -d --wait --wait-timeout 180 db redis mailpit" \
+  "+ $C run --rm --no-deps web python manage.py migrate --noinput" \
+  "+ $C up -d --wait --wait-timeout 180 web celery" \
+  "exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c" \
+  "REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start" || ok=1; }
+finish "up --reset prints the full sequence" $ok
+
+# 2
+fixture; pv PREVIEW_DRY_RUN=1 down
+ok=0
+expect_code 0 || ok=1
+expect_out "+ $C down --remove-orphans" || ok=1
+printf '%s\n' "$OUT" | grep -E '(^| )-v( |$)' > /dev/null && { ok=1; MISSING="no -v on any line"; }
+finish "down keeps the data" $ok
+
+# 3
+fixture; NONE="$D/none"
+(cd "$R" && PATH="$BIN:$PATH" STUB_LOG="$D/calls.log" CORE_DIR="$NONE" PREVIEW_DRY_RUN=1 bash scripts/preview.sh up --no-frontend > "$D/out" 2> "$D/err")
+CODE=$?; OUT="$(cat "$D/out")"; ERR="$(cat "$D/err")"
+ok=0
+expect_code 0 || ok=1
+[ "$ok" -eq 0 ] && { in_order "$OUT" \
+  "+ git clone --quiet https://github.com/sourav-dhar/shoonya-tp-core.git $NONE" \
+  "+ git -C $NONE checkout --quiet --detach $SHA_B" || ok=1; }
+if [ "$ok" -eq 0 ]; then
+  (cd "$R" && PATH="$BIN:$PATH" STUB_LOG="$D/calls.log" STUB_GIT_NET=1 CORE_DIR="$NONE" bash scripts/preview.sh up --no-frontend > "$D/out" 2> "$D/err")
+  CODE=$?; OUT="$(cat "$D/out")"; ERR="$(cat "$D/err")"
+  expect_code 3 || ok=1
+  expect_err "backend clone not found at $NONE and git clone failed (check the network or set CORE_DIR)" || ok=1
+fi
+finish "a missing clone is created" $ok
+
+# 4
+fixture; printf '%s\n' "$SHA_A" > "$R/ops/ci/core-ref"; pv PREVIEW_DRY_RUN=1 up --no-frontend
+ok=0
+expect_code 0 || ok=1
+expect_out "+ git -C $CORE checkout --quiet --detach $SHA_A" || ok=1
+first_compose="$(printf '%s\n' "$OUT" | grep -n -F 'docker compose' | head -1 | cut -d: -f1)"
+checkout_line="$(printf '%s\n' "$OUT" | grep -n -F "checkout --quiet --detach $SHA_A" | head -1 | cut -d: -f1)"
+{ [ -n "$checkout_line" ] && [ -n "$first_compose" ] && [ "$checkout_line" -lt "$first_compose" ]; } || { ok=1; MISSING="checkout (line ${checkout_line:-none}) before the first docker compose line (${first_compose:-none})"; }
+expect_out "+ env CORE_SHA=$SHA_A $C build web" || ok=1
+finish "up builds the pinned backend" $ok
+
+# 5
+fixture; echo stray > "$CORE/backend/stray.txt"; pv up --no-frontend
+ok=0
+expect_code 7 || ok=1
+expect_err "backend/stray.txt" || ok=1
+expect_err "the backend clone has local changes; it is a throwaway clone: discard them" || ok=1
+finish "a dirty backend clone is refused" $ok
+
+# 6
+fixture; printf 'abc\n' > "$R/ops/ci/core-ref"; pv up --no-frontend
+ok=0
+expect_code 2 || ok=1
+expect_err "ops/ci/core-ref must hold one full 40-character sha" || ok=1
+pv fly
+expect_code 2 || ok=1
+printf '%s\n' "$ERR" | head -1 | grep -q '^usage: scripts/preview.sh' || { ok=1; MISSING="stderr starts 'usage: scripts/preview.sh' (got: $ERR)"; }
+finish "a malformed core-ref is refused (and an unknown command prints usage)" $ok
+
+# 7
+fixture; pv STUB_DOCKER_INFO=1 up --no-frontend
+ok=0
+expect_code 4 || ok=1
+expect_err "start Docker Desktop: open -a Docker" || ok=1
+calls | grep -q 'compose' && { ok=1; MISSING="no compose call (calls: $(calls | tr '\n' '|'))"; }
+calls | grep -qE '^git .*(fetch|clone|checkout)' && { ok=1; MISSING="Docker is checked before the clone is fetched or checked out"; }
+finish "Docker not running is explained" $ok
+
+# 8
+fixture; pv STUB_PORTS_TAKEN=8025 up --no-frontend
+ok=0
+expect_code 5 || ok=1
+expect_err "port 8025 is taken (lsof -iTCP:8025 -sTCP:LISTEN)" || ok=1
+calls | grep -E 'compose .* up ' > /dev/null && { ok=1; MISSING="no compose up call"; }
+finish "a taken port is named" $ok
+
+# 9
+fixture; pv "STUB_PORTS_TAKEN=8010 8025" STUB_COMPOSE_PS=abc123 up
+ok=0
+expect_code 0 || ok=1
+expect_out "Preview ready" || ok=1
+wait_call 'nohup env '
+calls | grep -qF 'nohup env REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start' || { ok=1; MISSING="calls.log holds the real nohup launch line with both API variables (calls: $(calls | grep nohup))"; }
+finish "our own running stack is not a clash" $ok
+
+# 10
+fixture; pv STUB_HTTP=000 PREVIEW_HEALTH_TIMEOUT=1 up --no-frontend
+ok=0
+expect_code 6 || ok=1
+expect_err "backend did not answer 401 on http://localhost:8010/users/account/me/fetch/ within 1 s" || ok=1
+calls | grep -qF 'logs --tail 50 web' || { ok=1; MISSING="calls.log contains 'logs --tail 50 web'"; }
+finish "a health timeout shows the web log" $ok
+
+# 11
+fixture; ok=0
+pv STUB_IMAGE_SHA="$SHA_A" up --no-frontend
+expect_code 0 || ok=1
+calls | grep -qE 'compose .* build web' || { ok=1; MISSING="a build call when the label is $SHA_A and the pin $SHA_B"; }
+: > "$D/calls.log"
+pv STUB_IMAGE_SHA="$SHA_B" up --no-frontend
+expect_code 0 || ok=1
+calls | grep -qE 'compose .* build web' && { ok=1; MISSING="no build call when the label equals the pin"; }
+: > "$D/calls.log"
+pv STUB_IMAGE_SHA="$SHA_B" up --no-frontend --build
+expect_code 0 || ok=1
+calls | grep -qE 'compose .* build web' || { ok=1; MISSING="a build call with --build"; }
+finish "the image is rebuilt when the pin changes" $ok
+
+# 12
+fixture; ok=0
+mkdir -p "$STATE"
+printf '%s\n' "$SHA_C" > "$STATE/core-sha"
+pv up --no-frontend
+expect_code 8 || ok=1
+expect_err "the preview database was migrated by $(printf '%s' "$SHA_C" | cut -c1-7), which is not an ancestor of the pin $(printf '%s' "$SHA_B" | cut -c1-7): run scripts/preview.sh up --reset" || ok=1
+pv up --reset --no-frontend
+expect_code 0 || ok=1
+printf '%s\n' "$SHA_A" > "$STATE/core-sha"
+pv up --no-frontend
+expect_code 0 || ok=1
+finish "a database from a newer backend needs --reset" $ok
+
+# 13
+fixture; ok=0
+pv up --no-frontend
+expect_code 0 || ok=1
+ACC="$STATE/accounts.local.json"
+[ -f "$ACC" ] || { ok=1; MISSING="$ACC exists"; }
+if [ -f "$ACC" ]; then
+  [ "$(file_mode "$ACC")" = "600" ] || { ok=1; MISSING="mode 600 (got $(file_mode "$ACC"))"; }
+  grep -q 'bootstrap@preview.shoonya.invalid' "$ACC" || { ok=1; MISSING="the bootstrap address in $ACC"; }
+  PW="$(sed -n 's/.*"password": "\(pv-[A-Za-z0-9]*\)".*/\1/p' "$ACC")"
+  printf '%s\n' "$PW" | grep -qE '^pv-[A-Za-z0-9]{24}$' || { ok=1; MISSING="a password pv-<24 characters> (got '$PW')"; }
+  before="$(printf '%s\n' "$OUT" | sed -n '1,/^Preview ready/p')"
+  printf '%s\n' "$before" | grep -qF "$PW" && { ok=1; MISSING="the password is not printed before the summary"; }
+  printf '%s\n' "$OUT" | sed -n '/^Preview ready/,$p' | grep -qF "$PW" || { ok=1; MISSING="the password is in the summary"; }
+  pv up --no-frontend
+  PW2="$(sed -n 's/.*"password": "\(pv-[A-Za-z0-9]*\)".*/\1/p' "$ACC")"
+  [ "$PW" = "$PW2" ] || { ok=1; MISSING="the second run keeps the password"; }
+  calls | grep -qF "$PW" && { ok=1; MISSING="the password is never in a command line (calls.log)"; }
+  printf '%s\n%s\n' "$OUT" "$ERR" | grep '^+ ' | grep -qF "$PW" && { ok=1; MISSING="the password is never on a '+ ' line"; }
+  pv PREVIEW_DRY_RUN=1 up --no-frontend
+  printf '%s\n%s\n' "$OUT" "$ERR" | grep -qF "$PW" && { ok=1; MISSING="a dry run does not print the password"; }
+fi
+finish "the throwaway login is private and stable" $ok
+
+# 14
+ok=0
+FILES="$SRC_ROOT/scripts/preview.sh $SRC_ROOT/ops/preview/compose.preview.yml $SRC_ROOT/ops/preview/preview.env $SRC_ROOT/ops/preview/healthcheck.py $SRC_ROOT/ops/preview/bootstrap.py"
+for f in $FILES; do [ -f "$f" ] || { ok=1; MISSING="$f exists"; }; done
+if [ "$ok" -eq 0 ]; then
+  if grep -n -E 'backend-repo|\.env\.prod|linode' $FILES > "$WORK/names.txt" 2>&1 && [ -s "$WORK/names.txt" ]; then
+    ok=1; MISSING="no file names backend-repo, .env.prod or linode: $(head -3 "$WORK/names.txt" | tr '\n' ' ')"
+  fi
+  # every ports: entry binds 127.0.0.1 (inline list or one entry per line)
+  awk '/^[[:space:]]*ports:/ {
+         if ($0 ~ /\[/) {
+           line = $0
+           quoted = gsub(/"/, "\"", line) / 2
+           bound = gsub(/"127\.0\.0\.1:/, "&", line)
+           if (quoted == 0 || quoted != bound) { print "unbound port: " $0; bad = 1 }
+         } else { inports = 1 }
+         next }
+       inports && /^[[:space:]]*-/ { if ($0 !~ /127\.0\.0\.1:/) { print "unbound port: " $0; bad = 1 } next }
+       { inports = 0 }
+       END { exit bad }' "$SRC_ROOT/ops/preview/compose.preview.yml" > "$WORK/ports.txt" 2>&1 || { ok=1; MISSING="every ports entry starts with 127.0.0.1: $(cat "$WORK/ports.txt")"; }
+  # every address with an @ ends in .invalid
+  if grep -o -h -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.-]+' $FILES | grep -v -E '\.invalid$' > "$WORK/addr.txt" && [ -s "$WORK/addr.txt" ]; then
+    ok=1; MISSING="every address ends in .invalid: $(head -3 "$WORK/addr.txt" | tr '\n' ' ')"
+  fi
+  grep -q '^SHOONYA_PREVIEW=1$' "$SRC_ROOT/ops/preview/preview.env" || { ok=1; MISSING="preview.env sets SHOONYA_PREVIEW=1"; }
+  grep -q 'PROD_SECURITY' "$SRC_ROOT/ops/preview/preview.env" && { ok=1; MISSING="preview.env has no PROD_SECURITY"; }
+fi
+finish "the preview names nothing real" $ok
+
+# 15
+fixture; ok=0
+mkdir -p "$STATE" "$D/fake"
+make_fake_node
+"$D/fake/node" &
+FAKE=$!
+printf '%s\n' "$FAKE" > "$STATE/frontend.pid"
+pv down
+expect_code 0 || ok=1
+kill -0 "$FAKE" 2> /dev/null || { ok=1; MISSING="an unrelated process named like node, with a stale pid file, is not killed"; }
+[ ! -f "$STATE/frontend.pid" ] || { ok=1; MISSING="the stale pid file is removed"; }
+printf '%s\n%s\n' "$FAKE" "Thu Jan  1 00:00:00 1970" > "$STATE/frontend.pid"
+pv down
+kill -0 "$FAKE" 2> /dev/null || { ok=1; MISSING="a pid file with the wrong start time does not match (the process was killed)"; }
+kill "$FAKE" 2> /dev/null; wait "$FAKE" 2> /dev/null
+finish "a stale pid file never kills an unrelated process" $ok
+
+# 16
+fixture; ok=0
+mkdir -p "$STATE" "$D/fake"
+make_fake_node
+"$D/fake/node" &
+FAKE=$!
+printf '%s\n%s\n' "$FAKE" "$(ps -p "$FAKE" -o lstart= | sed 's/^ *//')" > "$STATE/frontend.pid"
+pv status
+expect_out "dev server: running (pid $FAKE" || ok=1
+pv down
+expect_code 0 || ok=1
+sleep 1
+kill -0 "$FAKE" 2> /dev/null && { ok=1; MISSING="the dev server recorded with its start time is stopped by down"; kill -9 "$FAKE" 2> /dev/null; }
+wait "$FAKE" 2> /dev/null
+finish "down stops the dev server it started" $ok
+
+# 17
+fixture; ok=0
+pv PREVIEW_PROJECT=other-stack up --reset --no-frontend
+expect_code 2 || ok=1
+expect_err "PREVIEW_PROJECT must start with shoonya-preview" || ok=1
+calls | grep -q 'compose' && { ok=1; MISSING="no compose call for a foreign project name"; }
+pv PREVIEW_PROJECT=other-stack down
+expect_code 2 || ok=1
+pv PREVIEW_DRY_RUN=1 PREVIEW_PROJECT=shoonya-preview-2 up --no-frontend
+expect_code 0 || ok=1
+expect_out "docker compose -p shoonya-preview-2 -f ops/preview/compose.preview.yml" || ok=1
+finish "a project name outside shoonya-preview* is refused" $ok
+
+# 18
+ok=0
+if command -v python3 > /dev/null 2>&1; then
+  python3 -I "$SRC_ROOT/scripts/tests/preview-bootstrap.test.py" > "$WORK/boot.txt" 2>&1 || { ok=1; MISSING="bootstrap.py guard tests: $(tail -5 "$WORK/boot.txt" | tr '\n' '|')"; }
+else
+  ok=1; MISSING="python3 is needed for the bootstrap guard tests"
+fi
+finish "the bootstrap guards refuse before any write (fake Django)" $ok
+
+# 19
+fixture; ok=0
+"$REAL_GIT" -C "$CORE" remote set-url origin https://example.invalid/other.git
+pv up --no-frontend
+expect_code 3 || ok=1
+expect_err "has origin https://example.invalid/other.git, not https://github.com/sourav-dhar/shoonya-tp-core.git" || ok=1
+"$REAL_GIT" -C "$CORE" remote set-url origin https://github.com/sourav-dhar/shoonya-tp-core.git
+OLDCORE="$CORE"
+mkdir -p "$D/elsewhere"
+CORE="$D/elsewhere/backend-repo"
+mv "$OLDCORE" "$CORE"
+pv up --no-frontend
+expect_code 3 || ok=1
+expect_err "never use a working checkout" || ok=1
+finish "a clone with another origin or a working checkout is refused" $ok
+
+# 20
+fixture; ok=0
+pv logs 'web;touch-pwned'
+expect_code 2 || ok=1
+calls | grep -q 'compose' && { ok=1; MISSING="no compose call for a bad service name"; }
+pv PREVIEW_DRY_RUN=1 logs web
+expect_code 0 || ok=1
+expect_out "+ $C logs --tail 200 web" || ok=1
+finish "logs accepts only a service name" $ok
+
+echo "PASS $PASSED/$TOTAL"
+[ "$PASSED" -eq "$TOTAL" ] || exit 1
+exit 0

@@ -1,0 +1,67 @@
+# Local preview stack for the frontend. Throwaway data only; every value is a dummy. Never used on a server.
+# Driven by scripts/preview.sh (it sets CORE_DIR, CORE_SHA and the PREVIEW_*_PORT variables); run from the repository root:
+#   docker compose -p shoonya-preview -f ops/preview/compose.preview.yml ps
+# The backend is built from a separate clone (CORE_DIR) at the sha in ops/ci/core-ref; no backend source is mounted.
+name: shoonya-preview
+
+x-backend: &backend
+  image: shoonya-core:preview
+  build:
+    context: "${CORE_DIR:-../../../backend-preview}/backend"
+    labels:
+      org.shoonya.core-sha: "${CORE_SHA:-unknown}"
+  env_file: preview.env
+  volumes:
+    - ./healthcheck.py:/ops/healthcheck.py:ro
+    - ./bootstrap.py:/ops/bootstrap.py:ro
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:11
+    environment:
+      POSTGRES_USER: preview
+      POSTGRES_PASSWORD: preview-only-password
+      POSTGRES_DB: main
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U preview -d main"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  mailpit:
+    # v1.35.1, multi-arch index (linux/386, amd64, arm64); re-check with: docker buildx imagetools inspect <ref>
+    image: axllent/mailpit@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    ports: ["127.0.0.1:${PREVIEW_MAIL_PORT:-8025}:8025"]
+
+  web:
+    <<: *backend
+    command: python manage.py runserver 0.0.0.0:8000
+    ports: ["127.0.0.1:${PREVIEW_API_PORT:-8010}:8000"]
+    healthcheck:
+      test: ["CMD", "python", "/ops/healthcheck.py"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  celery:
+    <<: *backend
+    # default and functions as on the live server, plus reports: seven report mails use it (K-40)
+    command: celery -A shoonya_backend.celery worker -Q default,functions,reports --concurrency=2 --loglevel=info
+
+volumes:
+  pgdata: {}

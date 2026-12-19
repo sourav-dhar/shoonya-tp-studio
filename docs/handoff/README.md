@@ -146,16 +146,20 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
 | Coverage, characterization check | part of the `unit` job (`check-coverage.js`, `check-characterization.js`) | 3.0-1b |
 | Release smoke (no network) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7 |
 | Repo state | `scripts/handoff-check.sh` | 3.0-1b |
+| Preview script test | `npm run test:preview` | 3.0-2a |
 
 Details, baselines and how to refresh fixtures: `TESTING.md`.
 
 ## How to preview
 
-`scripts/preview.sh up` (arrives with 3.0-2 and 3.0-3) starts the backend in Docker from a separate clone at
-`../backend-preview`, checked out at the pinned sha in `ops/ci/core-ref` (never the owner's `backend-repo`), migrates,
-seeds, starts the frontend at `http://localhost:3010` and prints the seeded accounts (one per role, throwaway local
-passwords). `scripts/preview.sh up --pr <number>` serves a pull request's CI bundle instead of the dev server.
-`--reset` rebuilds the data, `down` stops everything. Full guide and what each seeded account shows: `PREVIEW.md`.
+`scripts/preview.sh up` (works since 3.0-2a; the seeded accounts arrive with 3.0-3a) starts the backend in Docker from
+a separate clone at `../backend-preview`, checked out at the pinned sha in `ops/ci/core-ref` (never the owner's
+`backend-repo`; D14 decided: a pinned sha), migrates, creates one throwaway login, starts the frontend at
+`http://localhost:3010` and prints the URLs and that login (a role-5 account with no organisation: an empty Projects
+page until the seed exists). From 3.0-3a it also seeds data and prints one account per role (throwaway local
+passwords). From 3.0-2b `scripts/preview.sh up --pr <number>` serves a pull request's CI bundle instead of the dev
+server. `--reset` rebuilds the data, `down` stops everything. Full guide and what each seeded account shows:
+`PREVIEW.md`.
 
 ## Asking the owner for a go
 

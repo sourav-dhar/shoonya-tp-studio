@@ -4,7 +4,7 @@ How to run each test layer, what each CI job checks, and the rules that keep tes
 this; every row says which task delivers it (`exists` = on `master` today). Stage 3.0 tasks extend this file as they
 land (3.0-1 CI jobs, 3.0-4 fixtures, 3.0-5 real backend, 3.0-6 visual, 3.0-9 final pass). Baseline on `master` at
 `ed68ff7b`: Jest 530 tests in 33 suites (0 skipped); Playwright `desktop` 82, `mobile` 61, `csp` 30, of which 31 skip at run time (`desktop` 1, `mobile` 30: conditional `test.skip` in `landing.spec.js`); ESLint over `src/` 204 files with problems, 30 errors, 1,151 warnings, 8 suppressions of a security rule. Pending owner decisions that shape this
-file: D14 (backend pin) and D15 (screenshot and axe roles, default 5 and 1); see `DECISIONS.md`.
+file: D15 (screenshot and axe roles, default 5 and 1); see `DECISIONS.md`.
 
 ## Layers and commands
 
@@ -20,6 +20,7 @@ file: D14 (backend pin) and D15 (screenshot and axe roles, default 5 and 1); see
 | Bundle budget | `npm run build:preview && npm run bundle:check` (advisory on a laptop: CI's Node 22 decides; `npm run bundle:update -- <sizes.json>` records the budget from the `bundle-sizes` artifact of a CI `build` run) | gzip of the main script, all scripts and all styles within `scripts/bundle/budget.json` | 3.0-1b |
 | Coverage | check: `npm run test:ci -- --coverage --coverageReporters=json-summary && node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json`; write the floor: `npm run coverage:update` (Jest with coverage, about 10 s) | lines, statements, functions and branches at or above `docs/handoff/coverage-baseline.json` | 3.0-1b |
 | Release smoke | `npx playwright test --config e2e-release/playwright.config.js` (after a production build) | the shipped bundle loads with no network | 3.0-7 |
+| Preview script | `npm run test:preview` (stubbed Docker, git, curl and npm; no Docker, no network; the `PREVIEW_DRY_RUN=1` printout) | `scripts/preview.sh`: the command sequence, the pin and clone rules, the stale-image and wrong-migration guards, the port and Docker checks, the project-name and stale-pid safety rules, the dev server's API variables, the private throwaway login, that no preview file names anything real, and (through `scripts/tests/preview-bootstrap.test.py`, fake Django modules) every guard of `ops/preview/bootstrap.py` refusing before any write | 3.0-2a |
 | Repository state | `scripts/handoff-check.sh` (`--quick` skips the counts); its own test: `npm run test:handoff` | clean tree, branch, up to date with `origin/master`, Node, counts, Docker, `NEXT:` line, newest session note | 3.0-1b |
 
 Playwright loads only `*.spec.js` (every project has `testMatch: /.*\.spec\.js$/`); Node unit tests that live under
@@ -29,7 +30,7 @@ Playwright loads only `*.spec.js` (every project has `testMatch: /.*\.spec\.js$/
 
 | Job | Runs | Required check | Typical time |
 |---|---|---|---|
-| `unit` | Jest (`--json`, with coverage), script tests (`npm run test:scripts`), the Jest test-count ratchet, the coverage floor, the characterization check (PRs), the handoff-check test (`npm run test:handoff`), "Playwright's list parses"; later: release script test (3.0-7) | yes | about 1 to 1.5 min (1 m 12 s with the new gates) |
+| `unit` | Jest (`--json`, with coverage), script tests (`npm run test:scripts`), the Jest test-count ratchet, the coverage floor, the characterization check (PRs), the handoff-check test (`npm run test:handoff`), the preview script test (`npm run test:preview`), "Playwright's list parses"; later: release script test (3.0-7) | yes | about 1 to 1.5 min (1 m 12 s with the new gates) |
 | `lint` | `eslint --quiet` (security rules, no errors outside tests), then the lint ratchet against `origin/master`; later: axe and layout ratchet growth (3.0-6a) | yes | about 35 s to 1 min |
 | `build` | production bundle (`npm run build:preview`: API at `http://localhost:8010`), artifact `preview-bundle`, the gzip bundle budget, artifact `bundle-sizes` | yes | about 2 min (1 m 52 s with the budget) |
 | `build-e2e` | the mocked-e2e bundle (`npm run build:e2e`), artifact `e2e-bundle` | no (helper) | about 1.5 to 2 min |
