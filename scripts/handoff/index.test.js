@@ -445,6 +445,74 @@ test("convert leaves a cell alone that master changed too", () => {
   });
 });
 
+test("convert refuses a ref that is already in HEAD (merge master, take its tables, convert)", () => {
+  withRepo((dir) => {
+    git(dir, "checkout", "-q", "-b", "old");
+    write(dir, "docs/handoff/DECISIONS.md", `${DECISIONS}| P-150 | 2026-12-20 (t9) | Old branch | Because | Then |\n`);
+    write(dir, "docs/handoff/KNOWN-ISSUES.md", ISSUES.replace("| K-2 | Second issue. | `b.js` | 3d-5 | open |", "| K-2 | Second issue. | `b.js` | 3d-5 | pinned |"));
+    commit(dir, "docs: rows on the old branch", ["docs/handoff"]);
+    const tip = git(dir, "rev-parse", "HEAD").trim();
+    git(dir, "checkout", "-q", "master");
+    write(dir, "README.md", "master moved\n");
+    commit(dir, "docs: master moves", ["README.md"]);
+    git(dir, "checkout", "-q", "old");
+    git(dir, "merge", "-q", "--no-edit", "master");
+    git(dir, "checkout", "master", "--", "docs/handoff/DECISIONS.md", "docs/handoff/KNOWN-ISSUES.md");
+    const r = run(dir, "convert", "--ref", tip, "--task", "t9");
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /already in HEAD/);
+    assert.match(r.out, /new branch cut from origin\/master/);
+    assert.equal(fs.existsSync(path.join(dir, "docs/handoff/decisions/P-150.md")), false);
+    assert.equal(run(dir, "convert", "--ref", "HEAD", "--task", "t9").code, 1);
+  });
+});
+
+test("convert from a new branch cut from master moves the old branch's rows", () => {
+  withRepo((dir) => {
+    git(dir, "checkout", "-q", "-b", "old");
+    write(dir, "docs/handoff/DECISIONS.md", `${DECISIONS}| P-150 | 2026-12-20 (t9) | Old branch | Because | Then |\n`);
+    commit(dir, "docs: row on the old branch", ["docs/handoff/DECISIONS.md"]);
+    git(dir, "checkout", "-q", "master");
+    write(dir, "README.md", "master moved\n");
+    commit(dir, "docs: master moves", ["README.md"]);
+    git(dir, "switch", "-q", "-c", "fresh");
+    const r = run(dir, "convert", "--ref", "old", "--task", "t9");
+    assert.equal(r.code, 0, r.out);
+    assert.equal(fs.existsSync(path.join(dir, "docs/handoff/decisions/P-150.md")), true);
+  });
+});
+
+test("--out removes the old tables and says why when the entries are invalid", () => {
+  withRepo((dir) => {
+    assert.equal(run(dir, "--out", "gen").code, 0);
+    assert.equal(fs.existsSync(path.join(dir, "gen/DECISIONS.md")), true);
+    write(dir, "docs/handoff/decisions/P-x-1.md", planner("P-x-2", "x"));
+    const r = run(dir, "--out", "gen");
+    assert.equal(r.code, 1);
+    assert.equal(fs.existsSync(path.join(dir, "gen/DECISIONS.md")), false, "a stale table must not stay");
+    assert.equal(fs.existsSync(path.join(dir, "gen/KNOWN-ISSUES.md")), false);
+    assert.match(fs.readFileSync(path.join(dir, "gen/INVALID.txt"), "utf8"), /P-x-1\.md/);
+    fs.rmSync(path.join(dir, "docs/handoff/decisions/P-x-1.md"));
+    assert.equal(run(dir, "--out", "gen").code, 0);
+    assert.equal(fs.existsSync(path.join(dir, "gen/INVALID.txt")), false);
+    assert.equal(fs.existsSync(path.join(dir, "gen/DECISIONS.md")), true);
+  });
+});
+
+test("a Handoff-legacy-edit reason needs 10 characters", () => {
+  withRepo((dir) => {
+    git(dir, "checkout", "-q", "-b", "work");
+    write(dir, "docs/handoff/DECISIONS.md", `${DECISIONS}\nPointer line.\n`);
+    git(dir, "add", "docs/handoff/DECISIONS.md");
+    git(dir, "commit", "-q", "-m", "docs: pointer\n\nHandoff-legacy-edit: short");
+    const r = run(dir, "--check", "--against", "base");
+    assert.equal(r.code, 1);
+    assert.match(r.out, /at least 10 characters/);
+    git(dir, "commit", "-q", "--allow-empty", "-m", "docs: reason\n\nHandoff-legacy-edit: ten chars!");
+    assert.equal(run(dir, "--check", "--against", "base").code, 0);
+  });
+});
+
 test("--next falls back to the legacy NEXT line", () => {
   withRepo((dir) => {
     const r = run(dir, "--next");

@@ -10,6 +10,7 @@ const {
   parseId,
   parseLegacyRows,
   escapeCell,
+  rowCells,
   loadEntries,
   validate,
   renderDecisions,
@@ -209,13 +210,21 @@ test("escapeCell output never breaks a table row, for hostile input", () => {
     "| P-9 | 2026-01-01 | forged | row | here |",
     "`code | with pipe`",
     "tail backslash\\",
+    "a \\\\| b",
+    "a \\\\\\| b",
+    "x\x1cy\x1dz\x1ew",
   ];
   for (const text of hostile) {
     const cell = escapeCell(text);
-    assert.ok(!/[\r\n\u2028\u2029\u0085\v\f]/.test(cell), `line break survives in ${JSON.stringify(cell)}`);
+    assert.ok(!/[\r\n\u2028\u2029\u0085\v\f\x1c\x1d\x1e]/.test(cell), `line break survives in ${JSON.stringify(cell)}`);
+    // every pipe is preceded by an odd number of backslashes, so it is escaped however a reader counts them
     for (let i = 0; i < cell.length; i++) {
-      if (cell[i] === "|") assert.equal(cell[i - 1], "\\", `unescaped pipe in ${JSON.stringify(cell)}`);
+      if (cell[i] !== "|") continue;
+      let k = 0;
+      while (cell[i - 1 - k] === "\\") k++;
+      assert.equal(k % 2, 1, `pipe is not escaped in ${JSON.stringify(cell)}`);
     }
+    assert.equal(rowCells(`| ${cell} |`).length, 1, `a cell of ${JSON.stringify(cell)} splits its row`);
   }
 });
 
@@ -493,6 +502,36 @@ test("an entry that did not parse adds no row to the tables", () => {
   assert.equal(out.includes("undefined"), false);
   const outK = renderIssues({ legacyMarkdown: LEGACY_ISSUES, issues: [{ file: "K-t-1.md", meta: {}, sections: {}, error: "x" }] });
   assert.equal(outK, LEGACY_ISSUES);
+});
+
+test("escapeCell flattens the separators that Python's splitlines also splits on", () => {
+  assert.equal(escapeCell("a\x1cb\x1dc\x1ed"), "a b c d");
+});
+
+test("a backslash before a pipe cannot unescape it: generator and reader agree", () => {
+  assert.equal(escapeCell("a \\\\| b"), "a \\\\\\| b");
+  assert.equal(escapeCell("a \\| b"), "a \\| b");
+  assert.equal(escapeCell("a | b"), "a \\| b");
+  // an odd run escapes the pipe, an even run does not
+  assert.deepEqual(rowCells("| a \\| b | c |").map((c) => c.text), ["a \\| b", "c"]);
+  assert.deepEqual(rowCells("| a \\\\| b | c |").map((c) => c.text), ["a \\\\", "b", "c"]);
+  const e = entry("P-3a-4.1-1.md", PLANNER().replace("We decide.", "x \\\\| y"));
+  const row = renderDecisions({ legacyMarkdown: LEGACY_DECISIONS, decisions: [e] }).split("\n").find((l) => l.startsWith("| P-3a-4.1-1 "));
+  assert.equal(rowCells(row).length, 5);
+});
+
+test("a list where a single value belongs is a finding", () => {
+  const out = findings([entry("P-3a-4.1-1.md", PLANNER({ id: "[P-3a-4.1-1]" }))]);
+  assert.ok(out.length >= 1);
+  assert.match(out[0], /id.*single value/);
+  assert.match(findings([entry("P-3a-4.1-1.md", PLANNER({ title: "[a, b]" }))])[0], /title.*single value/);
+});
+
+test("a section called __proto__ is reported, not dropped", () => {
+  const { sections } = parseFrontmatter(`${PLANNER()}## __proto__\nsneaky\n`, "f.md");
+  assert.ok(Object.keys(sections).includes("__proto__"));
+  assert.match(findings([entry("P-3a-4.1-1.md", `${PLANNER()}## __proto__\nsneaky\n`)])[0], /unknown section __proto__/);
+  assert.throws(() => parseFrontmatter("---\n__proto__: x\n---\n", "g.md"), /g\.md/);
 });
 
 // --- loading ----------------------------------------------------------------------------------------------------

@@ -12,7 +12,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { git -c user.name=handoff-test -c user.email=handoff-test@example.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=11
+TOTAL=13
 PASSED=0
 OUT=""
 CODE=0
@@ -193,6 +193,31 @@ ok=0
 [ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
 printf '%s\n' "$OUT" | grep -q '^FAIL handoff entries: ' || { ok=1; MISSING="FAIL handoff entries: <finding>"; }
 finish "an invalid entry fails" $ok
+
+# 12
+fixture; check
+mkdir -p "$R/docs/handoff/decisions"
+printf -- '---\nid: P-x-2\nkind: planner\ntitle: t\ndate: 2026-12-20\ntask: x\nstatus: decided\n---\n## Decision\na\n## Why\nb\n## Consequences\nc\n' > "$R/docs/handoff/decisions/P-x-1.md"
+check
+ok=0
+[ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
+[ ! -f "$R/docs/handoff/generated/DECISIONS.md" ] || { ok=1; MISSING="the old generated DECISIONS.md is removed"; }
+[ -f "$R/docs/handoff/generated/INVALID.txt" ] || { ok=1; MISSING="generated/INVALID.txt written"; }
+finish "an invalid entry removes the old generated tables" $ok
+
+# 13
+fixture
+(
+  cd "$R" || exit 1
+  git checkout -q -b phase3/x
+  printf 'edited\n' >> docs/handoff/DECISIONS.md
+  git add docs/handoff/DECISIONS.md && G commit -q -m "edit a frozen table"
+)
+check
+ok=0
+[ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
+printf '%s\n' "$OUT" | grep -q '^FAIL handoff entries: .*DECISIONS.md is frozen' || { ok=1; MISSING="FAIL handoff entries: DECISIONS.md is frozen"; }
+finish "a frozen table edited on the branch fails locally" $ok
 
 if [ "$PASSED" -eq "$TOTAL" ]; then
   echo "PASS $PASSED/$TOTAL"

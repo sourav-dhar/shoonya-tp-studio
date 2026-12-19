@@ -81,6 +81,8 @@ test("a budget raised against the base fails without a Bundle-budget-raise trail
     assert.equal(r.status, 1);
     assert.match(r.stdout, /budget main\.js gzip 100000 B -> 101000 B/);
     assert.match(r.stdout, /limits raised without a trailer/);
+    assert.match(r.stdout, /npm run handoff:new -- decision --task <task-id>/);
+    assert.doesNotMatch(r.stdout, /line in DECISIONS\.md/);
   } finally {
     cleanup(dir);
   }
