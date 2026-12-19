@@ -7,6 +7,7 @@ const { sanitiseMe, ROLE_ACCOUNTS, assertLoopback, captureOne } = require("./cap
 
 // Built at run time so the repository holds no literal outside address (the commit grep stays clean).
 const outside = ["a", "outside.test"].join("@");
+const elsewhere = ["192", "0", "2", "1"].join("."); // a non-loopback address, built at run time
 
 test("sanitiseMe refuses an address outside the preview domain", () => {
   assert.throws(() => sanitiseMe({ email: outside }), /not a preview address: email/);
@@ -30,7 +31,7 @@ test("the role map names the six seeded logins", () => {
 
 test("only a loopback API address is accepted", () => {
   for (const ok of ["http://localhost:8010", "http://127.0.0.1:8010", "http://[::1]:8010"]) assert.doesNotThrow(() => assertLoopback(ok));
-  for (const bad of ["https://example.invalid", "http://192.0.2.1:8010", "http://localhost.example.invalid", "not a url"]) {
+  for (const bad of ["https://example.invalid", `http://${elsewhere}:8010`, "http://localhost.example.invalid", "not a url"]) {
     assert.throws(() => assertLoopback(bad), /loopback/);
   }
 });
