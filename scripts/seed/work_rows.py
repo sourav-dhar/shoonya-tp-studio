@@ -1,5 +1,6 @@
-"""The preview seed's work tables (3.0-3b): projects, who pulls and annotates what, the states that must result, and the
-fixed dates. Pure Python, no Django, so the host can test them (scripts/tests/seed-work-rows.test.py).
+"""The preview seed's work tables (3.0-3b, 3.0-3b2): projects, who pulls and annotates what, the states that must result,
+the owner's notifications and who has read what, the scheduled report mails, and the fixed dates. Pure Python, no Django,
+so the host can test them (scripts/tests/seed-work-rows.test.py).
 
 The work itself is made by seed_work.py through the backend's own views, as the seeded person who would click the button;
 this file only says what to make. Everything is fixed (no randomness). Ordinals are 1-based positions in a project's tasks
@@ -103,6 +104,10 @@ PROJECTS = [
     _project("neighbour", "Neighbour project (seed)", "MonolingualTranslation", "neighbour", "neighbour-sentences", "f", 1,
              ["neighbour_owner"], 5, org="neighbour", variable_parameters={"output_language": "English"},
              created_by="neighbour_owner"),
+    # 3.0-3b2: the 14th project, over the edge-cases dataset (right to left text, a 5,000-character text, ...); last, so
+    # the ids of the 13 before it stay as they were
+    _project("edge-audit", "Edge-case text audit (seed)", "TextAuditing", "kok-text", "edge-cases", "f", 1,
+             ["annotator"], 8, src_language="Urdu"),
 ]
 PROJECT_INDEX = dict((p["key"], i) for i, p in enumerate(PROJECTS))
 
@@ -195,6 +200,10 @@ SCRIPT = [
     _pull("ocr", "annotator", 2),
     _pull("neighbour", "neighbour_owner", 5),
     _annotate("neighbour", "neighbour_owner", 1, 2),
+    # edge-audit: the right to left row and the 5,000-character row are done, the rest is left to pull
+    _pull("edge-audit", "annotator", 8),
+    _annotate("edge-audit", "annotator", 1, 1),
+    _annotate("edge-audit", "annotator", 4, 4),
 ]
 
 BOOKMARKS = [
@@ -258,17 +267,81 @@ EXPECTED = {
         "task_status": {"annotated": 2, "incomplete": 3},
         "annotator": {"labeled": 2, "unlabeled": 3},
     },
+    "edge-audit": {
+        "tasks": 8,
+        "task_status": {"annotated": 2, "incomplete": 6},
+        "annotator": {"labeled": 2, "unlabeled": 6},
+    },
 }
-# The notifications the views produce for the projects above on a fresh database (3.0-3b2 adds the owner's own): a row
-# per notification (type counted once, a receiver counted per notification it received). Notifications whose project no
-# longer exists (a project deleted and made again) are not counted: verify_seed.py ignores them.
+# The notifications the views produce for the projects above on a fresh database (the owner's own are OWNER_NOTIFICATIONS):
+# a row per notification (type counted once, a receiver counted per notification it received). Notifications whose
+# project no longer exists (a project deleted and made again) are not counted: verify_seed.py ignores them.
 EXPECTED_NOTIFICATIONS = {
-    "total": 31,
-    "types": {"add_member": 16, "publish_project": 12, "remove_member": 1, "project_update": 1, "task_update": 1},
-    "receivers": {"annotator": 26, "manager": 21, "reviewer": 12, "frozen": 3, "neighbour_owner": 2, "superchecker": 2, "photo": 1},
+    "total": 33,
+    "types": {"add_member": 17, "publish_project": 13, "remove_member": 1, "project_update": 1, "task_update": 1},
+    "receivers": {"annotator": 28, "manager": 23, "reviewer": 12, "frozen": 3, "neighbour_owner": 2, "superchecker": 2, "photo": 1},
 }
-TOTAL_TASKS = 311
-TOTAL_ANNOTATIONS = 325
+TOTAL_TASKS = 319
+TOTAL_ANNOTATIONS = 333
+
+
+# --- notifications (3.0-3b2) --------------------------------------------------------------------------------------------
+# The owner is a member of no project, so the views notified it of nothing: its 50 notifications are made with
+# notifications.tasks.create_notification_handler, the function every view calls, with the views' own title templates and
+# links. The types are the backend's NOTIF_TYPES; task_reject is made here only: no view produces it (K-65).
+NOTIF_TYPES = ("publish_project", "add_member", "remove_member", "project_update", "task_update", "task_reject")
+TASK_LINK_TYPES = ("task_update", "task_reject")  # these link to a task of the project (as the view's task_update does)
+_TITLES = {
+    "publish_project": "%(id)s:%(title)s Project has been published",
+    "add_member": "%(title)s:%(id)s New annotators have been added to the project",
+    "remove_member": "%(title)s:%(id)s Some annotators have been removed from this project",
+    "project_update": "%(title)s:%(id)s Project has been updated",
+    "task_update": "%(title)s : %(id)s Some tasks annotated by you in this project have been sent back for revision",
+    "task_reject": "%(title)s : %(id)s Some tasks reviewed by you in this project have been rejected by superchecker",
+}
+
+
+def notification_title(kind, project_title, project_id):
+    """The title the backend's views give a notification of this type (KeyError for a type that has none)."""
+    return _TITLES[kind] % {"title": project_title, "id": project_id}
+
+
+def _owner_notifications():
+    """Every type for every published project of the main organisation, project by project in PROJECTS order, until 50
+    (a draft project has no publish notification: it is left out)."""
+    keys = [p["key"] for p in PROJECTS if p["org"] == "main" and p["publish"]]
+    return [{"type": kind, "project": key} for key in keys for kind in NOTIF_TYPES][:50]
+
+
+OWNER_NOTIFICATIONS = _owner_notifications()
+
+# How many of an account's notifications stay unread: the newest N of those that belong to a project that exists; the
+# older ones are marked seen through the backend's own mark_seen view, as that account. An account that is not listed
+# keeps everything unread (frozen, neighbour_owner); admin and nolang have none.
+UNREAD = {"owner": 10, "annotator": 3, "reviewer": 2, "manager": 1, "superchecker": 0, "photo": 1}
+
+
+# --- scheduled report mails (3.0-3b2) -------------------------------------------------------------------------------
+# user, report level (1 organisation, 2 workspace), the organisation or workspace key, project type, schedule, day (the
+# crontab's day of the week for Weekly, of the month for Monthly), enabled. Made through AnalyticsViewSet.schedule_mail as
+# that user; a disabled one gets one update_scheduled_mail. The preview runs no Celery beat: they stay pending.
+SCHEDULES = [
+    {"user": "owner", "level": 1, "scope": "main", "project_type": "TranslationEditing", "schedule": "Weekly", "day": "1", "enabled": True},
+    {"user": "owner", "level": 1, "scope": "main", "project_type": "QuestionAnswerEditing", "schedule": "Monthly", "day": "1", "enabled": False},
+    {"user": "manager", "level": 2, "scope": "kok-text", "project_type": "TextAuditing", "schedule": "Daily", "day": None, "enabled": True},
+]
+ENABLE_MAIL = ["owner", "manager"]  # enable_email as owner for these two
+SCHEDULE_CHANGED = seed_rows.ANCHOR_DATETIME  # PeriodicTask.date_changed
+
+
+def schedule_name(user, schedule):
+    """The name of the periodic task: the view's own name holds the address and the time of the call."""
+    return "Payment Report %s %s (seed)" % (user, schedule)
+
+
+def schedule_date(k):
+    """CustomPeriodicTask.created_at of the k-th schedule."""
+    return seed_rows.dated(k)
 
 
 # --- fixed values and dates (P-58) ------------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
-"""The preview seed's work (3.0-3b): projects, members, tasks, annotations, reviews, super-checks, export, archive and
-bookmarks, made through the backend's own views as the seeded person who would click the button (P-55).
+"""The preview seed's work (3.0-3b, 3.0-3b2): projects, members, tasks, annotations, reviews, super-checks, export, archive,
+bookmarks, the owner's notifications and who has read what, and the scheduled report mails, made through the backend's own
+views and functions as the seeded person who would click the button (P-55, P-65, P-66).
 
 Called by seed_preview.seed() inside its one transaction, after the datasets and before the fixed dates. Python 3.7.
 
@@ -10,13 +11,20 @@ What it does, in this order:
      its annotators, reviewers and super-checkers, publishes it; an existing project is left exactly as it is;
   3. runs work_rows.SCRIPT for the projects created in this run: pulls, saves, reviews, super-checks, export, archive;
   4. compares every created project with work_rows.EXPECTED and refuses the run on any difference;
-  5. bookmarks (get-or-create, every run).
+  5. bookmarks (get-or-create, every run);
+  6. the owner's 50 notifications, made with notifications.tasks.create_notification_handler (the function every view calls),
+     and, when this run created any notification, the read state: each account of work_rows.UNREAD keeps its newest N
+     notifications unread and the older ones are marked seen through the backend's own mark_seen view, as that account;
+  7. the scheduled report mails through AnalyticsViewSet.schedule_mail (a disabled one through update_scheduled_mail) and
+     enable_email as the owner, for the schedules created in this run.
 Nothing leaves the container: queued Celery tasks run inline when they are on a whitelist, any other task, any mail and any
 name lookup other than db, redis and localhost refuses the run (backend_calls.py). Dates the views wrote are replaced by
 fix_work_dates(), the last write of the seed (P-58).
 """
 import contextlib
 import copy
+import io
+import re
 import warnings
 
 import backend_calls
@@ -119,7 +127,8 @@ def seed_work(ctx, report, guard):
 
 
 def _run(ctx, report):
-    from django.db.models import Count
+    from django.db.models import Count, Max
+    from notifications.models import Notification
     from projects.bookmark_views import BookmarkProjectView
     from projects.models import Project, ProjectBookmark
     from projects.registry_helper import ProjectRegistry
@@ -129,6 +138,7 @@ def _run(ctx, report):
     from users.models import User
 
     check_data(ctx, ProjectRegistry.get_instance())
+    last_notification = Notification.objects.aggregate(last=Max("id"))["last"] or 0
 
     # the seed holds users it created with no organisation yet (the organisation is set with an update afterwards): the
     # views read request.user, so they get fresh copies
@@ -266,13 +276,140 @@ def _run(ctx, report):
         report.add(response.status_code == 201, "bookmark", "%s:%s" % (who, key), row.pk)
         bookmarks += 1
 
+    # --- 6. the owner's notifications and the read state ------------------------------------------------------------
+    _owner_notifications(actors, projects, report)
+    _read_state(actors, last_notification)
+
+    # --- 7. scheduled report mails and enable_email ------------------------------------------------------------------
+    _schedules(ctx, actors, report)
+
     counts = {"tasks": {}, "taskStatus": {}}
     for key, project in projects.items():
         counts["tasks"][key] = Task.objects.filter(project_id=project.pk).count()
         counts["taskStatus"][key] = _histogram(Task.objects.filter(project_id=project.pk), "task_status", Count)
     counts["annotations"] = Annotation.objects.filter(task__project_id__in=[p.pk for p in projects.values()]).count()
     counts["bookmarks"] = bookmarks
+    counts["notifications"] = {}
+    for key, user in actors.items():
+        received = Notification.objects.filter(reciever_user_id=user.pk)
+        counts["notifications"][key] = {"total": received.count(), "unread": sum(1 for n in received if not _seen(n, user))}
+    counts["scheduledMails"] = _schedule_counts(actors)
     return {"projects": dict((key, project.pk) for key, project in projects.items()), "counts": counts}
+
+
+def _seen(notification, user):
+    return bool((notification.seen_json or {}).get(str(user.pk)))
+
+
+def _owner_notifications(actors, projects, report):
+    """The owner's notifications (work_rows.OWNER_NOTIFICATIONS) that do not exist yet, by title and type. The backend's own
+    function makes each one; it swallows its errors and prints, so the notification is looked up afterwards."""
+    from notifications.models import Notification
+    from notifications.tasks import create_notification_handler
+    from tasks.models import Task
+
+    owner = actors["owner"]
+    for row in work_rows.OWNER_NOTIFICATIONS:
+        project = projects[row["project"]]
+        title = work_rows.notification_title(row["type"], project.title, project.pk)
+        found = Notification.objects.filter(title=title, notification_type=row["type"], reciever_user_id=owner.pk).first()
+        label = "owner:%s:%s" % (row["type"], row["project"])
+        if found is not None:
+            report.add(False, "notification", label, found.pk)
+            continue
+        task_id = None
+        if row["type"] in work_rows.TASK_LINK_TYPES:
+            task_id = Task.objects.filter(project_id=project.pk).order_by("id").values_list("id", flat=True).first()
+        with contextlib.redirect_stdout(io.StringIO()):
+            create_notification_handler(title, row["type"], [owner.pk], project.pk, task_id)
+        found = Notification.objects.filter(title=title, notification_type=row["type"], reciever_user_id=owner.pk).first()
+        if found is None:
+            raise SeedRefusal("the notification %s was not made (the backend's handler swallowed an error)" % label)
+        report.add(True, "notification", label, found.pk)
+
+
+_PROJECT_LINK = re.compile(r"/projects/(\d+)")
+
+
+def _read_state(actors, last_notification):
+    """When this run made a notification: every account of work_rows.UNREAD keeps its newest N notifications (of a project
+    that exists) unread; the older ones go through mark_seen as that account. A run that made none touches nothing, so a
+    walk's own reading survives a rerun. Marking only ever adds a 'seen', and the newest are never marked."""
+    from notifications.models import Notification
+    from notifications.views import mark_seen
+    from projects.models import Project
+
+    if not Notification.objects.filter(pk__gt=last_notification).exists():
+        return
+    live = set(Project.objects.values_list("pk", flat=True))
+    for who, keep in work_rows.UNREAD.items():
+        user = actors[who]
+        mine = []
+        for notification in Notification.objects.filter(reciever_user_id=user.pk).order_by("-id"):
+            found = _PROJECT_LINK.match(notification.on_click or "")
+            if found and int(found.group(1)) in live:
+                mine.append(notification)
+        older = [n.pk for n in mine[keep:] if not _seen(n, user)]
+        if older:
+            call(mark_seen, "patch", user, {"notif_id": older}, expect=(200,))
+
+
+_SCHEDULE_NUMBER = {"Daily": 1, "Weekly": 2, "Monthly": 3}
+
+
+def _schedule_rows(user_id, row):
+    from users.models import CustomPeriodicTask
+
+    return CustomPeriodicTask.objects.filter(
+        user_id=user_id, schedule=_SCHEDULE_NUMBER[row["schedule"]], project_type=row["project_type"], report_level=row["level"]
+    )
+
+
+def _schedules(ctx, actors, report):
+    """The scheduled mails that do not exist yet (by person, schedule, type and level), through the view a person uses; the
+    disabled one is switched off with the view that does it. enable_email, as the owner, for a person who got a schedule in
+    this run. Nothing runs: the preview has no Celery beat."""
+    from users.views import AnalyticsViewSet, UserViewSet
+
+    schedule_view = view_for(AnalyticsViewSet, {"post": "schedule_mail"})
+    toggle_view = view_for(AnalyticsViewSet, {"patch": "update_scheduled_mail"})
+    enable_view = view_for(UserViewSet, {"post": "enable_email"})
+    first_of = set()
+    for number, row in enumerate(work_rows.SCHEDULES):
+        user = actors[row["user"]]
+        scope = ctx["orgs"][row["scope"]] if row["level"] == 1 else ctx["workspaces"][row["scope"]]
+        label = "%s:%s:%s" % (row["user"], row["schedule"], row["project_type"])
+        existing = _schedule_rows(user.pk, row).first()
+        if existing is not None:
+            report.add(False, "schedule", label, existing.pk)
+            continue
+        body = {
+            "report_level": row["level"],
+            "id": scope.pk,
+            "project_type": row["project_type"],
+            "schedule": row["schedule"],
+            "schedule_day": row["day"],
+        }
+        call(schedule_view, "post", user, body, expect=(200,), pk=user.pk)
+        made = _schedule_rows(user.pk, row).get()
+        if not row["enabled"]:
+            call(toggle_view, "patch", user, {"task_id": made.pk}, expect=(200,), pk=user.pk)
+        report.add(True, "schedule", label, made.pk)
+        first_of.add(row["user"])
+    for person in work_rows.ENABLE_MAIL:
+        if person in first_of:
+            call(enable_view, "post", actors["owner"], {"user_id": actors[person].pk, "enable_mail": True}, expect=(200,))
+
+
+def _schedule_counts(actors):
+    from users.models import CustomPeriodicTask
+
+    counts = {}
+    for key, user in actors.items():
+        tasks = list(CustomPeriodicTask.objects.filter(user_id=user.pk).select_related("celery_task"))
+        if tasks:
+            counts[key] = {"total": len(tasks), "disabled": sum(1 for t in tasks if not t.celery_task.enabled)}
+    return counts
 
 
 def _histogram(queryset, field, count):
@@ -321,9 +458,11 @@ def _mark(patch_view, Annotation, project, task_ids, actor, step, kind, project_
 def fix_work_dates(projects):
     """Writes every date of the work last, with QuerySet.update() (it bypasses auto_now and auto_now_add), so that no
     stored value keeps the time the views ran (P-58). `projects` is the manifest's {key: id}. Same result on every run."""
+    from django_celery_beat.models import PeriodicTask
     from notifications.models import Notification
     from projects.models import Project, ProjectBookmark
     from tasks.models import Annotation, Task
+    from users.models import CustomPeriodicTask, User
 
     for key, project_id in projects.items():
         index = work_rows.PROJECT_INDEX[key]
@@ -351,3 +490,10 @@ def fix_work_dates(projects):
         Notification.objects.filter(pk=pk).update(created_at=work_rows.notification_date(rank))
     for number, (who, key) in enumerate(work_rows.BOOKMARKS):
         ProjectBookmark.objects.filter(user__username=who, project_id=projects[key]).update(bookmarked_at=work_rows.bookmark_date(number))
+    # the scheduled mails: the name the view gave (it holds the address and the time of the call) and the dates
+    for number, row in enumerate(work_rows.SCHEDULES):
+        for task in _schedule_rows(User.objects.filter(username=row["user"]).values_list("pk", flat=True).first(), row):
+            PeriodicTask.objects.filter(pk=task.celery_task_id).update(
+                name=work_rows.schedule_name(row["user"], row["schedule"]), date_changed=work_rows.SCHEDULE_CHANGED
+            )
+            CustomPeriodicTask.objects.filter(pk=task.pk).update(created_at=work_rows.schedule_date(number))
