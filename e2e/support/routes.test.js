@@ -61,7 +61,7 @@ test("there are 24 base views with the card's ids and paths", () => {
   assert.deepEqual(Object.fromEntries(ROUTES.map((r) => [r.id, r.path])), BASE_VIEWS);
 });
 
-test("every placeholder resolves against the seed manifest", { skip: manifestFile ? false : "no seed manifest yet (3.0-4b1 records it)" }, () => {
+test("every placeholder resolves against e2e/fixtures/real/manifest.json (or the local preview manifest)", { skip: manifestFile ? false : "no seed manifest yet (3.0-4b1 records it)" }, () => {
   const manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
   for (const route of ROUTES) {
     for (const role of rolesOf(route)) {

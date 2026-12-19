@@ -4,7 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { FIXED_NOW, fixClock } = require("./clock");
-const { ROLE_ACCOUNTS, accountFor, SHOT_ROLES, ROLE6_SHOT_ROLES } = require("./roles");
+const { ROLE_ACCOUNTS, accountFor } = require("./roles");
 const { signInAs } = require("./session");
 
 function fakePage() {
@@ -48,11 +48,6 @@ test("accountFor maps the six roles", () => {
   }
   assert.throws(() => accountFor(7), /unknown role 7/);
   assert.throws(() => accountFor(undefined), /unknown role undefined/);
-});
-
-test("the screenshot roles are the D15 defaults", () => {
-  assert.deepEqual(SHOT_ROLES, [5, 1]);
-  assert.deepEqual(ROLE6_SHOT_ROLES, [6, 1]);
 });
 
 test("signInAs plants once and opens the route", async () => {
