@@ -27,12 +27,20 @@ if (process.env.NODE_ENV === "development") {
   middlewares.push(createLogger());
 }
 
-const store = createStore(
-  rootReducer,
-  {},
-  process.env.NODE_ENV === "development"
-    ? composeWithDevTools(applyMiddleware(...middlewares))
-    : compose(applyMiddleware(...middlewares))
-);
+/**
+ * Builds a store with the application's reducer and middleware. `store` below is the one instance the app uses;
+ * tests call this for a fresh store (src/test-utils/renderWithProviders.js).
+ */
+export function makeStore(preloadedState = {}) {
+  return createStore(
+    rootReducer,
+    preloadedState,
+    process.env.NODE_ENV === "development"
+      ? composeWithDevTools(applyMiddleware(...middlewares))
+      : compose(applyMiddleware(...middlewares))
+  );
+}
+
+const store = makeStore();
 
 export default store;

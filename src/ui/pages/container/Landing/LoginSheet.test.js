@@ -3,7 +3,6 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axios from "axios";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
-import store from "../../../../redux/store/store";
 import constants from "../../../../redux/constants";
 import { translate } from "../../../../config/localisation";
 import LoginSheet from "./LoginSheet";
@@ -29,6 +28,7 @@ const okResponse = () => ({
 
 const renderSheet = (props = {}) =>
   renderWithProviders(<LoginSheet open onClose={() => {}} {...props} />);
+// renderWithProviders makes a fresh store for every render; the result carries it.
 
 // Fills the fields and presses the submit button, returning the dialog.
 const fillAndSubmit = async (user, email, password) => {
@@ -45,7 +45,6 @@ describe("LoginSheet", () => {
     global.fetch = jest.fn();
     axios.get.mockReturnValue(new Promise(() => {}));
     mockNavigate.mockClear();
-    store.dispatch({ type: constants.GET_LOGGED_IN_USER_DATA, payload: [] });
     jest.spyOn(console, "log").mockImplementation(() => {});
   });
 
@@ -125,7 +124,7 @@ describe("LoginSheet", () => {
   it("navigates to /projects once the logged-in user is loaded", async () => {
     global.fetch.mockResolvedValue(okResponse());
     const user = userEvent.setup();
-    renderSheet();
+    const { store } = renderSheet();
 
     await fillAndSubmit(user, "test@example.com", "pw");
     await waitFor(() =>

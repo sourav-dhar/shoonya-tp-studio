@@ -1,11 +1,9 @@
 /* eslint-disable testing-library/no-node-access -- structural assertions (DOM attributes and shared markup) have no accessible-role equivalent */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import axios from "axios";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
-import store from "../../../../redux/store/store";
-import constants from "../../../../redux/constants";
 import Landing from "./Landing";
 
 // After login the sheet dispatches the logged-in-user fetch through axios. Keep
@@ -14,17 +12,15 @@ jest.mock("axios", () => ({ get: jest.fn() }));
 
 const HEADLINE = "Every language of Tripura, on one sheet.";
 
-const renderLanding = () =>
+// renderWithProviders makes a fresh store for every render, so a signed-in user is passed in, never dispatched.
+const renderLanding = (options) =>
   renderWithProviders(
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/projects" element={<p>Projects probe</p>} />
-    </Routes>
+    </Routes>,
+    options
   );
-
-const resetLoggedInUser = () => {
-  store.dispatch({ type: constants.GET_LOGGED_IN_USER_DATA, payload: [] });
-};
 
 describe("Landing", () => {
   const originalJoinEmail = process.env.REACT_APP_JOIN_EMAIL;
@@ -33,7 +29,6 @@ describe("Landing", () => {
     localStorage.clear();
     global.fetch = jest.fn();
     axios.get.mockReturnValue(new Promise(() => {}));
-    resetLoggedInUser();
     jest.spyOn(console, "log").mockImplementation(() => {});
   });
 
@@ -330,14 +325,7 @@ describe("Landing", () => {
   it("redirects to /projects when already logged in", async () => {
     localStorage.setItem("shoonya_access_token", "a");
     localStorage.setItem("shoonya_refresh_token", "r");
-    act(() => {
-      store.dispatch({
-        type: constants.GET_LOGGED_IN_USER_DATA,
-        payload: { id: 1, role: 1 },
-      });
-    });
-
-    renderLanding();
+    renderLanding({ user: { id: 1, role: 1 } });
 
     expect(await screen.findByText("Projects probe")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
@@ -350,7 +338,6 @@ describe("Landing after an expired session", () => {
     sessionStorage.clear();
     global.fetch = jest.fn();
     axios.get.mockReturnValue(new Promise(() => {}));
-    store.dispatch({ type: constants.GET_LOGGED_IN_USER_DATA, payload: [] });
     jest.spyOn(console, "log").mockImplementation(() => {});
   });
 

@@ -170,3 +170,18 @@ test("--update refuses sizes measured with another Node major and records Node 2
     cleanup(dir);
   }
 });
+
+test("a Bundle-budget-raise trailer with a blank reason does not count", () => {
+  const { dir, git } = repo();
+  try {
+    git("checkout", "-q", "-b", "work");
+    writeBudget(dir, { ...BIG, mainJsGzip: BIG.mainJsGzip + 1000 });
+    git("add", "-A");
+    git("commit", "-q", "--cleanup=verbatim", "-m", "ci: raise the budget\n\nBundle-budget-raise:   \n\nmore text\n");
+    const r = run(dir, "build", "--against", "base");
+    assert.equal(r.status, 1, r.stdout);
+    assert.doesNotMatch(r.stdout, /::warning::/);
+  } finally {
+    cleanup(dir);
+  }
+});

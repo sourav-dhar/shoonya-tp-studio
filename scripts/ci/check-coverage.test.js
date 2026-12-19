@@ -168,3 +168,19 @@ test("--update writes the floor as the measurement minus 0.2 points", () => {
     cleanup(dir);
   }
 });
+
+test("a Coverage-drop trailer with a blank reason does not count", () => {
+  const { dir, git } = repo();
+  try {
+    git("checkout", "-q", "-b", "work");
+    fs.writeFileSync(path.join(dir, "x.txt"), "x");
+    git("add", "x.txt");
+    git("commit", "-q", "--cleanup=verbatim", "-m", "feat: lab ui\n\nCoverage-drop:   \n\nmore text\n");
+    write(dir, "s.json", { ...T, lines: 8.9 });
+    const r = run(dir, "--summary", "s.json", "--against", "base");
+    assert.equal(r.status, 1, r.stdout);
+    assert.doesNotMatch(r.stdout, /::warning::/);
+  } finally {
+    cleanup(dir);
+  }
+});
