@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+// The preview's throwaway logins: the committed catalogue (scripts/seed/accounts.json, no passwords) and the private,
+// per-database state file (ops/preview/.state/accounts.local.json, git-ignored, mode 600) that holds one random
+// password per login account. Nothing here talks to a server.
+//
+//   node scripts/seed/accounts-file.js ensure <state file> --source seed|bootstrap [--catalogue <accounts.json>]
+//   node scripts/seed/accounts-file.js print <state file>
+//   node scripts/seed/accounts-file.js password <state file> <key>
+//
+// Exit 0 ok; 1 missing file, key or password; 2 usage, or a catalogue address outside the preview domain.
+"use strict";
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const CATALOGUE_PATH = path.join(__dirname, "accounts.json");
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+const WARNING =
+  "LOCAL PREVIEW AND CI ONLY. Throwaway logins for this machine's preview database. Never use them anywhere else.";
+const SOURCES = ["seed", "bootstrap"];
+
+function readCatalogue(file) {
+  return JSON.parse(fs.readFileSync(file || CATALOGUE_PATH, "utf8"));
+}
+
+// "pv-" and 24 characters drawn uniformly from [A-Za-z0-9].
+function newPassword() {
+  let out = "pv-";
+  for (let i = 0; i < 24; i += 1) out += ALPHABET[crypto.randomInt(ALPHABET.length)];
+  return out;
+}
+
+function outsideDomain(address, domain) {
+  return !String(address).toLowerCase().endsWith("@" + domain);
+}
+
+// Throws an error with code OUTSIDE_DOMAIN for the first address (of any account, either source) outside `domain`.
+function checkDomain(catalogue) {
+  for (const account of Object.values(catalogue.accounts)) {
+    for (const address of [account.email, account.unverified_email]) {
+      if (address !== undefined && outsideDomain(address, catalogue.domain)) {
+        const error = new Error(`refusing: ${address} is not on @${catalogue.domain}`);
+        error.code = "OUTSIDE_DOMAIN";
+        throw error;
+      }
+    }
+  }
+}
+
+function readState(stateFile) {
+  try {
+    return JSON.parse(fs.readFileSync(stateFile, "utf8"));
+  } catch (error) {
+    if (error.code === "ENOENT") return { _warning: WARNING, accounts: {} };
+    throw error;
+  }
+}
+
+function sortedKeys(object) {
+  const out = {};
+  for (const key of Object.keys(object).sort()) out[key] = object[key];
+  return out;
+}
+
+function writePrivate(stateFile, state) {
+  fs.mkdirSync(path.dirname(stateFile), { recursive: true, mode: 0o700 });
+  const tmp = `${stateFile}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 2) + "\n", { mode: 0o600 });
+  fs.chmodSync(tmp, 0o600);
+  fs.renameSync(tmp, stateFile);
+  fs.chmodSync(stateFile, 0o600);
+}
+
+// Adds the catalogue accounts of `source` that the state file lacks (a password only when `login`), keeps every
+// existing entry and password, and writes the file privately. A catalogue address outside its domain writes nothing.
+function ensureAccounts(stateFile, options) {
+  const { source, randomPassword = newPassword } = options;
+  if (!SOURCES.includes(source)) throw new Error(`unknown source ${source}`);
+  const catalogue = options.catalogue || readCatalogue();
+  checkDomain(catalogue);
+  const state = readState(stateFile);
+  state._warning = WARNING;
+  state.accounts = state.accounts || {};
+  for (const [key, account] of Object.entries(catalogue.accounts)) {
+    if (account.source !== source) continue;
+    const existing = state.accounts[key] || { email: account.email, role: account.role, note: account.note };
+    if (account.login && !existing.password) existing.password = randomPassword();
+    state.accounts[key] = existing;
+  }
+  state.accounts = sortedKeys(state.accounts);
+  writePrivate(stateFile, { _warning: state._warning, accounts: state.accounts });
+  return readState(stateFile);
+}
+
+// One line per account, by role then key: "  <role>  <key padded to 16>  <email>  <password or (no login)>  <note>".
+function formatTable(state) {
+  const rows = Object.entries(state.accounts).sort(([ka, a], [kb, b]) => a.role - b.role || (ka < kb ? -1 : ka > kb ? 1 : 0));
+  return rows
+    .map(([key, a]) => `  ${a.role}  ${key.padEnd(16)}  ${a.email}  ${a.password || "(no login)"}  ${a.note || ""}`.trimEnd())
+    .join("\n");
+}
+
+function usage(message) {
+  if (message) process.stderr.write(`${message}\n`);
+  process.stderr.write(
+    "usage: accounts-file.js ensure <state file> --source seed|bootstrap [--catalogue <file>] | print <state file> | password <state file> <key>\n"
+  );
+  return 2;
+}
+
+function main(argv) {
+  const [command, stateFile, ...rest] = argv;
+  if (command === "ensure") {
+    if (!stateFile) return usage();
+    let source = "";
+    let catalogueFile = "";
+    for (let i = 0; i < rest.length; i += 2) {
+      if (rest[i] === "--source") source = rest[i + 1] || "";
+      else if (rest[i] === "--catalogue") catalogueFile = rest[i + 1] || "";
+      else return usage();
+    }
+    if (!SOURCES.includes(source)) return usage();
+    try {
+      ensureAccounts(stateFile, { source, catalogue: catalogueFile ? readCatalogue(catalogueFile) : undefined });
+    } catch (error) {
+      if (error.code === "OUTSIDE_DOMAIN") {
+        process.stderr.write(`${error.message}\n`);
+        return 2;
+      }
+      throw error;
+    }
+    return 0;
+  }
+  if (command === "print" || command === "password") {
+    if (!stateFile || (command === "print" && rest.length) || (command === "password" && rest.length !== 1)) return usage();
+    if (!fs.existsSync(stateFile)) {
+      process.stderr.write(`no login yet: ${stateFile} does not exist (run scripts/preview.sh up)\n`);
+      return 1;
+    }
+    const state = readState(stateFile);
+    if (command === "print") {
+      process.stdout.write(formatTable(state) + "\n");
+      return 0;
+    }
+    const entry = state.accounts[rest[0]];
+    if (!entry || !entry.password) {
+      process.stderr.write(`no password for ${rest[0]} in ${stateFile}\n`);
+      return 1;
+    }
+    process.stdout.write(entry.password + "\n");
+    return 0;
+  }
+  return usage();
+}
+
+module.exports = { readCatalogue, ensureAccounts, formatTable, newPassword };
+
+if (require.main === module) process.exitCode = main(process.argv.slice(2));

@@ -1,0 +1,293 @@
+{
+  "_note": "Throwaway preview and CI accounts. Passwords are generated per database into ops/preview/.state/accounts.local.json (git-ignored). Never create these accounts on a live server.",
+  "domain": "preview.shoonya.invalid",
+  "accounts": {
+    "neighbour_owner": {
+      "email": "neighbour_owner@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 5,
+      "org": "neighbour",
+      "first_name": "Neighbour Owner",
+      "last_name": "(seed)",
+      "languages": [
+        "English"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "creator of the neighbour organisation (id 1 on a fresh database)"
+    },
+    "owner": {
+      "email": "owner@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 5,
+      "org": "main",
+      "first_name": "Owner",
+      "last_name": "(seed)",
+      "languages": [
+        "English",
+        "Kokborok"
+      ],
+      "superuser": true,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "creator of the main organisation, superuser like the live owner"
+    },
+    "owner_plain": {
+      "email": "owner_plain@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 5,
+      "org": "main",
+      "first_name": "Owner Plain",
+      "last_name": "(seed)",
+      "languages": [
+        "English"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "plain owner, not a superuser"
+    },
+    "admin": {
+      "email": "admin@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 6,
+      "org": "main",
+      "first_name": "Admin",
+      "last_name": "(seed)",
+      "languages": [
+        "English"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "role 6, not a superuser (K-57)"
+    },
+    "manager": {
+      "email": "manager@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 4,
+      "org": "main",
+      "first_name": "Manager",
+      "last_name": "(seed)",
+      "languages": [
+        "Bengali"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "manages Kokborok text (seed)"
+    },
+    "annotator": {
+      "email": "annotator@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 1,
+      "org": "main",
+      "first_name": "Annotator",
+      "last_name": "(seed)",
+      "languages": [
+        "Kokborok",
+        "Bengali",
+        "Khas Bangla"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "annotator"
+    },
+    "reviewer": {
+      "email": "reviewer@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 2,
+      "org": "main",
+      "first_name": "Reviewer",
+      "last_name": "(seed)",
+      "languages": [
+        "Kokborok",
+        "English"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "reviewer"
+    },
+    "superchecker": {
+      "email": "superchecker@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 3,
+      "org": "main",
+      "first_name": "Superchecker",
+      "last_name": "(seed)",
+      "languages": [
+        "Kokborok"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "super checker"
+    },
+    "frozen": {
+      "email": "frozen@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 1,
+      "org": "main",
+      "first_name": "Frozen",
+      "last_name": "(seed)",
+      "languages": [
+        "Kokborok"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "frozen in Kokborok text (seed)"
+    },
+    "inactive": {
+      "email": "inactive@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 1,
+      "org": "main",
+      "first_name": "Inactive",
+      "last_name": "(seed)",
+      "languages": [
+        "Kokborok"
+      ],
+      "superuser": false,
+      "active": false,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "login answers \"User is inactive.\""
+    },
+    "unverified": {
+      "email": "unverified@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 1,
+      "org": "main",
+      "first_name": "Unverified",
+      "last_name": "(seed)",
+      "languages": [
+        "Kokborok"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "unverified_email": "unverified-new@preview.shoonya.invalid",
+      "note": "pending e-mail change"
+    },
+    "nolang": {
+      "email": "nolang@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 1,
+      "org": "main",
+      "first_name": "Nolang",
+      "last_name": "(seed)",
+      "languages": [],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "member of nothing"
+    },
+    "photo": {
+      "email": "photo@preview.shoonya.invalid",
+      "source": "seed",
+      "login": true,
+      "role": 1,
+      "org": "main",
+      "first_name": "Photo",
+      "last_name": "(seed)",
+      "languages": [
+        "Bengali"
+      ],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "profile_photo": "/logo192.png",
+      "note": "profile photo"
+    },
+    "invited": {
+      "email": "invited@preview.shoonya.invalid",
+      "source": "seed",
+      "login": false,
+      "role": 1,
+      "org": "main",
+      "first_name": "Invited",
+      "last_name": "(seed)",
+      "languages": [],
+      "superuser": false,
+      "active": true,
+      "approved": true,
+      "accepted_invite": false,
+      "invited_by": "owner",
+      "invite_code": "seedinvite0001",
+      "note": "invite not accepted"
+    },
+    "requested": {
+      "email": "requested@preview.shoonya.invalid",
+      "source": "seed",
+      "login": false,
+      "role": 1,
+      "org": "main",
+      "first_name": "Requested",
+      "last_name": "(seed)",
+      "languages": [],
+      "superuser": false,
+      "active": true,
+      "approved": false,
+      "accepted_invite": false,
+      "invited_by": "manager",
+      "note": "join request awaiting approval (Invites tab)"
+    },
+    "bootstrap": {
+      "email": "bootstrap@preview.shoonya.invalid",
+      "source": "bootstrap",
+      "login": true,
+      "role": 5,
+      "org": null,
+      "first_name": "Preview",
+      "last_name": "Bootstrap (throwaway)",
+      "languages": [],
+      "superuser": true,
+      "active": true,
+      "approved": true,
+      "accepted_invite": true,
+      "invited_by": null,
+      "note": "superuser, no organisation (only with --no-seed)"
+    }
+  }
+}

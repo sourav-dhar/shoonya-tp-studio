@@ -170,7 +170,7 @@ test("print and password", () => {
   assert.equal(accountLines.length, 15);
   const owner = accountLines.find((l) => l.includes("owner@preview.shoonya.invalid") && l.includes(" owner "));
   assert.ok(owner, "the owner line");
-  assert.match(owner, new RegExp(`^ {2}5 {2}owner {10}owner@preview\\.shoonya\\.invalid {2}${state.accounts.owner.password} {2}`));
+  assert.match(owner, new RegExp(`^ {2}5 {2}owner {13}owner@preview\\.shoonya\\.invalid {2}${state.accounts.owner.password} {2}`));
   const roles = accountLines.map((l) => Number(l.trim().split(/\s+/)[0]));
   assert.deepEqual(roles, [...roles].sort((a, b) => a - b), "sorted by role");
   assert.ok(accountLines.find((l) => /\sinvited\s.*\(no login\)/.test(l)));
