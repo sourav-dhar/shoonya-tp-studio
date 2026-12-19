@@ -57,6 +57,14 @@ test("send, schedule, export and publish are never read-only", () => {
   assert.ok(NEVER_READ_ONLY.length >= 4);
 });
 
+test("the never-read-only patterns win even over a listed segment", () => {
+  const widened = [...READ_ONLY_POST_SEGMENTS, "send_user_analytics", "schedule_mail", "project_export", "project_publish"];
+  for (const segment of ["send_user_analytics", "schedule_mail", "project_export", "project_publish"]) {
+    assert.equal(isReadOnly("POST", `/x/${segment}/`, widened), false, segment);
+  }
+  assert.equal(isReadOnly("POST", "/x/get_analytics/", widened), true);
+});
+
 test("PATCH, PUT, DELETE are never read-only", () => {
   for (const method of ["PATCH", "PUT", "DELETE", "OPTIONS"]) {
     assert.equal(isReadOnly(method, "/workspaces/3/get_analytics/"), false, method);
