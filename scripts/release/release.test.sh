@@ -229,6 +229,7 @@ case_reproducible() {
   keys
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/o1" >/dev/null 2>&1
+  sleep 2 # a gzip header that carried the time would differ now
   # same content, another path, another creation order and other mtimes and file modes
   mkdir -p "$T/copy"
   (cd "$T/build" && find . -type f | sort -r | while read -r f; do mkdir -p "$T/copy/$(dirname "$f")"; cp "$f" "$T/copy/$f"; done)
@@ -266,6 +267,12 @@ case_sign_refuses_layout() {
   keys
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/nope"
+  chk "a missing out dir: exit 2" [ "$RC" -eq 2 ]
+  cp "$T/out/$TAG.tar.gz" "$T/out/$TAG2.tar.gz"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  chk "two archives: exit 2" [ "$RC" -eq 2 ]
+  rm "$T/out/$TAG2.tar.gz"
   echo x > "$T/out/x.txt"
   RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
   chk "an extra file: exit 2" [ "$RC" -eq 2 ]
@@ -382,6 +389,16 @@ case_package_refusals() {
   run bash "$REL/package.sh" "$T/build" "$TAG" "$T/o"
   chk "a special file in the build: exit 2" [ "$RC" -eq 2 ]
   rm "$T/build/static/fifo"
+  mkdir -p "$T/elsewhere"
+  ln -s "$T/elsewhere" "$T/build/static/dirlink"
+  run bash "$REL/package.sh" "$T/build" "$TAG" "$T/o"
+  chk "a symlink to a directory in the build: exit 2" [ "$RC" -eq 2 ]
+  rm "$T/build/static/dirlink"
+  mv "$T/build/index.html" "$T/index.html.away"
+  run bash "$REL/package.sh" "$T/build" "$TAG" "$T/o"
+  chk "a build without index.html: exit 1" [ "$RC" -eq 1 ]
+  chk "a build without index.html: no archive left" test ! -e "$T/o/$TAG.tar.gz"
+  mv "$T/index.html.away" "$T/build/index.html"
   run bash "$REL/package.sh" "$T/build" "$TAG" "$T/o"
   chk "control: the clean build packages" [ "$RC" -eq 0 ]
   run bash "$REL/package.sh" "$T/build" "$TAG" "$T/o"
@@ -408,6 +425,12 @@ case_replay() {
   cp "$T/old/SHA256SUMS" "$T/old/SHA256SUMS.sig" "$T/r2/"
   run bash "$REL/verify.sh" "$T/r2" "$T/allowed"
   chk "old signed sums with another archive under the old name: refused" [ "$RC" -eq 1 ]
+  # 2b. the old archive, byte for byte, renamed to the new tag under the old signed sums and signature
+  mkdir -p "$T/r3"
+  cp "$T/old/$TAG.tar.gz" "$T/r3/$TAG2.tar.gz"
+  cp "$T/old/SHA256SUMS" "$T/old/SHA256SUMS.sig" "$T/r3/"
+  run bash "$REL/verify.sh" "$T/r3" "$T/allowed"
+  chk "the old archive renamed to a new tag: refused" [ "$RC" -eq 1 ]
   # 3. the whole old release presented where the new one was expected
   run bash "$REL/verify.sh" "$T/old" "$T/allowed" "$TAG2"
   chk "a complete old release when the new tag is expected: refused" [ "$RC" -eq 1 ]
@@ -440,6 +463,10 @@ case_verify_layout() {
   ln -s "$T/real.tgz" "$T/d/$TAG.tar.gz"
   run bash "$REL/verify.sh" "$T/d" "$T/allowed"
   chk "a symlink as the archive: refused" [ "$RC" -eq 1 ]
+  cp -R "$T/out" "$T/e"
+  cp "$T/out/$TAG.tar.gz" "$T/e/$TAG2.tar.gz"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "two archives: refused" [ "$RC" -eq 1 ]
   run bash "$REL/verify.sh" "$T/out" "$T/nope"
   chk "a missing allowed_signers file: refused" [ "$RC" -ne 0 ]
   printf '# only a comment\n' > "$T/empty-allowed"
@@ -498,6 +525,7 @@ $2"
   try "a backslash in a name" 'add("./a\\b.txt")'
   try "a member owned by another user" 'i = tarfile.TarInfo("./owned.txt"); i.uid = 1000; t.addfile(i, None)'
   try "a setuid mode" 'i = tarfile.TarInfo("./suid"); i.mode = 0o4755; t.addfile(i, None)'
+  try "a file used as a directory" 'add("./a"); add("./a/b")'
   try "a duplicate member" 'add("./dup.txt"); add("./dup.txt")'
   try "a member with a bad setgid mode" 'i = tarfile.TarInfo("./sgid"); i.mode = 0o2755; t.addfile(i, None)'
   try "a group-writable mode" 'i = tarfile.TarInfo("./gw"); i.mode = 0o664; t.addfile(i, None)'
@@ -607,6 +635,8 @@ case_check_build_refusals() {
   one "no asset manifest" "rm asset-manifest.json"
   one "an unparsable asset manifest" "echo '{not json' > asset-manifest.json"
   one "a manifest entry that does not exist" "rm static/css/main.aaa1111.css"
+  one "an empty manifest" "echo '{\"files\": {}}' > asset-manifest.json"
+  one "a manifest path that climbs out of the build" "echo x > ../outside.txt && echo '{\"files\": {\"x\": \"/../outside.txt\"}}' > asset-manifest.json"
   one "a source map" "echo '{}' > static/js/main.abc1234.js.map"
   one "a source map in a sub-directory" "mkdir -p static/media && echo '{}' > static/media/a.css.map"
   one "the API origin is missing from the bundle" "true" "https://other.example.invalid"
