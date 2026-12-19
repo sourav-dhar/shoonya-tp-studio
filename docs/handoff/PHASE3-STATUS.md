@@ -41,28 +41,28 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 
 | Task | Title | Inv. | Depends on | State | Branch | PR | Merged sha | Released tag | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| 3a-1.1 | Jest kit: `makeStore`, `renderWithProviders`, `userForRole` (captured `me` bodies), `mockHttp`, `setViewportWidth` | 3a-1 | 3.0-3b merged | in-review | `phase3/3a-1.1-test-kit` | #33 | | | plan: `tasks/3a-1.md` Part 3a-1.1; P-68 to P-71; no visible change; Jest 530 to 578; the `me` bodies were captured from a fresh seed (identical after a second fresh seed); two Landing/LoginSheet tests now use the render's own store |
-| 3a-1.2 | Shell pinned: Header, MobileNavbar, Layout, unknown route (tests only) | 3a-1 | 3a-1.1 on master | todo | `phase3/3a-1.2-shell-pins` | | | | plan: `tasks/3a-1.md` Part 3a-1.2; the characterization check runs pins against the base's code, so `makeStore` must be on `master` |
+| 3a-1.1 | Jest kit: `makeStore`, `renderWithProviders`, `userForRole` (captured `me` bodies), `mockHttp`, `setViewportWidth` | 3a-1 | 3.0-3b merged | in-review | `phase3/3a-1.1-test-kit` | #33 | | | plan: `tasks/3a-1.md` Part 3a-1.1; P-101 to P-104; no visible change; Jest 530 to 578; the `me` bodies were captured from a fresh seed (identical after a second fresh seed); two Landing/LoginSheet tests now use the render's own store |
+| 3a-1.2 | Shell pinned: Header, MobileNavbar, Layout, unknown route (tests only) | 3a-1 | 3a-1.1 on master | todo | `phase3/3a-1.2-shell-pins` | | | | plan: `tasks/3a-1.md` Part 3a-1.2; owes the `requestKey` agreement test once #30 merges (P-103); the characterization check runs pins against the base's code, so `makeStore` must be on `master` |
 | 3a-2a | Remove MUI 4 | 3a-2 | 3a-1.1 | todo | `phase3/3a-2a-remove-mui4` | | | | plan: `tasks/3a-2a.md` |
-| 3a-2b.1 | Theme cleanup: dead and duplicate keys, colour literals to `tokens.legacy`, typography pin | 3a-2 | 3a-2a | todo | `phase3/3a-2b.1-theme-cleanup` | | | | plan: `tasks/3a-2b.md`; P-60 |
-| 3a-2b.2 | Operate values, `html.atlas-sheet` exception, DESIGN "Operate surfaces" | 3a-2 | 3a-2b.1 | todo | `phase3/3a-2b.2-operate-values` | | | | plan: `tasks/3a-2b.md`; `--update-all` allowed; P-61 to P-63 |
+| 3a-2b.1 | Theme cleanup: dead and duplicate keys, colour literals to `tokens.legacy`, typography pin | 3a-2 | 3a-2a | todo | `phase3/3a-2b.1-theme-cleanup` | | | | plan: `tasks/3a-2b.md` |
+| 3a-2b.2 | Operate values, `html.atlas-sheet` exception, DESIGN "Operate surfaces" | 3a-2 | 3a-2b.1 | todo | `phase3/3a-2b.2-operate-values` | | | | plan: `tasks/3a-2b.md`; `--update-all` allowed |
 | 3a-3.1 | Navigation table (D4), Help label (D7), brand link, modal close, menu keys | 3a-3 | 3a-1.2 | todo | `phase3/3a-3.1-nav-table` | | | | plan: `tasks/3a-3.md`; D4, D7 |
-| 3a-3.2 | Route guard, 404, not-available page, error boundary | 3a-3 | 3a-1.2 | todo | `phase3/3a-3.2-route-guard` | | | | plan: `tasks/3a-3.md`; D3; P-72 to P-74 |
-| 3a-3b.1 | Layout frame: `PageHeader`, landmarks, skip link, sticky geometry, scroll-listener fix | 3a-3 | 3a-3.1, 3a-3.2, 3a-2b.2 | todo | `phase3/3a-3b.1-layout-frame` | | | | plan: `tasks/3a-3b.md`; P-75 |
-| 3a-3b.2 | Desktop app bar and menus restyled, unique menu ids | 3a-3 | 3a-3b.1 | todo | `phase3/3a-3b.2-desktop-bar` | | | | plan: `tasks/3a-3b.md`; P-76 |
-| 3a-4.1 | Notifications: `useNotifications`, panel, button, one request | 3a-4 | 3a-3b.2 | todo | `phase3/3a-4.1-notifications` | | | | plan: `tasks/3a-4.md`; P-77, P-80 |
-| 3a-4.2 | Mobile bar and drawer restyle, `header.js` deleted | 3a-4 | 3a-4.1 | todo | `phase3/3a-4.2-mobile-shell` | | | | plan: `tasks/3a-4.md`; P-78, P-79 |
-| 3a-5.1 | Feedback primitives: Snackbar, Spinner, `PageLoader`, Modal fixes, `TabPanel` | 3a-5 | 3a-2b.2 | todo | `phase3/3a-5.1-feedback` | | | | plan: `tasks/3a-5.md`; P-81, P-82 |
-| 3a-5.2 | `AppDialog`, `useReauth`, `ReauthDialog` (new files only) | 3a-5 | 3a-2b.2 | todo | `phase3/3a-5.2-reauth-dialog` | | | | plan: `tasks/3a-5.md`; D9; P-85 |
-| 3a-6.1 | Chips: `tokens.chip`, `RoleChip`, `StageChip` | 3a-6 | 3a-2b.2 | todo | `phase3/3a-6.1-chips` | | | | plan: `tasks/3a-6.md`; P-64 |
-| 3a-6.2 | Table skin, proof tables, jump-select label | 3a-6 | 3a-6.1, 3a-7 | todo | `phase3/3a-6.2-table-skin` | | | | plan: `tasks/3a-6.md`; `--update-all` allowed; 65 minutes, may split again; P-66, P-67 |
-| 3a-7 | Field primitives | 3a-7 | 3a-2b.2 | todo | `phase3/3a-7-fields` | | | | plan: `tasks/3a-7.md`; P-65 |
-| 3a-8.1 | Profile page and details | 3a-8 | 3a-3b.1, 3a-6.2, 3a-7 | todo | `phase3/3a-8.1-profile-page` | | | | plan: `tasks/3a-8.md`; P-83 |
+| 3a-3.2 | Route guard, 404, not-available page, error boundary | 3a-3 | 3a-1.2 | todo | `phase3/3a-3.2-route-guard` | | | | plan: `tasks/3a-3.md`; D3 |
+| 3a-3b.1 | Layout frame: `PageHeader`, landmarks, skip link, sticky geometry, scroll-listener fix | 3a-3 | 3a-3.1, 3a-3.2, 3a-2b.2 | todo | `phase3/3a-3b.1-layout-frame` | | | | plan: `tasks/3a-3b.md` |
+| 3a-3b.2 | Desktop app bar and menus restyled, unique menu ids | 3a-3 | 3a-3b.1 | todo | `phase3/3a-3b.2-desktop-bar` | | | | plan: `tasks/3a-3b.md` |
+| 3a-4.1 | Notifications: `useNotifications`, panel, button, one request | 3a-4 | 3a-3b.2 | todo | `phase3/3a-4.1-notifications` | | | | plan: `tasks/3a-4.md` |
+| 3a-4.2 | Mobile bar and drawer restyle, `header.js` deleted | 3a-4 | 3a-4.1 | todo | `phase3/3a-4.2-mobile-shell` | | | | plan: `tasks/3a-4.md` |
+| 3a-5.1 | Feedback primitives: Snackbar, Spinner, `PageLoader`, Modal fixes, `TabPanel` | 3a-5 | 3a-2b.2 | todo | `phase3/3a-5.1-feedback` | | | | plan: `tasks/3a-5.md` |
+| 3a-5.2 | `AppDialog`, `useReauth`, `ReauthDialog` (new files only) | 3a-5 | 3a-2b.2 | todo | `phase3/3a-5.2-reauth-dialog` | | | | plan: `tasks/3a-5.md`; D9 |
+| 3a-6.1 | Chips: `tokens.chip`, `RoleChip`, `StageChip` | 3a-6 | 3a-2b.2 | todo | `phase3/3a-6.1-chips` | | | | plan: `tasks/3a-6.md` |
+| 3a-6.2 | Table skin, proof tables, jump-select label | 3a-6 | 3a-6.1, 3a-7 | todo | `phase3/3a-6.2-table-skin` | | | | plan: `tasks/3a-6.md`; `--update-all` allowed; 65 minutes, may split again |
+| 3a-7 | Field primitives | 3a-7 | 3a-2b.2 | todo | `phase3/3a-7-fields` | | | | plan: `tasks/3a-7.md` |
+| 3a-8.1 | Profile page and details | 3a-8 | 3a-3b.1, 3a-6.2, 3a-7 | todo | `phase3/3a-8.1-profile-page` | | | | plan: `tasks/3a-8.md` |
 | 3a-8.2 | Account forms: EditProfile kept (D5 revised), e-mail dialog, ChangePassword | 3a-8 | 3a-2a, 3a-3b.1, 3a-5.2, 3a-7 | todo | `phase3/3a-8.2-account-forms` | | | | plan: `tasks/3a-8.md`; D5 (default revised) |
-| 3a-9.1 | `DateRangeField`, used in MyProgress, scoped-CSS leak test | 3a-9 | 3a-2b.2 | todo | `phase3/3a-9.1-date-range` | | | | plan: `tasks/3a-9.md`; P-84 |
+| 3a-9.1 | `DateRangeField`, used in MyProgress, scoped-CSS leak test | 3a-9 | 3a-2b.2 | todo | `phase3/3a-9.1-date-range` | | | | plan: `tasks/3a-9.md` |
 | 3a-9.2 | Progress page, recent tasks, scheduled mails | 3a-9 | 3a-9.1, 3a-3b.1, 3a-6.2, 3a-7 | todo | `phase3/3a-9.2-progress-mails` | | | | plan: `tasks/3a-9.md` |
 
-Parallel waves and the conflict map: `tasks/3a-overview.md`. The 11 cards ship as 21 PRs (P-69); a part longer than about 60 agent minutes splits at its task boundary.
+Parallel waves and the conflict map: `tasks/3a-overview.md`. The 11 cards ship as 21 PRs (P-102); a part longer than about 60 agent minutes splits at its task boundary.
 
 ## Stage 3b: projects (`stage-3b.md`)
 
