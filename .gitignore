@@ -6,6 +6,9 @@ dist/
 # local overrides
 .env.local
 
+# preview stack state (logs, pid, the throwaway login)
+ops/preview/.state/
+
 playwright-report/
 test-results/
 
