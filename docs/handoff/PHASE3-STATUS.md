@@ -31,8 +31,9 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-4b | Discover, record (pinned, `ENV=ci`), mockApi role mode | 3.0-4a, 3.0-2b | todo | `phase3/3.0-4b-fixtures` | | | | D15 before merge |
 | 3.0-5a | `seed-real` CI job, cached backend images, masked and redacted throwaway passwords | 3.0-3b | in-review | `phase3/3.0-5a-seed-real-ci` | #32 | | | plan: `tasks/3.0-5.md` Tasks A1-A3 (split by P-73); P-69 to P-73; K-94 to K-97; `npm run test:seed-real` runs in CI (job `seed-real`, not required until 3.0-9, P-71); every password is masked at generation (`ACCOUNTS_MASK_FD`) and the uploaded files are redacted (P-70) |
 | 3.0-5b | `e2e-real` job, the fixture contract, `e2e-real/` specs | 3.0-4b, 3.0-2b, 3.0-5a | todo | `phase3/3.0-5b-e2e-real` | | | | plan: `tasks/3.0-5.md` Tasks B1-B2; CI starts the stack with `scripts/preview.sh up --ci-env --no-frontend` and masks as the 3.0-5a action and `accounts-file.js` do |
-| 3.0-6a | Axe and layout ratchets (rule counts) | 3.0-4b | todo | `phase3/3.0-6a-a11y-layout` | | | | |
-| 3.0-6b | Visual baselines written in CI, gallery, scope check | 3.0-6a | todo | `phase3/3.0-6b-visual` | | | | D10 before merge |
+| 3.0-6a1 | Ratchet engine: `ratchet.js`, `ratchet-apply.js`, `check-ratchet-growth.js` in `lint`, empty baselines | 3.0-1b | in-review | `phase3/3.0-6a1-ratchet-engine` | #31 | | | plan: `tasks/3.0-6a.md` Task D1; split by P-90; P-86 to P-90; K-85; `Ratchet-growth:` trailer |
+| 3.0-6a2 | Axe, 360 px and large-text specs on every view, CI measurement, starting baselines | 3.0-4b, 3.0-6a1 | todo | `phase3/3.0-6a2-a11y-layout` | | | | plan: `tasks/3.0-6a.md` Task D2; D15 or its default; after 3.0-5b to avoid `ci.yml` conflicts |
+| 3.0-6b | Visual baselines written in CI, gallery, scope check | 3.0-6a2 | todo | `phase3/3.0-6b-visual` | | | | D10 before merge |
 | 3.0-7 | Release: build and smoke test, sign and publish in the `release` environment | 3.0-1b | todo | `phase3/3.0-7-release` | | | | D13, D17; owner creates the environment and key (parked item P7) |
 | 3.0-8a | Puller script, tests, script CI (backend repo) | 3.0-7 | todo | `phase3/3.0-8a-frontend-puller` (backend) | | | | |
 | 3.0-8b | Units, Caddy, runbook, install and drills (backend repo) | 3.0-8a, backend PR #3 | todo | `phase3/3.0-8b-puller-install` (backend) | | | | install needs the owner's go |
