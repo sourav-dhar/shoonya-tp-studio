@@ -1328,6 +1328,21 @@ case_publish_not_latest_keeps_release() {
   chk "the published release is still there" jq -e 'length == 1 and .[0].draft == false' "$T/gh/releases.json"
 }
 
+case_publish_odd_outcomes() {
+  publish_env || return
+  FAKE_GH_TAG_WRONG=1 publish
+  chk "a tag at another commit: exit 1" [ "$RC" -eq 1 ]
+  chk "a tag at another commit: the public release is not deleted" bash -c '! grep -q DELETE "$1"' _ "$T/gh/gh.log"
+  rm -rf "$T/gh"; mkdir -p "$T/gh"
+  FAKE_GH_PATCH_THEN_ERROR=1 publish
+  chk "a lost response after publishing: exit 1" [ "$RC" -eq 1 ]
+  chk "a lost response after publishing: the public release is not deleted" jq -e 'length == 1 and .[0].draft == false' "$T/gh/releases.json"
+  rm -rf "$T/gh"; mkdir -p "$T/gh"
+  FAKE_GH_PRERELEASE=1 publish
+  chk "a prerelease draft: exit 1" [ "$RC" -eq 1 ]
+  chk "a prerelease draft: nothing published, draft deleted" jq -e 'length == 0' "$T/gh/releases.json"
+}
+
 case_publish_refusals_before_gh() {
   publish_env || return
   rm -f "$T/gh/gh.log"
@@ -1424,6 +1439,7 @@ run_case case_publish_refuses_existing "publish refuses a tag or draft that alre
 run_case case_publish_bad_upload "publish deletes its draft and never publishes when an asset is corrupted or missing"
 run_case case_publish_patch_fails "publish deletes its draft when publishing fails"
 run_case case_publish_not_latest_keeps_release "publish never deletes a release that is already public"
+run_case case_publish_odd_outcomes "publish never deletes a public release (tag at another commit, a lost response) and refuses a prerelease"
 run_case case_publish_refusals_before_gh "publish refuses bad arguments and unverifiable releases before it calls gh"
 
 echo

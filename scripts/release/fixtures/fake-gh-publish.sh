@@ -4,6 +4,9 @@
 # It answers only the calls publish.sh makes; any other call exits 9. Switches (environment):
 #   FAKE_GH_DROP_ASSET=1     the upload loses the last file     FAKE_GH_CORRUPT_ASSET=1  the stored copy gets an extra byte
 #   FAKE_GH_PATCH_FAIL=1     the publishing PATCH fails         FAKE_GH_PATCH_LIES=1     the PATCH succeeds but the release is not made latest
+#   FAKE_GH_PATCH_THEN_ERROR=1  the PATCH is applied, then the call reports an error (a lost response)
+#   FAKE_GH_TAG_WRONG=1      the tag of a published release points at another commit
+#   FAKE_GH_PRERELEASE=1     the draft is created as a prerelease
 set -u
 S="${FAKE_GH_STATE:?}"
 mkdir -p "$S/assets"
@@ -46,7 +49,8 @@ if [ "${args[0]:-}" = release ] && [ "${args[1]:-}" = create ]; then
     assets="$(jq -c --argjson aid "$aid" --arg n "$(basename "$f")" '. + [{id: $aid, name: $n, state: "uploaded"}]' <<<"$assets")"
   done
   jq --argjson id "$rid" --arg tag "$tag" --argjson draft "$draft" --arg target "$target" --argjson assets "$assets" \
-    '. + [{id: $id, tag_name: $tag, draft: $draft, prerelease: false, target_commitish: $target, assets: $assets}]' \
+    '. + [{id: $id, tag_name: $tag, draft: $draft, prerelease: $pre, target_commitish: $target, assets: $assets}]' \
+    --argjson pre "$([ -n "${FAKE_GH_PRERELEASE:-}" ] && echo true || echo false)" \
     "$S/releases.json" > "$S/r.new" && mv "$S/r.new" "$S/releases.json"
   echo "https://github.invalid/example/example/releases/tag/$tag"
   exit 0
@@ -89,8 +93,10 @@ case "$method $path" in
     jq --argjson id "$rid" '(.[] | select(.id == $id) | .draft) = false' "$S/releases.json" > "$S/r.new" && mv "$S/r.new" "$S/releases.json"
     tag="$(find_release "$rid" | jq -r .tag_name)"
     sha="$(find_release "$rid" | jq -r .target_commitish)"
+    [ -z "${FAKE_GH_TAG_WRONG:-}" ] || sha="0000000000000000000000000000000000000000"
     echo "$tag $sha" >> "$S/tags"
-    case "$*" in *make_latest=true*) [ -n "${FAKE_GH_PATCH_LIES:-}" ] || echo "$tag" > "$S/latest" ;; esac ;;
+    case "$*" in *make_latest=true*) [ -n "${FAKE_GH_PATCH_LIES:-}" ] || echo "$tag" > "$S/latest" ;; esac
+    [ -z "${FAKE_GH_PATCH_THEN_ERROR:-}" ] || { echo "gh: HTTP 502" >&2; exit 1; } ;;
   "DELETE releases/"*)
     rid="${path#releases/}"
     jq --argjson id "$rid" 'map(select(.id != $id))' "$S/releases.json" > "$S/r.new" && mv "$S/r.new" "$S/releases.json" ;;
