@@ -23,13 +23,14 @@ function lastSegment(path) {
   return segments.length ? segments[segments.length - 1] : "";
 }
 
-function isReadOnly(method, path) {
+// `allowedPosts` is a parameter only so that a test can prove NEVER_READ_ONLY wins over the list.
+function isReadOnly(method, path, allowedPosts = READ_ONLY_POST_SEGMENTS) {
   const verb = String(method).toUpperCase();
   if (verb === "GET" || verb === "HEAD") return true;
   if (verb !== "POST") return false;
   const segment = lastSegment(path);
   if (NEVER_READ_ONLY.some((pattern) => pattern.test(segment))) return false;
-  return READ_ONLY_POST_SEGMENTS.includes(segment);
+  return allowedPosts.includes(segment);
 }
 
 module.exports = { READ_ONLY_POST_SEGMENTS, NEVER_READ_ONLY, isReadOnly };
