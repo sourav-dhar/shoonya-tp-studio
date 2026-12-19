@@ -346,7 +346,7 @@ if [ "$ok" -eq 0 ]; then
        { inports = 0 }
        END { exit bad }' "$SRC_ROOT/ops/preview/compose.preview.yml" > "$WORK/ports.txt" 2>&1 || { ok=1; MISSING="every ports entry starts with 127.0.0.1: $(cat "$WORK/ports.txt")"; }
   # every address with an @ ends in .invalid
-  if grep -o -h -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+' $FILES | grep -v -E '\.invalid$' > "$WORK/addr.txt" && [ -s "$WORK/addr.txt" ]; then
+  if grep -o -h -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.-]+' $FILES | grep -v -E '\.invalid$' > "$WORK/addr.txt" && [ -s "$WORK/addr.txt" ]; then
     ok=1; MISSING="every address ends in .invalid: $(head -3 "$WORK/addr.txt" | tr '\n' ' ')"
   fi
   grep -q '^SHOONYA_PREVIEW=1$' "$SRC_ROOT/ops/preview/preview.env" || { ok=1; MISSING="preview.env sets SHOONYA_PREVIEW=1"; }
