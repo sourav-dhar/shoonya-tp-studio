@@ -174,8 +174,9 @@ Rules for the kit:
   prefixes the key. A route is `{ status = 200, body }` or `(req) => ({ status, body })`. Known differences from
   `e2e/support/requestKey.js` (P-103): a `URLSearchParams`, `FormData` or `Blob` body adds no hash; a `Request` object
   passed to `fetch` is read by url and method and **its body is ignored**; axios `params` are appended as axios
-  serialises them (`null` and `undefined` skipped, arrays as `name[]`). The agreement test (both `requestKey`
-  functions over one table) is owed by the first PR after 3.0-4a (#30) merges.
+  serialises them (`null` and `undefined` skipped, arrays as `name[]`). The agreement test
+  `src/test-utils/requestKeyAgreement.test.js` (3a-1.2) runs both `requestKey` functions over 28 requests and lists
+  these differences as expected; change either module and it fails until the other follows.
 - **`unmatched`.** `"throw"` (default): an unmatched call rejects with `mockHttp: no route for <key>` **and** `restore()`
   throws the list, so call `restore()` in `afterEach`: the test fails even when a component swallows the rejection.
   `"empty"`: 200 with `[]` for GET and `{}` otherwise. `axios.create()` instances and `axios(config)` are not covered.
