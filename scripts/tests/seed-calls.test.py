@@ -149,6 +149,23 @@ class SeedCalls(unittest.TestCase):
         self.assertIs(fake.socket.__dict__["connect"], original)
         self.assertIs(fake.socket.__dict__["connect_ex"], original_ex)
 
+    def test_connect_inherited_from_a_base_class_is_guarded_and_restored(self):
+        # socket.socket inherits connect from the C base class and does not own it
+        class Base:
+            def connect(self, address):
+                return "connected"
+
+        class Sock(Base):
+            pass
+
+        module = types.SimpleNamespace(socket=Sock, getaddrinfo=lambda host, port, *a, **k: [(2, 1, 6, "", (host, port))])
+        with calls.no_network(module):
+            with self.assertRaises(calls.SeedRefusal):
+                Sock().connect(("stranger", 80))
+            self.assertEqual(Sock().connect(("127.0.0.1", 80)), "connected")
+        self.assertNotIn("connect", Sock.__dict__, "the class does not own connect again")
+        self.assertEqual(Sock().connect(("stranger", 80)), "connected")
+
     def test_a_swallowed_refusal_still_fails_the_run(self):
         # a view or a task that catches the exception does not hide the refusal: it is recorded and finish() raises
         fake = FakeSocket()
