@@ -132,7 +132,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 
 | Layer | Used |
 |---|---|
-| UI | React 18, MUI 5 (with a legacy MUI 4 theme still present until Phase 3), `mui-datatables`, Recharts and Chart.js |
+| UI | React 18, MUI 5 (MUI 4 icons remain only in the CL-transcription screen until phase 4-5), `mui-datatables`, Recharts and Chart.js |
 | State and routing | Redux with `redux-thunk` and `redux-persist`, React Router 6 (`HashRouter`), axios |
 | Annotation | `@heartexlabs/label-studio` and a vendored Label Studio build, wavesurfer.js for audio, `@ai4bharat/indic-transliterate` |
 | Fonts | Fontsource, self-hosted: Bricolage Grotesque, Anek Bangla, Noto Sans Chakma, Roboto |
@@ -224,7 +224,7 @@ src/
 ├── IndicTransliterate/    transliteration input
 └── ui/
     ├── Layout.js          shell for the logged-in pages
-    ├── theme/             tokens.js (Atlas), theme.js, fonts.js, legacyTheme.js
+    ├── theme/             tokens.js (Atlas), theme.js, fonts.js
     └── pages/
         ├── component/     shared pieces: common/, Tabs/, Project/, Workspace/, Organization/ …
         └── container/     Landing/, UserManagement/, Project/, Workspace/, Dataset/, Organization/,

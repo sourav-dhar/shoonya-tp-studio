@@ -18,9 +18,9 @@ import ChangePasswordAPI from "../../../../redux/actions/api/UserManagement/Chan
 import Spinner from "../../component/common/Spinner";
 import CustomizedSnackbars from "../../component/common/Snackbar";
 import VpnKeyOutlinedIcon from '@mui/icons-material/VpnKeyOutlined';
-import IconButton from "@material-ui/core/IconButton";
-import Visibility from "@material-ui/icons/Visibility";
-import VisibilityOff from "@material-ui/icons/VisibilityOff";
+import IconButton from "@mui/material/IconButton";
+import Visibility from "@mui/icons-material/Visibility";
+import VisibilityOff from "@mui/icons-material/VisibilityOff";
 
 
 const ChangePassword = (props) => {

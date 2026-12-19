@@ -14,7 +14,8 @@ import { MenuProps } from "../../../../../utils/utils";
 import exportFromJSON from 'export-from-json';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { FilterList, KeyboardArrowDown } from "@material-ui/icons";
+import FilterList from "@mui/icons-material/FilterList";
+import KeyboardArrowDown from "@mui/icons-material/KeyboardArrowDown";
 const StyledMenu = styled((props) => (
   <Menu
     elevation={3}

@@ -9,8 +9,6 @@ import UploaddataAPI from "../../../../redux/actions/api/Dataset/uploaddata";
 import GetFileTypesAPI from "../../../../redux/actions/api/Dataset/GetFileTypes";
 import CustomButton from "../../component/common/Button";
 //import Modal from "../../component/common/Modal";
-import IconButton from "@material-ui/core/IconButton";
-import CloseIcon from "@material-ui/icons/Close";
 import MenuItems from "../../component/common/MenuItems";
 import { FileUploader } from "react-drag-drop-files";
 import Switch from "@mui/material/Switch";
