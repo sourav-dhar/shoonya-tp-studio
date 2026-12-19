@@ -76,8 +76,8 @@ const ROUTES = [
   ["/datasets/4", "dataset-details", [4, 5, 6]],
   ["/datasets/4/datasetsetting", "dataset-settings", [4, 5, 6]],
   ["/create-Dataset-Instance-Button", "create-dataset-instance", [4, 5, 6]],
-  ["/datasets/automate", "datasets-automate", [6]],
-  ["/datasets/create-dataset-and-project", "create-dataset-and-project", [6]],
+  ["/datasets/automate", "datasets-automate", [5, 6]],
+  ["/datasets/create-dataset-and-project", "create-dataset-and-project", [5, 6]],
   ["/transliteration/", "transliteration", ALL],
   // Label Studio, audio and OCR screens: outside this task's scope, never guarded.
   ["/projects/9/task/2", "lsf", ALL],

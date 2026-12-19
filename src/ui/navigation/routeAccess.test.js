@@ -11,8 +11,8 @@ test.each([
   ["/datasets/4/datasetsetting", [4, 5, 6]],
   ["/create-Dataset-Instance-Button", [4, 5, 6]],
   ["/create-Dataset-Instance-Button/", [4, 5, 6]],
-  ["/datasets/automate", [6]],
-  ["/datasets/create-dataset-and-project", [6]],
+  ["/datasets/automate", [5, 6]],
+  ["/datasets/create-dataset-and-project", [5, 6]],
   ["/projects/9/projectsetting", [4, 5, 6]],
   ["/create-annotation-project/3", [4, 5, 6]],
   ["/create-collection-project/3", [4, 5, 6]],
@@ -32,8 +32,10 @@ test.each([
 });
 
 test("static paths win over :param paths", () => {
-  expect(rolesFor("/datasets/automate")).toEqual([6]);
-  expect(rolesFor("/datasets/create-dataset-and-project")).toEqual([6]);
+  expect(rolesFor("/datasets/automate")).toEqual([5, 6]);
+  expect(rolesFor("/datasets/create-dataset-and-project")).toEqual([5, 6]);
+  // not the roles of `/datasets/:datasetId`, which includes 4
+  expect(rolesFor("/datasets/automate")).not.toContain(4);
 });
 
 // The router matches without regard to case, with or without a trailing slash and after decoding percent escapes:
@@ -43,9 +45,9 @@ test.each([
   ["/Admin/", [5, 6]],
   ["/admin/", [5, 6]],
   ["/%61dmin", [5, 6]],
-  ["/Datasets/AUTOMATE", [6]],
-  ["/datasets/automate/", [6]],
-  ["/datasets/%61utomate", [6]],
+  ["/Datasets/AUTOMATE", [5, 6]],
+  ["/datasets/automate/", [5, 6]],
+  ["/datasets/%61utomate", [5, 6]],
   ["/WorkSpaces", [4, 5, 6]],
   ["/MY-ORGANIZATION/2", [5, 6]],
   ["/projects/9/PROJECTSETTING", [4, 5, 6]],

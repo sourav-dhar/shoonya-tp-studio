@@ -188,15 +188,7 @@ test.describe("signed-in pages", () => {
     "/#/no-such-page",
   ]) {
     test(`${route} loads`, async ({ page }) => {
-      // The route guard (D3) shows "Not available" to the default role-5 user on the two role-6 dataset pages: they
-      // get a role-6 `me`, so the real pages are still proven under the policy.
-      const role6 = ["/#/datasets/create-dataset-and-project", "/#/datasets/automate"].includes(route);
-      await mockApi(page, {
-        fixtures: {
-          "GET /projects/1": projectOf("ConversationTranslation"),
-          ...(role6 ? { "GET /users/account/me/fetch": { id: 1, email: "role6@preview.shoonya.invalid", role: 6, organization: { id: 1, title: "Test" } } } : {}),
-        },
-      });
+      await mockApi(page, { fixtures: { "GET /projects/1": projectOf("ConversationTranslation") } });
       const csp = await watchCsp(page);
       await signIn(page);
       await page.goto(route);

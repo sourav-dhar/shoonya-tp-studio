@@ -80,10 +80,18 @@ test("role 4 opens /workspaces but not /admin", async ({ page }) => {
   await expect(page.getByRole("heading", NOT_AVAILABLE)).toBeVisible();
 });
 
-test("role 5 (a superuser owner) sees Not available on the two role-6-only dataset pages, role 6 sees them", async ({
+test("role 5 (a superuser owner) opens the two dataset pages whose buttons only role 6 can click, role 4 does not", async ({
   page,
 }) => {
   await signIn(page, 5);
+  await page.goto("/#/datasets/automate");
+  await expect(page.getByRole("heading", NOT_AVAILABLE)).toHaveCount(0);
+  await page.goto("/#/datasets/create-dataset-and-project");
+  await expect(page.getByRole("heading", NOT_AVAILABLE)).toHaveCount(0);
+});
+
+test("role 4 sees Not available on the two dataset pages of roles 5 and 6", async ({ page }) => {
+  await signIn(page, 4);
   await page.goto("/#/datasets/automate");
   await expect(page.getByRole("heading", NOT_AVAILABLE)).toBeVisible();
   await page.goto("/#/datasets/create-dataset-and-project");
