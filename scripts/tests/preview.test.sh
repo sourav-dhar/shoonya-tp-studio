@@ -3,6 +3,7 @@
 # repositories. No Docker, no network, no real dev server (bash 3.2 compatible).
 #   npm run test:preview
 # The last line is "PASS <passed>/<total>"; the exit code is 1 when any case failed (failed cases are named above it).
+# shellcheck disable=SC2030,SC2031,SC2086  # env changes live in subshells on purpose; $FILES splits on purpose
 set -u
 
 SRC_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

@@ -1,0 +1,431 @@
+#!/usr/bin/env bash
+# One-command preview of the frontend against a real backend (docs/handoff/PREVIEW.md).
+#   scripts/preview.sh up [--reset] [--build] [--no-frontend]
+#   scripts/preview.sh down | status | accounts | logs [service]
+# The backend is built from a separate throwaway clone at the sha in ops/ci/core-ref and runs in the Docker Compose
+# project shoonya-preview on ports bound to 127.0.0.1. Throwaway data only; nothing here talks to a server.
+# PREVIEW_DRY_RUN=1 prints every state-changing command as "+ <command>" instead of running it (the CI test).
+# Bash 3.2 compatible (macOS): no associative arrays, mapfile, readlink -f or timeout.
+# shellcheck disable=SC2086  # $C is a command prefix on purpose: it must split into words
+set -u
+
+usage() {
+  cat >&2 <<'EOF'
+usage: scripts/preview.sh <command> [options]
+
+commands:
+  up                start the backend (pinned clone, Docker), migrate, create the throwaway login, start the dev server
+  down              stop the dev server and the containers (the database is kept)
+  status            containers, dev server and the sha the database was migrated with
+  logs [service]    last 200 log lines of a compose service, or of the dev server (logs frontend)
+  accounts          print the throwaway login
+
+options of up:
+  --reset           delete the preview database first (docker compose down -v)
+  --build           rebuild the backend image even when it already carries the pinned sha
+  --no-frontend     do not start the dev server
+
+environment:
+  CORE_DIR (clone of the backend, default: next to the main checkout, backend-preview), PREVIEW_CORE_URL,
+  PREVIEW_PROJECT (shoonya-preview), PREVIEW_API_PORT (8010), PREVIEW_WEB_PORT (3010), PREVIEW_MAIL_PORT (8025),
+  PREVIEW_HEALTH_TIMEOUT (180 s), PREVIEW_WEB_TIMEOUT (240 s), PREVIEW_DRY_RUN=1
+
+exit codes: 0 ok; 2 usage or malformed ops/ci/core-ref; 3 clone or pinned sha unavailable; 4 Docker not running;
+  5 port taken; 6 timeout or failed compose step; 7 the backend clone has local changes; 8 the database was migrated
+  by a newer backend (use up --reset); 9 the bootstrap login was refused
+EOF
+}
+
+die() { # <exit code> <message>
+  echo "$2" >&2
+  exit "$1"
+}
+
+COMMAND="${1:-}"
+[ $# -gt 0 ] && shift
+RESET=0
+BUILD=0
+NOFE=0
+LOG_SERVICE=""
+case "$COMMAND" in
+  up)
+    for a in "$@"; do
+      case "$a" in
+        --reset) RESET=1 ;;
+        --build) BUILD=1 ;;
+        --no-frontend) NOFE=1 ;;
+        *) usage; exit 2 ;;
+      esac
+    done
+    ;;
+  down | status | accounts)
+    [ $# -eq 0 ] || { usage; exit 2; }
+    ;;
+  logs)
+    [ $# -le 1 ] || { usage; exit 2; }
+    LOG_SERVICE="${1:-}"
+    ;;
+  -h | --help | help)
+    usage
+    exit 0
+    ;;
+  *)
+    usage
+    exit 2
+    ;;
+esac
+
+cd "$(git rev-parse --show-toplevel)" || exit 2
+
+DRY="${PREVIEW_DRY_RUN:-0}"
+PROJECT="${PREVIEW_PROJECT:-shoonya-preview}"
+API_PORT="${PREVIEW_API_PORT:-8010}"
+WEB_PORT="${PREVIEW_WEB_PORT:-3010}"
+MAIL_PORT="${PREVIEW_MAIL_PORT:-8025}"
+HEALTH_TIMEOUT="${PREVIEW_HEALTH_TIMEOUT:-180}"
+WEB_TIMEOUT="${PREVIEW_WEB_TIMEOUT:-240}"
+CORE_URL="${PREVIEW_CORE_URL:-https://github.com/sourav-dhar/shoonya-tp-core.git}"
+STATE="ops/preview/.state"
+ACCOUNTS="$STATE/accounts.local.json"
+C="docker compose -p $PROJECT -f ops/preview/compose.preview.yml"
+export PREVIEW_API_PORT="$API_PORT" PREVIEW_WEB_PORT="$WEB_PORT" PREVIEW_MAIL_PORT="$MAIL_PORT"
+
+# with_timeout <seconds> <command...>: runs a command quietly, kills it after the time (exit 124). bash 3.2 has no
+# `timeout`, and `docker info` hangs when Docker Desktop is half started.
+with_timeout() {
+  local secs="$1" pid ticks=0 limit
+  shift
+  limit=$((secs * 2))
+  "$@" > /dev/null 2>&1 &
+  pid=$!
+  while kill -0 "$pid" 2> /dev/null && [ "$ticks" -lt "$limit" ]; do
+    sleep 0.5
+    ticks=$((ticks + 1))
+  done
+  if kill -0 "$pid" 2> /dev/null; then
+    kill "$pid" 2> /dev/null
+    wait "$pid" 2> /dev/null
+    return 124
+  fi
+  wait "$pid"
+}
+
+# run <command...>: runs it, or in a dry run prints it as "+ <command>" and succeeds.
+run() {
+  if [ "$DRY" = 1 ]; then
+    echo "+ $*"
+    return 0
+  fi
+  "$@"
+}
+
+# The last 50 lines of the web container's log, to stderr, then exit 6.
+fail_stack() { # <message>
+  echo "$1" >&2
+  run $C logs --tail 50 web >&2
+  exit 6
+}
+
+# step <command...>: a compose step; a failure is exit 6 with the web log.
+step() {
+  run "$@" || fail_stack "a compose step failed: $*"
+}
+
+frontend_pid() {
+  [ -f "$STATE/frontend.pid" ] && cat "$STATE/frontend.pid"
+}
+
+# True when frontend.pid names a live npm or node process (a reused pid of another program does not count).
+frontend_alive() {
+  local pid
+  pid="$(frontend_pid)" || return 1
+  [ -n "$pid" ] && kill -0 "$pid" 2> /dev/null && ps -p "$pid" -o command= 2> /dev/null | grep -q -E 'npm|node|react-scripts'
+}
+
+descendants() { # <pid>: the pid and all its descendants
+  local child
+  echo "$1"
+  for child in $(pgrep -P "$1" 2> /dev/null); do
+    descendants "$child"
+  done
+}
+
+stop_frontend() {
+  local pid all p n
+  if [ "$DRY" = 1 ]; then
+    [ -f "$STATE/frontend.pid" ] && echo "+ kill $(frontend_pid) and its child processes; rm -f $STATE/frontend.pid"
+    return 0
+  fi
+  if frontend_alive; then
+    pid="$(frontend_pid)"
+    all="$(descendants "$pid")"
+    for p in $all; do kill "$p" 2> /dev/null; done
+    n=0
+    while [ "$n" -lt 10 ] && kill -0 "$pid" 2> /dev/null; do
+      sleep 0.5
+      n=$((n + 1))
+    done
+    for p in $all; do kill -0 "$p" 2> /dev/null && kill -9 "$p" 2> /dev/null; done
+    echo "dev server stopped"
+  fi
+  rm -f "$STATE/frontend.pid"
+}
+
+# Prints the login block of the summary and of `accounts`.
+print_login() {
+  local email password role note
+  if [ ! -f "$ACCOUNTS" ]; then
+    echo "no login yet: run scripts/preview.sh up" >&2
+    return 1
+  fi
+  email="$(sed -n 's/.*"email": "\([^"]*\)".*/\1/p' "$ACCOUNTS" | head -1)"
+  password="$(sed -n 's/.*"password": "\([^"]*\)".*/\1/p' "$ACCOUNTS" | head -1)"
+  role="$(sed -n 's/.*"role": \([0-9]*\).*/\1/p' "$ACCOUNTS" | head -1)"
+  note="$(sed -n 's/.*"note": "\([^"]*\)".*/\1/p' "$ACCOUNTS" | head -1)"
+  echo "Login (throwaway, this machine only; also in $ACCOUNTS):"
+  echo "  $email  $password  role $role $note"
+}
+
+# --- commands that do not start anything ---------------------------------------------------------------------------
+case "$COMMAND" in
+  down)
+    stop_frontend
+    run $C down --remove-orphans
+    exit $?
+    ;;
+  status)
+    run $C ps
+    if frontend_alive; then
+      echo "dev server: running (pid $(frontend_pid), http://localhost:$WEB_PORT)"
+    else
+      echo "dev server: not running"
+    fi
+    echo "core-sha: $(cat "$STATE/core-sha" 2> /dev/null || echo none)"
+    echo "env: $(cat "$STATE/env" 2> /dev/null || echo none)"
+    exit 0
+    ;;
+  accounts)
+    print_login
+    exit $?
+    ;;
+  logs)
+    if [ "$LOG_SERVICE" = frontend ]; then
+      [ -f "$STATE/frontend.log" ] || die 1 "no dev server log yet ($STATE/frontend.log)"
+      tail -n 200 "$STATE/frontend.log"
+      exit 0
+    fi
+    # shellcheck disable=SC2086
+    run $C logs --tail 200 $LOG_SERVICE
+    exit $?
+    ;;
+esac
+
+# --- up --------------------------------------------------------------------------------------------------------------
+
+# 1. The pin: exactly one full lowercase sha.
+[ -f ops/ci/core-ref ] || die 2 "ops/ci/core-ref must hold one full 40-character sha"
+PIN="$(cat ops/ci/core-ref)"
+SHA_RE='^[0-9a-f]{40}$'
+[[ "$PIN" =~ $SHA_RE ]] || die 2 "ops/ci/core-ref must hold one full 40-character sha"
+
+# 2. The clone, at the pin.
+if [ -z "${CORE_DIR:-}" ]; then
+  MAIN_CHECKOUT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+  CORE_DIR="$(dirname "$MAIN_CHECKOUT")/backend-preview"
+fi
+case "$CORE_DIR" in
+  /*) ;;
+  *) CORE_DIR="$(pwd)/$CORE_DIR" ;;
+esac
+FRESH=0
+if [ ! -e "$CORE_DIR/.git" ]; then
+  run git clone --quiet "$CORE_URL" "$CORE_DIR" ||
+    die 3 "backend clone not found at $CORE_DIR and git clone failed (check the network or set CORE_DIR)"
+  FRESH=1
+else
+  DIRTY="$(git -C "$CORE_DIR" status --porcelain --untracked-files=all 2> /dev/null)"
+  if [ -n "$DIRTY" ]; then
+    echo "the backend clone has local changes; it is a throwaway clone: discard them" >&2
+    echo "$DIRTY" >&2
+    exit 7
+  fi
+  if ! run git -C "$CORE_DIR" fetch --quiet origin; then
+    if git -C "$CORE_DIR" cat-file -e "$PIN^{commit}" 2> /dev/null; then
+      echo "warning: could not fetch the backend clone; using the commits it already has" >&2
+    else
+      die 3 "cannot fetch the backend clone at $CORE_DIR and the pinned sha is not in it (check the network)"
+    fi
+  fi
+fi
+run git -C "$CORE_DIR" checkout --quiet --detach "$PIN" ||
+  die 3 "cannot check out $PIN in $CORE_DIR: is it a commit of the backend repository?"
+export CORE_DIR CORE_SHA="$PIN"
+
+# 3. Preconditions: Docker, ports, the database from a newer backend.
+if [ "$DRY" = 1 ]; then
+  echo "+ docker info"
+else
+  with_timeout 10 docker info ||
+    die 4 "Docker is not running (or did not answer within 10 s): start Docker Desktop: open -a Docker, wait for it, retry"
+fi
+if [ "$DRY" = 1 ]; then
+  echo "+ $C ps -q"
+  OURS=""
+else
+  OURS="$($C ps -q 2> /dev/null)"
+fi
+check_port() { # <port> <ours: 1 when a listener there is this preview>
+  if [ "$DRY" = 1 ]; then
+    echo "+ lsof -nP -iTCP:$1 -sTCP:LISTEN"
+    return 0
+  fi
+  if [ -n "$(lsof -nP -iTCP:"$1" -sTCP:LISTEN 2> /dev/null)" ] && [ "$2" != 1 ]; then
+    die 5 "port $1 is taken (lsof -iTCP:$1 -sTCP:LISTEN)"
+  fi
+}
+OWN_STACK=0
+[ -n "$OURS" ] && OWN_STACK=1
+check_port "$API_PORT" "$OWN_STACK"
+check_port "$MAIL_PORT" "$OWN_STACK"
+if [ "$NOFE" != 1 ]; then
+  OWN_WEB=0
+  frontend_alive && OWN_WEB=1
+  check_port "$WEB_PORT" "$OWN_WEB"
+fi
+if [ "$RESET" != 1 ] && [ "$FRESH" != 1 ] && [ -f "$STATE/core-sha" ]; then
+  OLD="$(cat "$STATE/core-sha")"
+  if [ "$OLD" != "$PIN" ] && ! git -C "$CORE_DIR" merge-base --is-ancestor "$OLD" "$PIN" 2> /dev/null; then
+    die 8 "the preview database was migrated by $(echo "$OLD" | cut -c1-7), which is not an ancestor of the pin $(echo "$PIN" | cut -c1-7): run scripts/preview.sh up --reset"
+  fi
+fi
+
+# 4. The backend.
+if [ "$RESET" = 1 ]; then
+  step $C down -v --remove-orphans
+  if [ "$DRY" = 1 ]; then
+    echo "+ rm -f $STATE/core-sha $ACCOUNTS"
+  else
+    rm -f "$STATE/core-sha" "$ACCOUNTS"
+  fi
+fi
+IMAGE_LABEL_FMT='{{ index .Config.Labels "org.shoonya.core-sha" }}'
+if [ "$DRY" = 1 ]; then
+  echo "+ docker image inspect -f '$IMAGE_LABEL_FMT' shoonya-core:preview"
+  LABEL=""
+else
+  LABEL="$(docker image inspect -f "$IMAGE_LABEL_FMT" shoonya-core:preview 2> /dev/null || true)"
+fi
+if [ "$LABEL" != "$PIN" ] || [ "$BUILD" = 1 ]; then
+  echo "building the backend image (first time: about 7 minutes; see K-56 if it stalls)"
+  step env CORE_SHA="$PIN" $C build web
+fi
+step $C up -d --wait --wait-timeout "$HEALTH_TIMEOUT" db redis mailpit
+step $C run --rm --no-deps web python manage.py migrate --noinput
+step $C up -d --wait --wait-timeout "$HEALTH_TIMEOUT" web celery
+
+API_URL="http://localhost:$API_PORT/users/account/me/fetch/"
+if [ "$DRY" = 1 ]; then
+  echo "+ curl -s -o /dev/null -w '%{http_code}' --max-time 3 $API_URL   (until 401)"
+else
+  START=$SECONDS
+  while :; do
+    CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "$API_URL" 2> /dev/null)"
+    [ "$CODE" = 401 ] && break
+    if [ $((SECONDS - START)) -ge "$HEALTH_TIMEOUT" ]; then
+      fail_stack "backend did not answer 401 on $API_URL within $HEALTH_TIMEOUT s"
+    fi
+    sleep 2
+  done
+fi
+if [ "$DRY" = 1 ]; then
+  echo "+ write $STATE/core-sha and $STATE/env"
+else
+  umask 077
+  mkdir -p "$STATE"
+  echo "$PIN" > "$STATE/core-sha"
+  echo dev > "$STATE/env"
+fi
+
+# 5. The throwaway login (the password is generated once per database and never put on a command line).
+PASSWORD="pv-dry-run"
+if [ "$DRY" = 1 ]; then
+  [ -f "$ACCOUNTS" ] || echo "+ write $ACCOUNTS (mode 600, new random password)"
+else
+  umask 077
+  mkdir -p "$STATE"
+  if [ ! -f "$ACCOUNTS" ]; then
+    PASSWORD="pv-$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 24)"
+    cat > "$ACCOUNTS" <<EOF
+{
+  "_warning": "LOCAL PREVIEW ONLY. Throwaway login for this machine's preview database. Never use it anywhere else.",
+  "accounts": {
+    "bootstrap": {
+      "email": "bootstrap@preview.shoonya.invalid",
+      "password": "$PASSWORD",
+      "role": 5,
+      "note": "superuser, no organisation"
+    }
+  }
+}
+EOF
+    chmod 600 "$ACCOUNTS"
+  fi
+  PASSWORD="$(sed -n 's/.*"password": "\(pv-[A-Za-z0-9]*\)".*/\1/p' "$ACCOUNTS" | head -1)"
+fi
+BOOTSTRAP_PY="import runpy; runpy.run_path('/ops/bootstrap.py', run_name='__main__')"
+if [ "$DRY" = 1 ]; then
+  echo "+ $C exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c $BOOTSTRAP_PY"
+else
+  [ -n "$PASSWORD" ] || die 9 "the bootstrap password in $ACCOUNTS cannot be read"
+  BOOT_OUT="$(PREVIEW_BOOTSTRAP_PASSWORD="$PASSWORD" $C exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c "$BOOTSTRAP_PY" < /dev/null 2>&1)" ||
+    die 9 "the bootstrap login was refused: $BOOT_OUT"
+fi
+
+# 6. The dev server.
+if [ "$NOFE" != 1 ]; then
+  if frontend_alive; then
+    echo "dev server already running (pid $(frontend_pid))"
+  else
+    [ -d node_modules ] || die 2 "node_modules is missing: run npm ci --legacy-peer-deps first"
+    if [ "$DRY" = 1 ]; then
+      echo "+ nohup env REACT_APP_BASE_URL=http://localhost:$API_PORT PORT=$WEB_PORT BROWSER=none npm start > $STATE/frontend.log 2>&1 &"
+    else
+      nohup env REACT_APP_BASE_URL="http://localhost:$API_PORT" PORT="$WEB_PORT" BROWSER=none npm start > "$STATE/frontend.log" 2>&1 &
+      echo $! > "$STATE/frontend.pid"
+    fi
+  fi
+  if [ "$DRY" = 1 ]; then
+    echo "+ curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://localhost:$WEB_PORT/   (until 200)"
+  else
+    echo "waiting for the dev server to compile (1-2 minutes the first time)"
+    START=$SECONDS
+    while :; do
+      CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://localhost:$WEB_PORT/" 2> /dev/null)"
+      [ "$CODE" = 200 ] && break
+      if [ $((SECONDS - START)) -ge "$WEB_TIMEOUT" ]; then
+        echo "the dev server did not answer 200 on http://localhost:$WEB_PORT/ within $WEB_TIMEOUT s; last lines of $STATE/frontend.log:" >&2
+        tail -n 50 "$STATE/frontend.log" >&2
+        exit 6
+      fi
+      sleep 3
+    done
+  fi
+fi
+
+# 7. Summary.
+echo "Preview ready (backend $(echo "$PIN" | cut -c1-7), ENV dev, compose project $PROJECT)"
+if [ "$NOFE" = 1 ]; then
+  echo "  App:  not started (--no-frontend)"
+else
+  echo "  App:  http://localhost:$WEB_PORT"
+fi
+echo "  API:  http://localhost:$API_PORT"
+echo "  Mail: http://localhost:$MAIL_PORT"
+if [ "$DRY" = 1 ]; then
+  echo "Login: (dry run: not generated)"
+else
+  print_login
+fi
+echo "(no data yet: the seed arrives with task 3.0-3a)"
+echo "Stop: scripts/preview.sh down   Delete the data: scripts/preview.sh up --reset"
+exit 0
