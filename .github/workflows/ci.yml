@@ -59,6 +59,8 @@ jobs:
         run: node scripts/ci/check-characterization.js --base "$BASE_REF"
       - name: Handoff check test
         run: npm run test:handoff
+      - name: Preview script test (dry run and stubs, no Docker)
+        run: npm run test:preview
       - name: Playwright's list parses (it loads no Node unit tests)
         run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
 
