@@ -116,6 +116,9 @@ fail: Organization settings (`OrganizationSettings.jsx:17-18`) and the Progress 
 | The seed with the work (3.0-3b), `scripts/preview.sh seed` | first run 5.5 to 7.1 s (52 objects: the 35 of before, 13 projects, 4 bookmarks; about 320 view calls as the seeded people), rerun 1.7 to 2.2 s; `up --reset` with the dev server 77 s (image and clone present) |
 | Memory, idle stack (Docker VM) | web 282 MiB, celery 272 MiB, db 54 MiB, mailpit 9 MiB, redis 12 MiB: about 630 MiB |
 | Memory, dev server (host) | about 2.0 GB resident |
+| `up --reset --ci-env --no-frontend` (3.0-2b, 2026-12-19) | 62 s to the summary with image and clone present; the seed ran with DEBUG off (`SEED OK (52 created, 0 already there)`); inside `web`: `DEBUG False`, `ALLOWED_HOSTS ['localhost', '127.0.0.1', 'web', 'testserver']`; health 401; `seed` again 4.6 s (`0 created, 52 already there`) |
+| `up --pr <n>` (3.0-2b) | on a running stack (compose recreated `web` and `celery` from `ENV=ci` to `ENV=dev`, seed rerun, bundle server started): 30 s from the command to the summary; the same command again (`reusing the bundle of CI run <id>`): 13 s; the download itself: 11 MB, a few seconds; login as `owner` ended on `#/projects` with 0 page errors; the bundle server listens on `127.0.0.1:3010` only |
+| `up --bundle build` after `npm run build:preview` (3.0-2b) | build 65 s; `up --bundle build` 14 s; a plain `up` afterwards stopped the bundle server and compiled the dev server in 33 s (the dev server listened on `*:3010`: K-73) |
 
 ## Other stacks on this machine
 
@@ -254,7 +257,7 @@ next seed refuse (exit 10; `up --reset` recovers).
 your go" message). It needs the GitHub CLI logged in (`brew install gh`, `gh auth login`); the repository is fixed to
 `sourav-dhar/shoonya-tp-studio`. What it does, in order: starts the backend (as every `up`), asks `gh` for the PR's head
 branch, picks the newest **successful** run of the `CI` workflow on that branch, downloads its `preview-bundle` artifact
-(about 11 MB, 7 s) into `ops/preview/.state/bundle-pr<n>` and serves it on `127.0.0.1:3010` (`App:  http://localhost:3010
+(11 MB, a few seconds) into `ops/preview/.state/bundle-pr<n>` and serves it on `127.0.0.1:3010` (`App:  http://localhost:3010
 (PR <n>: CI run <id> of <sha7>)`). A second `up --pr <n>` with the same newest run prints `reusing the bundle of CI run
 <id>` and downloads nothing.
 
