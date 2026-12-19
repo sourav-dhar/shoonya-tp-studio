@@ -1,3 +1,5 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const { test, expect } = require("@playwright/test");
 const { violationsAnywhere } = require("../e2e/support/frames");
 
@@ -66,4 +68,41 @@ test("the harness stops traffic to any other origin", async ({ page }) => {
   );
   expect(failed).toBe(true);
   expect(foreign).toContain("https://control.example.invalid");
+});
+
+// K-99: the landing page needs few chunks, so a build whose lazy chunks cannot load (a wrong public path, a file the
+// server refuses, a script the policy blocks) would still pass the first test. Every chunk the manifest lists is
+// loaded as a script from the page, as the router does for a screen, and none may fail or violate the policy.
+test("every lazy chunk the manifest lists loads under the enforced CSP", async ({ page }) => {
+  const manifest = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "build", "asset-manifest.json"), "utf8"));
+  const chunks = Object.values(manifest.files).filter((file) => /^\/static\/js\/[^/]+\.chunk\.js$/.test(file));
+  expect(chunks.length, "chunks listed in asset-manifest.json").toBeGreaterThan(5);
+  await page.route("**/*", (route) =>
+    route.request().url().startsWith(LOCAL) ? route.continue() : route.fulfill({ status: 503, body: "no network in the release smoke test" })
+  );
+  await page.addInitScript(() => {
+    window.__cspViolations = [];
+    document.addEventListener("securitypolicyviolation", (event) => {
+      window.__cspViolations.push(event.effectiveDirective);
+    });
+  });
+  await page.goto("/#/");
+  const failed = await page.evaluate(
+    (urls) =>
+      Promise.all(
+        urls.map(
+          (url) =>
+            new Promise((resolve) => {
+              const script = document.createElement("script");
+              script.src = url;
+              script.onload = () => resolve(null);
+              script.onerror = () => resolve(url);
+              document.head.appendChild(script);
+            })
+        )
+      ),
+    chunks
+  );
+  expect(failed.filter(Boolean).length, "lazy chunks that failed to load").toBe(0);
+  expect((await violationsAnywhere(page)).length, "Content-Security-Policy violations").toBe(0);
 });
