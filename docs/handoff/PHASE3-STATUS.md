@@ -23,7 +23,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | merged | `phase3/3.0-1b-ci-budgets` | #17 | `e1892de0` | | plan: `tasks/3.0-1b.md` (committed on the branch; replaces `tasks/3.0-1.md` Part B); P-41 to P-45 |
 | 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | merged | `phase3/3.0-2-preview-stack` | #18 | `e132a920` | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 decided A; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
 | 3.0-2b | Preview: `--bundle`, `--pr`, `--ci-env` (`ops/ci/compose.ci.yml`) | 3.0-2a | todo | `phase3/3.0-2b-preview-bundles` | | | | plan: `tasks/3.0-2.md` Task 5 |
-| 3.0-3a | Seed: accounts and generated passwords, guards, organisations, users, workspaces, `preview.sh` wiring | 3.0-2a | planning | `phase3/3.0-3a-seed-entities` | | | | plan: `tasks/3.0-3a.md` Tasks 1-5 (committed on the branch); P-49 to P-53; seed replaces the bootstrap login in `up` (`--no-seed` keeps it); passwords generated per database into the git-ignored state file |
+| 3.0-3a | Seed: accounts and generated passwords, guards, organisations, users, workspaces, `preview.sh` wiring | 3.0-2a | in-progress | `phase3/3.0-3a-seed-entities` | | | | plan: `tasks/3.0-3a.md` Tasks 1-5 (committed on the branch); P-49 to P-53; seed replaces the bootstrap login in `up` (`--no-seed` keeps it); passwords generated per database into the git-ignored state file |
 | 3.0-3a2 | Seed: datasets and rows (through the real upload task) | 3.0-3a | todo | `phase3/3.0-3a2-seed-datasets` | | | | plan: `tasks/3.0-3a.md` Task 6; split by P-52 |
 | 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a2 | todo | `phase3/3.0-3b-seed-work` | | | | |
 | 3.0-4a | Fixture modules: requestKey, shape, sanitise, clock, routes with steps, session | 3.0-3b | todo | `phase3/3.0-4a-fixture-modules` | | | | |
@@ -99,6 +99,8 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3d-8 | Transliteration page | 3d-8 | 3a-5, frontend PR #4 decided | todo | `phase3/3d-8-transliteration` | | | | D12 |
 
 ## Owner decisions (D8 and D14 decided, the rest pending)
+
+**Owner decisions on the 3.0-3a plan, 2026-12-19 (defaults accepted):** `owner` stays a superuser (P-53, K-58); the split into 3.0-3a and 3.0-3a2 stands (P-52); K-57 (role-6 list errors) stays pinned as today's behaviour and is asked again at 3b-1; passwords are generated into the git-ignored `ops/preview/.state/accounts.local.json` and CI generates its own per-run passwords (P-49).
 
 **Owner instruction, 2026-12-19:** the restyle cards of stage 3a may start once 3.0-3a and 3.0-3b are merged (with the
 split of P-52 that includes 3.0-3a2, which 3.0-3b needs anyway); the rest of stage 3.0 (3.0-2b, 3.0-4a onwards) runs
