@@ -63,9 +63,9 @@ test.each([
   [2, ["Projects", "Analytics"]],
   [3, ["Projects", "Analytics"]],
   [4, ["Workspaces", "Projects", "Datasets", "Analytics"]],
-  [5, ["Organization", "Projects", "Datasets", "Analytics"]],
+  [5, ["Organization", "Projects", "Datasets", "Analytics", "Admin"]],
   [6, ["Organization", "Projects", "Datasets", "Analytics", "Admin"]],
-])("mobile links per role (today): role %i", async (role, names) => {
+])("mobile links per role (D4): role %i", async (role, names) => {
   http = shellHttp(userForRole(role));
   renderWithProviders(<Header />, { role });
   await openDrawer();

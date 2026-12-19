@@ -79,10 +79,10 @@ test.each([
   [1, ["Projects", "Analytics"]],
   [2, ["Projects", "Analytics"]],
   [3, ["Projects", "Analytics"]],
-  [4, ["Workspaces", "Projects", "Analytics"]],
+  [4, ["Workspaces", "Projects", "Datasets", "Analytics"]],
   [5, ["Organization", "Projects", "Datasets", "Analytics", "Admin"]],
   [6, ["Organization", "Projects", "Datasets", "Analytics", "Admin"]],
-])("desktop links per role (today): role %i", async (role, names) => {
+])("desktop links per role (D4): role %i", async (role, names) => {
   http = shellHttp(userForRole(role));
   renderWithProviders(<Header />, { role });
   const banner = await screen.findByRole("banner");
@@ -142,7 +142,7 @@ test("the brand is a click target, not a link (today), and goes to the projects"
   await waitFor(() => expect(meCalls().length).toBe(1));
 });
 
-test("the organisation link uses the user's organisation, or 1 without one (today)", async () => {
+test("the organisation link uses the user's organisation, and is left out without one (D4)", async () => {
   http = shellHttp(userForRole(5));
   const { unmount } = renderWithProviders(<Header />, { role: 5 });
   let banner = await screen.findByRole("banner");
@@ -158,7 +158,8 @@ test("the organisation link uses the user's organisation, or 1 without one (toda
   http = shellHttp({ ...userForRole(5), organization: null });
   renderWithProviders(<Header />, { role: 5, user: { organization: null } });
   banner = await screen.findByRole("banner");
-  expect(within(banner).getByRole("link", { name: "Organization" })).toHaveAttribute("href", "/my-organization/1");
+  expect(within(banner).queryByRole("link", { name: "Organization" })).toBeNull();
+  expect(within(banner).getByRole("link", { name: "Projects" })).toBeInTheDocument();
   await waitFor(() => expect(meCalls().length).toBe(1));
 });
 

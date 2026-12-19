@@ -49,7 +49,7 @@ import Logout from "../../../../redux/actions/UserManagement/Logout";
 import Modal from "./Modal";
 import Transliteration from "../../container/Transliteration/Transliteration";
 import CustomizedSnackbars from "../common/Snackbar";
-import userRole from "../../../../utils/UserMappedByRole/Roles";
+import { navLinksFor } from "../../../navigation/navigation";
 import { safeAppPath } from "../../../../utils/safeUrl";
 import NotificationAPI from "../../../../redux/actions/api/Notification/Notification";
 import UpdateUIPrefsAPI from "../../../../redux/actions/api/UserManagement/UpdateUIPrefs";
@@ -347,323 +347,20 @@ const handleRTLChange = (event) => {
         !notification?.seen_json[loggedInUserData.id]
     );
 
-  const renderTabs = () => {
-    if (
-      userRole.Annotator === loggedInUserData?.role ||
-      userRole.Reviewer === loggedInUserData?.role ||
-      userRole.SuperChecker === loggedInUserData?.role
-    ) {
-      return (
-        <Grid
-          container
-          direction="row"
-          sx={{ width: "fit-content", gap: "5px" }}
-        >
-          <Typography variant="body1">
-            <NavLink
-              to="/projects"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Projects
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Analytics
-            </NavLink>
-          </Typography>
-        </Grid>
-      );
-    } else if (userRole.WorkspaceManager === loggedInUserData?.role) {
-      return (
-        <Grid
-          container
-          direction="row"
-          sx={{ width: "fit-content", gap: "5px" }}
-        >
-          <Typography variant="body1">
-            <NavLink
-              to="/workspaces"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Workspaces
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/projects"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Projects
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Analytics
-            </NavLink>
-          </Typography>
-        </Grid>
-      );
-    } else if (userRole.OrganizationOwner === loggedInUserData?.role) {
-      return (
-        <Grid
-          container
-          direction="row"
-          sx={{ width: "fit-content", gap: "5px" }}
-        >
-          <Typography variant="body1">
-            <NavLink
-              to={
-                loggedInUserData && loggedInUserData.organization
-                  ? `/my-organization/${loggedInUserData.organization.id}`
-                  : `/my-organization/1`
-              }
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Organization
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/projects"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Projects
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/datasets"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Datasets
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Analytics
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/admin"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Admin
-            </NavLink>
-          </Typography>
-        </Grid>
-      );
-    } else if (userRole.Admin === loggedInUserData?.role) {
-      return (
-        <Grid
-          container
-          direction="row"
-          sx={{ width: "fit-content", gap: "5px" }}
-        >
-          <Typography variant="body1">
-            <NavLink
-              to={
-                loggedInUserData && loggedInUserData.organization
-                  ? `/my-organization/${loggedInUserData.organization.id}`
-                  : `/my-organization/1`
-              }
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Organization
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/projects"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Projects
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/datasets"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Datasets
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/analytics"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Analytics
-            </NavLink>
-          </Typography>
-          <Typography variant="body1">
-            <NavLink
-              to="/admin"
-              className={({ isActive }) =>
-                isActive ? classes.highlightedMenu : classes.headerMenu
-              }
-              activeClassName={classes.highlightedMenu}
-            >
-              Admin
-            </NavLink>
-          </Typography>
-        </Grid>
-      );
-    } 
-    else {
-      return null;
-    }
-  };
+  // One list of links for both layouts (D4): the desktop bar renders it in a row, the mobile drawer through `tabs`.
+  const navTabs = navLinksFor(loggedInUserData).map((link) => (
+    <Typography key={link.id} variant="body1">
+      <NavLink
+        to={link.to}
+        className={({ isActive }) =>
+          isActive ? classes.highlightedMenu : classes.headerMenu
+        }
+      >
+        {link.label}
+      </NavLink>
+    </Typography>
+  ));
 
-  const tabs = [
-    // Organization tab - only shown for Organization Owners and Admins
-    (userRole.OrganizationOwner === loggedInUserData?.role ||
-      userRole.Admin === loggedInUserData?.role) ? (
-       <Typography key="organization" variant="body1">
-         <NavLink
-           to={
-             loggedInUserData && loggedInUserData?.organization
-               ? `/my-organization/${loggedInUserData?.organization.id}`
-               : `/my-organization/1`
-           }
-           className={({ isActive }) =>
-             isActive ? classes.highlightedMenu : classes.headerMenu
-           }
-           activeClassName={classes.highlightedMenu}
-         >
-           Organization
-         </NavLink>
-       </Typography>
-     ) : null,
-   
-     // Workspaces tab - only shown for Workspace Managers
-     (userRole.WorkspaceManager === loggedInUserData?.role) ? (
-       <Typography key="workspaces" variant="body1">
-         <NavLink
-           to="/workspaces"
-           className={({ isActive }) =>
-             isActive ? classes.highlightedMenu : classes.headerMenu
-           }
-           activeClassName={classes.highlightedMenu}
-         >
-           Workspaces
-         </NavLink>
-       </Typography>
-     ) : null,
-   
-     // Projects tab - shown for all roles
-     <Typography key="projects" variant="body1">
-       <NavLink
-         to="/projects"
-         className={({ isActive }) =>
-           isActive ? classes.highlightedMenu : classes.headerMenu
-         }
-         activeClassName={classes.highlightedMenu}
-       >
-         Projects
-       </NavLink>
-     </Typography>,
-   
-     // Datasets tab - only shown for Workspace Managers, Organization Owners, and Admins
-     (userRole.WorkspaceManager === loggedInUserData?.role ||
-      userRole.OrganizationOwner === loggedInUserData?.role ||
-      userRole.Admin === loggedInUserData?.role) ? (
-       <Typography key="datasets" variant="body1">
-         <NavLink
-           to="/datasets"
-           className={({ isActive }) =>
-             isActive ? classes.highlightedMenu : classes.headerMenu
-           }
-           activeClassName={classes.highlightedMenu}
-         >
-           Datasets
-         </NavLink>
-       </Typography>
-     ) : null,
-   
-     // Analytics tab - shown for all roles
-     <Typography key="analytics" variant="body1">
-       <NavLink
-         to="/analytics"
-         className={({ isActive }) =>
-           isActive ? classes.highlightedMenu : classes.headerMenu
-         }
-         activeClassName={classes.highlightedMenu}
-       >
-         Analytics
-       </NavLink>
-     </Typography>,
-   
-     // Admin tab - only shown for Admins
-     (userRole.Admin === loggedInUserData?.role) ? (
-       <Typography key="admin" variant="body1">
-         <NavLink
-           to="/admin"
-           className={({ isActive }) =>
-             isActive ? classes.highlightedMenu : classes.headerMenu
-           }
-           activeClassName={classes.highlightedMenu}
-         >
-           Admin
-         </NavLink>
-       </Typography>
-     ) : null,
-   ];
-   
-   // Filter out null values
-   const filteredTabs = tabs.filter(tab => tab !== null);
    
 
   const userSettings = [
@@ -777,7 +474,7 @@ const handleRTLChange = (event) => {
       >
         {isMobile ? (
           <MobileNavbar
-            tabs={filteredTabs}
+            tabs={navTabs}
             userSettings={userSettings}
             appSettings={appSettings}
             appInfo={appInfo}
@@ -821,7 +518,15 @@ const handleRTLChange = (event) => {
                   </Typography>
                 </a>
               </Grid>
-              {renderTabs()}
+              {navTabs.length > 0 && (
+                <Grid
+                  container
+                  direction="row"
+                  sx={{ width: "fit-content", gap: "5px" }}
+                >
+                  {navTabs}
+                </Grid>
+              )}
               {renderSnackBar()}
               <Grid container sx={{ width: "fit-content" }}>
                 <Grid
