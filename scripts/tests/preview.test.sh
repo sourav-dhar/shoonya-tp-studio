@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=30
+TOTAL=33
 PASSED=0
 N=0
 OUT=""
@@ -186,6 +186,18 @@ make_fake_node() {
   mkdir -p "$D/fake"
   printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$D/fake/node"
   chmod +x "$D/fake/node"
+}
+# make_bundle <dir> [port]: a built bundle whose API base is http://localhost:<port> (default 8010), as build:preview makes.
+make_bundle() {
+  mkdir -p "$1/static/js"
+  echo '<html></html>' > "$1/index.html"
+  echo "const r={BASE_URL:\"http://localhost:${2:-8010}\"};" > "$1/static/js/main.0123abcd.js"
+}
+# make_serve: a node_modules/.bin/serve in the fixture (the stubbed launch never runs it).
+make_serve() {
+  mkdir -p "$R/node_modules/.bin"
+  printf '#!/bin/sh\nexit 0\n' > "$R/node_modules/.bin/serve"
+  chmod +x "$R/node_modules/.bin/serve"
 }
 calls() { cat "$D/calls.log"; }
 # The dev server stub runs in the background of the script under test: give it up to 3 s to log its call.
@@ -636,6 +648,89 @@ else
   ok=1; MISSING="$CI_YML exists"
 fi
 finish "the CI override changes only the environment" $ok
+
+# 31
+fixture; ok=0
+make_bundle "$R/b"; make_serve
+pv PREVIEW_DRY_RUN=1 up --bundle "$R/b"
+expect_code 0 || ok=1
+expect_out "+ nohup node_modules/.bin/serve -s $R/b -l tcp://127.0.0.1:3010 -n --no-port-switching > ops/preview/.state/frontend.log 2>&1 &" || ok=1
+expect_out "App:  http://localhost:3010 (bundle $R/b)" || ok=1
+printf '%s\n' "$OUT" | grep -qF 'npm start' && { ok=1; MISSING="no line starts the dev server in bundle mode"; }
+(cd "$R/scripts" && PATH="$BIN:$PATH" STUB_LOG="$D/calls.log" CORE_DIR="$CORE" PREVIEW_DRY_RUN=1 bash preview.sh up --bundle ../b > "$D/out" 2> "$D/err")
+CODE=$?; OUT="$(cat "$D/out")"; ERR="$(cat "$D/err")"
+expect_code 0 || ok=1
+expect_out "serve -s $R/b -l tcp://127.0.0.1:3010" || ok=1
+[ "$(grep -c 'tcp://127.0.0.1:' "$SRC_ROOT/scripts/preview.sh")" -ge 1 ] || { ok=1; MISSING="preview.sh binds the bundle server to tcp://127.0.0.1"; }
+grep -E 'serve .*-l "?\$WEB_PORT' "$SRC_ROOT/scripts/preview.sh" > /dev/null && { ok=1; MISSING="no serve -l <port> form (it listens on every interface)"; }
+finish "--bundle serves a build on 127.0.0.1" $ok
+
+# 32
+fixture; ok=0
+make_serve
+make_bundle "$D/b8000" 8000
+pv PREVIEW_DRY_RUN=1 up --bundle "$D/b8000"
+expect_code 2 || ok=1
+expect_err "was not built for http://localhost:8010" || ok=1
+make_bundle "$R/b"
+pv PREVIEW_DRY_RUN=1 PREVIEW_API_PORT=8011 up --bundle "$R/b"
+expect_code 2 || ok=1
+expect_err "was not built for http://localhost:8011" || ok=1
+mkdir -p "$D/empty"
+pv PREVIEW_DRY_RUN=1 up --bundle "$D/empty"
+expect_code 2 || ok=1
+expect_err "is not a built bundle (no index.html)" || ok=1
+pv PREVIEW_DRY_RUN=1 up --bundle "$D/absent"
+expect_code 2 || ok=1
+expect_err "no bundle directory at" || ok=1
+for args in "up --bundle" "up --bundle $R/b --pr 3" "up --bundle $R/b --no-frontend"; do
+  pv PREVIEW_DRY_RUN=1 $args
+  expect_code 2 || ok=1
+  printf '%s\n' "$ERR" | head -1 | grep -q '^usage: scripts/preview.sh' || { ok=1; MISSING="'$args' prints usage (got: $ERR)"; }
+done
+calls | grep -q 'docker' && { ok=1; MISSING="no docker call before a refusal (calls: $(calls | tr '\n' '|'))"; }
+make_bundle "$D/b8011" 8011
+pv PREVIEW_DRY_RUN=1 PREVIEW_API_PORT=8011 up --bundle "$D/b8011"
+expect_code 0 || ok=1
+finish "--bundle refuses a bundle it cannot serve" $ok
+
+# 33
+fixture; ok=0
+make_serve; make_bundle "$R/b"; make_fake_node
+mkdir -p "$STATE"
+"$D/fake/node" &
+FAKE=$!
+printf '%s\n%s\n' "$FAKE" "$(ps -p "$FAKE" -o lstart= | sed 's/^ *//')" > "$STATE/frontend.pid"
+echo dev > "$STATE/frontend.mode"
+pv up --bundle "$R/b" --no-seed
+expect_code 0 || ok=1
+sleep 1
+kill -0 "$FAKE" 2> /dev/null && { ok=1; MISSING="the dev server is stopped when a bundle is asked for"; kill -9 "$FAKE" 2> /dev/null; }
+wait "$FAKE" 2> /dev/null
+wait_call 'nohup node_modules/.bin/serve'
+calls | grep -qF "nohup node_modules/.bin/serve -s $R/b -l tcp://127.0.0.1:3010" || { ok=1; MISSING="the bundle server is launched (calls: $(calls | grep nohup))"; }
+[ "$(cat "$STATE/frontend.mode" 2> /dev/null)" = "bundle $R/b" ] || { ok=1; MISSING="frontend.mode holds 'bundle $R/b' (got: $(cat "$STATE/frontend.mode" 2> /dev/null))"; }
+"$D/fake/node" &
+FAKE=$!
+printf '%s\n%s\n' "$FAKE" "$(ps -p "$FAKE" -o lstart= | sed 's/^ *//')" > "$STATE/frontend.pid"
+echo "bundle $R/b" > "$STATE/frontend.mode"
+: > "$D/calls.log"
+pv up --bundle "$R/b" --no-seed
+expect_code 0 || ok=1
+expect_out "frontend already running" || ok=1
+calls | grep -q 'nohup' && { ok=1; MISSING="a bundle server of the same directory is kept (no nohup call)"; }
+kill -0 "$FAKE" 2> /dev/null || { ok=1; MISSING="the bundle server of the same directory is not stopped"; }
+pv up --no-seed
+expect_code 0 || ok=1
+sleep 1
+kill -0 "$FAKE" 2> /dev/null && { ok=1; MISSING="the bundle server is stopped when the dev server is asked for"; kill -9 "$FAKE" 2> /dev/null; }
+wait "$FAKE" 2> /dev/null
+wait_call 'nohup env '
+calls | grep -qF 'npm start' || { ok=1; MISSING="the dev server is launched again (calls: $(calls | grep nohup))"; }
+[ "$(cat "$STATE/frontend.mode" 2> /dev/null)" = dev ] || { ok=1; MISSING="frontend.mode holds dev (got: $(cat "$STATE/frontend.mode" 2> /dev/null))"; }
+pv down
+[ ! -f "$STATE/frontend.mode" ] || { ok=1; MISSING="down removes frontend.mode"; }
+finish "switching between the dev server and a bundle restarts the frontend" $ok
 
 echo "PASS $PASSED/$TOTAL"
 [ "$PASSED" -eq "$TOTAL" ] || exit 1
