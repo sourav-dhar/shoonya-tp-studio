@@ -247,7 +247,7 @@ notifications of the projects that exist.
 the others are covered by the row counts and the `seed` mark), so a changed `domain`, `context` of a pair or
 `metadata_json` beyond the mark is not named. A natural-key regression (a dataset found by another name or
 organisation) is caught only by the Docker test (`npm run test:seed-real`, cases 7, 14, 16), not by the no-Docker tests:
-3.0-5 should run it in CI. The structural test that the upload task sits behind the guards (`ast`) does not see an
+CI runs it (job `seed-real`, since 3.0-5a). The structural test that the upload task sits behind the guards (`ast`) does not see an
 `importlib` import before them; the recording fakes of the dataset app in `seed-guards.test.py` do. A failed upload
 rolls the whole run back, but Postgres sequences are not rolled back: the next successful run gets higher ids (case 17
 shows two ids lost), so ids 1 to 12 are promised only after `up --reset`. The exit-7 tripwire (`seed_rows.foreign_reference`)
