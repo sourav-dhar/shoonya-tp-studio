@@ -327,6 +327,12 @@ test("an overlay of a row that is not in the table cannot render", () => {
   assert.throws(() => renderIssues({ legacyMarkdown: LEGACY_ISSUES, issues: [o] }), /K-400/);
 });
 
+test("a note goes to the last cell of a legacy row that has fewer cells than its header", () => {
+  const md = LEGACY_DECISIONS.replace("| P-2 | 2026-12-19 (3a-2b.1) | Second | Because | Then |", "| P-2 | 2026-12-19 (3a-2b.1) | Second | Because |");
+  const o = entry("P-2.md", OVERLAY("P-2", { superseded_by: "P-1" }, "Late note."));
+  assert.match(renderDecisions({ legacyMarkdown: md, decisions: [o] }), /^\| P-2 \| 2026-12-19 \(3a-2b\.1\) \| \*\*superseded by P-1\.\*\* Second \| Because \(note: Late note\.\) \|$/m);
+});
+
 test("an overlay with an empty cell on the row replaces it", () => {
   const md = LEGACY_ISSUES.replace("| K-1 | First issue. | `a.js` | 3a-3 | open |", "| K-1 | First issue. | `a.js` |  | open |");
   const o = entry("K-1.md", OVERLAY("K-1", { handled_by: "3b-2" }));
