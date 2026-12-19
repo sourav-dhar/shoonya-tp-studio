@@ -934,7 +934,7 @@ const handleRTLChange = (event) => {
       </Box>
       <Modal
         open={showTransliterationModel}
-        onClose={() => handleTransliterationModelClose}
+        handleClose={handleTransliterationModelClose}
         top={50}
         left={50}
         topTranslate={"40"}
@@ -943,7 +943,7 @@ const handleRTLChange = (event) => {
         // sx={{width: "400px"}}
       >
         <Transliteration
-          onCancelTransliteration={() => handleTransliterationModelClose}
+          onCancelTransliteration={handleTransliterationModelClose}
           setIsSpaceClicked={setIsSpaceClicked}
           isSpaceClicked={isSpaceClicked}
           setShowTransliterationModel={setShowTransliterationModel}
