@@ -22,7 +22,7 @@ STATE="ops/preview/.state"
 ACC="$STATE/accounts.local.json"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-TOTAL=12
+TOTAL=13
 PASSED=0
 : > "$WORK/captured.txt"
 
@@ -234,6 +234,21 @@ tail -1 "$WORK/verify3.txt" | grep -qE '^verify: FAILED \(1 of [0-9]+ checks\)$'
 scripts/preview.sh seed > /dev/null 2>&1 || ok=1
 C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify4.txt" 2>&1 || ok=1
 finish "12 verify names drift and a rerun restores the membership" $ok "verify exit 1 naming the workspace, then OK after the rerun ($(tail -1 "$WORK/verify3.txt"))"
+
+# 13: the seeded e-mail change can be verified (both codes are set, as the real flow does), then the row is restored
+post() { # <token> <path> <json>: body in $WORK/body.json, prints the status code
+  curl -s -o "$WORK/body.json" -w '%{http_code}' -X POST -H "Authorization: JWT $1" -H 'Content-Type: application/json' -d "$3" "$API$2"
+}
+ok=0
+WHY=""
+UT="$(token unverified)"
+VERIFY_URL=/users/account/verify_email_updation/
+want "wrong codes are refused" "$(post "$UT" $VERIFY_URL '{"old_email_update_code":"nope","new_email_verification_code":"nope"}')" 403
+want "the seeded codes verify" "$(post "$UT" $VERIFY_URL '{"old_email_update_code":"seedoldcode01","new_email_verification_code":"seednewcode01"}')" 200
+want "the address changed" "$(get "$UT" /users/account/me/fetch/ > /dev/null; python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["email"])' "$WORK/body.json")" "unverified-new@preview.shoonya.invalid"
+sql "update \"user\" set email = 'unverified@preview.shoonya.invalid', unverified_email = 'unverified-new@preview.shoonya.invalid', old_email_update_code = 'seedoldcode01', new_email_verification_code = 'seednewcode01' where username = 'unverified'" > /dev/null
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify5.txt" 2>&1 || { ok=1; WHY="$WHY [verify after the restore: $(grep -v '^ok ' "$WORK/verify5.txt" | head -2 | tr '\n' '|')]"; }
+finish "13 the seeded e-mail change verifies and the row is restored" $ok "$WHY"
 
 echo "timing: first seed ${FIRST_MS} ms, second ${SECOND_MS} ms (both include docker compose and Django start-up)"
 echo "PASS $PASSED/$TOTAL"

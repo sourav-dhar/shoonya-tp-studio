@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=26
+TOTAL=27
 PASSED=0
 N=0
 OUT=""
@@ -44,7 +44,7 @@ case "$1" in
         [ -n "${STUB_SEED_STDERR:-}" ] && echo "$STUB_SEED_STDERR" >&2
         if [ "${STUB_SEED_EXIT:-0}" -eq 0 ]; then
           echo "SEED OK (1 created, 0 already there)"
-          echo 'SEED_MANIFEST {"seedVersion": 1}'
+          echo "SEED_MANIFEST ${STUB_SEED_MANIFEST:-{\"seedVersion\": 1\}}"
         fi
         exit "${STUB_SEED_EXIT:-0}" ;;
       *" ps -q "*) [ -n "${STUB_COMPOSE_PS:-}" ] && printf '%s\n' "$STUB_COMPOSE_PS"; exit 0 ;;
@@ -474,7 +474,7 @@ expect_code 0 || ok=1
   "+ node scripts/seed/accounts-file.js ensure ops/preview/.state/accounts.local.json --source seed" \
   "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml" \
   "Preview ready" \
-  "Seeded: 2 organisations, 15 users, 5 workspaces (ids in ops/preview/.state/manifest.json)" || ok=1; }
+  "Seeded: 2 organisations, 15 users (ids in ops/preview/.state/manifest.json)" || ok=1; }
 finish "up seeds after the backend is healthy" $ok
 
 # 22
@@ -556,6 +556,14 @@ else
   ok=1; MISSING="python3 is needed for the seed tests"
 fi
 finish "the seed's no-Docker tests pass" $ok
+
+# 27
+fixture; ok=0
+pv STUB_SEED_MANIFEST='{"seedVersion": 1, "org": {"a": 1}, "users": {"x": 1, "y": 2}, "workspaces": {"w": 1, "v": 2, "u": 3}}' up --no-frontend
+expect_code 0 || ok=1
+expect_out "Seeded: 1 organisations, 2 users, 3 workspaces (ids in ops/preview/.state/manifest.json)" || ok=1
+printf '%s\n' "$OUT" | grep -qF "15 users, 5 workspaces" && { ok=1; MISSING="the summary is derived from the manifest, not hard-coded"; }
+finish "the seeded summary comes from the manifest" $ok
 
 echo "PASS $PASSED/$TOTAL"
 [ "$PASSED" -eq "$TOTAL" ] || exit 1

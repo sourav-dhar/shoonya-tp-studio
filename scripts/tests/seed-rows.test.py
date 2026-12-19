@@ -94,6 +94,17 @@ class SeedRows(unittest.TestCase):
             for host in re.findall(r"https?://([A-Za-z0-9.-]+)", text):
                 self.assertTrue(ok_host.match(host) or host in ("localhost", "127.0.0.1"), "%s names %s" % (os.path.basename(path), host))
 
+    def test_unverified_has_the_codes_the_verify_flow_needs(self):
+        # the real flow always sets both codes next to unverified_email, and verify_email_updation needs both non-empty
+        for key, account in CATALOGUE["accounts"].items():
+            old, new = account.get("old_email_update_code"), account.get("new_email_verification_code")
+            if key == "unverified":
+                self.assertEqual((old, new), ("seedoldcode01", "seednewcode01"))
+                self.assertTrue(account["unverified_email"])
+            else:
+                self.assertIsNone(old, key)
+                self.assertIsNone(new, key)
+
     def test_languages_are_platform_languages(self):
         used = set(rows.PLATFORM_LANGUAGES_USED)
         self.assertEqual(

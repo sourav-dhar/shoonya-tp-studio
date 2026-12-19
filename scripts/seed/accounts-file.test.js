@@ -189,3 +189,61 @@ test("print and password", () => {
   assert.equal(cli("ensure", file).code, 2);
   assert.equal(cli("ensure", file, "--source", "other").code, 2);
 });
+
+test("generated passwords are random: distinct, all character classes, the whole alphabet, crypto.randomInt(62)", (t) => {
+  const crypto = require("node:crypto");
+  const randomInt = t.mock.method(crypto, "randomInt");
+  const random = t.mock.method(Math, "random");
+  const sample = [];
+  for (let i = 0; i < 2000; i += 1) sample.push(accountsFile.newPassword());
+  assert.equal(new Set(sample).size, 2000, "all distinct");
+  const chars = new Set(sample.join("").replace(/pv-/g, ""));
+  assert.ok(/[a-z]/.test([...chars].join("")), "lower case appears");
+  assert.ok(/[A-Z]/.test([...chars].join("")), "upper case appears");
+  assert.ok(/[0-9]/.test([...chars].join("")), "digits appear");
+  assert.ok(chars.size >= 55, `at least 55 distinct characters (got ${chars.size})`);
+  assert.equal(randomInt.mock.callCount(), 2000 * 24, "24 draws per password");
+  assert.ok(randomInt.mock.calls.every((c) => c.arguments.length === 1 && c.arguments[0] === 62), "every draw is crypto.randomInt(62)");
+  assert.equal(random.mock.callCount(), 0, "Math.random is never used");
+});
+
+test("ensure refreshes email, role and note of an existing entry and keeps only the password", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "accounts.local.json");
+  const first = accountsFile.ensureAccounts(file, { source: "seed" });
+  const state = readState(file);
+  state.accounts.owner.email = "old@preview.shoonya.invalid";
+  state.accounts.owner.role = 1;
+  state.accounts.owner.note = "stale";
+  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
+  const again = accountsFile.ensureAccounts(file, { source: "seed" });
+  assert.deepEqual(again.accounts.owner, first.accounts.owner, "refreshed from the catalogue, password kept");
+});
+
+test("a damaged accounts file says so and quotes none of it", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "accounts.local.json");
+  fs.writeFileSync(file, "{ not json SECRET-CONTENT-123");
+  for (const args of [["ensure", file, "--source", "seed"], ["print", file], ["password", file, "owner"]]) {
+    const r = cli(...args);
+    assert.equal(r.code, 1, args[0]);
+    assert.match(r.err, /damaged/);
+    assert.match(r.err, /delete/);
+    assert.equal(r.err.includes("SECRET-CONTENT-123"), false, "no file content in the message");
+  }
+  fs.writeFileSync(file, JSON.stringify({ accounts: [] }));
+  assert.equal(cli("print", file).code, 1, "valid JSON of the wrong shape is damaged too");
+  assert.throws(() => accountsFile.ensureAccounts(file, { source: "seed" }), (e) => e.code === "DAMAGED_STATE");
+});
+
+test("summary counts from the manifest, or from the catalogue when there is none", () => {
+  const dir = tempDir();
+  const manifest = path.join(dir, "manifest.json");
+  const none = cli("summary", manifest);
+  assert.equal(none.code, 0, none.err);
+  assert.equal(none.out.trim(), "2 organisations, 15 users");
+  fs.writeFileSync(manifest, JSON.stringify({ seedVersion: 1, org: { a: 1, b: 2 }, users: { x: 1, y: 2, z: 3 }, workspaces: { w: 1 } }));
+  assert.equal(cli("summary", manifest).out.trim(), "2 organisations, 3 users, 1 workspaces");
+  fs.writeFileSync(manifest, '{"seedVersion": 1}');
+  assert.equal(cli("summary", manifest).out.trim(), "2 organisations, 15 users");
+});
