@@ -40,6 +40,8 @@ const ROUTES = [
   { id: "datasets-automate", path: "/datasets/automate", roles: ROLE6_SHOT_ROLES },
   { id: "create-dataset-and-project", path: "/datasets/create-dataset-and-project", roles: ROLE6_SHOT_ROLES },
   { id: "transliteration", path: "/transliteration/" },
+  // An address no route matches (3a-3.2, D3): the 404 page inside the shell. No placeholder, so any role opens it.
+  { id: "not-found", path: "/no-such-page" },
 ];
 
 const STEP_ACTIONS = ["click", "fill", "press", "waitFor"];
