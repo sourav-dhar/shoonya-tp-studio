@@ -59,7 +59,7 @@ RATING_CONFIG = (
 class WorkRows(unittest.TestCase):
     def test_projects_reference_known_entities(self):
         seeded = {k for k, a in ACCOUNTS.items() if a["source"] == "seed"}
-        self.assertEqual(len(work.PROJECTS), 13)
+        self.assertEqual(len(work.PROJECTS), 14)
         for project in work.PROJECTS:
             key = project["key"]
             self.assertIn(project["org"], ("main", "neighbour"), key)
@@ -82,11 +82,11 @@ class WorkRows(unittest.TestCase):
             self.assertIn(project["stage"], (1, 2, 3), key)
             self.assertIn(project["project_mode"], ("Annotation", "Collection"), key)
             self.assertIsInstance(project["publish"], bool, key)
-        self.assertEqual(len(set(p["key"] for p in work.PROJECTS)), 13)
+        self.assertEqual(len(set(p["key"] for p in work.PROJECTS)), 14)
 
     def test_titles_unique_and_end_in_seed(self):
         titles = [p["title"] for p in work.PROJECTS]
-        self.assertEqual(len(set(titles)), 13)
+        self.assertEqual(len(set(titles)), 14)
         for title in titles:
             self.assertTrue(title.endswith(" (seed)"), title)
             self.assertLessEqual(len(title), 100, title)
@@ -157,9 +157,9 @@ class WorkRows(unittest.TestCase):
                 annotations += sum(expected.get(kind, {}).values())
         self.assertEqual(sorted(work.EXPECTED), sorted(BY_KEY))
         self.assertEqual(tasks, work.TOTAL_TASKS)
-        self.assertEqual(work.TOTAL_TASKS, 311)
+        self.assertEqual(work.TOTAL_TASKS, 319)
         self.assertEqual(annotations, work.TOTAL_ANNOTATIONS)
-        self.assertEqual(work.TOTAL_ANNOTATIONS, 325)
+        self.assertEqual(work.TOTAL_ANNOTATIONS, 333)
         # one annotator annotation per pulled task
         for key, expected in work.EXPECTED.items():
             pulled = sum(expected.get("annotator", {}).values())
@@ -247,7 +247,7 @@ class WorkRows(unittest.TestCase):
         self.assertEqual(work.annotation_date(1, 2, 2), seed_rows.dated(1) - datetime.timedelta(days=1, hours=2))
         dates = []
         for j in range(1, 102):
-            for i in range(0, 13):
+            for i in range(0, len(work.PROJECTS)):
                 for kind in (1, 2, 3):
                     when = work.annotation_date(j, i, kind)
                     self.assertLessEqual(when, ANCHOR)
@@ -255,7 +255,7 @@ class WorkRows(unittest.TestCase):
                     self.assertGreaterEqual(when, work.project_dates(i)[1], "annotated after the project was published")
                     dates.append(when)
         self.assertGreaterEqual((max(dates) - min(dates)).days, 90)
-        for i in range(13):
+        for i in range(len(work.PROJECTS)):
             created, published = work.project_dates(i)
             self.assertLessEqual(published, ANCHOR)
         self.assertEqual(work.notification_date(0), ANCHOR)
@@ -315,7 +315,7 @@ class WorkRows(unittest.TestCase):
     def test_expected_notifications(self):
         expected = work.EXPECTED_NOTIFICATIONS
         self.assertEqual(sum(expected["types"].values()), expected["total"])
-        self.assertEqual(expected["total"], 31)
+        self.assertEqual(expected["total"], 33)
         # one publish notification per published project, one add-member per member call (annotators of 12 projects, the
         # reviewers of 2, the super-checker of 1) and the photo added after publishing
         published = [p for p in work.PROJECTS if p["publish"]]
@@ -325,7 +325,108 @@ class WorkRows(unittest.TestCase):
         self.assertEqual(expected["types"]["add_member"], calls + later)
         for person in expected["receivers"]:
             self.assertIn(person, ACCOUNTS)
-        self.assertNotIn("owner", expected["receivers"], "the owner is a member of no project")
+        self.assertNotIn("owner", expected["receivers"], "the owner is a member of no project: its own are OWNER_NOTIFICATIONS")
+
+    def test_edge_audit_project(self):
+        project = BY_KEY["edge-audit"]
+        self.assertEqual(work.PROJECTS[-1]["key"], "edge-audit", "the 14th project: the ids of the 13 before it stay")
+        self.assertEqual(
+            (project["title"], project["project_type"], project["workspace"], project["dataset"], project["sampling"], project["tasks"]),
+            ("Edge-case text audit (seed)", "TextAuditing", "kok-text", "edge-cases", "f", 8),
+        )
+        self.assertEqual((project["annotators"], project["reviewers"], project["publish"], project["stage"]), (["annotator"], [], True, 1))
+        self.assertEqual(DATASETS["edge-cases"]["rows"], 8)
+        self.assertEqual(DATASETS["edge-cases"]["dataset_type"], "TextAudit")
+        steps = [s for s in work.SCRIPT if s["project"] == "edge-audit"]
+        self.assertEqual([(s["do"], s["actor"], s.get("n"), s.get("ordinals"), s.get("status")) for s in steps], [
+            ("pull", "annotator", 8, None, None),
+            ("annotate", "annotator", None, (1, 1), "labeled"),
+            ("annotate", "annotator", None, (4, 4), "labeled"),
+        ])
+        self.assertEqual(work.EXPECTED["edge-audit"], {
+            "tasks": 8, "task_status": {"annotated": 2, "incomplete": 6}, "annotator": {"labeled": 2, "unlabeled": 6}})
+        self.assertIn("Urdu", seed_rows.PLATFORM_LANGUAGES_USED)
+
+    def test_owner_notifications_cover_every_type(self):
+        rows = work.OWNER_NOTIFICATIONS
+        self.assertEqual(len(rows), 50)
+        self.assertEqual(work.NOTIF_TYPES, ("publish_project", "add_member", "remove_member", "project_update", "task_update", "task_reject"))
+        counts = {}
+        for row in rows:
+            counts[row["type"]] = counts.get(row["type"], 0) + 1
+            project = BY_KEY[row["project"]]
+            self.assertEqual(project["org"], "main", row)
+            self.assertTrue(project["publish"], "a draft project has no notification: %s" % row["project"])
+        self.assertEqual(sorted(counts), sorted(work.NOTIF_TYPES))
+        self.assertTrue(all(8 <= n <= 9 for n in counts.values()), counts)
+        self.assertEqual(len(set((r["type"], r["project"]) for r in rows)), 50, "no row twice")
+        titles = [work.notification_title(r["type"], BY_KEY[r["project"]]["title"], 100 + i) for i, r in enumerate(rows)]
+        self.assertEqual(len(set(titles)), 50)
+        for title in titles:
+            self.assertLessEqual(len(title), 200, "the model's limit")
+            self.assertEqual(seed_rows.foreign_reference(title), [], title)
+        # every project of the first eight rounds has all six; the last two rows are the start of a ninth round
+        self.assertEqual(rows[0], {"type": "publish_project", "project": "qa-published"})
+        self.assertEqual(rows[6]["project"], "translation-review")
+
+    def test_notification_titles_are_the_views_own(self):
+        title, pid = "Kokborok QA review (seed)", 7
+        self.assertEqual(work.notification_title("publish_project", title, pid), "7:Kokborok QA review (seed) Project has been published")
+        self.assertEqual(work.notification_title("add_member", title, pid), "Kokborok QA review (seed):7 New annotators have been added to the project")
+        self.assertEqual(work.notification_title("remove_member", title, pid), "Kokborok QA review (seed):7 Some annotators have been removed from this project")
+        self.assertEqual(work.notification_title("project_update", title, pid), "Kokborok QA review (seed):7 Project has been updated")
+        self.assertEqual(work.notification_title("task_update", title, pid), "Kokborok QA review (seed) : 7 Some tasks annotated by you in this project have been sent back for revision")
+        self.assertEqual(work.notification_title("task_reject", title, pid), "Kokborok QA review (seed) : 7 Some tasks reviewed by you in this project have been rejected by superchecker")
+        with self.assertRaises(KeyError):
+            work.notification_title("rejected task", title, pid)
+        self.assertEqual(work.TASK_LINK_TYPES, ("task_update", "task_reject"))
+
+    def test_unread_plan(self):
+        self.assertEqual(work.UNREAD, {"owner": 10, "annotator": 3, "reviewer": 2, "manager": 1, "superchecker": 0, "photo": 1})
+        for person in work.UNREAD:
+            self.assertIn(person, ACCOUNTS)
+        # the lists of 0, 1 and 50: admin and nolang receive nothing, photo one, owner fifty
+        self.assertNotIn("admin", work.UNREAD)
+        self.assertNotIn("nolang", work.UNREAD)
+        self.assertLessEqual(work.UNREAD["owner"], len(work.OWNER_NOTIFICATIONS))
+        # people the plan leaves alone keep every notification unread
+        for person in ("frozen", "neighbour_owner"):
+            self.assertNotIn(person, work.UNREAD)
+            self.assertIn(person, work.EXPECTED_NOTIFICATIONS["receivers"])
+        # a person with fewer notifications than unread would make the count meaningless
+        for person, unread in work.UNREAD.items():
+            if person != "owner":
+                self.assertLessEqual(unread, work.EXPECTED_NOTIFICATIONS["receivers"][person], person)
+
+    def test_scheduled_mails(self):
+        schedules = work.SCHEDULES
+        self.assertEqual(len(schedules), 3)
+        self.assertEqual(sum(1 for s in schedules if not s["enabled"]), 1)
+        self.assertEqual([(s["user"], s["level"], s["scope"], s["project_type"], s["schedule"], s["day"], s["enabled"]) for s in schedules], [
+            ("owner", 1, "main", "TranslationEditing", "Weekly", "1", True),
+            ("owner", 1, "main", "QuestionAnswerEditing", "Monthly", "1", False),
+            ("manager", 2, "kok-text", "TextAuditing", "Daily", None, True),
+        ])
+        seen = set()
+        for s in schedules:
+            self.assertIn(s["project_type"], work.TYPE_INPUT)
+            self.assertNotIn(s["project_type"], work.PREDICTION_TYPES)
+            self.assertIn(s["schedule"], ("Daily", "Weekly", "Monthly"))
+            self.assertEqual(s["day"] is None, s["schedule"] == "Daily")
+            self.assertIn(ACCOUNTS[s["user"]]["role"], (4, 5), "the view admits owners and managers")
+            if s["level"] == 1:
+                self.assertEqual(s["scope"], ACCOUNTS[s["user"]]["org"])
+            else:
+                self.assertIn(s["user"], WORKSPACES[s["scope"]]["managers"], "level 2: a manager of that workspace")
+            self.assertNotIn((s["user"], s["schedule"]), seen, "the names must differ")
+            seen.add((s["user"], s["schedule"]))
+            self.assertEqual(work.schedule_name(s["user"], s["schedule"]), "Payment Report %s %s (seed)" % (s["user"], s["schedule"]))
+            self.assertEqual(seed_rows.foreign_reference(work.schedule_name(s["user"], s["schedule"])), [])
+        self.assertEqual(work.ENABLE_MAIL, ["owner", "manager"])
+        self.assertEqual(work.schedule_date(0), seed_rows.dated(0))
+        self.assertEqual(work.SCHEDULE_CHANGED, ANCHOR)
+        for k in range(3):
+            self.assertLessEqual(work.schedule_date(k), ANCHOR)
 
     def test_expected_matches_the_plan(self):
         # spot checks of the numbers the walk in docs/handoff/PREVIEW.md quotes
