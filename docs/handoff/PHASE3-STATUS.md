@@ -6,7 +6,7 @@ Updated 2026-12-19 by the 3.0-3b execution session. One row per task; update a r
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
 `NEXT:`). States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. "Inv." is the
 inventory's task id (section 5) each card covers; the 33 inventory tasks became 42 cards (splits explained at the top
-of each stage file and in `DECISIONS.md` P-18, P-19), and the 9 stage-3.0 tasks ship as 18 PRs (P-29, P-32, P-47, P-52, P-54, P-60). Estimates
+of each stage file and in `DECISIONS.md` P-18, P-19), and the 9 stage-3.0 tasks ship as 18 PRs (P-29, P-32, P-47, P-52, P-54, P-91). Estimates
 include about 1.5 hours of fixed overhead per session; a task plan over 6 hours splits its card first.
 
 ## Planning
@@ -27,12 +27,13 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-3a2 | Seed: datasets and rows (through the real upload task) | 3.0-3a | merged | `phase3/3.0-3a2-seed-datasets` | #20 | `64c977a6` | | plan: `tasks/3.0-3a.md` Task 6; split by P-52; P-59; K-67; 12 datasets, 1,433 rows, `test:seed-real` PASS 17/17 |
 | 3.0-3b | Seed: projects, members, tasks, annotations, reviews, super-checks (both loops), export, archive, bookmarks, verify | 3.0-3a2 | in-review | `phase3/3.0-3b-seed-work-exec` | #21 | | | plan: `tasks/3.0-3b.md` Tasks 1-5 (the plan branch `phase3/3.0-3b-seed-work` is kept for its history; execution runs on `-exec`); P-54 to P-58; K-64 to K-66 and K-68 (renumbered from the plan's K-62 to K-65); owner defaults applied (no audio project, the owner's 50 notifications from the backend's handler, split, `edge-cases` dataset in 3.0-3b2); K-69, K-70; 13 projects, 311 tasks, 325 annotations, `test:seed-real` PASS 20/20, seed 5.5 to 7.1 s |
 | 3.0-3b2 | Seed: notifications (every type, read and unread, 0/1/50), scheduled mails, `enable_mail`, edge-case texts (RTL, very long) | 3.0-3b | todo | `phase3/3.0-3b2-seed-inbox` | | | | plan: `tasks/3.0-3b.md` Tasks 6-8; split by P-54 |
-| 3.0-4a | Fixture modules: requestKey, shape, sanitise and scan, classify, clock, roles, session, routes with steps | 3.0-3b | in-review | `phase3/3.0-4a-fixture-modules` | #30 | | | plan: `tasks/3.0-4a.md`; P-60 to P-63, P-65, P-66; pure modules, no `src/`, no CI change |
+| 3.0-4a | Fixture modules: requestKey, shape, sanitise and scan, classify, clock, roles, session, routes with steps | 3.0-3b | in-review | `phase3/3.0-4a-fixture-modules` | #30 | | | plan: `tasks/3.0-4a.md`; P-91 to P-94, P-95, P-96; pure modules, no `src/`, no CI change |
 | 3.0-4b1 | Discover, record (pinned, `ENV=ci`), the recorded fixtures | 3.0-4a, 3.0-2b, 3.0-3b2 | todo | `phase3/3.0-4b1-record` | | | | plan: `tasks/3.0-4b.md` Tasks 1-3; P-64, P-67 to P-70 |
 | 3.0-4b2 | `mockApi` role mode, `roles-smoke` spec, test counts | 3.0-4b1 | todo | `phase3/3.0-4b2-role-mocks` | | | | plan: `tasks/3.0-4b.md` Tasks 4-5; D15 before merge |
 | 3.0-5 | `e2e-real` job and contract test | 3.0-4b2 | todo | `phase3/3.0-5-e2e-real` | | | | also run `npm run test:seed-real` in CI (natural-key regressions of the seed are caught only there; 3.0-3a2 review); when CI starts the stack with `scripts/preview.sh up`, the job reads every password from `ops/preview/.state/accounts.local.json` (`scripts/seed/accounts-file.js password <file> <key>`) and prints `::add-mask::<password>` for each before any step that could echo them (3.0-3a review) |
-| 3.0-6a | Axe and layout ratchets (rule counts) | 3.0-4b2 | todo | `phase3/3.0-6a-a11y-layout` | | | | |
-| 3.0-6b | Visual baselines written in CI, gallery, scope check | 3.0-6a | todo | `phase3/3.0-6b-visual` | | | | D10 before merge |
+| 3.0-6a1 | Ratchet engine: `ratchet.js`, `ratchet-apply.js`, `check-ratchet-growth.js` in `lint`, empty baselines | 3.0-1b | in-review | `phase3/3.0-6a1-ratchet-engine` | #31 | | | plan: `tasks/3.0-6a.md` Task D1; split by P-90; P-86 to P-90; K-85; `Ratchet-growth:` trailer |
+| 3.0-6a2 | Axe, 360 px and large-text specs on every view, CI measurement, starting baselines | 3.0-4b2, 3.0-6a1 | todo | `phase3/3.0-6a2-a11y-layout` | | | | plan: `tasks/3.0-6a.md` Task D2; D15 or its default; after 3.0-5b to avoid `ci.yml` conflicts |
+| 3.0-6b | Visual baselines written in CI, gallery, scope check | 3.0-6a2 | todo | `phase3/3.0-6b-visual` | | | | D10 before merge |
 | 3.0-7 | Release: build and smoke test, sign and publish in the `release` environment | 3.0-1b | todo | `phase3/3.0-7-release` | | | | D13, D17; owner creates the environment and key (parked item P7) |
 | 3.0-8a | Puller script, tests, script CI (backend repo) | 3.0-7 | todo | `phase3/3.0-8a-frontend-puller` (backend) | | | | |
 | 3.0-8b | Units, Caddy, runbook, install and drills (backend repo) | 3.0-8a, backend PR #3 | todo | `phase3/3.0-8b-puller-install` (backend) | | | | install needs the owner's go |
