@@ -1,5 +1,5 @@
 {
-  "jest": 1102,
+  "jest": 1036,
   "playwright": {
     "csp": 33,
     "desktop": 122,
