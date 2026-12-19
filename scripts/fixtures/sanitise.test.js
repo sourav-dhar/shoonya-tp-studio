@@ -553,6 +553,7 @@ test("a folded copy catches other spellings of an address", () => {
   const host = "gmail.com";
   const spellings = {
     "percent-encoded": `${user}%40${host}`,
+    "encoded twice": `${user}%2540${host}`,
     "decimal entity": `${user}&#64;${host}`,
     "hex entity": `${user}&#x40;${host}`,
     "named entity": `${user}&commat;${host}`,
