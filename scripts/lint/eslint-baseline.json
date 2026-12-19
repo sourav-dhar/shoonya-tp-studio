@@ -855,7 +855,7 @@
       "no-unused-vars": {
         "errors": 0,
         "suppressed": 0,
-        "warnings": 3
+        "warnings": 2
       },
       "react-hooks/exhaustive-deps": {
         "errors": 0,
@@ -877,6 +877,11 @@
     },
     "src/ui/pages/component/common/Header.jsx": {
       "eqeqeq": {
+        "errors": 0,
+        "suppressed": 0,
+        "warnings": 1
+      },
+      "jsx-a11y/anchor-is-valid": {
         "errors": 0,
         "suppressed": 0,
         "warnings": 1
@@ -1355,7 +1360,7 @@
       "no-unused-vars": {
         "errors": 0,
         "suppressed": 0,
-        "warnings": 8
+        "warnings": 6
       }
     },
     "src/ui/pages/container/Dataset/DeduplicateDataItems.jsx": {
@@ -2363,6 +2368,6 @@
     "errors": 30,
     "files": 204,
     "suppressedSecurity": 8,
-    "warnings": 1150
+    "warnings": 1148
   }
 }

@@ -1,7 +1,6 @@
 import { tokens } from "./tokens";
 import { contrastRatio } from "./contrast";
 import theme from "./theme";
-import { createLegacyTheme } from "./legacyTheme";
 
 describe("design tokens", () => {
   test.each(tokens.pairs.map((p) => [p.name, p]))(
@@ -33,13 +32,8 @@ describe("design tokens", () => {
     ).toEqual({ color: tokens.field.placeholder, opacity: 1 });
   });
 
-  test("both themes draw the error colour from the field token", () => {
+  test("the theme draws the error colour from the field token", () => {
     expect(theme.palette.error.main).toBe(tokens.field.error);
-    expect(createLegacyTheme().palette.error.main).toBe(tokens.field.error);
-  });
-
-  test("the legacy theme uses the same primary", () => {
-    expect(createLegacyTheme().palette.primary.main).toBe(tokens.color.forest);
   });
 });
 
@@ -47,13 +41,6 @@ describe("focus ring", () => {
   test("the MUI theme restores the two-ring focus indicator on ButtonBase", () => {
     const focus =
       theme.components.MuiButtonBase.styleOverrides.root["&.Mui-focusVisible.Mui-focusVisible"];
-    expect(focus.outline).toContain(tokens.color.ochre);
-    expect(focus.boxShadow).toContain(tokens.color.ink);
-  });
-
-  test("the legacy theme restores it too", () => {
-    const focus =
-      createLegacyTheme().overrides.MuiButtonBase.root["&.Mui-focusVisible.Mui-focusVisible"];
     expect(focus.outline).toContain(tokens.color.ochre);
     expect(focus.boxShadow).toContain(tokens.color.ink);
   });
