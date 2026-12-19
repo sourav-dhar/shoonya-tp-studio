@@ -1,8 +1,8 @@
 # Phase 3 status
 
-NEXT: task 3.0-2a (preview stack on the pinned backend clone; ask D14 before merge): plan `docs/superpowers/plans/phase3/tasks/3.0-2.md` on branch `phase3/3.0-2-preview-stack`.
+NEXT: task 3.0-2a (preview stack on the pinned backend clone; D14 decided A; review, then the owner's go to merge): plan `docs/superpowers/plans/phase3/tasks/3.0-2.md` on branch `phase3/3.0-2-preview-stack`.
 
-Updated 2026-12-19 by the 3.0-2 planning session. One row per task; update a row whenever its state changes and move
+Updated 2026-12-19 by the 3.0-2a execution session. One row per task; update a row whenever its state changes and move
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
 `NEXT:`). States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. "Inv." is the
 inventory's task id (section 5) each card covers; the 33 inventory tasks became 42 cards (splits explained at the top
@@ -21,7 +21,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 |---|---|---|---|---|---|---|---|---|
 | 3.0-1a | Required CI jobs, lint baseline per rule, test-count and flaky ratchets, Azure workflows deleted | plan (#5), D8 decided | merged | `phase3/3.0-1-ci-hardening` | #16 | `dd4206c2` | | plan: `tasks/3.0-1.md` Part A; split by P-32; review follow-ups K-53 to K-55 |
 | 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | merged | `phase3/3.0-1b-ci-budgets` | #17 | `e1892de0` | | plan: `tasks/3.0-1b.md` (committed on the branch; replaces `tasks/3.0-1.md` Part B); P-41 to P-45 |
-| 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | in-progress | `phase3/3.0-2-preview-stack` | | | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 before merge; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
+| 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | in-review | `phase3/3.0-2-preview-stack` | #18 | | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 decided A; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
 | 3.0-2b | Preview: `--bundle`, `--pr`, `--ci-env` (`ops/ci/compose.ci.yml`) | 3.0-2a | todo | `phase3/3.0-2b-preview-bundles` | | | | plan: `tasks/3.0-2.md` Task 5 |
 | 3.0-3a | Seed: guard, organisations, users, workspaces, datasets | 3.0-2a | todo | `phase3/3.0-3a-seed-entities` | | | | adds the `scripts/seed` mount; decides the bootstrap login and where seed passwords live (P-46) |
 | 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a | todo | `phase3/3.0-3b-seed-work` | | | | |
@@ -97,7 +97,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3d-7b | Performance analytics | 3d-7 | 3d-7a | todo | `phase3/3d-7b-performance-analytics` | | | | |
 | 3d-8 | Transliteration page | 3d-8 | 3a-5, frontend PR #4 decided | todo | `phase3/3d-8-transliteration` | | | | D12 |
 
-## Owner decisions (D8 decided, the rest pending)
+## Owner decisions (D8 and D14 decided, the rest pending)
 
 Asked one at a time, at the task named, with the default and its consequence (`README.md`, "Asking the owner for a
 go"). The default applies in the plans until the owner answers. Full text and outcomes: `DECISIONS.md`.
@@ -105,7 +105,7 @@ go"). The default applies in the plans until the owner answers. Full text and ou
 | ID | Default | Asked at | State |
 |---|---|---|---|
 | D8 | Branch protection on both forks (PR plus required checks) | start of 3.0, before 3.0-1 (applied in 3.0-9) | **decided 2026-12-18: yes**; applied in 3.0-9 once the six checks exist, nothing applied before |
-| D14 (review Q2) | Pin one backend sha in `ops/ci/core-ref` for preview, recorder and `e2e-real`; bump by a small PR (initial pin `7b3bcb30`) | before 3.0-2a merges (question text in `tasks/3.0-2.md`) | pending (new) |
+| D14 (review Q2) | Pin one backend sha in `ops/ci/core-ref` for preview, recorder and `e2e-real`; bump by a small PR (initial pin `7b3bcb30`) | before 3.0-2a merges (question text in `tasks/3.0-2.md`) | **decided 2026-12-19: A** (a pinned sha, starting at `7b3bcb30`; `ops/ci/core-ref` created by 3.0-2a) |
 | D15 (review Q3) | Screenshots and axe on roles 5 and 1 (6 and 1 for role-6-only views); role 6 covered by Jest and mocked e2e | before 3.0-4b merges | pending (new) |
 | D10 | Commit PNG baselines, two roles, 1440 and 390 px (96 at first, about 185 by the end of 3d) | before 3.0-6b merges | pending |
 | D13 (review Q1) | Release once per stage (plus urgent fixes) by dispatch from `master` | before 3.0-7 merges | pending (new) |
