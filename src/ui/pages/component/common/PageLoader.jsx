@@ -2,8 +2,8 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Box, CircularProgress, Typography } from "@mui/material";
 
-// A page-sized "loading" state: a spinner and its words, announced to screen readers as a status.
-// `label` is the visible text and the spinner's accessible name ("Checking access" while the role is not known yet).
+// A page-sized "loading" state: a spinner and its words, announced to screen readers once, as a status. `label` is
+// the visible text ("Checking access" while the role is not known yet); the spinner is decoration (`aria-hidden`).
 const PageLoader = ({ label = "Loading" }) => (
   <Box
     role="status"
@@ -17,7 +17,7 @@ const PageLoader = ({ label = "Loading" }) => (
       minHeight: "40vh",
     }}
   >
-    <CircularProgress aria-label={label} />
+    <CircularProgress aria-hidden="true" />
     <Typography variant="body1">{label}</Typography>
   </Box>
 );
