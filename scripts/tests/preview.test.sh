@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=20
+TOTAL=26
 PASSED=0
 N=0
 OUT=""
@@ -40,6 +40,13 @@ case "$1" in
     exit 1 ;;
   compose)
     case " $* " in
+      *"/seed/seed_preview.py"*)
+        [ -n "${STUB_SEED_STDERR:-}" ] && echo "$STUB_SEED_STDERR" >&2
+        if [ "${STUB_SEED_EXIT:-0}" -eq 0 ]; then
+          echo "SEED OK (1 created, 0 already there)"
+          echo 'SEED_MANIFEST {"seedVersion": 1}'
+        fi
+        exit "${STUB_SEED_EXIT:-0}" ;;
       *" ps -q "*) [ -n "${STUB_COMPOSE_PS:-}" ] && printf '%s\n' "$STUB_COMPOSE_PS"; exit 0 ;;
     esac
     exit "${STUB_COMPOSE_EXIT:-0}" ;;
@@ -94,13 +101,16 @@ fixture() {
   R="$D/repo"
   CORE="$D/core"
   STATE="$R/ops/preview/.state"
-  mkdir -p "$D" "$R/scripts" "$R/ops/preview" "$R/ops/ci" "$R/node_modules"
+  mkdir -p "$D" "$R/scripts/seed" "$R/ops/preview" "$R/ops/ci" "$R/node_modules"
   "$REAL_GIT" init -q "$R"
   (
     cd "$R" || exit 1
     "$REAL_GIT" symbolic-ref HEAD refs/heads/master
     [ -f "$SRC_ROOT/scripts/preview.sh" ] && cp "$SRC_ROOT/scripts/preview.sh" scripts/preview.sh
     for f in "$SRC_ROOT"/ops/preview/*; do [ -f "$f" ] && cp "$f" ops/preview/; done
+    for f in "$SRC_ROOT"/scripts/seed/*; do
+      case "$f" in *.test.*) ;; *) [ -f "$f" ] && cp "$f" scripts/seed/ ;; esac
+    done
     printf 'node_modules\nops/preview/.state/\n' > .gitignore
     : > "$D/calls.log"
     printf 'placeholder\n' > ops/ci/core-ref
@@ -197,8 +207,10 @@ expect_code 0 || ok=1
   "+ $C up -d --wait --wait-timeout 180 db redis mailpit" \
   "+ $C run --rm --no-deps web python manage.py migrate --noinput" \
   "+ $C up -d --wait --wait-timeout 180 web celery" \
-  "exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c" \
+  "+ node scripts/seed/accounts-file.js ensure ops/preview/.state/accounts.local.json --source seed" \
+  "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml" \
   "REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start" || ok=1; }
+printf '%s\n' "$OUT" | grep -qF "/ops/bootstrap.py" && { ok=1; MISSING="no line runs the bootstrap when the seed runs"; }
 finish "up --reset prints the full sequence" $ok
 
 # 2
@@ -320,7 +332,7 @@ finish "a database from a newer backend needs --reset" $ok
 
 # 13
 fixture; ok=0
-pv up --no-frontend
+pv up --no-frontend --no-seed
 expect_code 0 || ok=1
 ACC="$STATE/accounts.local.json"
 [ -f "$ACC" ] || { ok=1; MISSING="$ACC exists"; }
@@ -332,12 +344,12 @@ if [ -f "$ACC" ]; then
   before="$(printf '%s\n' "$OUT" | sed -n '1,/^Preview ready/p')"
   printf '%s\n' "$before" | grep -qF "$PW" && { ok=1; MISSING="the password is not printed before the summary"; }
   printf '%s\n' "$OUT" | sed -n '/^Preview ready/,$p' | grep -qF "$PW" || { ok=1; MISSING="the password is in the summary"; }
-  pv up --no-frontend
+  pv up --no-frontend --no-seed
   PW2="$(sed -n 's/.*"password": "\(pv-[A-Za-z0-9]*\)".*/\1/p' "$ACC")"
   [ "$PW" = "$PW2" ] || { ok=1; MISSING="the second run keeps the password"; }
   calls | grep -qF "$PW" && { ok=1; MISSING="the password is never in a command line (calls.log)"; }
   printf '%s\n%s\n' "$OUT" "$ERR" | grep '^+ ' | grep -qF "$PW" && { ok=1; MISSING="the password is never on a '+ ' line"; }
-  pv PREVIEW_DRY_RUN=1 up --no-frontend
+  pv PREVIEW_DRY_RUN=1 up --no-frontend --no-seed
   printf '%s\n%s\n' "$OUT" "$ERR" | grep -qF "$PW" && { ok=1; MISSING="a dry run does not print the password"; }
 fi
 finish "the throwaway login is private and stable" $ok
@@ -345,6 +357,7 @@ finish "the throwaway login is private and stable" $ok
 # 14
 ok=0
 FILES="$SRC_ROOT/scripts/preview.sh $SRC_ROOT/ops/preview/compose.preview.yml $SRC_ROOT/ops/preview/preview.env $SRC_ROOT/ops/preview/healthcheck.py $SRC_ROOT/ops/preview/bootstrap.py"
+for f in accounts.json accounts-file.js seed_preview.py seed_rows.py verify_seed.py run-seed.sh; do FILES="$FILES $SRC_ROOT/scripts/seed/$f"; done
 for f in $FILES; do [ -f "$f" ] || { ok=1; MISSING="$f exists"; }; done
 if [ "$ok" -eq 0 ]; then
   if grep -n -E 'backend-repo|\.env\.prod|linode' $FILES > "$WORK/names.txt" 2>&1 && [ -s "$WORK/names.txt" ]; then
@@ -451,6 +464,98 @@ pv PREVIEW_DRY_RUN=1 logs web
 expect_code 0 || ok=1
 expect_out "+ $C logs --tail 200 web" || ok=1
 finish "logs accepts only a service name" $ok
+
+# 21
+fixture; ok=0
+pv PREVIEW_DRY_RUN=1 up --no-frontend
+expect_code 0 || ok=1
+[ "$ok" -eq 0 ] && { in_order "$OUT" \
+  "+ $C up -d --wait --wait-timeout 180 web celery" \
+  "+ node scripts/seed/accounts-file.js ensure ops/preview/.state/accounts.local.json --source seed" \
+  "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml" \
+  "Preview ready" \
+  "Seeded: 2 organisations, 15 users, 5 workspaces (ids in ops/preview/.state/manifest.json)" || ok=1; }
+finish "up seeds after the backend is healthy" $ok
+
+# 22
+fixture; ok=0
+pv PREVIEW_DRY_RUN=1 up --no-seed --no-frontend
+expect_code 0 || ok=1
+expect_out "+ node scripts/seed/accounts-file.js ensure ops/preview/.state/accounts.local.json --source bootstrap" || ok=1
+expect_out "exec -T -e PREVIEW_BOOTSTRAP_PASSWORD web python manage.py shell -c" || ok=1
+printf '%s\n' "$OUT" | grep -qF "run-seed.sh" && { ok=1; MISSING="no line runs the seed with --no-seed"; }
+expect_out "(not seeded: --no-seed)" || ok=1
+finish "--no-seed keeps the bootstrap login" $ok
+
+# 23
+fixture; ok=0
+pv STUB_SEED_EXIT=6 STUB_SEED_STDERR="refusing: 1 user(s) outside @preview.shoonya.invalid exist" up --no-frontend
+expect_code 10 || ok=1
+expect_err "refusing: 1 user(s) outside @preview.shoonya.invalid exist" || ok=1
+expect_err "scripts/preview.sh up --reset" || ok=1
+pv STUB_SEED_EXIT=1 STUB_SEED_STDERR="seed failed: ValueError: x" up --no-frontend
+expect_code 10 || ok=1
+expect_err "seed failed: ValueError: x" || ok=1
+printf '%s\n' "$ERR" | grep -qF "up --reset" && { ok=1; MISSING="no --reset hint for a seed that failed for another reason"; }
+finish "a refused seed explains itself" $ok
+
+# 24
+fixture; ok=0
+pv up --no-frontend
+expect_code 0 || ok=1
+ACC="$STATE/accounts.local.json"
+if [ -f "$ACC" ]; then
+  [ "$(file_mode "$ACC")" = "600" ] || { ok=1; MISSING="mode 600 (got $(file_mode "$ACC"))"; }
+  PWS="$(python3 -I -c 'import json, sys
+for key, entry in sorted(json.load(open(sys.argv[1]))["accounts"].items()):
+    print(key, entry.get("password", "-"))' "$ACC")"
+  [ "$(printf '%s\n' "$PWS" | grep -c ' pv-[A-Za-z0-9]\{24\}$')" = 13 ] || { ok=1; MISSING="13 accounts with a pv- password (got: $(printf '%s' "$PWS" | grep -c ' pv-'))"; }
+  printf '%s\n' "$PWS" | grep -qE '^(invited|requested) pv-' && { ok=1; MISSING="invited and requested have no password"; }
+  [ "$(printf '%s\n' "$PWS" | grep -c ' -$')" = 2 ] || { ok=1; MISSING="exactly two accounts without a password"; }
+  before="$(printf '%s\n' "$OUT" | sed -n '1,/^Preview ready/p')"
+  after="$(printf '%s\n' "$OUT" | sed -n '/^Preview ready/,$p')"
+  printf '%s\n' "$PWS" | while read -r key pw; do
+    [ "$pw" = "-" ] && continue
+    printf '%s\n' "$before" | grep -qF "$pw" && echo "LEAK-BEFORE $key"
+    printf '%s\n' "$after" | grep -qF "$pw" || echo "MISSING-AFTER $key"
+    calls | grep -qF "$pw" && echo "LEAK-CALLS $key"
+    printf '%s\n%s\n' "$OUT" "$ERR" | grep '^+ ' | grep -qF "$pw" && echo "LEAK-PLUS $key"
+  done > "$D/leaks.txt"
+  [ -s "$D/leaks.txt" ] && { ok=1; MISSING="passwords stay out of calls.log and the output before the summary, and are all in the summary: $(head -3 "$D/leaks.txt" | tr '\n' ' ')"; }
+  printf '%s\n' "$after" | grep -qF "(no login)" || { ok=1; MISSING="the summary marks the accounts without a login"; }
+  pv up --no-frontend
+  PWS2="$(python3 -I -c 'import json, sys
+for key, entry in sorted(json.load(open(sys.argv[1]))["accounts"].items()):
+    print(key, entry.get("password", "-"))' "$ACC")"
+  [ "$PWS" = "$PWS2" ] || { ok=1; MISSING="the second run keeps every password"; }
+  [ "$(cat "$STATE/manifest.json" 2> /dev/null)" = '{"seedVersion": 1}' ] || { ok=1; MISSING="manifest.json holds the SEED_MANIFEST json"; }
+  [ "$(file_mode "$STATE/seed.log")" = "600" ] || { ok=1; MISSING="seed.log has mode 600"; }
+else
+  ok=1; MISSING="$ACC exists"
+fi
+finish "seeded logins are private and stable" $ok
+
+# 25
+fixture; ok=0
+pv PREVIEW_DRY_RUN=1 seed
+expect_code 0 || ok=1
+expect_out "+ node scripts/seed/accounts-file.js ensure ops/preview/.state/accounts.local.json --source seed" || ok=1
+expect_out "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml" || ok=1
+printf '%s\n' "$OUT" | grep -qE 'build|up -d|migrate|npm start' && { ok=1; MISSING="the seed command runs only the seed"; }
+pv seed extra
+expect_code 2 || ok=1
+finish "seed reruns only the seed" $ok
+
+# 26
+ok=0
+if command -v python3 > /dev/null 2>&1; then
+  for t in seed-guards seed-rows; do
+    python3 -I "$SRC_ROOT/scripts/tests/$t.test.py" > "$WORK/$t.txt" 2>&1 || { ok=1; MISSING="$t tests: $(tail -5 "$WORK/$t.txt" | tr '\n' '|')"; }
+  done
+else
+  ok=1; MISSING="python3 is needed for the seed tests"
+fi
+finish "the seed's no-Docker tests pass" $ok
 
 echo "PASS $PASSED/$TOTAL"
 [ "$PASSED" -eq "$TOTAL" ] || exit 1
