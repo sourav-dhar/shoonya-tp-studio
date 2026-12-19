@@ -264,3 +264,27 @@ test("an unread notification without a title or message shows the fallbacks in t
   expect(screen.getByText("Notification")).toBeInTheDocument();
   expect(screen.getByText("No message content")).toBeInTheDocument();
 });
+
+// Nothing is rehydrated (K-44): after a hard reload, or when `me` fails, the store's user stays `[]`. The drawer keeps the
+// two links it always showed in that state, so a phone user is never left without navigation (the desktop bar stays empty).
+const meFails = () =>
+  mockHttp({
+    [ME]: { status: 500, body: {} },
+    "GET /notifications/": { body: [] },
+  });
+
+test("the drawer lists Projects and Analytics while the role is unknown (me fails)", async () => {
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  http = meFails();
+  const { store } = renderWithProviders(<Header />);
+  await openDrawer();
+  await settled();
+  expect(store.getState().fetchLoggedInUserData.data).toEqual([]);
+  const links = screen
+    .getAllByRole("link")
+    .map((link) => link.textContent)
+    .filter((text) => !/View Profile/.test(text));
+  expect(links).toEqual(["Projects", "Analytics"]);
+  expect(screen.getByRole("link", { name: "Projects" })).toHaveAttribute("href", "/projects");
+  expect(screen.getByRole("link", { name: "Analytics" })).toHaveAttribute("href", "/analytics");
+});

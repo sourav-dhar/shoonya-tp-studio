@@ -385,3 +385,16 @@ test("the audio task page gives the bar's container its own class (today)", asyn
   expect((await screen.findByRole("banner")).parentElement.className).not.toMatch(/AudioparentContainers/);
   await waitFor(() => expect(meCalls().length).toBe(1));
 });
+
+test("the desktop bar stays empty while the role is unknown (me fails)", async () => {
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  http = mockHttp({
+    [ME]: { status: 500, body: {} },
+    "GET /notifications/": { body: [] },
+  });
+  const { store } = renderWithProviders(<Header />);
+  const banner = await screen.findByRole("banner");
+  await waitFor(() => expect(meCalls().length).toBe(1));
+  expect(store.getState().fetchLoggedInUserData.data).toEqual([]);
+  expect(navLinks(banner)).toHaveLength(0);
+});
