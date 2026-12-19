@@ -12,8 +12,10 @@ REL="$HERE"
 ORIGIN="https://api.example.invalid"
 NS="shoonya-frontend-release"
 PRINCIPAL="frontend-release"
-TAG="frontend-20261219-1200-abc1234"
-TAG2="frontend-20261220-0900-def5678"
+# Tags are made from the clock (two and one hours ago): sign.sh refuses a tag that is ahead of the signing machine's clock.
+tag_at() { python3 -I -c 'import datetime,sys; print((datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=int(sys.argv[1]))).strftime("frontend-%Y%m%d-%H%M-") + sys.argv[2])' "$1" "$2"; }
+TAG="$(tag_at 2 abc1234)"
+TAG2="$(tag_at 1 def5678)"
 REAL_SSH_KEYGEN="$(command -v ssh-keygen)"
 BASE_TMP="$(mktemp -d)"
 trap 'rm -rf "$BASE_TMP"' EXIT
@@ -83,7 +85,7 @@ release() {
   local out="$1" tag="${2:-$TAG}" key="${3:-k1}"
   [ -d "$T/build" ] || mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$tag" "$out" >/dev/null 2>&1 || return 1
-  RELEASE_SIGNING_KEY="$(cat "$T/$key")" bash "$REL/sign.sh" "$out" >/dev/null 2>&1
+  RELEASE_SIGNING_KEY="$(cat "$T/$key")" bash "$REL/sign.sh" "$out" "$tag" >/dev/null 2>&1
 }
 
 # manual_sign <out-dir> <key-file-name> [namespace]: what an attacker holding a key could do by hand.
@@ -152,7 +154,7 @@ case_roundtrip() {
   run bash "$REL/package.sh" "$T/build" "$TAG" "$T/out"
   chk "package exits 0" [ "$RC" -eq 0 ]
   chk "the two files exist" test -f "$T/out/$TAG.tar.gz" -a -f "$T/out/SHA256SUMS"
-  RELEASE_ALLOWED_SIGNERS="$T/allowed" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_ALLOWED_SIGNERS="$T/allowed" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "sign exits 0" [ "$RC" -eq 0 ]
   run bash "$REL/verify.sh" "$T/out" "$T/allowed"
   chk "verify exits 0" [ "$RC" -eq 0 ]
@@ -249,7 +251,7 @@ case_stale_sig_replaced() {
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
   echo "junk from an earlier run" > "$T/out/SHA256SUMS.sig"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "sign exits 0" [ "$RC" -eq 0 ]
   chk "the junk signature is gone" bash -c "! grep -q junk '$T/out/SHA256SUMS.sig'"
   run bash "$REL/verify.sh" "$T/out" "$T/allowed"
@@ -260,44 +262,44 @@ case_sign_empty_key() {
   keys
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
-  RELEASE_SIGNING_KEY="" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "empty key: exit 2" [ "$RC" -eq 2 ]
   chk "empty key: no signature" test ! -e "$T/out/SHA256SUMS.sig"
-  (unset RELEASE_SIGNING_KEY; run bash "$REL/sign.sh" "$T/out"; [ "$RC" -eq 2 ] && [ ! -e "$T/out/SHA256SUMS.sig" ]) || { echo "    not ok: unset key"; : > "$T/FAILED"; }
+  (unset RELEASE_SIGNING_KEY; run bash "$REL/sign.sh" "$T/out" "$TAG"; [ "$RC" -eq 2 ] && [ ! -e "$T/out/SHA256SUMS.sig" ]) || { echo "    not ok: unset key"; : > "$T/FAILED"; }
 }
 
 case_sign_refuses_layout() {
   keys
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/nope"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/nope" "$TAG"
   chk "a missing out dir: exit 2" [ "$RC" -eq 2 ]
   cp "$T/out/$TAG.tar.gz" "$T/out/$TAG2.tar.gz"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "two archives: exit 2" [ "$RC" -eq 2 ]
   rm "$T/out/$TAG2.tar.gz"
   echo x > "$T/out/x.txt"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "an extra file: exit 2" [ "$RC" -eq 2 ]
   chk "an extra file: no signature" test ! -e "$T/out/SHA256SUMS.sig"
   rm "$T/out/x.txt"
   mv "$T/out/$TAG.tar.gz" "$T/out/frontend-latest.tar.gz"
   printf '%s  %s\n' "$(sha_of "$T/out/frontend-latest.tar.gz")" "frontend-latest.tar.gz" > "$T/out/SHA256SUMS"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "a bad tag: exit 2" [ "$RC" -eq 2 ]
   chk "a bad tag: no signature" test ! -e "$T/out/SHA256SUMS.sig"
   mv "$T/out/frontend-latest.tar.gz" "$T/out/$TAG.tar.gz"
   printf '%s  %s\n' "$(sha_of "$T/out/$TAG.tar.gz")" "$TAG.tar.gz" > "$T/out/SHA256SUMS"
   ln -s "$T/k1" "$T/out/SHA256SUMS.sig"
   # a symbolic link in the place of the signature is replaced, never followed (the key file stays intact)
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "a symlink as .sig: the key file is untouched" grep -q 'BEGIN OPENSSH PRIVATE KEY' "$T/k1"
   chk "a symlink as .sig: replaced by a real signature" bash -c "[ ! -L '$T/out/SHA256SUMS.sig' ] && grep -q 'BEGIN SSH SIGNATURE' '$T/out/SHA256SUMS.sig'"
   # a symbolic link as the archive is refused
   rm -f "$T/out/SHA256SUMS.sig"
   mv "$T/out/$TAG.tar.gz" "$T/real.tar.gz"
   ln -s "$T/real.tar.gz" "$T/out/$TAG.tar.gz"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "a symlink as the archive: exit 2" [ "$RC" -eq 2 ]
 }
 
@@ -306,12 +308,12 @@ case_sign_sums_mismatch() {
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
   printf '%s  %s\n' "$(printf evil | python3 -I -c 'import hashlib,sys;print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')" "$TAG.tar.gz" > "$T/out/SHA256SUMS"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "exit 2" [ "$RC" -eq 2 ]
   chk "no signature" test ! -e "$T/out/SHA256SUMS.sig"
   # a SHA256SUMS naming another tag's archive is refused as well
   printf '%s  %s\n' "$(sha_of "$T/out/$TAG.tar.gz")" "$TAG2.tar.gz" > "$T/out/SHA256SUMS"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "another name: exit 2" [ "$RC" -eq 2 ]
   chk "another name: no signature" test ! -e "$T/out/SHA256SUMS.sig"
 }
@@ -323,19 +325,19 @@ case_key_not_on_disk() {
   local mid
   mid="$(grep -v -- '-----' "$T/k1" | sed -n 3p)"
   chk "the probe line is long enough to be unique" [ "${#mid}" -ge 40 ]
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "sign exits 0" [ "$RC" -eq 0 ]
   chk "the key is not in sign's output" bash -c "! grep -qF -- '$mid' <<<\"\$1\"" _ "$OUT"
   chk "the key is not in the out dir" bash -c "! grep -rqF -- '$mid' '$T/out'"
   chk "the temporary directory holds nothing" bash -c "[ -z \"\$(ls -A '$T/tmp')\" ]"
   # the same after a failing run (the signature step is replaced by one that signs nothing)
   fake_ssh_keygen junk
-  PATH="$T/fakebin:$PATH" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  PATH="$T/fakebin:$PATH" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "a failing run exits non-zero" [ "$RC" -ne 0 ]
   chk "the key is not in the failing run's output" bash -c "! grep -qF -- '$mid' <<<\"\$1\"" _ "$OUT"
   chk "the temporary directory is empty after a failing run" bash -c "[ -z \"\$(ls -A '$T/tmp')\" ]"
   # tracing is off even when the caller turned it on (a trace would print the key)
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash -x "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash -x "$REL/sign.sh" "$T/out" "$TAG"
   chk "bash -x does not leak the key" bash -c "! grep -qF -- '$mid' <<<\"\$1\"" _ "$OUT"
 }
 
@@ -344,11 +346,11 @@ case_sign_nosig() {
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
   fake_ssh_keygen nosig
-  PATH="$T/fakebin:$PATH" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  PATH="$T/fakebin:$PATH" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "ssh-keygen exits 0 without signing: sign fails" [ "$RC" -ne 0 ]
   chk "no signature left" test ! -e "$T/out/SHA256SUMS.sig"
   fake_ssh_keygen junk
-  PATH="$T/fakebin:$PATH" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  PATH="$T/fakebin:$PATH" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "ssh-keygen exits 0 with a junk signature: sign fails" [ "$RC" -ne 0 ]
   chk "no junk signature left" test ! -e "$T/out/SHA256SUMS.sig"
 }
@@ -358,10 +360,10 @@ case_sign_stale_committed_key() {
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
   # the secret holds k1 but the committed allowed_signers lists only k2 (a rotated secret, a stale public key)
-  RELEASE_ALLOWED_SIGNERS="$T/allowed2" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_ALLOWED_SIGNERS="$T/allowed2" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "exit non-zero" [ "$RC" -ne 0 ]
   chk "no signature left" test ! -e "$T/out/SHA256SUMS.sig"
-  RELEASE_ALLOWED_SIGNERS="$T/allowed" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_ALLOWED_SIGNERS="$T/allowed" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "control: the listed key signs" [ "$RC" -eq 0 ]
 }
 
@@ -369,7 +371,7 @@ case_sign_bad_key_text() {
   keys
   mkbuild "$T/build"
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
-  RELEASE_SIGNING_KEY="not a key" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="not a key" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "garbage key: exit non-zero" [ "$RC" -ne 0 ]
   chk "garbage key: no signature" test ! -e "$T/out/SHA256SUMS.sig"
 }
@@ -599,7 +601,7 @@ add('./big.bin', b'\\0' * 60000000)"
   mkdir -p "$T/f"
   cp "$T/e/$TAG.tar.gz" "$T/f/"
   printf '%s  %s\n' "$(sha_of "$T/f/$TAG.tar.gz")" "$TAG.tar.gz" > "$T/f/SHA256SUMS"
-  RELEASE_MAX_UNPACKED_BYTES=20000000 RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/f"
+  RELEASE_MAX_UNPACKED_BYTES=20000000 RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/f" "$TAG"
   chk "sign refuses the bomb: exit 2" [ "$RC" -eq 2 ]
   chk "sign refuses the bomb: no signature" test ! -e "$T/f/SHA256SUMS.sig"
 }
@@ -610,14 +612,14 @@ case_sign_refuses_unsafe_archive() {
   evil_release "$T/e" "$PY_ADD
 add('./ok.txt'); add('../evil.txt')"
   rm -f "$T/e/SHA256SUMS.sig"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/e"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/e" "$TAG"
   chk "a path-traversal member: sign exits 2" [ "$RC" -eq 2 ]
   chk "a path-traversal member: no signature" test ! -e "$T/e/SHA256SUMS.sig"
   rm -rf "$T/e"
   evil_release "$T/e" "$PY_ADD
 add('./link', typ=tarfile.SYMTYPE, linkname='/etc/passwd')"
   rm -f "$T/e/SHA256SUMS.sig"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/e"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/e" "$TAG"
   chk "a symlink member: sign exits 2" [ "$RC" -eq 2 ]
 }
 
@@ -731,7 +733,7 @@ case_sign_sig_directory() {
   bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
   mkdir "$T/out/SHA256SUMS.sig"
   touch "$T/out/SHA256SUMS.sig/x"
-  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "a directory named SHA256SUMS.sig: exit 2" [ "$RC" -eq 2 ]
   chk "a reason is printed" grep -q 'old signature' <<<"$OUT"
 }
@@ -746,7 +748,7 @@ case_sign_key_not_inherited() {
   real_py="$(command -v python3)"
   printf '#!/bin/sh\n[ -z "${RELEASE_SIGNING_KEY:-}" ] || echo inherited >> "%s/inherited"\nexec "%s" "$@"\n' "$T" "$real_py" > "$T/fakebin/python3"
   chmod +x "$T/fakebin/python3"
-  PATH="$T/fakebin:$PATH" RELEASE_ALLOWED_SIGNERS="$T/allowed" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  PATH="$T/fakebin:$PATH" RELEASE_ALLOWED_SIGNERS="$T/allowed" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
   chk "sign exits 0" [ "$RC" -eq 0 ]
   chk "the nested verify and inspect do not inherit the key" test ! -e "$T/inherited"
 }
@@ -814,6 +816,248 @@ case_check_build_silent() {
   chk "a refused origin is not echoed" bash -c "! grep -qF -- 'api.example' <<<\"\$1\"" _ "$OUT"
 }
 
+# --- cases: hand-made tar headers (parsers that disagree), path and count limits, vendored copy, tag binding --------
+
+# craft <kind> <out.tar.gz>: an archive whose every byte is written here, so that header fields can be made
+# non-canonical in ways Python's tarfile accepts and other extractors read differently. "ok-*" kinds are legitimate
+# (the controls: the strict inspection must not refuse what `pack` and GNU tar write).
+craft() {
+  python3 -I - "$1" "$2" <<'PY'
+import gzip, sys
+
+kind, out = sys.argv[1], sys.argv[2]
+MT = 1767225600
+
+
+def fix(b):
+    b = bytearray(b)
+    b[148:156] = b"        "
+    b[148:156] = ("%06o\0 " % sum(b)).encode()
+    return bytes(b)
+
+
+def setf(h, a, z, val):
+    b = bytearray(h)
+    b[a:z] = val.ljust(z - a, b"\0")
+    return fix(b)
+
+
+def hdr(name, size=0, typ=b"0", mode=0o644, linkname=b"", prefix=b"", magic=b"ustar  \0"):
+    b = bytearray(512)
+    n = name if isinstance(name, bytes) else name.encode()
+    b[0:len(n[:100])] = n[:100]
+    b[100:108] = ("%07o\0" % mode).encode()
+    b[108:116] = b"0000000\0"
+    b[116:124] = b"0000000\0"
+    b[124:136] = ("%011o\0" % size).encode()
+    b[136:148] = ("%011o\0" % MT).encode()
+    b[156:157] = typ
+    b[157:157 + len(linkname)] = linkname
+    b[257:265] = magic
+    b[345:345 + len(prefix)] = prefix
+    return fix(b)
+
+
+def pad(d):
+    return d + b"\0" * ((-len(d)) % 512)
+
+
+def member(name, data=b"", **kw):
+    return hdr(name, len(data), **kw) + pad(data)
+
+
+def long_member(name, data=b""):
+    """A GNU long-name record (type L), then the member, as GNU tar and tarfile write them."""
+    n = name.encode() + b"\0"
+    return hdr(b"././@LongLink", len(n), typ=b"L") + pad(n) + hdr(name.encode()[:100], len(data)) + pad(data)
+
+
+END = b"\0" * 1024
+BODY = b"<html>" + b"x" * 600 + b"</html>"
+IDX = member("./index.html", BODY)
+hidden = member("./static", typ=b"2", linkname=b"/tmp/x") + member("./static/pwn.js", b"alert(1)")
+o = "%o" % len(hidden)
+
+K = {
+    "ok-canonical": IDX + member("./static", typ=b"5", mode=0o755) + member("./static/a.js", b"abc") + END,
+    "ok-long-names": IDX + long_member("./" + "a" * 255) + long_member("./" + "/".join(["b" * 200] * 4) + "/c.js") + END,
+    # one extractor reads the 11-byte size field as octal digits only, the other (tarfile) accepts 0o, +, _, blanks
+    "size-0o": IDX + setf(hdr("./x.js", 0), 124, 136, b"0o" + o.encode()) + hidden + END,
+    "size-plus": IDX + setf(hdr("./x.js", 0), 124, 136, b"+" + o.encode()) + hidden + END,
+    "size-underscore": IDX + setf(hdr("./x.js", 0), 124, 136, (o[:1] + "_" + o[1:]).encode()) + hidden + END,
+    "size-tab": IDX + setf(hdr("./x.js", 0), 124, 136, b"\t" + o.encode()) + hidden + END,
+    "size-blank": IDX + setf(hdr("./x.js", 0), 124, 136, b" " * 11) + END,
+    "mode-0o": IDX + setf(hdr("./m.js", 3), 100, 108, b"0o644") + pad(b"abc") + END,
+    "dir-with-size": IDX + setf(hdr("./d", 0, typ=b"5", mode=0o755), 124, 136, b"%011o" % 512) + hidden + END,
+    "areg-type": IDX + member("./areg.js", b"abc", typ=b"\0") + END,
+    "regular-with-linkname": IDX + member("./l.js", b"abc", linkname=b"/etc/passwd") + END,
+    "checksum-spaces": IDX + (lambda h: h[:148] + (b"%6o\0 " % sum(h[:148] + b" " * 8 + h[156:])) + h[156:])(member("./cs.js", b"x")[:512]) + pad(b"x") + END,
+    # the prefix field is read by tarfile and ignored by other extractors (and the other way round): index.html is
+    # "./shadow/index.html" for one and "index.html" for the other
+    "prefix-gnu-magic": IDX + member("b", b"x", prefix=b"./a") + END,
+    "prefix-dot-gnu": IDX + member("index.js", b"x", prefix=b".") + END,
+    "prefix-shadow-index": IDX + member("index.html", b"<script>EVIL</script>", prefix=b"./shadow") + END,
+    "posix-magic-prefix": IDX + member("b.js", b"x", prefix=b"./a", magic=b"ustar\x0000") + END,
+}
+b2 = bytearray(hdr("./big.js", 0))
+b2[124:136] = b"\x80" + (10).to_bytes(11, "big")
+K["base256-size"] = IDX + fix(b2) + b"x" * 10 + b"\0" * 502 + END
+K["comp-300"] = IDX + long_member("./" + "c" * 300) + END
+K["path-6000"] = IDX + long_member("./" + "/".join(["d" * 100] * 59) + "/e.js") + END
+open(out, "wb").write(gzip.compress(K[kind], mtime=0))
+PY
+}
+
+# raw_release <out-dir> <kind>: a crafted archive with a correct SHA256SUMS, signed by hand with the trusted key.
+raw_release() {
+  mkdir -p "$1"
+  craft "$2" "$1/$TAG.tar.gz"
+  printf '%s  %s\n' "$(sha_of "$1/$TAG.tar.gz")" "$TAG.tar.gz" > "$1/SHA256SUMS"
+  manual_sign "$1" k1
+}
+
+case_header_controls() {
+  keys
+  for kind in ok-canonical ok-long-names; do
+    rm -rf "$T/e"
+    raw_release "$T/e" "$kind"
+    run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+    chk "control $kind verifies" [ "$RC" -eq 0 ]
+  done
+  # what `pack` writes verifies too (every case above of the round trip does), including a 255-byte component
+  mkbuild "$T/build"
+  mkdir -p "$T/build/static/media"
+  : > "$T/build/static/media/$(python3 -I -c 'print("m" * 251 + ".png")')"
+  release "$T/out"
+  run bash "$REL/verify.sh" "$T/out" "$T/allowed"
+  chk "a packed build with a 255-byte file name verifies" [ "$RC" -eq 0 ]
+}
+
+case_header_differentials() {
+  keys
+  for kind in size-0o size-plus size-underscore size-tab size-blank mode-0o dir-with-size areg-type regular-with-linkname \
+    checksum-spaces prefix-gnu-magic prefix-dot-gnu prefix-shadow-index posix-magic-prefix base256-size; do
+    rm -rf "$T/e"
+    raw_release "$T/e" "$kind"
+    run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+    chk "$kind: refused" [ "$RC" -eq 1 ]
+    chk "$kind: says FAILED" grep -q '^verify: FAILED' <<<"$OUT"
+  done
+}
+
+case_path_limits() {
+  keys
+  for kind in comp-300 path-6000; do
+    rm -rf "$T/e"
+    raw_release "$T/e" "$kind"
+    run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+    chk "$kind: refused" [ "$RC" -eq 1 ]
+  done
+}
+
+case_default_limits_match_puller() {
+  keys
+  # 5000 members and 200 MB unpacked are the puller's numbers (P-113): 5001 members are refused with no environment
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+add('./index.html', b'<html></html>')
+for n in range(5000):
+    add('./f%d' % n, b'')"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "5001 members (default limit 5000): refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+add('./index.html', b'<html></html>')
+for n in range(4999):
+    add('./f%d' % n, b'')"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "5000 members: verifies" [ "$RC" -eq 0 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+add('./big.bin', b'\\0' * 201000000)"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "201 MB unpacked (default limit 200 MB): refused" [ "$RC" -eq 1 ]
+}
+
+case_vendored_copy_pinned() {
+  # archive.py is vendored byte for byte by the backend repository's puller; the hash below is recorded in
+  # docs/handoff/vendored-copies.md, and the backend's tests pin the same value, so drift fails CI on both sides.
+  local doc="$HERE/../../docs/handoff/vendored-copies.md" want
+  want="$(sha_of "$HERE/archive.py")"
+  chk "docs/handoff/vendored-copies.md records the sha256 of archive.py ($want)" grep -q -- "$want" "$doc"
+  chk "archive.py imports nothing from this repository" bash -c "! grep -nE '^\\s*(from|import) +(scripts|release|lib)\\b' '$HERE/archive.py'"
+  chk "archive.py states its role in a header comment" bash -c "head -n 12 '$HERE/archive.py' | grep -qi 'vendored'"
+}
+
+case_tag_binding() {
+  keys
+  mkbuild "$T/build"
+  local future="frontend-29991231-2359-abc1234"
+  bash "$REL/package.sh" "$T/build" "$future" "$T/f" >/dev/null 2>&1
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/f" "$future"
+  chk "a far-future tag: exit 2" [ "$RC" -eq 2 ]
+  chk "a far-future tag: no signature" test ! -e "$T/f/SHA256SUMS.sig"
+  chk "a far-future tag: the reason names the clock" grep -qi 'ahead' <<<"$OUT"
+  bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out"
+  chk "no expected tag: exit 2" [ "$RC" -eq 2 ]
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG2"
+  chk "an expected tag that is not the archive's: exit 2" [ "$RC" -eq 2 ]
+  RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "frontend-latest"
+  chk "a malformed expected tag: exit 2" [ "$RC" -eq 2 ]
+  chk "none of these left a signature" test ! -e "$T/out/SHA256SUMS.sig"
+  # in CI the committed signers file is mandatory
+  CI=true RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
+  chk "CI set and RELEASE_ALLOWED_SIGNERS unset: exit 2" [ "$RC" -eq 2 ]
+  chk "CI set and RELEASE_ALLOWED_SIGNERS unset: no signature" test ! -e "$T/out/SHA256SUMS.sig"
+  CI=true RELEASE_ALLOWED_SIGNERS="$T/allowed" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
+  chk "CI set with the signers file: signs" [ "$RC" -eq 0 ]
+  # release mode: verify.sh needs the expected tag
+  RELEASE_MODE=1 run bash "$REL/verify.sh" "$T/out" "$T/allowed"
+  chk "RELEASE_MODE=1 without an expected tag: exit 2" [ "$RC" -eq 2 ]
+  RELEASE_MODE=1 run bash "$REL/verify.sh" "$T/out" "$T/allowed" "$TAG"
+  chk "RELEASE_MODE=1 with the expected tag: verifies" [ "$RC" -eq 0 ]
+}
+
+case_sign_private_copies() {
+  keys
+  mkbuild "$T/build"
+  bash "$REL/package.sh" "$T/build" "$TAG" "$T/out" >/dev/null 2>&1
+  # the archive in the out directory is replaced while ssh-keygen runs: what was signed is not what is there
+  mkdir -p "$T/fakebin"
+  printf '#!/bin/sh\ncase " $* " in *" -Y sign "*) echo tampered >> "%s/out/%s.tar.gz" ;; esac\nexec "%s" "$@"\n' "$T" "$TAG" "$REAL_SSH_KEYGEN" > "$T/fakebin/ssh-keygen"
+  chmod +x "$T/fakebin/ssh-keygen"
+  PATH="$T/fakebin:$PATH" RELEASE_SIGNING_KEY="$(cat "$T/k1")" run bash "$REL/sign.sh" "$T/out" "$TAG"
+  chk "a swapped archive: sign fails" [ "$RC" -ne 0 ]
+  chk "a swapped archive: no signature left" test ! -e "$T/out/SHA256SUMS.sig"
+}
+
+case_check_build_allow_list() {
+  one() { # <label> <break-command run inside the build>
+    rm -rf "$T/build"
+    mkbuild "$T/build"
+    (cd "$T/build" && eval "$2")
+    run bash "$REL/check-build.sh" "$T/build" "$ORIGIN"
+    chk "$1: exit 1" [ "$RC" -eq 1 ]
+    chk "$1: says FAILED" grep -q '^check-build: FAILED' <<<"$OUT"
+  }
+  one "a .env file" "echo SECRET=1 > .env"
+  one "a dot directory" "mkdir .git && echo x > .git/config"
+  one "a dot file in static" "echo x > static/js/.hidden"
+  one "a service worker" "echo x > sw.js"
+  one "a service worker named by pattern" "echo x > service-worker-v2.js"
+  one "another html page" "echo '<html></html>' > admin.html"
+  one "an upper-case source map" "echo '{}' > static/js/main.abc1234.JS.MAP"
+  one "a file that no manifest lists and no allow-list names" "echo x > static/js/extra.js"
+  one "a file over 50 MB that the manifest lists" "head -c 51000000 /dev/zero > static/js/big.js && echo '{\"files\": {\"main.js\": \"/static/js/main.abc1234.js\", \"main.css\": \"/static/css/main.aaa1111.css\", \"c.js\": \"/static/js/321.def5678.chunk.js\", \"b\": \"/static/js/big.js\", \"index.html\": \"/index.html\"}}' > asset-manifest.json"
+  # controls: the allow-listed names pass
+  rm -rf "$T/build"
+  mkbuild "$T/build"
+  (cd "$T/build" && echo x > favicon.ico && echo x > robots.txt && echo '{}' > manifest.json && echo x > static/js/main.abc1234.js.LICENSE.txt)
+  run bash "$REL/check-build.sh" "$T/build" "$ORIGIN"
+  chk "control: favicon, robots.txt, manifest.json and a LICENSE.txt pass" [ "$RC" -eq 0 ]
+}
+
 # --- runner ------------------------------------------------------------------------------------------------------
 
 run_case() {
@@ -825,7 +1069,7 @@ run_case() {
     export T
     export TMPDIR="$T/tmp"
     mkdir -p "$TMPDIR"
-    unset RELEASE_SIGNING_KEY RELEASE_ALLOWED_SIGNERS RELEASE_MAX_UNPACKED_BYTES RELEASE_MAX_ARCHIVE_BYTES RELEASE_MAX_MEMBERS
+    unset CI RELEASE_MODE RELEASE_SIGNING_KEY RELEASE_ALLOWED_SIGNERS RELEASE_MAX_UNPACKED_BYTES RELEASE_MAX_ARCHIVE_BYTES RELEASE_MAX_MEMBERS
     "$fn"
     [ ! -e "$T/FAILED" ]
   ); then
@@ -863,6 +1107,14 @@ run_case case_verify_parser_differentials "verify refuses PAX and sparse records
 run_case case_limits_only_lower "an environment value can lower a size limit but never raise it"
 run_case case_sign_sig_directory "sign refuses a directory in place of the old signature, with a reason"
 run_case case_sign_key_not_inherited "the signing key is not inherited by the commands sign runs"
+run_case case_header_controls "hand-made canonical archives (long names, 255-byte names) verify"
+run_case case_header_differentials "verify refuses headers that tarfile and bsdtar read differently (size, mode, prefix, magic, type, checksum)"
+run_case case_path_limits "verify refuses a 300-byte component and a 6000-byte path"
+run_case case_default_limits_match_puller "the default limits are the puller's: 5000 members, 200 MB unpacked"
+run_case case_vendored_copy_pinned "archive.py's sha256 is recorded in docs/handoff/vendored-copies.md"
+run_case case_tag_binding "sign needs the expected tag, refuses a future tag, needs the signers file in CI; release-mode verify needs the tag"
+run_case case_sign_private_copies "sign signs private copies and refuses a directory that changed meanwhile"
+run_case case_check_build_allow_list "check-build refuses dot files, service workers, other html, unlisted files and files over 50 MB"
 run_case case_check_build_ok "check-build accepts the fake build"
 run_case case_check_build_refusals "check-build refuses a bad root, title, script, manifest, map file, origin or size"
 run_case case_check_build_silent "check-build never prints the API origin"
