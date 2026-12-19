@@ -348,7 +348,7 @@ test("without ACCOUNTS_MASK_FD nothing is written to fd 3", () => {
 });
 
 test("a mask fd that cannot be written is refused, writes no password anywhere and exits 2", () => {
-  for (const fd of ["abc", "1", "2", "0", "-1", "3.5", "99"]) {
+  for (const fd of ["", "abc", "1", "2", "0", "-1", "3.5", "99"]) {
     const dir = tempDir();
     const file = path.join(dir, "a.json");
     // fd 99 is a valid number that no one opened: fail closed (a job that cannot mask must not go on)
@@ -489,4 +489,97 @@ test("scan exits 1 naming the files that hold a password and prints no password"
   assert.equal(good.code, 0, good.err);
   assert.equal(good.out, `skipped ${path.join(dir, "nope.txt")} (missing)\n`);
   assert.equal(cli("scan", path.join(dir, "missing.json"), clean).code, 1, "no state file: the scan cannot say clean");
+});
+
+// --- review of PR #32 (M2 to M5) -------------------------------------------------------------------------------------
+
+// a state file whose first login password is replaced by `value` (a hand-edited file)
+function stateWith(dir, value) {
+  const file = path.join(dir, "edited.json");
+  assert.equal(cli("ensure", file, "--source", "seed").code, 0);
+  const state = readState(file);
+  state.accounts.owner.password = value;
+  fs.writeFileSync(file, JSON.stringify(state, null, 2) + "\n");
+  return file;
+}
+
+test("ensure refuses to mask a password that is not pv- plus 24 letters and digits (no escaping problem on the mask line)", () => {
+  for (const value of ["pv-short", "pv-AAAAAAAAAAAAAAAAAAAAAAA%", "pv-AAAAAAAAAAAAAAAAAAAAAAAA\nx=y", "pv-AAAAAAAAAAAAAAAAAAAAAAA\r", "no-prefix-AAAAAAAAAAAAAAAAAAAA", ""]) {
+    const file = stateWith(tempDir(), value);
+    const r = cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: "3" });
+    assert.equal(r.code, 2, `${JSON.stringify(value)}: ${r.err}`);
+    assert.equal(r.fd3, "", `${JSON.stringify(value)}: not one mask line is written`);
+    assert.match(r.err, /ACCOUNTS_MASK_FD/);
+    assert.equal(r.err.includes("x=y"), false, "the odd value is not quoted");
+  }
+});
+
+test("redact replaces the longest password first (one that begins with another leaves nothing behind)", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "prefix.json");
+  fs.writeFileSync(file, JSON.stringify({ accounts: { a: { password: "pv-abc" }, b: { password: "pv-abcdef" } } }));
+  const text = path.join(dir, "log.txt");
+  fs.writeFileSync(text, "x pv-abcdef y pv-abc z\n");
+  assert.equal(cli("redact", file, text).code, 0);
+  assert.equal(fs.readFileSync(text, "utf8"), "x *** y *** z\n");
+});
+
+test("redact and scan cannot pass vacuously: a state file without a password is exit 1 and touches nothing", () => {
+  const dir = tempDir();
+  const text = path.join(dir, "log.txt");
+  fs.writeFileSync(text, "pv-AAAAAAAAAAAAAAAAAAAAAAAA\n");
+  for (const content of [{ accounts: {} }, { accounts: { x: { email: "x@preview.shoonya.invalid", role: 1 } } }]) {
+    const file = path.join(dir, "empty.json");
+    fs.writeFileSync(file, JSON.stringify(content));
+    for (const command of ["redact", "scan"]) {
+      const r = cli(command, file, text);
+      assert.equal(r.code, 1, command);
+      assert.match(r.err, /no password/, command);
+      assert.equal(r.out, "", command);
+    }
+  }
+  assert.equal(fs.readFileSync(text, "utf8"), "pv-AAAAAAAAAAAAAAAAAAAAAAAA\n");
+});
+
+test("a mask fd that is set but empty is an error, not 'masking off'", () => {
+  const dir = tempDir();
+  const r = cliFd3(["ensure", path.join(dir, "a.json"), "--source", "seed"], { ACCOUNTS_MASK_FD: "" });
+  assert.equal(r.code, 2);
+  assert.match(r.err, /ACCOUNTS_MASK_FD/);
+  assert.equal(r.fd3, "");
+});
+
+// the base64 text of a password inside a longer string, at each of the three alignments
+function base64Forms(password) {
+  const forms = [];
+  for (const user of ["u:", "us:", "usr:", "user:"]) {
+    forms.push("Authorization: Basic " + Buffer.from(user + password).toString("base64") + "\n");
+    forms.push("token " + Buffer.from(user + password + "!").toString("base64url") + "\n");
+  }
+  return forms;
+}
+
+test("scan finds and redact removes a password in base64 at every alignment (an Authorization header), and keeps the byte-exact path", () => {
+  const dir = tempDir();
+  const state = path.join(dir, "a.json");
+  assert.equal(cli("ensure", state, "--source", "seed").code, 0);
+  const [one, two] = passwordsOf(state);
+  for (const form of base64Forms(one)) {
+    const text = path.join(dir, "headers.txt");
+    fs.writeFileSync(text, form); // only the encoded form: the exact password is not in the file
+    assert.equal(form.includes(one), false);
+    assert.equal(cli("scan", state, text).code, 1, `scan misses ${JSON.stringify(form)}`);
+    const r = cli("redact", state, text);
+    assert.equal(r.code, 0, r.err);
+    assert.match(r.out, /^redacted \d+ in /);
+    assert.equal(cli("scan", state, text).code, 0, `redact leaves ${JSON.stringify(form)} behind`);
+    const left = fs.readFileSync(text, "utf8");
+    assert.ok(left.includes("***"), "something was replaced");
+    assert.ok(left.endsWith("\n"), "the rest of the text is kept");
+  }
+  const exact = path.join(dir, "exact.txt");
+  fs.writeFileSync(exact, `exact ${two}\n`);
+  assert.equal(cli("scan", state, exact).code, 1, "the byte-exact password is still found");
+  assert.equal(cli("redact", state, exact).code, 0);
+  assert.equal(fs.readFileSync(exact, "utf8"), "exact ***\n");
 });
