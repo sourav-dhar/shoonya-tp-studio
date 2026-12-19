@@ -17,6 +17,7 @@ import BackButton from "./pages/component/common/BackButton";
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { translate } from "../config/localisation";
 import { authenticateUser } from "../utils/utils";
+import AppErrorBoundary from "./pages/container/Errors/AppErrorBoundary";
 const Header = React.lazy(() => import("./pages/component/common/Header"));
 
 
@@ -113,9 +114,11 @@ const Layout= (props) => {
           { Backbutton  && 
            < BackButton startIcon={<  ArrowBackIcon />} sx={{ color:"white" ,   mt:1.5,mb:1.5,ml:1,mr:1 }} backPressNavigationPath={backPressNavigationPath ? backPressNavigationPath : ""} label={translate("label.backToPreviousPage")}/>
            }
-          <Suspense fallback={<div>Loading....</div>}>
-            {component}
-          </Suspense>
+          <AppErrorBoundary resetKey={location.pathname}>
+            <Suspense fallback={<div>Loading....</div>}>
+              {component}
+            </Suspense>
+          </AppErrorBoundary>
         </div>
        
       </div>
