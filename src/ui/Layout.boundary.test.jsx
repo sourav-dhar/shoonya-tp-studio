@@ -15,16 +15,18 @@ jest.mock("./pages/container/Transliteration/Transliteration", () =>
   }
 );
 
-// Throws on /workspaces, renders on every other address.
+// Throws on /workspaces, renders on every other address; `brokenProjects.on` makes /projects throw too.
+const brokenProjects = { on: false };
 const Page = () => {
   const { pathname } = useLocation();
-  if (pathname === "/workspaces") throw new Error("a page broke");
+  if (pathname === "/workspaces" || (brokenProjects.on && pathname === "/projects")) throw new Error("a page broke");
   return <p>page at {pathname}</p>;
 };
 
 let http;
 let consoleError;
 beforeEach(() => {
+  brokenProjects.on = false;
   localStorage.clear();
   localStorage.setItem("shoonya_access_token", "t");
   setViewportWidth(1440);
@@ -63,4 +65,16 @@ test("the page's message and stack are not shown", async () => {
   renderWithProviders(app(), { role: 4, route: "/workspaces" });
   await screen.findByRole("heading", { level: 1, name: "Something went wrong" });
   expect(document.body.textContent).not.toMatch(/a page broke|at Page/);
+});
+
+// "Go to your projects" is a link to the address the person is already on when /projects itself threw: the pathname
+// does not change, the navigation does (a new location key), and that is what clears the error.
+test("Go to your projects recovers when /projects itself threw", async () => {
+  brokenProjects.on = true;
+  renderWithProviders(app(), { role: 4, route: "/projects" });
+  expect(await screen.findByRole("heading", { level: 1, name: "Something went wrong" })).toBeInTheDocument();
+  brokenProjects.on = false; // the cause is gone (a failed request now answers)
+  await userEvent.click(screen.getByRole("link", { name: "Go to your projects" }));
+  expect(await screen.findByText("page at /projects")).toBeInTheDocument();
+  expect(screen.queryByText("Something went wrong")).toBeNull();
 });
