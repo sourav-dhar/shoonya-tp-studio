@@ -186,7 +186,7 @@ test("the default allowed root is the fixtures directory", async () => {
 
 test("captureAll refuses a body whose email, username, names or languages differ from the catalogue", async () => {
   for (const [field, value, pattern] of [
-    ["email", "reviewer@preview.shoonya.invalid", /email/],
+    ["email", "manager@preview.shoonya.invalid", /email/],
     ["username", "someone-else", /username/],
     ["first_name", "Other", /first_name/],
     ["last_name", "Other", /last_name/],
