@@ -74,13 +74,18 @@ function noMoreArgs(args) {
 
 function cmdOut(outDir) {
   const all = load();
+  const dir = path.resolve(ROOT, outDir);
   if (all.findings.length) {
+    // never leave tables from an earlier run to be read as current: remove them and say why
+    for (const name of ["DECISIONS.md", "KNOWN-ISSUES.md"]) fs.rmSync(path.join(dir, name), { force: true });
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "INVALID.txt"), `The decision and issue entries are invalid, so no tables were written:\n\n${all.findings.join("\n")}\n`);
     for (const f of all.findings) console.log(f);
     console.log(`handoff index: not written, ${all.findings.length} finding(s)`);
     return 1;
   }
-  const dir = path.resolve(ROOT, outDir);
   fs.mkdirSync(dir, { recursive: true });
+  fs.rmSync(path.join(dir, "INVALID.txt"), { force: true });
   fs.writeFileSync(path.join(dir, "DECISIONS.md"), E.renderDecisions({ legacyMarkdown: all.decisionsMd, decisions: all.decisions }));
   fs.writeFileSync(path.join(dir, "KNOWN-ISSUES.md"), E.renderIssues({ legacyMarkdown: all.issuesMd, issues: all.issues }));
   console.log(`handoff index: ${all.decisions.length} decisions, ${all.issues.length} issues -> ${outDir}`);
@@ -100,10 +105,11 @@ function frozenFindings(ref) {
   if (!refExists(ref)) return [`cannot read the base ref '${ref}' (does it exist? CI needs fetch-depth: 0)`];
   const changed = changedSince(ref).filter((f) => FROZEN.includes(f));
   if (changed.length === 0) return [];
-  if (trailerValues(commitBodies(ref), TRAILER).length > 0) return [];
+  // a reason is at least 10 characters (like the Gate-change trailer): "x" is no reason
+  if (trailerValues(commitBodies(ref), TRAILER).some((v) => v.length >= 10)) return [];
   return changed.map(
     (f) =>
-      `${f} is frozen: add docs/handoff/decisions|issues/<id>.md (npm run handoff:new) or an overlay; to move rows from an older branch run npm run handoff:convert -- --ref <branch>; a deliberate edit of the table needs a commit line "${TRAILER}: <reason>"`
+      `${f} is frozen: add docs/handoff/decisions|issues/<id>.md (npm run handoff:new) or an overlay; to move rows from an older branch run npm run handoff:convert -- --ref <branch>; a deliberate edit of the table needs a commit line "${TRAILER}: <reason of at least 10 characters>"`
   );
 }
 
@@ -284,6 +290,12 @@ function cmdConvert(args) {
     base = git(["merge-base", ref, "HEAD"]).trim();
   } catch (err) {
     console.error(`WARN no merge base with ${ref}: comparing with the working tree's tables`);
+  }
+  // A ref that HEAD already contains has no changes of its own to compare: its tables ARE the base, every row looks
+  // unchanged and nothing would be converted (the flow "merge master, take master's tables, convert" loses the rows).
+  if (base === git(["rev-parse", "--verify", `${ref}^{commit}`]).trim()) {
+    console.error(`${ref} is already in HEAD, so its rows cannot be told apart from the tables here: run convert from a new branch cut from origin/master (git switch -c <new-branch> origin/master), then npm run handoff:convert -- --ref ${ref} --task <task-id>`);
+    return 1;
   }
 
   const here = load();

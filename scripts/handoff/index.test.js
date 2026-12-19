@@ -121,13 +121,14 @@ test("--out with no entries reproduces the legacy files byte for byte", () => {
   });
 });
 
-test("--out writes nothing when an entry is invalid", () => {
+test("--out writes no table when an entry is invalid", () => {
   withRepo((dir) => {
     write(dir, "docs/handoff/decisions/P-x-1.md", planner("P-x-2", "x"));
     const r = run(dir, "--out", "out");
     assert.equal(r.code, 1);
     assert.match(r.out, /P-x-1\.md/);
-    assert.equal(fs.existsSync(path.join(dir, "out")), false);
+    assert.equal(fs.existsSync(path.join(dir, "out/DECISIONS.md")), false);
+    assert.equal(fs.existsSync(path.join(dir, "out/INVALID.txt")), true);
   });
 });
 

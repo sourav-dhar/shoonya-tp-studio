@@ -26,7 +26,8 @@ function parseFrontmatter(text, file) {
   if (lines[0] !== "---") throw new Error(`${file}: the file must start with a --- line (frontmatter)`);
   const close = lines.indexOf("---", 1);
   if (close === -1) throw new Error(`${file}: no closing --- line after the frontmatter`);
-  const meta = {};
+  // no prototype: a section or key named __proto__ is data, never the object's prototype
+  const meta = Object.create(null);
   for (const line of lines.slice(1, close)) {
     if (line.trim() === "") continue;
     const m = /^([a-z][a-z_]*):(?: (.*))?$/.exec(line);
@@ -37,7 +38,7 @@ function parseFrontmatter(text, file) {
       ? value.slice(1, -1).split(",").map((s) => s.trim()).filter(Boolean)
       : value;
   }
-  const sections = {};
+  const sections = Object.create(null);
   let current = null;
   let fenced = false;
   let buffer = [];
@@ -93,19 +94,26 @@ function nextId(prefix, scope, existingIds) {
 // ---------------------------------------------------------------------------------------------------------------
 // table cells
 
-// One line of text for a Markdown table cell. Every `|` leaves preceded by a backslash and no line break survives, so
-// a cell can neither end its row nor start another one.
+// One line of text for a Markdown table cell. Every `|` leaves preceded by an ODD number of backslashes (so it is
+// escaped however a reader counts them, and rowCells counts the same way) and no line break survives (Python's
+// splitlines also splits on the three separators \x1c to \x1e), so a cell can neither end its row nor start another.
 function escapeCell(text) {
   return String(text)
-    .replace(/\s*[\r\n\u2028\u2029\u0085\v\f]\s*/g, " ")
-    .replace(/\\?\|/g, "\\|")
+    .replace(/\s*[\r\n\u2028\u2029\u0085\v\f\x1c\x1d\x1e]\s*/g, " ")
+    .replace(/(\\*)\|/g, (m, backslashes) => (backslashes.length % 2 === 1 ? m : `${backslashes}\\|`))
     .trim();
 }
 
 // Spans of the trimmed cells of a table row line: [{ start, end, raw: [from, to) of the whole cell between pipes }].
 function rowCells(line) {
   const pipes = [];
-  for (let i = 0; i < line.length; i++) if (line[i] === "|" && (i === 0 || line[i - 1] !== "\\")) pipes.push(i);
+  // a pipe is escaped when an odd number of backslashes precedes it (see escapeCell)
+  for (let i = 0; i < line.length; i++) {
+    if (line[i] !== "|") continue;
+    let k = 0;
+    while (i - 1 - k >= 0 && line[i - 1 - k] === "\\") k++;
+    if (i === 0 || k % 2 === 0) pipes.push(i);
+  }
   const cells = [];
   for (let k = 0; k + 1 < pipes.length; k++) {
     const from = pipes[k] + 1;
@@ -194,6 +202,11 @@ function validate({ legacy, decisions = [], issues = [], ceiling = CEILING }) {
         continue;
       }
       const { meta, sections } = e;
+      const lists = Object.keys(meta).filter((k) => Array.isArray(meta[k]));
+      if (lists.length) {
+        for (const k of lists) add(`${k} must be a single value, not a list`);
+        continue;
+      }
       const id = meta.id;
       if (!id) {
         add("missing id");
