@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One-command preview of the frontend against a real backend (docs/handoff/PREVIEW.md).
-#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed] [--ci-env] [--bundle <dir>]
+#   scripts/preview.sh up [--reset] [--build] [--no-frontend] [--no-seed] [--ci-env] [--bundle <dir> | --pr <number>]
 #   scripts/preview.sh down | status | accounts | seed | logs [service]
 # The backend is built from a separate throwaway clone at the sha in ops/ci/core-ref and runs in the Docker Compose
 # project shoonya-preview on ports bound to 127.0.0.1. Throwaway data only; nothing here talks to a server.
@@ -27,6 +27,7 @@ options of up:
   --no-frontend     do not start the dev server
   --no-seed         create only the bootstrap login of 3.0-2a (a superuser without an organisation), no seeded data
   --bundle <dir>    serve a production build (npm run build:preview) instead of the dev server, on 127.0.0.1 only
+  --pr <number>     download and serve the bundle that CI built for that pull request of this repository (needs gh)
   --ci-env          run the backend as CI does: ENV=ci, DEBUG off (ops/ci/compose.ci.yml); seed, logs, status and down then follow it
 
 environment:
@@ -34,7 +35,8 @@ environment:
   PREVIEW_PROJECT (must start with shoonya-preview), PREVIEW_API_PORT (8010), PREVIEW_WEB_PORT (3010), PREVIEW_MAIL_PORT (8025),
   PREVIEW_HEALTH_TIMEOUT (180 s), PREVIEW_WEB_TIMEOUT (240 s), PREVIEW_DRY_RUN=1
 
-exit codes: 0 ok; 2 usage or malformed ops/ci/core-ref; 3 clone or pinned sha unavailable; 4 Docker not running;
+exit codes: 0 ok; 2 usage, malformed ops/ci/core-ref or a bundle that cannot be served; 3 clone or pinned sha
+  unavailable, or the pull request, its successful CI run or its bundle cannot be read or downloaded; 4 Docker not running;
   5 port taken; 6 timeout or failed compose step; 7 the backend clone has local changes; 8 the database was migrated
   by a newer backend (use up --reset); 9 the bootstrap login was refused; 10 the seed refused or failed (its message
   is shown; exit 6 of the seed means a user outside @preview.shoonya.invalid exists: use up --reset); 1 nothing to
@@ -57,6 +59,9 @@ CIENV=0
 BUNDLE=""
 BUNDLE_ARG=""
 BUNDLE_SET=0
+PR=""
+PR_SET=0
+PR_LABEL=""
 LOG_SERVICE=""
 case "$COMMAND" in
   up)
@@ -73,11 +78,22 @@ case "$COMMAND" in
           BUNDLE_SET=1
           shift
           ;;
+        --pr)
+          [ $# -ge 2 ] && [ "$PR_SET" = 0 ] || { usage; exit 2; }
+          PR="$2"
+          PR_SET=1
+          shift
+          ;;
         *) usage; exit 2 ;;
       esac
       shift
     done
     [ "$BUNDLE_SET" = 0 ] || [ "$NOFE" != 1 ] || { usage; exit 2; }
+    [ "$PR_SET" = 0 ] || { [ "$NOFE" != 1 ] && [ "$BUNDLE_SET" = 0 ]; } || { usage; exit 2; }
+    PR_RE='^[1-9][0-9]{0,6}$'
+    if [ "$PR_SET" = 1 ] && ! [[ "$PR" =~ $PR_RE ]]; then
+      die 2 "--pr needs a pull request number (digits, no leading zero), got: $PR"
+    fi
     if [ "$BUNDLE_SET" = 1 ]; then
       # absolute from the caller's directory, before the cd to the repository root
       [ -d "$BUNDLE_ARG" ] || die 2 "no bundle directory at $BUNDLE_ARG"
@@ -141,15 +157,18 @@ export PREVIEW_API_PORT="$API_PORT" PREVIEW_WEB_PORT="$WEB_PORT" PREVIEW_MAIL_PO
 # check_bundle <abs dir> (exit 2 when it is not one): a bundle is served only when it is a build for this preview's API (the plain build calls
 # localhost:8000, an e2e bundle calls http://api.test, a hand-built one could call any host).
 check_bundle() {
-  local js
-  [ -f "$1/index.html" ] || die 2 "$1 is not a built bundle (no index.html): build it with npm run build:preview"
-  js="$(ls "$1"/static/js/main.*.js 2> /dev/null | head -1)"
+  local js f name="${2:-$1}"
+  [ -f "$1/index.html" ] || die 2 "$name is not a built bundle (no index.html): build it with npm run build:preview"
+  js=""
+  for f in "$1"/static/js/main.*.js; do
+    [ -f "$f" ] && { js="$f"; break; }
+  done
   if [ -z "$js" ] || ! grep -q -F "\"http://localhost:$API_PORT\"" "$js"; then
-    die 2 "the bundle in $1 was not built for http://localhost:$API_PORT (npm run build:preview builds for 8010; another API port needs REACT_APP_BASE_URL=http://localhost:<port>)"
+    die 2 "the bundle in $name was not built for http://localhost:$API_PORT (npm run build:preview builds for 8010; another API port needs REACT_APP_BASE_URL=http://localhost:<port>)"
   fi
 }
-if [ -n "$BUNDLE" ]; then
-  check_bundle "$BUNDLE"
+[ -z "$BUNDLE" ] || check_bundle "$BUNDLE"
+if [ -n "$BUNDLE" ] || [ "$PR_SET" = 1 ]; then
   [ -x node_modules/.bin/serve ] || die 2 "node_modules/.bin/serve is missing: run npm ci --legacy-peer-deps first"
 fi
 
@@ -331,6 +350,57 @@ else
   with_timeout 10 docker info ||
     die 4 "Docker is not running (or did not answer within 10 s): start Docker Desktop: open -a Docker, wait for it, retry"
 fi
+
+# --pr: the bundle that CI built for a pull request of this repository: the newest successful run of its head branch.
+# gh is called with --jq so that one tab-separated line comes from stdout (its hints go to stderr). The artifact is
+# downloaded into a fresh .tmp (gh refuses a non-empty directory), checked, and then replaces the kept copy; a kept
+# copy is reused while the newest run is the same.
+REPO_SLUG="sourav-dhar/shoonya-tp-studio" # a bare gh resolves to the upstream repository, never to this fork
+fetch_pr_bundle() {
+  local dir="$STATE/bundle-pr$PR" info head_ref head_sha cross runs run_id run_sha err tab
+  tab="$(printf '\t')"
+  command -v gh > /dev/null 2>&1 || die 2 "--pr needs the GitHub CLI: brew install gh, then gh auth login"
+  if [ "$DRY" = 1 ]; then
+    echo "+ gh pr view $PR --repo $REPO_SLUG --json headRefName,headRefOid,isCrossRepository --jq <head branch, head sha, cross-repository>"
+    echo "+ gh run list --repo $REPO_SLUG --workflow CI --branch <head branch of PR $PR> --status success --limit 1 --json databaseId,headSha --jq <run id, head sha>"
+    echo "+ gh run download <run id> --repo $REPO_SLUG -n preview-bundle -D $dir.tmp"
+    BUNDLE="$(pwd)/$dir"
+    PR_LABEL="PR $PR: CI run <run id>"
+    return 0
+  fi
+  mkdir -p "$STATE"
+  err="$(mktemp)"
+  info="$(gh pr view "$PR" --repo "$REPO_SLUG" --json headRefName,headRefOid,isCrossRepository \
+    --jq '[.headRefName, .headRefOid, (.isCrossRepository|tostring)] | @tsv' 2> "$err")" ||
+    { cat "$err" >&2; rm -f "$err"; die 3 "cannot read PR $PR in $REPO_SLUG (gh auth status?)"; }
+  IFS="$tab" read -r head_ref head_sha cross <<< "$info"
+  [ "$cross" = false ] ||
+    { rm -f "$err"; die 2 "PR $PR comes from another repository: --pr serves only branches of $REPO_SLUG (download and inspect it yourself, then use --bundle)"; }
+  runs="$(gh run list --repo "$REPO_SLUG" --workflow CI --branch "$head_ref" --status success --limit 1 \
+    --json databaseId,headSha --jq '.[] | [(.databaseId|tostring), .headSha] | @tsv' 2> "$err")" ||
+    { cat "$err" >&2; rm -f "$err"; die 3 "cannot list the CI runs of PR $PR (gh auth status?)"; }
+  [ -n "$runs" ] || { rm -f "$err"; die 3 "no successful CI run for PR $PR yet (gh pr checks $PR --repo $REPO_SLUG)"; }
+  IFS="$tab" read -r run_id run_sha <<< "$runs"
+  [[ "$run_id" =~ ^[0-9]+$ ]] || { rm -f "$err"; die 3 "cannot read the CI run of PR $PR (got: $runs)"; }
+  if [ "$run_sha" != "$head_sha" ]; then
+    echo "warning: the newest successful run is for $(echo "$run_sha" | cut -c1-7), the PR head is $(echo "$head_sha" | cut -c1-7)" >&2
+  fi
+  if [ -f "$dir/index.html" ] && [ "$(cat "$dir.run" 2> /dev/null)" = "$run_id" ]; then
+    echo "reusing the bundle of CI run $run_id"
+  else
+    rm -rf "$dir.tmp"
+    gh run download "$run_id" --repo "$REPO_SLUG" -n preview-bundle -D "$dir.tmp" 2> "$err" ||
+      { cat "$err" >&2; rm -rf "$dir.tmp" "$err"; die 3 "the preview-bundle of CI run $run_id could not be downloaded (artifacts are kept 14 days; for a new one: gh run rerun $run_id --repo $REPO_SLUG)"; }
+    (check_bundle "$(pwd)/$dir.tmp" "the bundle of CI run $run_id") || { rm -rf "$dir.tmp" "$err"; exit 2; }
+    rm -rf "$dir"
+    mv "$dir.tmp" "$dir"
+    echo "$run_id" > "$dir.run"
+  fi
+  rm -f "$err"
+  BUNDLE="$(pwd)/$dir"
+  PR_LABEL="PR $PR: CI run $run_id of $(echo "$run_sha" | cut -c1-7)"
+}
+[ "$PR_SET" != 1 ] || fetch_pr_bundle
 
 # 3a. The clone, at the pin.
 if [ -z "${CORE_DIR:-}" ]; then
@@ -556,6 +626,8 @@ fi
 echo "Preview ready (backend $(echo "$PIN" | cut -c1-7), ENV $ENV_NAME, compose project $PROJECT)"
 if [ "$NOFE" = 1 ]; then
   echo "  App:  not started (--no-frontend)"
+elif [ -n "$PR_LABEL" ]; then
+  echo "  App:  http://localhost:$WEB_PORT ($PR_LABEL)"
 elif [ -n "$BUNDLE" ]; then
   echo "  App:  http://localhost:$WEB_PORT (bundle $BUNDLE)"
 else

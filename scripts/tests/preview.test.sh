@@ -662,6 +662,7 @@ CODE=$?; OUT="$(cat "$D/out")"; ERR="$(cat "$D/err")"
 expect_code 0 || ok=1
 expect_out "serve -s $R/b -l tcp://127.0.0.1:3010" || ok=1
 [ "$(grep -c 'tcp://127.0.0.1:' "$SRC_ROOT/scripts/preview.sh")" -ge 1 ] || { ok=1; MISSING="preview.sh binds the bundle server to tcp://127.0.0.1"; }
+# shellcheck disable=SC2016  # the pattern is a literal "$WEB_PORT" on purpose
 grep -E 'serve .*-l "?\$WEB_PORT' "$SRC_ROOT/scripts/preview.sh" > /dev/null && { ok=1; MISSING="no serve -l <port> form (it listens on every interface)"; }
 finish "--bundle serves a build on 127.0.0.1" $ok
 
