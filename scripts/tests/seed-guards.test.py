@@ -268,6 +268,27 @@ class SeedGuards(unittest.TestCase):
             sys.modules.pop("seed_rows", None)
             shutil.rmtree(tmp)
 
+    def test_the_tripwire_refuses_hidden_references_in_any_cell(self):
+        tmp = tempfile.mkdtemp(prefix="seed-guards-")
+        try:
+            shutil.copy(os.path.join(SEED_DIR, "accounts.json"), os.path.join(tmp, "accounts.json"))
+            shutil.copy(TARGET, os.path.join(tmp, "seed_preview.py"))
+            with open(os.path.join(SEED_DIR, "seed_rows.py"), encoding="utf-8") as handle:
+                rows_source = handle.read()
+            for text in ("HTTPS://example.invalid/x", "//evil.invalid/x", "www.example.invalid", "JavaScript:alert(1)", "call 9876543210", "a@@b.invalid", "https://[::1]/x", "FTP://x"):
+                with open(os.path.join(tmp, "seed_rows.py"), "w", encoding="utf-8") as handle:
+                    handle.write(
+                        rows_source
+                        + "\n_orig = _BUILDERS['kok-qa-derived']\n"
+                        + "def _bad():\n    r = _orig()\n    r[3]['answer'] += %r\n    return r\n" % (" " + text)
+                        + "_BUILDERS['kok-qa-derived'] = _bad\n"
+                    )
+                sys.modules.pop("seed_rows", None)
+                err = self.refused(7, "dataset kok-qa-derived row 4 (answer)", target=os.path.join(tmp, "seed_preview.py"))
+        finally:
+            sys.modules.pop("seed_rows", None)
+            shutil.rmtree(tmp)
+
     def test_refusals_never_reach_the_datasets_part(self):
         cases = [
             (3, {"env": {"SHOONYA_PREVIEW": "0"}}, {}),

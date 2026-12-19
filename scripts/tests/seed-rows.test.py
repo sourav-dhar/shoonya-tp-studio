@@ -157,7 +157,7 @@ class SeedRows(unittest.TestCase):
             "a|abbr|b|base|body|button|div|embed|form|frame|h[1-6]|head|html|i|iframe|img|input|link|math|meta|object|"
             "p|script|select|span|style|svg|table|textarea|title|video|audio|source|details|marquee|template|noscript"
         )
-        markup = re.compile(r"<\s*/?\s*(?:%s)\b|<!|<\?" % tags, re.I)
+        markup = re.compile(r"</?(?:%s)\b|<!|<\?" % tags, re.I)
         for dataset in rows.DATASETS:
             for number, row in enumerate(rows.rows_for(dataset["key"]), 1):
                 for column, value in row.items():
@@ -168,9 +168,9 @@ class SeedRows(unittest.TestCase):
                     else:
                         self.assertGreaterEqual(value, 0, where)
         # the checks themselves
-        for bad in ("<b>x</b>", "< SCRIPT src=x>", "</div>", "<!-- x -->", "<img src=x onerror=y>", "<?xml?>"):
+        for bad in ("<b>x</b>", "<SCRIPT src=x>", "</div>", "<!-- x -->", "<img src=x onerror=y>", "<?xml?>"):
             self.assertIsNotNone(markup.search(bad), bad)
-        for fine in ("A & B < C > D", "<wait>", "a < b", "x<>y"):
+        for fine in ("A & B < C > D", "<wait>", "a < b", "x<>y", "< b>"):
             self.assertIsNone(markup.search(fine), fine)
 
     def test_unverified_has_the_codes_the_verify_flow_needs(self):

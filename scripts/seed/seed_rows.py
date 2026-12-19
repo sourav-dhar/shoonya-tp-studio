@@ -10,6 +10,7 @@ import datetime
 import hashlib
 import io
 import json
+import re
 
 ANCHOR = "2026-12-12T09:00:00Z"
 ANCHOR_DATETIME = datetime.datetime(2026, 12, 12, 9, 0, 0, tzinfo=datetime.timezone.utc)
@@ -314,7 +315,7 @@ def _mixed_audit():
         if n <= 5:
             language, text = "Chakma", phrase(CHAKMA_SYLLABLES, n, 4)
         elif n <= 10:
-            text = phrase(LATIN_SYLLABLES, n, 3) + " 2026 12 345"
+            text = phrase(LATIN_SYLLABLES, n, 3) + " 2026 12"
         elif n == 11:
             text = phrase(LATIN_SYLLABLES, n, 2) + " \ufffd " + phrase(LATIN_SYLLABLES, n + 1, 2)  # a junk glyph
         elif n == 12:
@@ -402,3 +403,52 @@ def csv_text(key):
 def sha256_hex(text):
     """SHA-256 of the UTF-8 bytes of `text` (what the upload route computes for the uploaded file)."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+# --- the exit-7 tripwire -------------------------------------------------------------------------------------------
+
+_URL = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*)://([^/\s?#\"'<>]*)")
+_SCHEMES = re.compile(
+    r"(?<![A-Za-z0-9+.-])(javascript|vbscript|data|file|ftp|ftps|sftp|tel|sms|mailto|callto|about|blob|ws|wss|http|https):", re.I
+)
+_PHONE = re.compile(r"(?<![\w])\+?\d(?:[\s().-]{0,3}\d){6,}")
+_HOST = re.compile(r"[a-z0-9-]+(?:\.[a-z0-9-]+)*", re.A)
+_ADDRESS = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+)", re.A)
+
+
+def _on_domain(host):
+    host = host.lower()
+    return bool(_HOST.fullmatch(host)) and (host == EMAIL_DOMAIN_NAME or host.endswith("." + EMAIL_DOMAIN_NAME))
+
+
+def foreign_reference(text):
+    """Why `text` refers to anything off the preview domain: [] when it does not.
+
+    Allowed: http(s) URLs and e-mail addresses whose ASCII host is `preview.shoonya.invalid` or below it. Refused: any
+    other scheme in any case (javascript:, ftp:, tel:, mailto:, data:, file: ...), `//host`, `www.`, userinfo, a port,
+    an IPv6 literal, localhost and every other host, a non-ASCII host, `x@@y` and a bare `@name`, and a phone-like run
+    of seven or more digits. Pure Python, used by the seed's exit-7 check and by the tests on the generated rows."""
+    problems = []
+    for found in _URL.finditer(text):
+        scheme, authority = found.group(1).lower(), found.group(2)
+        if scheme not in ("http", "https"):
+            problems.append("%s:// names a scheme the seed never uses" % found.group(1))
+        elif "@" in authority or ":" in authority:
+            problems.append("%s://%s has userinfo, a port or an IPv6 literal" % (found.group(1), authority[:60]))
+        elif not _on_domain(authority):
+            problems.append("%s://%s names the host %s, which is not on %s" % (found.group(1), authority[:60], authority[:60], EMAIL_DOMAIN_NAME))
+    rest = _URL.sub(" ", text)
+    for found in _SCHEMES.finditer(rest):
+        problems.append("%s: is a scheme the seed never uses" % found.group(1))
+    if "//" in rest:
+        problems.append("a protocol-relative '//' reference")
+    if re.search(r"(?<![A-Za-z0-9])www\.", rest, re.I):
+        problems.append("a www. host")
+    for token in re.findall(r"[^\s]*@[^\s]*", rest):
+        token = token.rstrip(".,;:)!?\"'")
+        found = _ADDRESS.fullmatch(token)
+        if not found or not _on_domain(found.group(1)):
+            problems.append("the address %s is not on %s" % (token[:60], EMAIL_DOMAIN_NAME))
+    if _PHONE.search(rest):
+        problems.append("a phone-like run of digits")
+    return problems

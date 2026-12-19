@@ -90,7 +90,6 @@ def load_catalogue(path):
 def validate_datasets(catalogue):
     """The dataset tables and rows of seed_rows.py, checked before any write; exits 7 when they are inconsistent or
     name an address or a URL outside the preview domain. Pure Python: no database."""
-    import re
     import seed_rows
 
     accounts = catalogue["accounts"]
@@ -117,9 +116,8 @@ def validate_datasets(catalogue):
             for column, value in row.items():
                 if not isinstance(value, str):
                     continue
-                for host in re.findall(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+)", value) + re.findall(r"https?://([A-Za-z0-9.-]+)", value):
-                    if not ("@" + host.lower()).endswith(DOMAIN) and not host.lower().endswith("." + DOMAIN[1:]):
-                        refuse(7, "dataset %s row %d (%s) names %s, which is not on %s" % (key, number, column, host, DOMAIN))
+                for problem in seed_rows.foreign_reference(value):
+                    refuse(7, "dataset %s row %d (%s): %s" % (key, number, column, problem))
                 if column in ("language", "input_language", "output_language") and value not in seed_rows.PLATFORM_LANGUAGES_USED:
                     refuse(7, "dataset %s row %d: %s is not a language the seed may use" % (key, number, value))
 
@@ -294,6 +292,12 @@ def seed(catalogue, passwords):
                     parent_instance_id=datasets[row["parent"]].pk if row["parent"] else None,
                 )
             instance.users.add(*[users[k] for k in row["users"]])
+            # parent_instance_id is a plain integer, not a foreign key: nothing follows a parent that was deleted and
+            # created again, so an existing child is pointed at the parent's current id
+            parent_id = datasets[row["parent"]].pk if row["parent"] else None
+            if instance.parent_instance_id != parent_id:
+                instance.parent_instance_id = parent_id
+                instance.save(update_fields=["parent_instance_id"])
             if created and row["rows"] > 0:
                 text = seed_rows.csv_text(row["key"])
                 upload_data_to_data_instance(
