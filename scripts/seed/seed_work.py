@@ -15,6 +15,7 @@ Nothing leaves the container: queued Celery tasks run inline when they are on a 
 name lookup other than db, redis and localhost refuses the run (backend_calls.py). Dates the views wrote are replaced by
 fix_work_dates(), the last write of the seed (P-58).
 """
+import contextlib
 import copy
 import warnings
 
@@ -62,9 +63,12 @@ def check_data(ctx, registry):
             raise SeedDataMismatch("script: %s is not a seeded account" % step["actor"])
 
 
-def seed_work(ctx, report):
-    """Creates what is missing and returns {"projects": {key: id}, "counts": {...}}. `ctx` holds users, orgs, workspaces
-    and datasets (dicts by key of model instances)."""
+@contextlib.contextmanager
+def guards():
+    """The guards of the whole seed run: no name lookup other than db, redis and localhost (and no socket to anything
+    else), no mail, no Celery task but the two on the whitelist, no send_task. Yields the Guard. They are entered by
+    guarded_transaction() before the seed's transaction opens, so they also cover the dataset upload and whatever runs
+    when the transaction commits."""
     import socket
 
     import celery
@@ -72,13 +76,45 @@ def seed_work(ctx, report):
     from django.conf import settings
     from django.core import mail
 
-    with warnings.catch_warnings(), backend_calls.no_network(socket), backend_calls.no_mail(
-        settings, mail
-    ), backend_calls.inline_celery(celery.app.task.Task, ALLOWED_TASKS, app_class=celery.Celery) as guard:
+    guard = backend_calls.Guard()
+    with warnings.catch_warnings(), backend_calls.no_network(socket, guard=guard), backend_calls.no_mail(
+        settings, mail, guard=guard
+    ), backend_calls.inline_celery(celery.app.task.Task, ALLOWED_TASKS, app_class=celery.Celery, guard=guard):
         # the views stamp publish times with a naive datetime.now(); fix_work_dates() replaces every such value
         warnings.filterwarnings("ignore", message=".*received a naive datetime.*", category=RuntimeWarning)
-        result = _run(ctx, report)
-        result["celeryRan"] = list(guard.calls)
+        guard.active = True
+        try:
+            yield guard
+        finally:
+            guard.active = False
+
+
+@contextlib.contextmanager
+def guarded_transaction():
+    """`with transaction.atomic()` inside the guards. At the end of the block, still inside the transaction, the hooks
+    registered with transaction.on_commit run now (under the guards) and the guards are asked whether anything was refused,
+    also by code that swallowed the exception: a refusal then rolls the whole run back. Yields the Guard."""
+    from django.db import transaction
+
+    with guards() as guard:
+        with transaction.atomic():
+            yield guard
+            connection = transaction.get_connection()
+            hooks, connection.run_on_commit = list(connection.run_on_commit), []
+            for _savepoints, hook in hooks:
+                guard.hooks += 1
+                hook()
+            guard.finish()
+
+
+def seed_work(ctx, report, guard):
+    """Creates what is missing and returns {"projects": {key: id}, "counts": {...}}. `ctx` holds users, orgs, workspaces
+    and datasets (dicts by key of model instances); `guard` is the one guarded_transaction() yielded: the work refuses to
+    run outside it."""
+    if not isinstance(guard, backend_calls.Guard) or not guard.active:
+        raise SeedRefusal("the work must run inside guarded_transaction()")
+    result = _run(ctx, report)
+    result["celeryRan"] = list(guard.calls)
     return result
 
 

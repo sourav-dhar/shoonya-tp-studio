@@ -21,7 +21,9 @@ including its duplicate-file guard and the upload log), inside the seed's one tr
 .delay() and sends no mail. The work (projects, members, tasks, annotations, reviews, super-checks, bookmarks; 3.0-3b) is
 made by seed_work.py through the backend's own views as the seeded people, in the same transaction: the Celery tasks those
 views queue run inline from a whitelist, any other task, any mail and any name lookup other than db, redis and localhost
-refuses the run (exit 1, everything rolled back).
+refuses the run (exit 1, everything rolled back). The guards are entered before the transaction opens and left after it
+commits, so they also cover the dataset upload and the hooks registered with transaction.on_commit (those run, still under
+the guards, before the commit); every refusal is recorded, so one that a view swallowed with try/except still fails the run.
 Success prints one "SEED <created|exists> <kind> <key> id=<id>" line per object, "SEED OK (<n> created, <m> already
 there)" and, as the last line, "SEED_MANIFEST <json>".
 """
@@ -148,6 +150,9 @@ def validate_work(catalogue):
             refuse(7, "project %s: dataset %s is not a seeded dataset of its organisation" % (key, project["dataset"]))
         if project["project_type"] not in work_rows.TYPE_INPUT or project["project_type"] in work_rows.PREDICTION_TYPES:
             refuse(7, "project %s: type %s is not one the seed may use" % (key, project["project_type"]))
+        for language in [project["src_language"], project["tgt_language"]] + list(project["variable_parameters"].values()):
+            if language is not None and language not in seed_rows.PLATFORM_LANGUAGES_USED:
+                refuse(7, "project %s: %s is not a language the seed may use" % (key, language))
         wanted = work_rows.TYPE_INPUT[project["project_type"]]
         if project["dataset"] is not None and datasets[project["dataset"]]["dataset_type"] != wanted:
             refuse(7, "project %s: dataset %s is a %s, but %s takes %s" % (key, project["dataset"], datasets[project["dataset"]]["dataset_type"], project["project_type"], wanted))
@@ -222,7 +227,6 @@ def seed(catalogue, passwords):
     import seed_work
     from dataset.tasks import upload_data_to_data_instance
     from django.apps import apps
-    from django.db import transaction
     from organizations.models import Invite, Organization
     from users.models import User
     from workspaces.models import Workspace
@@ -281,7 +285,7 @@ def seed(catalogue, passwords):
         report.add(created, "organisation", name, org.pk)
         orgs[name] = org
 
-    with transaction.atomic():
+    with seed_work.guarded_transaction() as guard:
         ensure_user("neighbour_owner")
         ensure_org("neighbour", seed_rows.NEIGHBOUR_ORG, "neighbour_owner")
         ensure_user("owner")
@@ -373,7 +377,7 @@ def seed(catalogue, passwords):
         # the work (3.0-3b): projects, members, tasks, annotations, reviews, super-checks and bookmarks, made through the
         # backend's own views as the seeded people (see seed_work.py); it comes after the datasets it samples
         work = seed_work.seed_work(
-            {"users": users, "orgs": orgs, "workspaces": workspaces, "datasets": datasets}, report
+            {"users": users, "orgs": orgs, "workspaces": workspaces, "datasets": datasets}, report, guard
         )
 
         # fixed dates, written after every other write of the run
