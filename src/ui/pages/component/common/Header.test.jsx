@@ -91,6 +91,28 @@ test.each([
   );
 });
 
+test("the link of the page being shown is highlighted, the others are not (today)", async () => {
+  http = shellHttp(userForRole(1));
+  renderWithProviders(<Header />, { role: 1, route: "/analytics" });
+  const banner = await screen.findByRole("banner");
+  const analytics = within(banner).getByRole("link", { name: "Analytics" });
+  const projects = within(banner).getByRole("link", { name: "Projects" });
+  expect(analytics).toHaveAttribute("aria-current", "page");
+  expect(analytics.className).toMatch(/highlightedMenu/);
+  expect(projects).not.toHaveAttribute("aria-current");
+  expect(projects.className).toMatch(/headerMenu/);
+  await waitFor(() => expect(meCalls().length).toBe(1));
+});
+
+test("before me has answered the bar shows no links (today)", async () => {
+  http = shellHttp(userForRole(5));
+  renderWithProviders(<Header />); // no role: the store's user is still `[]`
+  const banner = screen.getByRole("banner");
+  expect(within(banner).queryAllByRole("link")).toHaveLength(0);
+  await waitFor(() => expect(meCalls().length).toBe(1));
+  await waitFor(() => expect(within(banner).queryAllByRole("link").length).toBeGreaterThan(0));
+});
+
 test("the desktop links point at today's routes", async () => {
   http = shellHttp(userForRole(6));
   renderWithProviders(<Header />, { role: 6 });
