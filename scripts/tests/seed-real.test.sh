@@ -1,0 +1,241 @@
+#!/usr/bin/env bash
+# Docker test of the preview seed against the REAL backend: refusals write nothing, the seed verifies, a second run adds
+# nothing, no mail is sent, every login answers as designed, each role sees what it should, nothing prints a password.
+#   npm run test:seed-real          (local only until 3.0-5; needs Docker and the preview's ports 8010 and 8025)
+# It starts with `scripts/preview.sh up --reset --no-frontend --no-seed` (a migrated database holding only the bootstrap
+# login), uses only the compose project shoonya-preview*, and leaves the stack running (scripts/preview.sh down stops it).
+# The last line is "PASS <passed>/<total>"; the exit code is 1 when a case failed. Bash 3.2 compatible (macOS).
+set -u
+
+cd "$(git rev-parse --show-toplevel)" || exit 2
+PROJECT="${PREVIEW_PROJECT:-shoonya-preview}"
+case "$PROJECT" in
+  shoonya-preview*) ;;
+  *) echo "PREVIEW_PROJECT must start with shoonya-preview" >&2; exit 2 ;;
+esac
+API="http://localhost:${PREVIEW_API_PORT:-8010}"
+MAIL="http://localhost:${PREVIEW_MAIL_PORT:-8025}"
+export PREVIEW_API_PORT="${PREVIEW_API_PORT:-8010}" PREVIEW_MAIL_PORT="${PREVIEW_MAIL_PORT:-8025}" PREVIEW_WEB_PORT="${PREVIEW_WEB_PORT:-3010}"
+MAIN_CHECKOUT="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+export CORE_DIR="${CORE_DIR:-$(dirname "$MAIN_CHECKOUT")/backend-preview}"
+STATE="ops/preview/.state"
+ACC="$STATE/accounts.local.json"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+TOTAL=12
+PASSED=0
+: > "$WORK/captured.txt"
+
+C() { docker compose -p "$PROJECT" -f ops/preview/compose.preview.yml "$@"; }
+sql() { C exec -T db psql -U preview -d main -Atc "$1"; }
+RUN_SEED="import runpy; runpy.run_path('/seed/seed_preview.py', run_name='__main__')"
+RUN_VERIFY="import runpy; runpy.run_path('/seed/verify_seed.py', run_name='__main__')"
+now_ms() { python3 -I -c 'import time; print(int(time.time() * 1000))'; }
+pw() { node scripts/seed/accounts-file.js password "$ACC" "$1" 2> /dev/null; }
+finish() { # <name> <ok: 0 passes> <why>
+  if [ "$2" -eq 0 ]; then
+    PASSED=$((PASSED + 1))
+    echo "ok   $1"
+  else
+    echo "FAIL $1: ${3:-?}"
+  fi
+}
+users() { sql 'select count(*) from "user"'; }
+manifest() { python3 -I -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+for part in sys.argv[2:]:
+    d = d[part]
+print(d)' "$STATE/manifest.json" "$@"; }
+
+# login <key|email> <password>: body in $WORK/login.json, prints the status code
+login() {
+  curl -s -o "$WORK/login.json" -w '%{http_code}' -X POST "$API/users/auth/jwt/create" -H 'Content-Type: application/json' \
+    -d "{\"email\":\"$1@preview.shoonya.invalid\",\"password\":\"$2\"}"
+}
+token() { # <key>
+  login "$1" "$(pw "$1")" > /dev/null
+  python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("access", ""))' "$WORK/login.json"
+}
+# get <token> <path>: body in $WORK/body.json, prints the status code
+get() { curl -s -o "$WORK/body.json" -w '%{http_code}' -H "Authorization: JWT $1" "$API$2"; }
+names() { # the sorted workspace names or addresses of $WORK/body.json, joined by |
+  python3 -I -c 'import json, sys
+rows = json.load(open(sys.argv[1]))
+print("|".join(sorted(r.get("workspace_name") or r.get("email") or "" for r in rows)))' "$WORK/body.json"
+}
+
+echo "preparing: up --reset --no-frontend --no-seed (a migrated database with only the bootstrap login)"
+if ! scripts/preview.sh up --reset --no-frontend --no-seed > "$WORK/up.txt" 2>&1; then
+  tail -20 "$WORK/up.txt"
+  echo "PASS 0/$TOTAL"
+  exit 1
+fi
+node scripts/seed/accounts-file.js ensure "$ACC" --source seed || exit 1
+BASE_USERS="$(users)"
+
+# 1-4: a refusal exits with its code, says why, and leaves the user table as it was
+refusal() { # <case> <name> <exit code> <text> <env assignment>
+  local out rc after
+  out="$(C exec -T -e "$5" web python manage.py shell -c "$RUN_SEED" < "$ACC" 2>&1)"
+  rc=$?
+  after="$(users)"
+  printf '%s\n' "$out" >> "$WORK/captured.txt"
+  if [ "$rc" -eq "$3" ] && printf '%s\n' "$out" | grep -qF "$4" && [ "$after" = "$BASE_USERS" ]; then
+    finish "$1 $2" 0
+  else
+    finish "$1 $2" 1 "exit $3 and '$4' and $BASE_USERS users (got exit $rc, $after users, output: $(printf '%s' "$out" | tail -2 | tr '\n' ' '))"
+  fi
+}
+refusal 1 "SHOONYA_PREVIEW=0 is refused" 3 "SHOONYA_PREVIEW is not 1" SHOONYA_PREVIEW=0
+refusal 2 "ENV=prod is refused" 4 "ENV is not dev or ci" ENV=prod
+refusal 3 "PROD_SECURITY=true is refused" 5 "production settings or a database that is not the preview's" PROD_SECURITY=true
+refusal 4 "DB_USER=someone is refused" 5 "production settings or a database that is not the preview's" DB_USER=someone
+
+# 5: a user outside the preview domain makes the seed refuse (exit 10 from preview.sh, the seed's own 6)
+C exec -T web python manage.py shell -c "from users.models import User; User.objects.create_user(email='outsider@example.invalid', invited_by=None)" > /dev/null 2>&1
+WITH_OUTSIDER="$(users)"
+scripts/preview.sh seed > "$WORK/o5.out" 2> "$WORK/o5.err"
+rc=$?
+cat "$WORK/o5.out" "$WORK/o5.err" >> "$WORK/captured.txt"
+ok=0
+[ "$rc" -eq 10 ] || ok=1
+grep -qF "1 user(s) outside @preview.shoonya.invalid" "$WORK/o5.err" || ok=1
+grep -qF "scripts/preview.sh up --reset" "$WORK/o5.err" || ok=1
+[ "$(users)" = "$WITH_OUTSIDER" ] || ok=1
+C exec -T web python manage.py shell -c "from users.models import User; User.objects.filter(email='outsider@example.invalid').delete()" > /dev/null 2>&1
+[ "$(users)" = "$BASE_USERS" ] || ok=1
+finish "5 a non-seed user makes the seed refuse" $ok "exit 10 with the hint, nothing written (got exit $rc: $(tail -3 "$WORK/o5.err" | tr '\n' ' '))"
+
+# 6: the seed runs and verifies
+T0="$(now_ms)"
+scripts/preview.sh seed > "$WORK/o6.out" 2> "$WORK/o6.err"
+rc=$?
+T1="$(now_ms)"
+FIRST_MS=$((T1 - T0))
+cat "$WORK/o6.out" "$WORK/o6.err" >> "$WORK/captured.txt"
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify1.txt" 2>&1
+vrc=$?
+cat "$WORK/verify1.txt" >> "$WORK/captured.txt"
+ok=0
+[ "$rc" -eq 0 ] || ok=1
+[ "$vrc" -eq 0 ] && tail -1 "$WORK/verify1.txt" | grep -qE '^verify: OK \([0-9]+ checks\)$' || ok=1
+finish "6 seeds and verifies (seed ${FIRST_MS} ms; $(tail -1 "$WORK/verify1.txt"))" $ok "seed exit $rc, verify exit $vrc: $(grep -v '^ok ' "$WORK/verify1.txt" | head -3 | tr '\n' '|')"
+
+# 7: a second run adds nothing
+snapshot() { sql "select (select count(*) from \"user\"), (select count(*) from organizations_organization), (select count(*) from organizations_invite), (select count(*) from workspaces_workspace), (select count(*) from workspaces_workspace_members), (select count(*) from workspaces_workspace_managers), (select count(*) from workspaces_workspace_frozen_users), (select md5(string_agg(password, ',' order by id)) from \"user\"), (select md5(string_agg(date_joined::text || activity_at::text || organization_id::text || coalesce(invited_by_id::text, '-'), ',' order by id)) from \"user\"), (select md5(string_agg(created_at::text || updated_at::text, ',' order by id)) from organizations_organization), (select md5(string_agg(created_at::text, ',' order by id)) from workspaces_workspace)" 2>&1; }
+cp "$STATE/manifest.json" "$WORK/manifest1.json"
+SNAP1="$(snapshot)"
+T0="$(now_ms)"
+scripts/preview.sh seed > "$WORK/o7.out" 2> "$WORK/o7.err"
+rc=$?
+T1="$(now_ms)"
+SECOND_MS=$((T1 - T0))
+cat "$WORK/o7.out" "$WORK/o7.err" >> "$WORK/captured.txt"
+SNAP2="$(snapshot)"
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify2.txt" 2>&1
+vrc=$?
+ok=0
+[ "$rc" -eq 0 ] || ok=1
+cmp -s "$WORK/manifest1.json" "$STATE/manifest.json" || ok=1
+[ "$SNAP1" = "$SNAP2" ] || ok=1
+[ "$vrc" -eq 0 ] || ok=1
+grep -qF "SEED OK (0 created" "$WORK/o7.out" || ok=1
+finish "7 a second run adds nothing (${SECOND_MS} ms)" $ok "manifest, row counts, password hashes and dates equal (exit $rc; $SNAP1 vs $SNAP2)"
+
+# 8: no mail
+MAILS="$(curl -s "$MAIL/api/v1/messages")"
+printf '%s' "$MAILS" | grep -q '"total":0' && ok=0 || ok=1
+finish "8 no mail is sent" $ok "Mailpit total 0 (got: $(printf '%s' "$MAILS" | cut -c1-120))"
+
+# 9: logins answer as designed
+ok=0
+BAD=""
+while read -r key login active; do
+  if [ "$login" = "yes" ]; then
+    code="$(login "$key" "$(pw "$key")")"
+    if [ "$active" = "yes" ]; then
+      { [ "$code" = 200 ] && grep -q '"access"' "$WORK/login.json"; } || { ok=1; BAD="$BAD $key:$code"; }
+    else
+      { [ "$code" = 400 ] && grep -qF "User is inactive." "$WORK/login.json"; } || { ok=1; BAD="$BAD $key:$code"; }
+    fi
+  else
+    code="$(login "$key" "wrong-password-0123")"
+    [ "$code" = 400 ] || { ok=1; BAD="$BAD $key:$code"; }
+  fi
+done << EOF
+$(python3 -I -c 'import json
+for key, a in json.load(open("scripts/seed/accounts.json"))["accounts"].items():
+    if a["source"] == "seed":
+        print(key, "yes" if a["login"] else "no", "yes" if a["active"] else "no")')
+EOF
+finish "9 logins answer as designed" $ok "13 logins answer 200 (inactive: User is inactive.), invited and requested are refused (bad:$BAD)"
+
+# 10: each role sees what it should
+ok=0
+WHY=""
+MAIN_ID="$(manifest org main)"
+want() { # <what> <got> <expected>
+  [ "$2" = "$3" ] || { ok=1; WHY="$WHY [$1: got '$2', want '$3']"; }
+}
+KOK="Kokborok text (seed)"
+FOUR="Archived workspace (seed)|Bengali text (seed)|Empty workspace (seed)|$KOK"
+for k in owner owner_plain; do
+  t="$(token "$k")"
+  want "$k /workspaces/ status" "$(get "$t" /workspaces/)" 200
+  want "$k /workspaces/" "$(names)" "$FOUR"
+done
+t="$(token manager)"
+want "manager /workspaces/ status" "$(get "$t" /workspaces/)" 200
+want "manager /workspaces/" "$(names)" "$KOK"
+t="$(token neighbour_owner)"
+want "neighbour_owner /workspaces/ status" "$(get "$t" /workspaces/)" 200
+want "neighbour_owner /workspaces/" "$(names)" "Neighbour workspace (seed)"
+for k in annotator admin; do
+  want "$k /workspaces/ status" "$(get "$(token "$k")" /workspaces/)" 403
+done
+t="$(token owner_plain)"
+want "owner_plain org users status" "$(get "$t" "/organizations/$MAIN_ID/users/")" 200
+USERS_OF_MAIN="$(names)"
+want "owner_plain org users count" "$(printf '%s\n' "$USERS_OF_MAIN" | tr '|' '\n' | wc -l | tr -d ' ')" 14
+printf '%s\n' "$USERS_OF_MAIN" | grep -qF "neighbour_owner@" && { ok=1; WHY="$WHY [the neighbour is listed in main's users]"; }
+want "owner_plain pending status" "$(get "$t" "/users/invite/pending_users/?organisation_id=$MAIN_ID")" 200
+want "owner_plain pending users" "$(names)" "requested@preview.shoonya.invalid"
+nc="$(get "$(token neighbour_owner)" "/organizations/$MAIN_ID/users/")"
+{ [ "$nc" = 403 ] || [ "$nc" = 404 ]; } || { ok=1; WHY="$WHY [neighbour_owner reads main's users: $nc]"; }
+want "admin projects list (K-57)" "$(get "$(token admin)" /projects/projects_list/optimized/)" 400
+finish "10 each role sees what it should" $ok "$WHY"
+
+# 11: no password anywhere it must not be
+ok=0
+LEAK=""
+while read -r key; do
+  p="$(pw "$key")"
+  [ -n "$p" ] || continue
+  grep -qF "$p" "$STATE/seed.log" && { ok=1; LEAK="$LEAK seed.log:$key"; }
+  grep -qF "$p" "$WORK/captured.txt" && { ok=1; LEAK="$LEAK output:$key"; }
+  grep -qF "$p" "$STATE/manifest.json" && { ok=1; LEAK="$LEAK manifest:$key"; }
+done << EOF
+$(python3 -I -c 'import json
+for key, a in json.load(open("scripts/seed/accounts.json"))["accounts"].items():
+    print(key)')
+EOF
+finish "11 the seed prints no password" $ok "no password in seed.log, the manifest or the output of cases 1-8 (leaked:$LEAK)"
+
+# 12: verify names drift, and a rerun puts a missing seeded membership back
+KOK_ID="$(manifest workspaces kok-text)"
+ANNOTATOR_ID="$(manifest users annotator)"
+sql "delete from workspaces_workspace_members where workspace_id = $KOK_ID and user_id = $ANNOTATOR_ID" > /dev/null
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify3.txt" 2>&1
+vrc=$?
+ok=0
+[ "$vrc" -eq 1 ] || ok=1
+grep -qF "FAIL workspace kok-text members" "$WORK/verify3.txt" || ok=1
+tail -1 "$WORK/verify3.txt" | grep -qE '^verify: FAILED \(1 of [0-9]+ checks\)$' || ok=1
+scripts/preview.sh seed > /dev/null 2>&1 || ok=1
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify4.txt" 2>&1 || ok=1
+finish "12 verify names drift and a rerun restores the membership" $ok "verify exit 1 naming the workspace, then OK after the rerun ($(tail -1 "$WORK/verify3.txt"))"
+
+echo "timing: first seed ${FIRST_MS} ms, second ${SECOND_MS} ms (both include docker compose and Django start-up)"
+echo "PASS $PASSED/$TOTAL"
+[ "$PASSED" -eq "$TOTAL" ] || exit 1
+exit 0
