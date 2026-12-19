@@ -234,7 +234,7 @@ for k in owner owner_plain; do
   want "$k reads the 1,200 pairs" "$(post "$(token "$k")" /data/dataitems/get_data_items/ "{\"instance_ids\":[$KOK_PAIRS],\"dataset_type\":\"TranslationPair\"}")" 200
   want "$k pair count" "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1])).get("count"))' "$WORK/body.json")" 1200
 done
-want "manager is not given the pairs" "$(post "$(token manager)" /data/dataitems/get_data_items/ "{\"instance_ids\":[$KOK_PAIRS],\"dataset_type\":\"TranslationPair\"}")" 404
+want "manager is refused the items (organisation owners only)" "$(post "$(token manager)" /data/dataitems/get_data_items/ "{\"instance_ids\":[$KOK_PAIRS],\"dataset_type\":\"TranslationPair\"}")" 403
 want "neighbour_owner is not given the pairs" "$(post "$(token neighbour_owner)" /data/dataitems/get_data_items/ "{\"instance_ids\":[$KOK_PAIRS],\"dataset_type\":\"TranslationPair\"}")" 404
 finish "10 each role sees what it should" $ok "$WHY"
 
@@ -282,7 +282,7 @@ finish "13 the seeded e-mail change verifies and the row is restored" $ok "$WHY"
 
 # 14: a refused seed writes no dataset, and a rerun puts a deleted dataset back (new id) with its rows and log
 SPEECH_ID="$(manifest datasets speech)"
-sql "delete from dataset_instance where instance_id = $SPEECH_ID" > /dev/null
+C exec -T web python manage.py shell -c "from dataset.models import DatasetInstance; DatasetInstance.objects.filter(pk=$SPEECH_ID).delete()" < /dev/null > /dev/null 2>&1  # the ORM cascades (the foreign keys do not)
 AFTER_DELETE="$(sql 'select (select count(*) from dataset_instance), (select count(*) from dataset_datasetbase), (select count(*) from dataset_upload_log)')"
 ok=0
 C exec -T -e SHOONYA_PREVIEW=0 web python manage.py shell -c "$RUN_SEED" < "$ACC" > "$WORK/o14.txt" 2>&1

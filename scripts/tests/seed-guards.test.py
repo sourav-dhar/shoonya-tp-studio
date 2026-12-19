@@ -247,8 +247,8 @@ class SeedGuards(unittest.TestCase):
         # the datasets' own rows are checked before any write, like the catalogue: an address or a URL on another host
         tmp = tempfile.mkdtemp(prefix="seed-guards-")
         try:
-            for name in ("accounts.json", "seed_preview.py"):
-                shutil.copy(os.path.join(SEED_DIR if name == "accounts.json" else os.path.dirname(TARGET), name), os.path.join(tmp, name))
+            shutil.copy(os.path.join(SEED_DIR, "accounts.json"), os.path.join(tmp, "accounts.json"))
+            shutil.copy(TARGET, os.path.join(tmp, "seed_preview.py"))
             with open(os.path.join(SEED_DIR, "seed_rows.py"), encoding="utf-8") as handle:
                 rows_source = handle.read()
             self.assertIn("https://media.preview.shoonya.invalid", rows_source)

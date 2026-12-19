@@ -1,4 +1,5 @@
-"""Read-only check of what seed_preview.py created (3.0-3a: accounts, organisations, invite, join request, workspaces).
+"""Read-only check of what seed_preview.py created (3.0-3a: accounts, organisations, invite, join request, workspaces;
+3.0-3a2: datasets, their rows and upload logs, and what each role may see of them).
 
 Run inside the preview web container, with no stdin:
     python manage.py shell -c "import runpy; runpy.run_path('/seed/verify_seed.py', run_name='__main__')"
@@ -20,9 +21,107 @@ def check(name, ok, why=""):
     RESULTS.append((name, bool(ok), why))
 
 
+# the columns each dataset type is compared on (the rest of a row is checked through the metadata mark and the counts)
+COMPARED_COLUMNS = {
+    "SentenceText": ("text", "language"),
+    "TranslationPair": ("input_text", "output_text", "input_language", "output_language"),
+    "QuestionAnswer": ("question", "answer", "context"),
+    "Summarization": ("text", "summary"),
+    "TextAudit": ("text", "language"),
+    "SpeechConversation": ("audio_url", "audio_duration"),
+    "OCRDocument": ("image_url", "ocr_type"),
+}
+# what visible_datasets(user) must return (shoonya_backend.scope), by account key
+VISIBLE = {"owner": 12, "owner_plain": 11, "manager": 3, "neighbour_owner": 1, "annotator": 0, "reviewer": 0, "nolang": 0}
+
+
+def verify_datasets(seed_rows, orgs, users, limit, platform_languages, DatasetInstance, DatasetUploadLog, apps, visible_datasets):
+    user_keys = dict((u.pk, k) for k, u in users.items())
+    instances = {}
+    total_logs = 0
+    for row in seed_rows.DATASETS:
+        key, org = row["key"], orgs.get(row["org"])
+        found = list(DatasetInstance.objects.filter(organisation_id=org, instance_name=row["instance_name"])) if org else []
+        check("dataset %s exists once" % key, len(found) == 1, "found %d" % len(found))
+        if len(found) != 1:
+            continue
+        instance = found[0]
+        instances[key] = instance
+        check("dataset %s type" % key, instance.dataset_type == row["dataset_type"], instance.dataset_type)
+        check("dataset %s description" % key, instance.instance_description == seed_rows.DATASET_DESCRIPTION)
+        check("dataset %s public_to_managers" % key, instance.public_to_managers == row["public_to_managers"])
+        got_users = sorted(user_keys.get(pk, "?%s" % pk) for pk in instance.users.values_list("pk", flat=True))
+        check("dataset %s users" % key, got_users == sorted(row["users"]), str(got_users))
+        parent = instances.get(row["parent"]) if row["parent"] else None
+        check(
+            "dataset %s parent" % key,
+            instance.parent_instance_id == (parent.pk if parent else None),
+            "parent %s" % instance.parent_instance_id,
+        )
+
+        model = apps.get_model("dataset", row["dataset_type"])
+        items = model.objects.filter(instance_id=instance.pk)
+        check("dataset %s row count" % key, items.count() == row["rows"], "%d rows, expected %d" % (items.count(), row["rows"]))
+        if row["rows"]:
+            marked = items.filter(metadata_json__seed=True, metadata_json__dataset=key).count()
+            check("dataset %s rows are marked as seed data" % key, marked == row["rows"], "%d marked" % marked)
+            columns = COMPARED_COLUMNS[row["dataset_type"]]
+            expected = [tuple(r[c] for c in columns) for r in seed_rows.rows_for(key)]
+            stored = list(items.order_by("id").values_list(*columns))
+            same = len(stored) == len(expected) and all(
+                tuple(str(x) for x in a) == tuple(str(x) for x in b) for a, b in zip(stored, expected)
+            )
+            check("dataset %s rows equal the seed's rows (%s)" % (key, ", ".join(columns)), same)
+            languages = set()
+            for column in ("language", "input_language", "output_language"):
+                if column in columns:
+                    languages |= set(items.values_list(column, flat=True))
+            check("dataset %s languages are platform languages" % key, languages <= platform_languages, str(sorted(languages - platform_languages)))
+
+        logs = list(DatasetUploadLog.objects.filter(instance_id=instance.pk))
+        total_logs += len(logs)
+        check("dataset %s upload logs" % key, len(logs) == (1 if row["rows"] else 0), "%d logs" % len(logs))
+        if row["rows"] and len(logs) == 1:
+            log = logs[0]
+            text = seed_rows.csv_text(key)
+            check("dataset %s upload log is the seeded file" % key, log.sha256 == seed_rows.sha256_hex(text) and log.rows_imported == row["rows"] and log.filename == "seed-%s.csv" % key and log.repeat_count == 0)
+            check("dataset %s upload log is by %s" % (key, row["users"][0]), row["users"][0] in users and log.uploaded_by_id == users[row["users"][0]].pk)
+            check("dataset %s upload log date" % key, log.created_at <= limit, str(log.created_at))
+    check("upload logs in all: one per dataset with rows", total_logs == len([r for r in seed_rows.DATASETS if r["rows"]]), "%d logs" % total_logs)
+    if "en-kok-pairs" in instances:
+        pairs = apps.get_model("dataset", "TranslationPair").objects.filter(instance_id=instances["en-kok-pairs"].pk).count()
+        check("en-kok-pairs has at least 1,000 rows (large pages)", pairs >= 1000, "%d rows" % pairs)
+    if "mixed-audit" in instances:
+        audit = list(apps.get_model("dataset", "TextAudit").objects.filter(instance_id=instances["mixed-audit"].pk).order_by("id").values_list("text", flat=True))
+        check("mixed-audit holds a 2,000-character row", any(len(t) == 2000 for t in audit))
+        check("mixed-audit ends in a duplicate pair", len(audit) == 30 and audit[28] == audit[29])
+    total = sum(r["rows"] for r in seed_rows.DATASETS)
+    stored_total = sum(
+        apps.get_model("dataset", t).objects.filter(instance_id__in=[i.pk for i in instances.values()]).count()
+        for t in sorted(set(r["dataset_type"] for r in seed_rows.DATASETS))
+    )
+    check("1,433 rows in all", stored_total == total == 1433, "%d stored, %d expected" % (stored_total, total))
+    for key, want in sorted(VISIBLE.items()):
+        if key in users:
+            got = visible_datasets(users[key]).count()
+            check("visible datasets of %s (%d)" % (key, want), got == want, "%d" % got)
+    if "manager" in users:
+        names = sorted(visible_datasets(users["manager"]).values_list("instance_name", flat=True))
+        want = sorted(r["instance_name"] for r in seed_rows.DATASETS if r["key"] in ("kok-sentences", "kok-qa", "bn-sentences"))
+        check("the manager sees kok-sentences, kok-qa and bn-sentences", names == want, str(names))
+    if "owner_plain" in users:
+        check(
+            "owner_plain sees no dataset of the neighbour",
+            not visible_datasets(users["owner_plain"]).filter(instance_name="Neighbour sentences (seed)").exists(),
+        )
+
+
 def main():
     import seed_rows
+    from dataset.models import DatasetInstance, DatasetUploadLog
+    from django.apps import apps
     from organizations.models import Invite, Organization
+    from shoonya_backend.scope import visible_datasets
     from users.models import User
     from utils.constants import LANG_CHOICES
     from workspaces.models import Workspace
@@ -121,6 +220,8 @@ def main():
             row["created_by"] in users and workspace.created_by_id == users[row["created_by"]].pk,
         )
         check("workspace %s created_at" % row["key"], workspace.created_at <= limit)
+
+    verify_datasets(seed_rows, orgs, users, limit, platform_languages, DatasetInstance, DatasetUploadLog, apps, visible_datasets)
 
     failed = [r for r in RESULTS if not r[1]]
     for name, ok, why in RESULTS:
