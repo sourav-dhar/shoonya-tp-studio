@@ -4,7 +4,7 @@
 // For every file, a key's rule count higher than in <ref>:<file>, a rule that is new in a key, or a key that is new with
 // counts, is growth. A <ref> that lacks the file is a first run (notice). A file that is missing, malformed or not
 // canonical (sorted keys, two-space indent, trailing newline, no zero count, no empty entry) fails. A `Ratchet-growth:
-// <reason>` trailer in a commit of <ref>..HEAD turns growth into a warning (a dependency upgrade can add axe rules no
+// <reason>` trailer (at least 8 characters) in a commit of <ref>..HEAD turns growth into a warning (a dependency upgrade can add axe rules no
 // screen change caused; same pattern as Lint-baseline-growth, P-33). Exit 0 pass, 1 growth or a bad file, 2 usage error
 // or an unreadable <ref> (a ratchet never passes because its base could not be read).
 const fs = require("node:fs");
@@ -13,6 +13,8 @@ const lib = require("./lib");
 const r = require("../../e2e/support/ratchet");
 
 const TRAILER = "Ratchet-growth";
+// A hint that the reason says something, not a control: anyone can write eight characters.
+const MIN_REASON = 8;
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 function parseArgs(argv) {
@@ -82,22 +84,28 @@ function main() {
     if (!r.isCanonical(text)) bad.push(`${file}: not canonical (sorted keys, two-space indent, trailing newline): rewrite it with npm run ratchet:apply`);
 
     const onBase = lib.readJsonSpec(`${opts.against}:${file}`);
-    if (onBase.data === null || onBase.source.includes("working tree")) {
+    // lib.readJsonSpec falls back to the working-tree file when <ref> lacks it and says so in `source`.
+    const firstRun = onBase.source.includes("working tree");
+    if (onBase.data !== null && !firstRun) {
+      const baseProblems = r.validateBaseline(onBase.data);
+      if (baseProblems.length) throw new Error(`${opts.against}:${file} is malformed: ${baseProblems.join("; ")}`);
+    }
+    if (onBase.data === null || firstRun) {
       notes.push(`ratchet growth: no ${file} on ${opts.against} yet (first run)`);
       continue;
     }
-    const baseProblems = r.validateBaseline(onBase.data);
-    if (baseProblems.length) throw new Error(`${opts.against}:${file} is malformed: ${baseProblems.join("; ")}`);
     growth.push(...growthOf(file, onBase.data, current));
   }
 
   for (const n of notes) console.log(`::notice::${n}`);
-  for (const b of bad) console.log(`bad file: ${b}`);
+  for (const b of bad) console.log(`bad file: ${r.esc(b)}`);
 
   let failed = bad.length > 0;
-  const findings = [...bad.map((b) => `bad file: ${b}`)];
+  const findings = [...bad.map((b) => `bad file: ${r.esc(b)}`)];
   if (growth.length) {
-    const reasons = lib.trailerValues(lib.commitBodies(opts.against), TRAILER).filter(Boolean);
+    const given = lib.trailerValues(lib.commitBodies(opts.against), TRAILER);
+    const reasons = given.filter((reason) => reason.length >= MIN_REASON);
+    if (given.length && !reasons.length) console.log(`a ${TRAILER}: reason needs at least ${MIN_REASON} characters (got: ${given.map((g) => `'${r.esc(g)}'`).join(", ")})`);
     if (reasons.length) {
       for (const g of growth) console.log(`::warning::${g} (${TRAILER}: ${reasons.join("; ")})`);
       findings.push(...growth.map((g) => `growth allowed by trailer: ${g}`));
@@ -119,6 +127,6 @@ function main() {
 try {
   process.exit(main());
 } catch (err) {
-  console.error(err.message);
+  console.error(r.esc(err.message));
   process.exit(2);
 }

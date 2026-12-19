@@ -64,6 +64,7 @@ test("collect lists at most the five most frequent rules per kind, most frequent
   try {
     const raw = path.join(dir, "raw");
     measurement(raw, "a11y", "v|role5", { r1: 1, r2: 2, r3: 3, r4: 4, r5: 5, r6: 6, r7: 7 });
+    fs.mkdirSync(path.join(raw, "layout")); // measured, nothing to report
     const r = run(dir, "--collect", "raw", "--out", "out");
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /r7 \(7\), r6 \(6\), r5 \(5\), r4 \(4\), r3 \(3\)(?!,)/);

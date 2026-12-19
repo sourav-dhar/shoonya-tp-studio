@@ -11,7 +11,8 @@
 //       count, a new rule, a new key with counts) is refused with exit 1 and nothing is written, unless --allow-growth.
 //       --init writes the measurement as is and only while both baselines are {}; --prune removes baseline keys that
 //       were not measured (a removed view); without it they are left alone.
-// Exit 0 done, 1 refused or unreadable input (nothing written), 2 usage error.
+// Both baselines are written all or nothing (temp files, then renames). Exit 0 done, 1 refused or unreadable input
+// (nothing written), 2 usage error.
 const fs = require("node:fs");
 const path = require("node:path");
 const lib = require("./lib");
@@ -60,23 +61,32 @@ function readJson(file) {
   }
 }
 
-// <dir>/<kind>/*.json -> { key: counts }; a file whose name is not its key's hash, or whose counts are malformed, fails.
+// <dir>/<kind>/*.json -> { key: counts }; a file whose name is not its key's hash, whose key is not allowed or whose
+// counts are malformed fails. `commits` holds each record's commit stamp (null when the run had none).
 function collectKind(dir, kind) {
   const kindDir = path.join(dir, kind);
   const merged = {};
-  if (!fs.existsSync(kindDir)) return { merged, present: false };
+  const commits = new Set();
+  if (!fs.existsSync(kindDir)) return { merged, commits, present: false };
   for (const name of fs.readdirSync(kindDir).filter((n) => n.endsWith(".json")).sort()) {
     const file = path.join(kindDir, name);
     const record = readJson(file);
-    if (!isPlainObject(record) || typeof record.key !== "string" || record.key === "") throw new DataError(`${file}: no key`);
-    if (r.keyFile(record.key) !== name) throw new DataError(`${file}: the file name is not the hash of its key '${record.key}'`);
+    if (!isPlainObject(record)) throw new DataError(`${file}: not a measurement record`);
+    try {
+      r.assertKey(record.key);
+    } catch (err) {
+      throw new DataError(`${file}: ${err.message}`);
+    }
+    if (r.keyFile(record.key) !== name) throw new DataError(`${file}: the file name is not the hash of its key '${r.esc(record.key)}'`);
+    if (record.commit !== undefined && (typeof record.commit !== "string" || record.commit === "")) throw new DataError(`${file}: commit must be a non-empty string`);
+    commits.add(record.commit === undefined ? null : record.commit);
     try {
       merged[record.key] = r.normalise(record.counts);
     } catch (err) {
       throw new DataError(`${file}: ${err.message}`);
     }
   }
-  return { merged, present: true };
+  return { merged, commits, present: true };
 }
 
 function topRules(measured) {
@@ -92,6 +102,13 @@ function collect(dir, out) {
   if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new DataError(`no measurements: ${dir} is not a directory`);
   const found = r.KINDS.map((kind) => ({ kind, ...collectKind(dir, kind) }));
   if (!found.some((f) => f.present)) throw new DataError(`no measurements: ${dir} has no ${r.KINDS.join(" or ")} directory`);
+  // A kind that was not measured at all (its specs never ran) is not "clean": --prune would wipe its baseline.
+  const missing = found.filter((f) => !f.present).map((f) => f.kind);
+  if (missing.length) throw new DataError(`${dir} lacks the ${missing.join(" and ")} measurement directory: that kind was not measured, nothing is collected`);
+  const commits = new Set(found.flatMap((f) => [...f.commits]));
+  if (commits.size > 1) {
+    throw new DataError(`the records come from different commits (${[...commits].map((c) => c || "none").join(", ")}): clear ${dir} and run the specs again`);
+  }
   if (!found.some((f) => Object.keys(f.merged).length)) throw new DataError(`no measurements: ${dir} holds no measurement file`);
   fs.mkdirSync(out, { recursive: true });
   const lines = ["### Axe and layout measurements", ""];
@@ -146,8 +163,8 @@ function apply(dir, opts) {
     const measured = readJson(file);
     if (!isPlainObject(measured)) throw new DataError(`${file}: expected an object of key -> counts`);
     for (const key of Object.keys(measured)) {
-      if (key === "" || key === "__proto__") throw new DataError(`${file}: key '${key}' is not allowed`);
       try {
+        r.assertKey(key);
         measured[key] = r.normalise(measured[key]);
       } catch (err) {
         throw new DataError(`${file} ${key}: ${err.message}`);
@@ -182,12 +199,28 @@ function apply(dir, opts) {
     throw new DataError(`${refused.length} count(s) would grow: nothing written (a Ratchet-growth: <reason> trailer plus --allow-growth is the escape)`);
   }
 
-  for (const p of plans) {
-    for (const line of p.changes) console.log(`${p.kind} ${line}`);
-    if (p.changes.length) fs.writeFileSync(path.join(lib.ROOT, r.BASELINE_FILES[p.kind]), r.canonical(p.next));
-  }
+  for (const p of plans) for (const line of p.changes) console.log(`${p.kind} ${line}`);
+  writeAll(plans.filter((p) => p.changes.length).map((p) => ({ file: path.join(lib.ROOT, r.BASELINE_FILES[p.kind]), text: r.canonical(p.next) })));
   const total = plans.reduce((n, p) => n + p.changes.length, 0);
   console.log(total ? `ratchet-apply: ${total} change(s) written` : "ratchet-apply: no change");
+  if (opts.init && total) {
+    console.log("commit these baselines with the trailer `Ratchet-growth: starting baselines measured in CI (3.0-6a2)`: against a base of {} every key is new, and the lint job asks for it");
+  }
+}
+
+// All or nothing: every file goes to <file>.tmp first, then every temp file is renamed over its target.
+function writeAll(files) {
+  const temps = [];
+  try {
+    for (const { file, text } of files) {
+      fs.writeFileSync(`${file}.tmp`, text);
+      temps.push(`${file}.tmp`);
+    }
+    for (const { file } of files) fs.renameSync(`${file}.tmp`, file);
+  } catch (err) {
+    for (const t of temps) fs.rmSync(t, { force: true });
+    throw new DataError(`cannot write the baselines (${err.message}): nothing was changed`);
+  }
 }
 
 function main() {
@@ -200,6 +233,6 @@ function main() {
 try {
   process.exit(main());
 } catch (err) {
-  console.error(err.message);
+  console.error(r.esc(err.message));
   process.exit(err instanceof UsageError ? 2 : 1);
 }
