@@ -1072,6 +1072,173 @@ case_check_build_allow_list() {
   chk "control: favicon, robots.txt, manifest.json and a LICENSE.txt pass" [ "$RC" -eq 0 ]
 }
 
+# --- cases: the CI gate (ci-green.sh) ------------------------------------------------------------------------------
+
+FIXTURES="$HERE/fixtures/ci-green"
+GATE_SHA="0123456789abcdef0123456789abcdef01234567"
+REQUIRED='["unit", "lint", "build", "e2e-mocked"]'
+
+# gate_dir: a private copy of the baseline fixtures in $T/fx plus the required list in $T/fx/required.json.
+gate_dir() {
+  mkdir -p "$T/fx"
+  cp "$FIXTURES/check-runs.json" "$FIXTURES/workflow-runs.json" "$T/fx/"
+  printf '%s\n' "$REQUIRED" > "$T/fx/required.json"
+}
+
+# edit <file> <jq-filter> [jq args...]: rewrites a fixture in place.
+edit() {
+  local f="$T/fx/$1" filter="$2"
+  shift 2
+  jq "$@" "$filter" "$f" > "$f.new" && mv "$f.new" "$f"
+}
+
+gate() { run bash "$REL/ci-green.sh" "${1:-$GATE_SHA}" "$T/fx/required.json" --from-dir "$T/fx"; }
+
+case_gate_green() {
+  gate_dir
+  gate
+  chk "exit 0" [ "$RC" -eq 0 ]
+  chk "prints ci-green: OK 4 checks" [ "$OUT" = "ci-green: OK 4 checks" ]
+  # a check that is not required (build-e2e) may be red
+  edit check-runs.json '(.check_runs[] | select(.name == "build-e2e")) |= (.conclusion = "failure")'
+  gate
+  chk "a red check that is not required does not matter" [ "$RC" -eq 0 ]
+  # the pages of a paginated listing arrive as several JSON documents in one file
+  edit check-runs.json '{total_count: 5, check_runs: .check_runs[0:2]}'
+  jq '{total_count: 5, check_runs: .check_runs[2:]}' "$FIXTURES/check-runs.json" >> "$T/fx/check-runs.json"
+  gate
+  chk "pages joined: the gate sees runs from every page" [ "$RC" -eq 0 ]
+}
+
+case_gate_rerun_failed() {
+  gate_dir
+  # unit passed, then a re-run of it failed: the newest run decides
+  edit check-runs.json '.check_runs += [(.check_runs[] | select(.name == "unit") | .id = 200 | .conclusion = "failure")]'
+  gate
+  chk "a failed re-run after a success is not green" [ "$RC" -eq 1 ]
+  chk "the output names the check" grep -q 'unit' <<<"$OUT"
+  chk "the output never says OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  # the other way round: failed first, green on re-run
+  gate_dir
+  edit check-runs.json '(.check_runs[] | select(.name == "unit")) |= (.conclusion = "failure") | .check_runs += [(.check_runs[] | select(.name == "unit") | .id = 200 | .conclusion = "success")]'
+  gate
+  chk "a green re-run after a failure is green (control)" [ "$RC" -eq 0 ]
+}
+
+case_gate_missing_or_wrong() {
+  local filter label
+  while IFS='|' read -r label filter; do
+    [ -n "$label" ] || continue
+    gate_dir
+    edit check-runs.json "$filter"
+    gate
+    chk "$label: exit 1" [ "$RC" -eq 1 ]
+    chk "$label: not OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  done <<'EOF'
+a required check is missing|.check_runs |= map(select(.name != "lint"))
+a check from another app|(.check_runs[] | select(.name == "lint") | .app.slug) = "other-app"
+a name that only contains the required name|(.check_runs[] | select(.name == "lint") | .name) = "lint-extra"
+a name in another case|(.check_runs[] | select(.name == "lint") | .name) = "Lint"
+a check still running|(.check_runs[] | select(.name == "build")) |= (.status = "in_progress" | .conclusion = null)
+a skipped check|(.check_runs[] | select(.name == "build") | .conclusion) = "skipped"
+a cancelled check|(.check_runs[] | select(.name == "build") | .conclusion) = "cancelled"
+a neutral check|(.check_runs[] | select(.name == "build") | .conclusion) = "neutral"
+a check run of another commit|(.check_runs[] | select(.name == "e2e-mocked") | .head_sha) = "ffffffffffffffffffffffffffffffffffffffff"
+EOF
+}
+
+case_gate_only_ci_runs() {
+  local filter label
+  while IFS='|' read -r label filter; do
+    [ -n "$label" ] || continue
+    gate_dir
+    edit workflow-runs.json "$filter"
+    gate
+    chk "$label: exit 1" [ "$RC" -eq 1 ]
+    chk "$label: not OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  done <<'EOF'
+a workflow_dispatch run of ci.yml|.workflow_runs[0].event = "workflow_dispatch"
+a schedule run|.workflow_runs[0].event = "schedule"
+a run of another workflow file|.workflow_runs[0].path = ".github/workflows/release.yml"
+a run of another commit|.workflow_runs[0].head_sha = "ffffffffffffffffffffffffffffffffffffffff"
+no workflow run at all|.workflow_runs = []
+EOF
+  # control: a pull_request run of ci.yml on that commit counts
+  gate_dir
+  edit workflow-runs.json '.workflow_runs[0].event = "pull_request" | .workflow_runs[0].path = ".github/workflows/ci.yml@refs/pull/1/merge"'
+  gate
+  chk "control: a pull_request run of ci.yml counts" [ "$RC" -eq 0 ]
+  # the release workflow's own jobs (named like a required check, running now) do not break or satisfy the gate
+  gate_dir
+  edit check-runs.json '.check_runs += [{id: 900, name: "build", head_sha: $sha, status: "in_progress", conclusion: null, app: {slug: "github-actions"}, check_suite: {id: 99}, details_url: "https://github.com/example/example/actions/runs/2002/job/9"}]' --arg sha "$GATE_SHA"
+  edit workflow-runs.json '.workflow_runs += [{id: 2002, event: "workflow_dispatch", head_sha: $sha, path: ".github/workflows/release.yml", check_suite_id: 99}]' --arg sha "$GATE_SHA"
+  gate
+  chk "a running job of the release workflow named build is ignored" [ "$RC" -eq 0 ]
+  gate_dir
+  edit check-runs.json '(.check_runs[] | select(.name == "build")) |= (.id = 900 | .details_url = "https://github.com/example/example/actions/runs/2002/job/9")'
+  edit workflow-runs.json '.workflow_runs += [{id: 2002, event: "workflow_dispatch", head_sha: $sha, path: ".github/workflows/release.yml", check_suite_id: 99}]' --arg sha "$GATE_SHA"
+  gate
+  chk "a green build from a run that is not ci.yml on push or pull_request does not satisfy build" [ "$RC" -eq 1 ]
+}
+
+case_gate_arguments() {
+  gate_dir
+  run bash "$REL/ci-green.sh"
+  chk "no arguments: exit 2" [ "$RC" -eq 2 ]
+  run bash "$REL/ci-green.sh" "not-a-sha" "$T/fx/required.json" --from-dir "$T/fx"
+  chk "a sha that is not 40 hex digits: exit 2" [ "$RC" -eq 2 ]
+  run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/missing.json" --from-dir "$T/fx"
+  chk "a missing required list: exit 2" [ "$RC" -eq 2 ]
+  local bad
+  for bad in '[]' '{"a": 1}' '["unit", 3]' '["unit", ""]' 'not json' '["un it; x"]'; do
+    printf '%s\n' "$bad" > "$T/fx/bad.json"
+    run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/bad.json" --from-dir "$T/fx"
+    chk "a required list that is $bad: exit 2" [ "$RC" -eq 2 ]
+  done
+  rm "$T/fx/workflow-runs.json"
+  gate
+  chk "a missing fixture file: exit 2" [ "$RC" -eq 2 ]
+}
+
+# fake_gh_ci <mode>: a gh that serves the fixtures for the two listings the gate asks for and logs its arguments.
+fake_gh_ci() {
+  mkdir -p "$T/fakebin"
+  cat > "$T/fakebin/gh" <<EOF
+#!/bin/bash
+echo "\$*" >> "$T/gh.log"
+[ "$1" = fail ] && exit 1
+case "\$*" in
+  *"commits/$GATE_SHA/check-runs"*"--paginate"*) cat "$T/fx/check-runs.json" ;;
+  *"actions/runs?head_sha=$GATE_SHA"*"--paginate"*) cat "$T/fx/workflow-runs.json" ;;
+  *) echo "unexpected gh call" >&2; exit 9 ;;
+esac
+EOF
+  chmod +x "$T/fakebin/gh"
+}
+
+case_gate_live_listing() {
+  gate_dir
+  fake_gh_ci ok
+  PATH="$T/fakebin:$PATH" GITHUB_REPOSITORY="example/example" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
+  chk "the live path reads both listings and passes" [ "$RC" -eq 0 ]
+  chk "it asked for the commit's check runs, all of them, paginated" grep -qE "repos/example/example/commits/$GATE_SHA/check-runs\?per_page=100&filter=all .*--paginate|--paginate .*repos/example/example/commits/$GATE_SHA/check-runs\?per_page=100&filter=all" "$T/gh.log"
+  chk "it asked for the workflow runs of that commit, paginated" grep -qE "repos/example/example/actions/runs\?head_sha=$GATE_SHA&per_page=100" "$T/gh.log"
+  fake_gh_ci fail
+  PATH="$T/fakebin:$PATH" GITHUB_REPOSITORY="example/example" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
+  chk "a gh that fails is never green (exit non-zero)" [ "$RC" -ne 0 ]
+  chk "a gh that fails never prints OK" bash -c '! grep -q "ci-green: OK" <<<"$1"' _ "$OUT"
+  PATH="$T/fakebin:$PATH" run bash "$REL/ci-green.sh" "$GATE_SHA" "$T/fx/required.json"
+  chk "without GITHUB_REPOSITORY and without --from-dir: exit 2" [ "$RC" -eq 2 ]
+}
+
+case_required_file() {
+  local f="$HERE/../../ops/release/required-checks.json" ci="$HERE/../../.github/workflows/ci.yml" n
+  chk "required-checks.json is a non-empty list of names" jq -e 'type == "array" and length > 0 and all(type == "string" and test("^[A-Za-z0-9_.-]+$"))' "$f"
+  for n in $(jq -r '.[]' "$f"); do
+    chk "ci.yml has a job named $n" grep -qE "^    name: $n\$" "$ci"
+  done
+}
+
 # --- runner ------------------------------------------------------------------------------------------------------
 
 run_case() {
@@ -1132,6 +1299,13 @@ run_case case_check_build_allow_list "check-build refuses dot files, service wor
 run_case case_check_build_ok "check-build accepts the fake build"
 run_case case_check_build_refusals "check-build refuses a bad root, title, script, manifest, map file, origin or size"
 run_case case_check_build_silent "check-build never prints the API origin"
+run_case case_gate_green "ci-green passes when every required check's newest run succeeded"
+run_case case_gate_rerun_failed "ci-green fails when a re-run of a required check failed after an earlier success"
+run_case case_gate_missing_or_wrong "ci-green fails on a missing check, another app, a look-alike name, an unfinished, skipped or other-commit check"
+run_case case_gate_only_ci_runs "ci-green counts only ci.yml runs of push or pull_request events on that commit"
+run_case case_gate_arguments "ci-green refuses bad arguments, a bad required list and missing fixtures"
+run_case case_gate_live_listing "ci-green reads both listings with gh and fails closed when gh fails"
+run_case case_required_file "required-checks.json names jobs that ci.yml has"
 
 echo
 if [ "$PASSED" -eq "$TOTAL" ]; then

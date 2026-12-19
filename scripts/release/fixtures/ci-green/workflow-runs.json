@@ -1,0 +1,15 @@
+{
+  "total_count": 1,
+  "workflow_runs": [
+    {
+      "id": 1001,
+      "name": "CI",
+      "event": "push",
+      "head_sha": "0123456789abcdef0123456789abcdef01234567",
+      "path": ".github/workflows/ci.yml",
+      "status": "completed",
+      "conclusion": "success",
+      "check_suite_id": 10010
+    }
+  ]
+}
