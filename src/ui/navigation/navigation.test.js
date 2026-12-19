@@ -1,4 +1,4 @@
-import { navLinksFor, NAV_LINKS } from "./navigation";
+import { navLinksFor, drawerLinksFor, NAV_LINKS } from "./navigation";
 import { userForRole } from "../../test-utils/users";
 
 const labels = (user) => navLinksFor(user).map((l) => l.label);
@@ -41,4 +41,19 @@ test("the table has one row per id, in display order", () => {
 
 test("a resolved link carries only id, label and to", () => {
   navLinksFor(userForRole(5)).forEach((link) => expect(Object.keys(link).sort()).toEqual(["id", "label", "to"]));
+});
+
+test("the drawer lists the same links as the bar for a known role", () => {
+  [1, 4, 5, 6].forEach((role) => expect(drawerLinksFor(userForRole(role))).toEqual(navLinksFor(userForRole(role))));
+});
+
+test("the drawer falls back to Projects and Analytics while the role is unknown", () => {
+  const fallback = [
+    { id: "projects", label: "Projects", to: "/projects" },
+    { id: "analytics", label: "Analytics", to: "/analytics" },
+  ];
+  expect(drawerLinksFor([])).toEqual(fallback);
+  expect(drawerLinksFor(undefined)).toEqual(fallback);
+  expect(drawerLinksFor({ role: 9 })).toEqual(fallback);
+  expect(navLinksFor([])).toEqual([]); // the desktop bar does not
 });

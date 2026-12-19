@@ -49,7 +49,7 @@ import Logout from "../../../../redux/actions/UserManagement/Logout";
 import Modal from "./Modal";
 import Transliteration from "../../container/Transliteration/Transliteration";
 import CustomizedSnackbars from "../common/Snackbar";
-import { navLinksFor } from "../../../navigation/navigation";
+import { drawerLinksFor, navLinksFor } from "../../../navigation/navigation";
 import { safeAppPath } from "../../../../utils/safeUrl";
 import NotificationAPI from "../../../../redux/actions/api/Notification/Notification";
 import UpdateUIPrefsAPI from "../../../../redux/actions/api/UserManagement/UpdateUIPrefs";
@@ -347,21 +347,23 @@ const handleRTLChange = (event) => {
         !notification?.seen_json[loggedInUserData.id]
     );
 
-  // One list of links for both layouts (D4): the desktop bar renders it in a row, the mobile drawer through `tabs`.
-  const navTabs = navLinksFor(loggedInUserData).map((link) => (
-    <Typography key={link.id} variant="body1">
-      <NavLink
-        to={link.to}
-        className={({ isActive }) =>
-          isActive ? classes.highlightedMenu : classes.headerMenu
-        }
-      >
-        {link.label}
-      </NavLink>
-    </Typography>
-  ));
-
-   
+  // One table for both layouts (D4): the desktop bar renders navLinksFor in a row, the mobile drawer renders the same
+  // links through `tabs` (with its fallback while the role is unknown).
+  const renderNavLinks = (links) =>
+    links.map((link) => (
+      <Typography key={link.id} variant="body1">
+        <NavLink
+          to={link.to}
+          className={({ isActive }) =>
+            isActive ? classes.highlightedMenu : classes.headerMenu
+          }
+        >
+          {link.label}
+        </NavLink>
+      </Typography>
+    ));
+  const navTabs = renderNavLinks(navLinksFor(loggedInUserData));
+  const drawerTabs = renderNavLinks(drawerLinksFor(loggedInUserData));
 
   const userSettings = [
     {
@@ -474,7 +476,7 @@ const handleRTLChange = (event) => {
       >
         {isMobile ? (
           <MobileNavbar
-            tabs={navTabs}
+            tabs={drawerTabs}
             userSettings={userSettings}
             appSettings={appSettings}
             appInfo={appInfo}

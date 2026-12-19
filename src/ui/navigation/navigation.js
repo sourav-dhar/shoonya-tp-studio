@@ -31,3 +31,17 @@ export function navLinksFor(user) {
     .map((link) => ({ id: link.id, label: link.label, to: link.to(user) }))
     .filter((link) => link.to !== null);
 }
+
+// The mobile drawer is the only navigation on a phone and nothing is rehydrated after a reload (K-44), so while the role
+// is unknown (before `me` answers, or after it fails) it keeps the two links it always showed. The desktop bar stays empty.
+const DRAWER_FALLBACK_IDS = ["projects", "analytics"];
+
+export function drawerLinksFor(user) {
+  const links = navLinksFor(user);
+  if (links.length > 0) return links;
+  return NAV_LINKS.filter((link) => DRAWER_FALLBACK_IDS.includes(link.id)).map((link) => ({
+    id: link.id,
+    label: link.label,
+    to: link.to(user),
+  }));
+}
