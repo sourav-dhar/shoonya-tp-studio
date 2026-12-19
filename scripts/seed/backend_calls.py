@@ -7,7 +7,8 @@ Celery task, send a mail or look up a host; none of that may leave the container
   no_network      a name lookup other than db, redis and localhost refuses the run
   no_mail         the locmem mail backend; a message in its outbox at the end refuses the run
   call            one view call as one user; an unexpected HTTP status refuses the run
-Every refusal raises SeedRefusal; the seed's transaction is rolled back and the run exits 1.
+Every refusal raises SeedRefusal; the seed's transaction is rolled back and the run exits 1 (7 for SeedDataMismatch: the
+tables do not fit, nothing of the work was written).
 """
 import contextlib
 import io
@@ -18,6 +19,10 @@ LOCMEM = "django.core.mail.backends.locmem.EmailBackend"
 
 class SeedRefusal(Exception):
     """The seed would have left the container, or a view refused what the seed asked of it."""
+
+
+class SeedDataMismatch(SeedRefusal):
+    """The seed's own tables do not fit the backend or the seeded entities; raised before the first write of the work."""
 
 
 class _Guard:

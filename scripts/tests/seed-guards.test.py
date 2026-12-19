@@ -380,7 +380,8 @@ class SeedGuards(unittest.TestCase):
             self.assertEqual("seed_work" in imported, name == "seed", "seed_work is imported only by seed(): " + name)
             self.assertEqual("work_rows" in imported, name == "validate_work", "work_rows is imported only by validate_work(): " + name)
         # the work comes after the datasets, and the work's dates are the last write of the transaction
-        seed_source = ast.get_source_segment(open(TARGET, encoding="utf-8").read(), functions["seed"])
+        with open(TARGET, encoding="utf-8") as handle:
+            seed_source = ast.get_source_segment(handle.read(), functions["seed"])
         self.assertLess(seed_source.index("upload_data_to_data_instance("), seed_source.index("seed_work.seed_work("))
         self.assertLess(seed_source.index("seed_work.seed_work("), seed_source.index("seed_work.fix_work_dates("))
         self.assertLess(seed_source.index("DatasetUploadLog.objects.filter"), seed_source.index("seed_work.fix_work_dates("))
