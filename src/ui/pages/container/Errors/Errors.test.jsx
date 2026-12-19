@@ -36,3 +36,21 @@ test("the pages carry no request address, e-mail or token", () => {
   const { container } = renderWithProviders(<NotFoundPage />, { route: "/nothing?next=https://elsewhere.example" });
   expect(container.textContent).not.toMatch(/secret-token|someone@|elsewhere/);
 });
+
+describe("landmark and tab title", () => {
+  beforeEach(() => {
+    document.title = "Shoonya";
+  });
+
+  test.each([
+    ["not found", <NotFoundPage />, "Page not found"],
+    ["not available", <NotAvailablePage />, "Not available for your role"],
+  ])("%s is a main landmark and sets the tab title, then restores it", (_name, page, title) => {
+    const { unmount } = renderWithProviders(page, { route: "/nothing?next=https://elsewhere.example", role: 1 });
+    expect(screen.getByRole("main")).toContainElement(screen.getByRole("heading", { level: 1, name: title }));
+    expect(document.title).toBe(title);
+    expect(document.title).not.toMatch(/nothing|elsewhere/);
+    unmount();
+    expect(document.title).toBe("Shoonya");
+  });
+});

@@ -66,3 +66,13 @@ test("a page that does not throw renders as is", () => {
   render(shell("/a", <p>fine page</p>));
   expect(screen.getByText("fine page")).toBeInTheDocument();
 });
+
+test("the fallback is a main landmark and sets the tab title, then restores it", () => {
+  document.title = "Shoonya";
+  const { rerender } = render(shell("/a", <Boom />), { wrapper: MemoryRouter });
+  expect(screen.getByRole("main")).toContainElement(screen.getByRole("heading", { level: 1, name: "Something went wrong" }));
+  expect(document.title).toBe("Something went wrong");
+  expect(document.title).not.toMatch(/exploded|secret/);
+  rerender(shell("/b", <p>the next page</p>));
+  expect(document.title).toBe("Shoonya");
+});
