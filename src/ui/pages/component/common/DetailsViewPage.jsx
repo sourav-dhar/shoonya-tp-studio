@@ -43,7 +43,6 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import TaskAnalytics from "../../container/Progress/Workspace/TaskAnalytics";
 import MetaAnalytics from "../../container/Progress/Workspace/MetaAnalytics";
 import ProgressAnalytics from "../../container/Progress/Workspace/ProgressAnalytics";
-import { DriveEta } from "@material-ui/icons";
 import PerformanceAnalytics from "../../container/Progress/Workspace/PerformanceAnalytics";
 import InviteUsersDialog from "./InviteUsersDialog";
 import UserRolesList from "../../../../utils/UserMappedByRole/UserRolesList";

@@ -23,7 +23,7 @@ import SentanceCountMetaAnalyticsChart from '../MetaAnalytics/SentanceCountMetaA
 import exportFromJSON from 'export-from-json';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
-import { KeyboardArrowDown } from "@material-ui/icons";
+import KeyboardArrowDown from "@mui/icons-material/KeyboardArrowDown";
 const StyledMenu = styled((props) => (
   <Menu
     elevation={3}
