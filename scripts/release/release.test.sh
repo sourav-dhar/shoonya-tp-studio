@@ -1239,6 +1239,113 @@ case_required_file() {
   done
 }
 
+# --- cases: publishing (publish.sh, against a fake gh) ---------------------------------------------------------------
+
+PUB_SHA="abc1234000000000000000000000000000000000"
+
+# publish_env: a release signed with k1 in $T/out, the fake gh first on PATH, an empty fake GitHub in $T/gh.
+publish_env() {
+  keys
+  release "$T/out" || { echo "    release failed"; : > "$T/FAILED"; return 1; }
+  mkdir -p "$T/fakebin" "$T/gh"
+  cp "$HERE/fixtures/fake-gh-publish.sh" "$T/fakebin/gh"
+  chmod +x "$T/fakebin/gh"
+}
+
+publish() {
+  PATH="$T/fakebin:$PATH" FAKE_GH_STATE="$T/gh" GITHUB_REPOSITORY="example/example" GITHUB_SHA="${PUB_SHA_OVERRIDE:-$PUB_SHA}" \
+    run bash "$REL/publish.sh" "${1:-$T/out}" "${2:-$TAG}" "${3:-$T/allowed}"
+}
+
+ghlog() { cat "$T/gh/gh.log" 2>/dev/null; }
+
+case_publish_happy() {
+  publish_env || return
+  publish
+  chk "exit 0" [ "$RC" -eq 0 ]
+  chk "says published and the tag" [ "$OUT" = "publish: published $TAG" ]
+  chk "the release is public, not a prerelease, for the commit" jq -e --arg t "$TAG" --arg s "$PUB_SHA" '.[0] | .tag_name == $t and .draft == false and .prerelease == false and .target_commitish == $s' "$T/gh/releases.json"
+  chk "it has the archive, SHA256SUMS and the signature" jq -e --arg a "$TAG.tar.gz" '[.[0].assets[].name] | sort == ["SHA256SUMS", "SHA256SUMS.sig", $a]' "$T/gh/releases.json"
+  chk "it is the latest release" [ "$(cat "$T/gh/latest")" = "$TAG" ]
+  # order: it is created as a draft first, the assets are read back, only then is it published
+  chk "created as a draft, targeting the commit" grep -qE "^release create $TAG .*--draft" <<<"$(ghlog)"
+  chk "created with --target of the commit" grep -q -- "--target $PUB_SHA" <<<"$(ghlog)"
+  local create dl patch
+  create="$(ghlog | grep -n '^release create' | head -1 | cut -d: -f1)"
+  dl="$(ghlog | grep -n 'releases/assets/' | head -1 | cut -d: -f1)"
+  patch="$(ghlog | grep -n 'PATCH' | head -1 | cut -d: -f1)"
+  chk "draft, then the read-back, then the publishing call" [ -n "$create" ] && [ -n "$dl" ] && [ -n "$patch" ] && [ "$create" -lt "$dl" ] && [ "$dl" -lt "$patch" ]
+  chk "the notes name no server" bash -c '! grep -qiE "https?://|[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+" <<<"$(grep -m1 "^release create" "$1")"' _ "$T/gh/gh.log"
+  chk "no delete call" bash -c '! grep -q DELETE "$1"' _ "$T/gh/gh.log"
+}
+
+case_publish_refuses_existing() {
+  publish_env || return
+  printf '%s %s\n' "$TAG" "$PUB_SHA" > "$T/gh/tags"
+  publish
+  chk "an existing tag: exit 1" [ "$RC" -eq 1 ]
+  chk "an existing tag: nothing created" bash -c '! grep -q "^release create" "$1"' _ "$T/gh/gh.log"
+  rm -rf "$T/gh"; mkdir -p "$T/gh"
+  jq -n --arg t "$TAG" '[{id: 7, tag_name: $t, draft: true, prerelease: false, assets: []}]' > "$T/gh/releases.json"
+  publish
+  chk "an existing draft of that tag: exit 1" [ "$RC" -eq 1 ]
+  chk "an existing draft of that tag: nothing created" bash -c '! grep -q "^release create" "$1"' _ "$T/gh/gh.log"
+  chk "an existing draft is not deleted either" bash -c '! grep -q DELETE "$1"' _ "$T/gh/gh.log"
+}
+
+case_publish_bad_upload() {
+  local what
+  for what in FAKE_GH_CORRUPT_ASSET FAKE_GH_DROP_ASSET; do
+    publish_env || return
+    env "$what=1" PATH="$T/fakebin:$PATH" FAKE_GH_STATE="$T/gh" GITHUB_REPOSITORY="example/example" GITHUB_SHA="$PUB_SHA" \
+      bash "$REL/publish.sh" "$T/out" "$TAG" "$T/allowed" >"$T/pub.out" 2>&1
+    RC=$?
+    OUT="$(cat "$T/pub.out")"
+    chk "$what: exit 1" [ "$RC" -eq 1 ]
+    chk "$what: never published" bash -c '! grep -q PATCH "$1"' _ "$T/gh/gh.log"
+    chk "$what: the draft is deleted" jq -e 'length == 0' "$T/gh/releases.json"
+    chk "$what: no tag was made" test ! -s "$T/gh/tags"
+    rm -rf "$T/gh" "$T/out" "$T/fakebin"
+  done
+}
+
+case_publish_patch_fails() {
+  publish_env || return
+  FAKE_GH_PATCH_FAIL=1 publish
+  chk "the publishing call fails: exit 1" [ "$RC" -eq 1 ]
+  chk "the draft is deleted" jq -e 'length == 0' "$T/gh/releases.json"
+}
+
+case_publish_not_latest_keeps_release() {
+  publish_env || return
+  FAKE_GH_PATCH_LIES=1 publish
+  chk "published but not the latest: exit 1" [ "$RC" -eq 1 ]
+  chk "a published release is never deleted" bash -c '! grep -q DELETE "$1"' _ "$T/gh/gh.log"
+  chk "the published release is still there" jq -e 'length == 1 and .[0].draft == false' "$T/gh/releases.json"
+}
+
+case_publish_refusals_before_gh() {
+  publish_env || return
+  rm -f "$T/gh/gh.log"
+  publish "$T/out" "frontend-latest"
+  chk "a bad tag: exit 2" [ "$RC" -eq 2 ]
+  PUB_SHA_OVERRIDE="deadbee000000000000000000000000000000000" publish
+  chk "a commit that is not the tag's: exit 2" [ "$RC" -eq 2 ]
+  PUB_SHA_OVERRIDE="abc1234" publish
+  chk "a commit that is not 40 hex digits: exit 2" [ "$RC" -eq 2 ]
+  PATH="$T/fakebin:$PATH" FAKE_GH_STATE="$T/gh" GITHUB_SHA="$PUB_SHA" run bash "$REL/publish.sh" "$T/out" "$TAG" "$T/allowed"
+  chk "no repository: exit 2" [ "$RC" -eq 2 ]
+  run bash "$REL/publish.sh" "$T/out" "$TAG"
+  chk "missing argument: exit 2" [ "$RC" -eq 2 ]
+  # a release that does not verify is not published
+  publish "$T/out" "$TAG" "$T/allowed2"
+  chk "signed by a key the committed file does not list: exit 1" [ "$RC" -eq 1 ]
+  printf x >> "$T/out/$TAG.tar.gz"
+  publish
+  chk "a tampered archive: exit 1" [ "$RC" -eq 1 ]
+  chk "none of these called gh" test ! -e "$T/gh/gh.log"
+}
+
 # --- runner ------------------------------------------------------------------------------------------------------
 
 run_case() {
@@ -1306,6 +1413,12 @@ run_case case_gate_only_ci_runs "ci-green counts only ci.yml runs of push or pul
 run_case case_gate_arguments "ci-green refuses bad arguments, a bad required list and missing fixtures"
 run_case case_gate_live_listing "ci-green reads both listings with gh and fails closed when gh fails"
 run_case case_required_file "required-checks.json names jobs that ci.yml has"
+run_case case_publish_happy "publish creates a draft, reads the assets back, then publishes and confirms"
+run_case case_publish_refuses_existing "publish refuses a tag or draft that already exists and touches nothing"
+run_case case_publish_bad_upload "publish deletes its draft and never publishes when an asset is corrupted or missing"
+run_case case_publish_patch_fails "publish deletes its draft when publishing fails"
+run_case case_publish_not_latest_keeps_release "publish never deletes a release that is already public"
+run_case case_publish_refusals_before_gh "publish refuses bad arguments and unverifiable releases before it calls gh"
 
 echo
 if [ "$PASSED" -eq "$TOTAL" ]; then
