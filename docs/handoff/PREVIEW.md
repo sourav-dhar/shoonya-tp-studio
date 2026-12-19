@@ -14,8 +14,11 @@ The preview builds the backend from a **separate clone**, checked out detached a
 sha). It never builds from, mounts or changes the owner's own backend checkout.
 
 - **Clone location.** Default `<main checkout of this repository>/../backend-preview`, shared by every worktree of this
-  repository (`git rev-parse --git-common-dir` finds the main checkout). `CORE_DIR=<path>` overrides it (for a second,
-  parallel preview use another `CORE_DIR`, `PREVIEW_PROJECT` and the `PREVIEW_*_PORT` variables).
+  repository (`git rev-parse --git-common-dir` finds the main checkout). `CORE_DIR=<path>` overrides it. It must be a
+  clone of the backend fork (its `origin` must equal `PREVIEW_CORE_URL`) and never a working checkout (a directory
+  named like the owner's working checkout is refused, exit 3). Two previews at the same time need different `CORE_DIR`,
+  `PREVIEW_PROJECT` (it must start with `shoonya-preview`: the script refuses other names, because `up --reset` runs
+  `docker compose down -v` on that project, exit 2) and `PREVIEW_*_PORT` values.
   `scripts/preview.sh up` creates the clone on first use (about 35 s, 135 MB), fetches and checks out the pin on every
   run. If the clone has local changes it stops (exit 7): it is a throwaway clone, discard them.
 - **Stale image.** The backend image `shoonya-core:preview` carries the sha it was built from as the label
@@ -28,7 +31,7 @@ sha). It never builds from, mounts or changes the owner's own backend checkout.
 
 ## Prerequisites
 
-- Docker Desktop running (`open -a Docker`), with at least 4 GB for its VM (the stack uses about 0.65 GiB idle) and
+- Docker Desktop running (`open -a Docker`) with Docker Compose 2.17 or newer (`up -d --wait --wait-timeout` needs it; check with `docker compose version`), with at least 4 GB for its VM (the stack uses about 0.65 GiB idle) and
   about 3 GB of disk for the backend image (2.76 GB, arm64 or amd64 as the Mac) plus the clone.
 - Network the first time: the clone, the base image `python:3.7` (about 1 GB), the Python packages and the nltk `punkt`
   data of the image build (K-56), and the three small public images (`postgres:11`, `redis:7-alpine`, Mailpit).
@@ -45,7 +48,7 @@ sha). It never builds from, mounts or changes the owner's own backend checkout.
 | `scripts/preview.sh up --reset` | delete the preview database volume first (and the login: a new password), then everything above | 3.0-2a |
 | `scripts/preview.sh up --build` | rebuild the backend image even when its label matches the pin | 3.0-2a |
 | `scripts/preview.sh up --no-frontend` | backend only (no dev server: saves about 2 GB of RAM) | 3.0-2a |
-| `scripts/preview.sh status` / `logs [service]` | containers, dev server state, pin; last 200 lines of a compose service (`logs frontend`: the dev server) | 3.0-2a |
+| `scripts/preview.sh status` / `logs [service]` | containers, dev server state, pin; last 200 lines of a compose service (`logs frontend`: the dev server; the service name must match `[a-z][a-z0-9_-]*`) | 3.0-2a |
 | `scripts/preview.sh accounts` | print the login | 3.0-2a |
 | `scripts/preview.sh down` | stop the dev server and the containers; the database volume is kept | 3.0-2a |
 | `scripts/preview.sh up --ci-env` | run the backend as CI does (`ENV=ci`, DEBUG off); used when recording fixtures | 3.0-2b |
@@ -62,7 +65,8 @@ ports (`ops/preview/preview.env`): with other ports only the links inside mails 
 Exit codes: 0 ok; 2 usage, or `ops/ci/core-ref` is not one 40-character lowercase sha; 3 the clone is missing and cannot
 be created, or the pinned sha cannot be fetched; 4 Docker is not running; 5 a port is taken by something that is not
 this preview; 6 a timeout or a failed compose step (the last 50 lines of the web log are shown); 7 the backend clone
-has local changes; 8 the database was migrated by a newer backend (needs `--reset`); 9 the bootstrap login was refused.
+has local changes; 8 the database was migrated by a newer backend (needs `--reset`); 9 the bootstrap login was refused;
+1 nothing to show (`logs frontend` before a dev server ran, `accounts` before the first `up`).
 
 ## Login before the seed (3.0-2a)
 
@@ -75,6 +79,17 @@ Organization, Projects, Datasets, Analytics, Admin). The bootstrap script refuse
 preview container (`SHOONYA_PREVIEW=1`), `ENV` is `dev` or `ci`, production security is off, the database host is
 the preview's `db`, and every user in the database is on `@preview.shoonya.invalid`. 3.0-3a decides whether the seed
 keeps this account.
+
+The dev server is started with `REACT_APP_BASE_URL` and `REACT_APP_APIGW_BASE_URL` both set to the preview API
+(`src/config/config.js` reads both), so a value in your shell or in `.env.local` cannot send requests, or the
+throwaway token, to another host. Ctrl-C during `up` does not stop a dev server that is already running: stop it with
+`scripts/preview.sh down` (`frontend.pid` holds the pid and the process start time; `down` only kills the process it
+started). The image tags `postgres:11` and `redis:7-alpine` are mutable and old; only Mailpit is pinned by digest (the
+database files are throwaway, so a newer patch release is harmless).
+
+**Until the seed exists (3.0-3a), the bootstrap login has no organisation**, so pages that need one are expected to
+fail: Organization settings (`OrganizationSettings.jsx:17-18`) and the Progress and Performance analytics pages
+(`ProgressAnalytics.jsx:354`, `PerformanceAnalytics.jsx:199`) throw. Do not report them as phase 3 regressions.
 
 ## Measured (2026-12-19, Apple silicon Mac, Docker Desktop 29.9.3, VM 7.75 GiB; backend `7b3bcb30`)
 
@@ -152,7 +167,9 @@ creates a user, and a user outside that domain makes the next seed refuse (exit 
 |---|---|
 | usage printed (exit 2) | an unknown command or option; the usage text lists them |
 | "ops/ci/core-ref must hold one full 40-character sha" (exit 2) | the file must hold exactly one lowercase 40-character sha and a newline; a short sha or a branch name is refused |
+| "PREVIEW_PROJECT must start with shoonya-preview" (exit 2) | unset `PREVIEW_PROJECT`, or name it `shoonya-preview-<something>`; the script never touches another compose project |
 | "node_modules is missing" (exit 2) | `npm ci --legacy-peer-deps`, or `--no-frontend` |
+| "the backend clone ... has origin ..., not ..." or "looks like a working checkout" (exit 3) | `CORE_DIR` points at something that is not a clone of the backend fork: remove it, or point `CORE_DIR` at a throwaway clone (or unset it) |
 | "backend clone not found ... git clone failed" or "cannot fetch ..." (exit 3) | check the network; or set `CORE_DIR` to an existing clone of the backend fork |
 | "start Docker Desktop" (exit 4) | `open -a Docker`, wait until it is running, retry |
 | "port <n> is taken" (exit 5) | stop what uses it (`lsof -iTCP:<n> -sTCP:LISTEN`); never stop the older stack on 8001/3100 |
