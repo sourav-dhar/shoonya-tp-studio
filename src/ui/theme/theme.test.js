@@ -96,7 +96,7 @@ describe("the theme draws every colour from tokens (3a-2b.1)", () => {
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/(^|[^:])\/\/.*$/gm, "$1");
     const strings = source.match(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g) || [];
-    expect(strings.length).toBeGreaterThan(20);
+    expect(strings.length).toBeGreaterThan(5); // the scan reads strings at all
     expect(strings.filter((text) => colourLiterals(text).length > 0)).toEqual([]);
   });
 

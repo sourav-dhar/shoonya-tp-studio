@@ -12,12 +12,12 @@ export const themeOptions = {
       contrastText: tokens.color.white,
     },
     secondary: {
-      light: "#FFFFFF",
-      main: "#FFFFFF",
-      dark: "#FFFFFF",
-      contrastText: "#000000",
+      light: tokens.color.white,
+      main: tokens.color.white,
+      dark: tokens.color.white,
+      contrastText: tokens.legacy.black,
     },
-    // MUI's default error red (#d32f2f) is 4.48:1 on paper; field labels,
+    // MUI's default error red is 4.48:1 on paper; field labels,
     // helper text and borders in error all draw from this.
     error: { main: tokens.field.error },
     background: {
@@ -86,14 +86,14 @@ export const themeOptions = {
       fontSize: "0.875rem",
       fontFamily: tokens.font.body,
       fontWeight: "400",
-      color: "#0C0F0F",
+      color: tokens.legacy.body2,
       lineHeight: "22px",
     },
     caption: {
       fontSize: "0.75rem",
       fontFamily: tokens.font.body,
       fontWeight: "400",
-      color: "#3A3A3A"
+      color: tokens.legacy.caption,
     },
     subtitle1: {
       fontSize: "1.125rem",
@@ -143,19 +143,19 @@ export const themeOptions = {
       styleOverrides: {
         root: {
           "&:nth-child(odd)": {
-            backgroundColor: "#D6EAF8",
+            backgroundColor: tokens.legacy.zebraOdd,
           },
           "&:nth-child(even)": {
-            backgroundColor: "#E9F7EF",
+            backgroundColor: tokens.legacy.zebraEven,
           },
           "&.MuiTableRow-hover:hover:nth-of-type(odd)": {
-            backgroundColor: "#D6EAF8",
+            backgroundColor: tokens.legacy.zebraOdd,
           },
           "&.MuiTableRow-hover:hover:nth-of-type(even)": {
-            backgroundColor: "#E9F7EF",
+            backgroundColor: tokens.legacy.zebraEven,
           },
           "&.MuiTableRow-footer": {
-            backgroundColor: "#fff",
+            backgroundColor: tokens.color.white,
           },
         },
       },
@@ -194,7 +194,7 @@ export const themeOptions = {
       styleOverrides: {
         head: {
           padding: ".6rem .5rem .6rem 1.5rem",
-          backgroundColor: "#F8F8FA !important",
+          backgroundColor: tokens.legacy.tableHeadImportant,
           marginLeft: "25px",
           letterSpacing: "0.74",
           fontWeight: "bold",
@@ -207,7 +207,7 @@ export const themeOptions = {
         root: {
           boxShadow: "none !important",
           borderRadius: 0,
-          border: "1px solid rgb(224 224 224)",
+          border: tokens.legacy.paperBorderRule,
         },
       },
     },
@@ -220,7 +220,7 @@ export const themeOptions = {
       styleOverrides: {
         root: {
           backgroundColor: tokens.color.forestDeep,
-          color: "#FFFFFF"
+          color: tokens.color.white,
         }
       }
     },
@@ -237,7 +237,7 @@ export const themeOptions = {
           boxSizing: "border-box",
           margin: "-1px",
           padding: "0px",
-          backgroundImage: "linear-gradient(to right, #f1f1f1, #ffffff)",
+          backgroundImage: tokens.legacy.appBarGradient,
         },
       },
     },
@@ -286,7 +286,7 @@ export const themeOptions = {
     MuiTabs: {
       styleOverrides: {
         indicator: {
-          backgroundColor: "#FD7F23",
+          backgroundColor: tokens.legacy.tabIndicator,
         },
       },
     },
@@ -302,9 +302,9 @@ export const themeOptions = {
           textTransform: "none",
           marginRight: "28px",
           opacity: 1,
-          color: "#3A3A3A",
+          color: tokens.legacy.tabText,
           "&.Mui-selected": {
-            color: "#3A3A3A",
+            color: tokens.legacy.tabText,
           },
           "@media (min-width:600px)": {
             minWidth: "auto",
@@ -318,7 +318,7 @@ export const themeOptions = {
           },
         },
         textColorInherit: {
-          color: "#3A3A3A",
+          color: tokens.legacy.tabText,
           opacity: 1,
           "&.Mui-selected": {
             fontWeight: "bold",
@@ -360,7 +360,7 @@ themeDefault.typography.lightText = {
   fontSize: "0.75rem",
   fontFamily: tokens.font.body,
   fontWeight: "400",
-  color: "rgb(255 255 255 / 82%)",
+  color: tokens.legacy.onDarkMuted,
 };
 
 export default themeDefault;

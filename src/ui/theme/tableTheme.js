@@ -25,7 +25,7 @@ export const tableComponents = {
   MUIDataTableFilter: {
     styleOverrides: {
       root: {
-        backgroundColor: "white",
+        backgroundColor: tokens.color.white,
         width: "80%",
         fontFamily: tokens.font.body,
       },

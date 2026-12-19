@@ -26,3 +26,37 @@ export function contrastRatio(fg, bg) {
   const b = luminance(bg);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 }
+
+// The CSS colour names (CSS Color Module Level 4, without `transparent` and `currentcolor`, which are not colours of
+// their own). Used by colourLiterals.
+const NAMED_COLOURS = (
+  "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood " +
+  "cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray " +
+  "darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen " +
+  "darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue " +
+  "firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew " +
+  "hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan " +
+  "lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray " +
+  "lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue " +
+  "mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred " +
+  "midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid " +
+  "palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple " +
+  "rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue " +
+  "slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white " +
+  "whitesmoke yellow yellowgreen"
+).split(" ");
+
+const COLOUR_LITERAL = new RegExp(
+  [
+    "#[0-9a-fA-F]{3,8}(?![0-9a-zA-Z])",
+    "\\b(?:rgb|rgba|hsl|hsla)\\([^)]*\\)",
+    `(?<![-\\w#.])(?:${NAMED_COLOURS.join("|")})(?![-\\w(])`,
+  ].join("|"),
+  "gi"
+);
+
+// Every colour written out in a CSS string: `#hex`, `rgb()`/`rgba()`/`hsl()`/`hsla()` and CSS colour names. The theme
+// may only hold colours through tokens (theme.test.js).
+export function colourLiterals(value) {
+  return String(value).match(COLOUR_LITERAL) || [];
+}
