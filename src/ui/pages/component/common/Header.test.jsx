@@ -257,6 +257,16 @@ test("clicking outside the transliteration dialog closes it", async () => {
   await waitFor(() => expect(screen.queryByText("Transliteration panel")).toBeNull());
 });
 
+test("the menus render without a duplicate-key warning", async () => {
+  const spy = jest.spyOn(console, "error").mockImplementation(() => {});
+  http = shellHttp(userForRole(5));
+  renderWithProviders(<Header />, { role: 5 });
+  await screen.findByRole("banner");
+  await waitFor(() => expect(meCalls().length).toBe(1));
+  // the menus are keepMounted: the warning fires on render, not when a menu opens
+  expect(spy.mock.calls.flat().join(" ")).not.toMatch(/same key/);
+});
+
 test("help opens the AI4Bharat FAQ in a new window", async () => {
   http = shellHttp(userForRole(1));
   jest.spyOn(window, "open").mockImplementation(() => null);
