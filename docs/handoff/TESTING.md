@@ -210,7 +210,10 @@ bundle, anyone can change the JavaScript or call the API directly, and the backe
   the page), signed out (start page), the 404 route, and a `?next=` address (ignored: the guard never redirects). Its
   expected role lists are written out in the test, not read from `routeAccess.js`: change a row in both on purpose.
 - Add a route to `web.route.js`: wrap its `component=` in `<RoleRoute>`, add a row to `routeAccess.js` when roles are
-  restricted, and add a line to the matrix. Label Studio, audio, OCR and CL-transcription routes stay unwrapped.
+  restricted, and add a line to the matrix. Label Studio, audio, OCR and CL-transcription routes stay unwrapped and are
+  listed in the test's "unguarded on purpose" list. The completeness tests of the same file fail the build for a route
+  that has neither a matrix line nor an allow-list entry, and for a signed-in route outside the list without `RoleRoute`.
+- The guard reads `role` only (the backend's `me` has no `is_superuser`): a superuser with role 1 is refused by address (K-114).
 - Mocked e2e `e2e/route-guard.spec.js` (desktop and mobile) signs in with an explicit `me` body per role (the role-mode
   `mockApi` arrives with 3.0-4b2); the real-backend spec (`annotator` on `/admin`, `manager` on `/workspaces`) arrives
   with 3.0-5b.
