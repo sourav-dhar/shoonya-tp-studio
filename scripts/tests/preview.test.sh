@@ -147,6 +147,13 @@ pv() {
   ERR="$(cat "$D/err")"
 }
 
+# A process whose command line contains "node" (a shell script that loops), standing in for a dev server or for an
+# unrelated program. (A symlink named node to sleep is refused by the multi-call coreutils of newer Linux images.)
+make_fake_node() {
+  mkdir -p "$D/fake"
+  printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$D/fake/node"
+  chmod +x "$D/fake/node"
+}
 calls() { cat "$D/calls.log"; }
 # The dev server stub runs in the background of the script under test: give it up to 3 s to log its call.
 wait_call() { local n=0; while [ "$n" -lt 30 ] && ! grep -qF -- "$1" "$D/calls.log"; do sleep 0.1; n=$((n + 1)); done; }
@@ -367,8 +374,8 @@ finish "the preview names nothing real" $ok
 # 15
 fixture; ok=0
 mkdir -p "$STATE" "$D/fake"
-ln -s "$(command -v sleep)" "$D/fake/node"
-"$D/fake/node" 300 &
+make_fake_node
+"$D/fake/node" &
 FAKE=$!
 printf '%s\n' "$FAKE" > "$STATE/frontend.pid"
 pv down
@@ -384,8 +391,8 @@ finish "a stale pid file never kills an unrelated process" $ok
 # 16
 fixture; ok=0
 mkdir -p "$STATE" "$D/fake"
-ln -s "$(command -v sleep)" "$D/fake/node"
-"$D/fake/node" 300 &
+make_fake_node
+"$D/fake/node" &
 FAKE=$!
 printf '%s\n%s\n' "$FAKE" "$(ps -p "$FAKE" -o lstart= | sed 's/^ *//')" > "$STATE/frontend.pid"
 pv status
