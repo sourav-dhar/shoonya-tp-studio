@@ -3,7 +3,7 @@
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { FIXED_NOW, fixClock } = require("./clock");
+const { FIXED_NOW, RECORDER_LIMIT, fixClock } = require("./clock");
 const { ROLE_ACCOUNTS, accountFor } = require("./roles");
 const { signInAs } = require("./session");
 
@@ -35,6 +35,12 @@ test("fixClock sets FIXED_NOW", async () => {
   assert.equal(page.calls[0][0], "setFixedTime");
   assert.ok(page.calls[0][1] instanceof Date);
   assert.equal(page.calls[0][1].toISOString(), "2026-12-15T04:30:00.000Z");
+});
+
+test("the recorder's sanitiser limit is FIXED_NOW plus one day", () => {
+  const limit = new Date(Date.parse(FIXED_NOW) + 24 * 60 * 60 * 1000).toISOString().replace(".000Z", "Z");
+  assert.equal(RECORDER_LIMIT, limit);
+  assert.equal(RECORDER_LIMIT, "2026-12-16T04:30:00Z");
 });
 
 test("accountFor maps the six roles", () => {

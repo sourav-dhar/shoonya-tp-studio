@@ -139,6 +139,12 @@ test("resolvePath throws on an unknown placeholder", () => {
   assert.throws(() => resolvePath(ROUTES.find((r) => r.id === "profile-self"), FAKE_MANIFEST, 6), /unknown placeholder \{self\}/);
 });
 
+test("a manifest value is encoded for the path", () => {
+  const route = { id: "enc", path: "/x/{a.b}" };
+  assert.equal(resolvePath(route, { a: { b: "one two/three" } }, 5), "/x/one%20two%2Fthree");
+  assert.equal(resolvePath(route, { a: { b: 7 } }, 5), "/x/7");
+});
+
 test("a path without placeholders is returned as it is", () => {
   assert.equal(resolvePath(ROUTES.find((r) => r.id === "projects"), {}, 5), "/projects");
 });
