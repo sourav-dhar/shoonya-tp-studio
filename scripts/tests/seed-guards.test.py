@@ -318,6 +318,7 @@ class SeedGuards(unittest.TestCase):
                 ("an unknown dataset", lambda t: t + "\nPROJECTS[1]['dataset'] = 'missing-rows'\n", "missing-rows"),
                 ("a type that does not fit its dataset", lambda t: t + "\nPROJECTS[2]['project_type'] = 'SummarizationEditing'\n", "mixed-audit"),
                 ("a collection with a dataset", lambda t: t + "\nPROJECTS[7]['dataset'] = 'kok-qa'\n", "Collection"),
+                ("a language the seed may not use", lambda t: t + "\nPROJECTS[0]['src_language'] = 'Klingon'\n", "Klingon"),
                 ("a type that needs the prediction user", lambda t: t + "\nPROJECTS[0]['project_type'] = 'AudioSegmentation'\n", "AudioSegmentation"),
                 ("a title that does not end in (seed)", lambda t: t.replace("Kokborok QA review (seed)", "Kokborok QA review", 1), "(seed)"),
                 ("a script step for a person who does not exist", lambda t: t + "\nSCRIPT[0]['actor'] = 'ghost'\n", "ghost"),
@@ -388,6 +389,47 @@ class SeedGuards(unittest.TestCase):
         self.assertLess(seed_source.index("seed_work.seed_work("), seed_source.index("seed_work.fix_work_dates("))
         self.assertLess(seed_source.index("DatasetUploadLog.objects.filter"), seed_source.index("seed_work.fix_work_dates("))
         self.assertLess(seed_source.index("seed_work.fix_work_dates("), seed_source.index("manifest = {"))
+
+    def test_the_guards_are_wired_and_the_whitelist_is_exactly_two_tasks(self):
+        # structure: guards() enters no_network, no_mail and inline_celery(..., app_class=celery.Celery) with one shared
+        # guard; the whitelist is literally the two tasks the views queue; seed() opens its transaction only through
+        # guarded_transaction() (so the dataset upload and on-commit hooks are inside the guards) and hands the guard to the work
+        with open(os.path.join(SEED_DIR, "seed_work.py"), encoding="utf-8") as handle:
+            source = handle.read()
+        tree = ast.parse(source)
+        functions = dict((node.name, node) for node in tree.body if isinstance(node, ast.FunctionDef))
+        allowed = None
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "ALLOWED_TASKS" for t in node.targets):
+                allowed = ast.literal_eval(node.value)
+        self.assertEqual(allowed, {"projects.tasks.create_parameters_for_task_creation", "projects.tasks.export_project_in_place"})
+        guard_withs = [n for n in ast.walk(functions["guards"]) if isinstance(n, ast.With)]
+        calls_in_with = []
+        for node in guard_withs:
+            for item in node.items:
+                call = item.context_expr
+                if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute):
+                    keywords = dict((k.arg, ast.get_source_segment(source, k.value)) for k in call.keywords)
+                    calls_in_with.append((call.func.attr, keywords))
+        by_name = dict(calls_in_with)
+        for name in ("no_network", "no_mail", "inline_celery"):
+            self.assertIn(name, by_name, name + " is part of the guards")
+            self.assertEqual(by_name[name].get("guard"), "guard", name + " records into the shared guard")
+        self.assertEqual(by_name["inline_celery"].get("app_class"), "celery.Celery", "send_task is refused too")
+        with open(TARGET, encoding="utf-8") as handle:
+            seed_source = handle.read()
+        seed_tree = ast.parse(seed_source)
+        seed_function = [n for n in seed_tree.body if isinstance(n, ast.FunctionDef) and n.name == "seed"][0]
+        body = ast.get_source_segment(seed_source, seed_function)
+        self.assertIn("with seed_work.guarded_transaction() as guard:", body)
+        self.assertNotIn("transaction.atomic", body, "the transaction is opened only inside the guards")
+        self.assertIn("report, guard", body)
+        guarded = ast.get_source_segment(source, functions["guarded_transaction"])
+        self.assertLess(guarded.index("with guards() as guard"), guarded.index("with transaction.atomic():"))
+        self.assertLess(guarded.index("hook()"), guarded.index("guard.finish()"))
+        self.assertLess(guarded.index("yield guard"), guarded.index("guard.finish()"))
+        work = ast.get_source_segment(source, functions["seed_work"])
+        self.assertIn("guard.active", work, "the work refuses to run outside the guards")
 
     def test_refusals_never_reach_the_datasets_part(self):
         cases = [

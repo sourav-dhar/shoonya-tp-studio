@@ -42,12 +42,26 @@ class OtherTask(FakeTask):
 
 
 class FakeSocket:
+    """A socket module: getaddrinfo answers with a token for each name, and `socket` is a class with connect methods."""
+
     def __init__(self):
         self.reached = []
+        self.connected = []
+        outer = self
+
+        class socket:  # noqa: N801 (the name of the real class)
+            def connect(self, address):
+                outer.connected.append(address)
+
+            def connect_ex(self, address):
+                outer.connected.append(address)
+                return 0
+
+        self.socket = socket
 
     def getaddrinfo(self, host, port, *args, **kwargs):
         self.reached.append((host, port))
-        return [("fake", host, port)]
+        return [(2, 1, 6, "", ("resolved-" + str(host), port))]
 
 
 class FakeSettings:
@@ -103,7 +117,7 @@ class SeedCalls(unittest.TestCase):
         fake = FakeSocket()
         original = fake.getaddrinfo
         with calls.no_network(fake):
-            self.assertEqual(fake.getaddrinfo("db", 5432)[0][1], "db")
+            self.assertEqual(fake.getaddrinfo("db", 5432)[0][4][0], "resolved-db")
             fake.getaddrinfo("redis", 6379)
             fake.getaddrinfo("localhost", 8000)
             fake.getaddrinfo("127.0.0.1", 8000)
@@ -114,6 +128,64 @@ class SeedCalls(unittest.TestCase):
                 self.assertIn("network lookup refused", str(caught.exception))
         self.assertEqual([h for h, _ in fake.reached], ["db", "redis", "localhost", "127.0.0.1", "::1"])
         self.assertEqual(fake.getaddrinfo, original)
+
+    def test_connections_limited_to_what_the_allowed_names_resolved_to(self):
+        fake = FakeSocket()
+        original = fake.socket.__dict__["connect"]
+        original_ex = fake.socket.__dict__["connect_ex"]
+        with calls.no_network(fake) as guard:
+            fake.getaddrinfo("redis", 6379)  # the address redis-py would then connect to
+            fake.socket().connect(("resolved-redis", 6379))
+            fake.socket().connect(("127.0.0.1", 8000))
+            fake.socket().connect(("::1", 8000, 0, 0))
+            fake.socket().connect("/var/run/some.sock")
+            for address in (("stranger", 80), ("203.0.113.9", 443)):
+                for method in ("connect", "connect_ex"):
+                    with self.assertRaises(calls.SeedRefusal) as caught:
+                        getattr(fake.socket(), method)(address)
+                    self.assertIn("connection refused", str(caught.exception))
+        self.assertEqual(len(fake.connected), 4, "the refused connections never reached the original")
+        self.assertEqual(len(guard.refusals), 4)
+        self.assertIs(fake.socket.__dict__["connect"], original)
+        self.assertIs(fake.socket.__dict__["connect_ex"], original_ex)
+
+    def test_a_swallowed_refusal_still_fails_the_run(self):
+        # a view or a task that catches the exception does not hide the refusal: it is recorded and finish() raises
+        fake = FakeSocket()
+        settings = FakeSettings()
+        mail = types.SimpleNamespace(outbox=[])
+        with calls.no_network(fake) as guard:
+            with calls.no_mail(settings, mail, guard=guard):
+                with calls.inline_celery(FakeTask, ALLOWED, guard=guard):
+                    guard.finish()  # nothing refused yet: clean
+                    try:
+                        OtherTask().apply_async((), {})
+                    except Exception:  # swallowed, as `try: view() except Exception: pass` would
+                        pass
+                    try:
+                        fake.getaddrinfo("elsewhere.invalid", 80)
+                    except Exception:
+                        pass
+                    with self.assertRaises(calls.SeedRefusal) as caught:
+                        guard.finish()
+        self.assertEqual(len(guard.refusals), 2)
+        self.assertIn("send_mail_task", str(caught.exception))
+        self.assertIn("elsewhere.invalid", str(caught.exception))
+        self.assertIn("swallowed", str(caught.exception))
+
+    def test_finish_sees_a_mail_before_the_block_ends(self):
+        # the mail check also runs from finish(), which the seed calls inside its transaction, so a message sent from an
+        # on_commit hook still rolls the run back
+        settings = FakeSettings()
+        mail = types.SimpleNamespace(outbox=[])
+        with self.assertRaises(calls.SeedRefusal):
+            with calls.no_mail(settings, mail) as guard:
+                mail.outbox.append(types.SimpleNamespace(subject="sent by a hook"))
+                with self.assertRaises(calls.SeedRefusal) as caught:
+                    guard.finish()
+                self.assertIn("sent by a hook", str(caught.exception))
+                raise caught.exception
+        self.assertEqual(settings.EMAIL_BACKEND, "django.core.mail.backends.smtp.EmailBackend")
 
     def test_mail_outbox_must_stay_empty(self):
         settings = FakeSettings()
