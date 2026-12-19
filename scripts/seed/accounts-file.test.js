@@ -348,18 +348,30 @@ test("without ACCOUNTS_MASK_FD nothing is written to fd 3", () => {
 });
 
 test("a mask fd that cannot be written is refused, writes no password anywhere and exits 2", () => {
-  for (const fd of ["abc", "1", "2", "0", "-1", "3.5", "9"]) {
+  for (const fd of ["abc", "1", "2", "0", "-1", "3.5", "99"]) {
     const dir = tempDir();
     const file = path.join(dir, "a.json");
-    // fd 9 is a valid number that no one opened: fail closed (a job that cannot mask must not go on)
+    // fd 99 is a valid number that no one opened: fail closed (a job that cannot mask must not go on)
     const r = cliFd3(["ensure", file, "--source", "seed"], { ACCOUNTS_MASK_FD: fd });
     assert.equal(r.code, 2, `ACCOUNTS_MASK_FD=${fd}: ${r.err}`);
     assert.match(r.err, /ACCOUNTS_MASK_FD/);
     assert.equal(r.out, "", `ACCOUNTS_MASK_FD=${fd}: nothing on stdout`);
-    if (fs.existsSync(file)) {
-      for (const password of passwordsOf(file)) assert.equal((r.out + r.err).includes(password), false, `ACCOUNTS_MASK_FD=${fd}`);
-    }
+    assert.equal(fs.existsSync(file), false, `ACCOUNTS_MASK_FD=${fd}: checked before the state file is written`);
   }
+});
+
+test("a mask fd that is open but not writable is refused too", () => {
+  const dir = tempDir();
+  const file = path.join(dir, "a.json");
+  const readOnly = fs.openSync(path.join(dir, "ro"), "w+"); // a file we then reopen read-only
+  fs.closeSync(readOnly);
+  const fd = fs.openSync(path.join(dir, "ro"), "r");
+  const base = { ...process.env, ACCOUNTS_MASK_FD: "3" };
+  const r = spawnSync(process.execPath, [SCRIPT, "ensure", file, "--source", "seed"], { encoding: "utf8", env: base, stdio: ["ignore", "pipe", "pipe", fd] });
+  fs.closeSync(fd);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /cannot write to it/);
+  for (const password of passwordsOf(file)) assert.equal((r.stdout + r.stderr).includes(password), false);
 });
 
 test("a job that runs ensure and prints the logins shows only *** (the runner's masking, emulated)", () => {
@@ -471,7 +483,7 @@ test("scan exits 1 naming the files that hold a password and prints no password"
   fs.writeFileSync(clean, "x *** y\n");
   const bad = cli("scan", state, clean, dirty, path.join(dir, "nope.txt"));
   assert.equal(bad.code, 1);
-  assert.equal(bad.out, `found 1 in ${dirty}\n`);
+  assert.equal(bad.out, `found 1 in ${dirty}\nskipped ${path.join(dir, "nope.txt")} (missing)\n`);
   assert.equal(bad.out.includes(one) || bad.err.includes(one), false);
   const good = cli("scan", state, clean, path.join(dir, "nope.txt"));
   assert.equal(good.code, 0, good.err);

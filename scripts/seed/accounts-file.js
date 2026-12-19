@@ -9,7 +9,21 @@
 //
 //   node scripts/seed/accounts-file.js summary <manifest file>   (what the seed made, for the preview summary)
 //
-// Exit 0 ok; 1 missing or damaged file, missing key or password; 2 usage, or a catalogue address outside the domain.
+// For GitHub Actions (3.0-5a; the passwords are throwaway, but the repository, its logs and its artifacts are public):
+//   ACCOUNTS_MASK_FD=<n> node scripts/seed/accounts-file.js ensure ...
+//       after writing, writes "::add-mask::<password>" for EVERY password of the state file (new and kept) to file
+//       descriptor n (3 or more; the job opens it with `exec 3>&1` before anything can print, so that a pipeline such
+//       as `| tee` cannot swallow the lines). A descriptor that is not a number, is below 3, is not open or cannot be
+//       written is exit 2 (checked before anything is written; nothing is printed): a job that cannot mask must not
+//       go on. Unset: nothing is written.
+//   node scripts/seed/accounts-file.js redact <state file> <file>...
+//       replaces every password of the state file by *** in each file (in place, bytes and mode kept) and prints
+//       "redacted <n> in <file>" per changed file, "skipped <file> (missing|not a file)" otherwise; never a password.
+//   node scripts/seed/accounts-file.js scan <state file> <file>...
+//       prints "found <n> in <file>" per file that still holds a password and exits 1 if there was any.
+//
+// Exit 0 ok; 1 missing or damaged file, missing key or password (scan: a password found); 2 usage, a catalogue address
+// outside the domain, or an unusable ACCOUNTS_MASK_FD.
 "use strict";
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -126,9 +140,87 @@ function formatTable(state) {
 function usage(message) {
   if (message) process.stderr.write(`${message}\n`);
   process.stderr.write(
-    "usage: accounts-file.js ensure <state file> --source seed|bootstrap [--catalogue <file>] | print <state file> | password <state file> <key>\n"
+    "usage: accounts-file.js ensure <state file> --source seed|bootstrap [--catalogue <file>] | print <state file> | password <state file> <key> | summary <manifest> | redact <state file> <file>... | scan <state file> <file>...\n"
   );
   return 2;
+}
+
+// ACCOUNTS_MASK_FD: undefined when unset; the descriptor number when it is an open descriptor of 3 or more; otherwise
+// an error with code BAD_MASK_FD (checked before anything is written).
+function maskDescriptor(value) {
+  if (value === undefined || value === "") return undefined;
+  const fd = /^[0-9]+$/.test(value) ? Number(value) : NaN;
+  const fail = (why) => Object.assign(new Error(`ACCOUNTS_MASK_FD=${value}: ${why}; refusing to continue without masking`), { code: "BAD_MASK_FD" });
+  if (!Number.isSafeInteger(fd) || fd < 3) throw fail("must be the number of an open file descriptor, 3 or more");
+  try {
+    fs.fstatSync(fd);
+  } catch (error) {
+    throw fail("that descriptor is not open (the job runs `exec 3>&1` first)");
+  }
+  return fd;
+}
+
+function passwordsOf(state) {
+  return [...new Set(Object.values(state.accounts).map((a) => a && a.password).filter((p) => typeof p === "string" && p !== ""))];
+}
+
+// One "::add-mask::" line per password, in one write per line (a pipe keeps each write whole).
+function writeMasks(fd, state) {
+  for (const password of passwordsOf(state)) fs.writeSync(fd, `::add-mask::${password}\n`);
+}
+
+function replaceBytes(buffer, needle, replacement) {
+  const parts = [];
+  let from = 0;
+  let count = 0;
+  for (let at = buffer.indexOf(needle, from); at !== -1; at = buffer.indexOf(needle, from)) {
+    parts.push(buffer.subarray(from, at), replacement);
+    from = at + needle.length;
+    count += 1;
+  }
+  if (count === 0) return { buffer, count };
+  parts.push(buffer.subarray(from));
+  return { buffer: Buffer.concat(parts), count };
+}
+
+// redact (write = true) and scan (write = false) share the walk over the files; the file's content is never quoted.
+function scrubFiles(stateFile, files, write) {
+  if (!fs.existsSync(stateFile)) {
+    process.stderr.write(`no accounts file: ${stateFile} does not exist, so no password can be looked for\n`);
+    return 1;
+  }
+  const needles = passwordsOf(readState(stateFile)).map((p) => Buffer.from(p));
+  let found = 0;
+  for (const file of files) {
+    let stat;
+    try {
+      stat = fs.statSync(file);
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      process.stdout.write(`skipped ${file} (missing)\n`);
+      continue;
+    }
+    if (!stat.isFile()) {
+      process.stdout.write(`skipped ${file} (not a file)\n`);
+      continue;
+    }
+    let content = fs.readFileSync(file);
+    let count = 0;
+    for (const needle of needles) {
+      const result = replaceBytes(content, needle, Buffer.from("***"));
+      content = result.buffer;
+      count += result.count;
+    }
+    if (count === 0) continue;
+    found += count;
+    if (write) {
+      fs.writeFileSync(file, content);
+      process.stdout.write(`redacted ${count} in ${file}\n`);
+    } else {
+      process.stdout.write(`found ${count} in ${file}\n`);
+    }
+  }
+  return !write && found > 0 ? 1 : 0;
 }
 
 function main(argv) {
@@ -143,16 +235,29 @@ function main(argv) {
       else return usage();
     }
     if (!SOURCES.includes(source)) return usage();
+    let state;
     try {
-      ensureAccounts(stateFile, { source, catalogue: catalogueFile ? readCatalogue(catalogueFile) : undefined });
+      const maskFd = maskDescriptor(process.env.ACCOUNTS_MASK_FD);
+      state = ensureAccounts(stateFile, { source, catalogue: catalogueFile ? readCatalogue(catalogueFile) : undefined });
+      if (maskFd !== undefined) {
+        try {
+          writeMasks(maskFd, state);
+        } catch (error) {
+          throw Object.assign(new Error(`ACCOUNTS_MASK_FD=${maskFd}: cannot write to it (${error.code}); refusing to continue without masking`), { code: "BAD_MASK_FD" });
+        }
+      }
     } catch (error) {
-      if (error.code === "OUTSIDE_DOMAIN") {
+      if (error.code === "OUTSIDE_DOMAIN" || error.code === "BAD_MASK_FD") {
         process.stderr.write(`${error.message}\n`);
         return 2;
       }
       throw error;
     }
     return 0;
+  }
+  if (command === "redact" || command === "scan") {
+    if (!stateFile || rest.length === 0) return usage();
+    return scrubFiles(stateFile, rest, command === "redact");
   }
   if (command === "summary") {
     if (!stateFile || rest.length) return usage();
