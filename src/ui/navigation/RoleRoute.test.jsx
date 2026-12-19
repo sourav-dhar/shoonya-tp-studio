@@ -74,9 +74,14 @@ test("a route outside the table does not wait for the role", () => {
 });
 
 test("roles come from the table when not given", () => {
-  renderWithProviders(<RoleRoute><p>Automate</p></RoleRoute>, { route: "/datasets/automate", role: 5 });
+  renderWithProviders(<RoleRoute><p>Automate</p></RoleRoute>, { route: "/datasets/automate", role: 4 });
   expect(screen.getByText("Not available for your role")).toBeInTheDocument();
   expect(screen.queryByText("Automate")).toBeNull();
+});
+
+test("roles 5 and 6 open /datasets/automate (P-126)", () => {
+  renderWithProviders(<RoleRoute><p>Automate</p></RoleRoute>, { route: "/datasets/automate", role: 5 });
+  expect(screen.getByText("Automate")).toBeInTheDocument();
 });
 
 test("the guarded page's component is not rendered, so it makes no request", () => {
