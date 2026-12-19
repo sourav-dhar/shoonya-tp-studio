@@ -1,0 +1,14 @@
+# CI environment for the preview stack: the backend runs with ENV=ci (DEBUG off), as in the e2e-real job.
+# An override, always used together with ops/preview/compose.preview.yml (scripts/preview.sh up --ci-env, 3.0-4b's
+# fixture recording, 3.0-5's e2e-real job). Environment only: no ports, no images, no volumes. Dummy values.
+services:
+  web:
+    pull_policy: never
+    environment:
+      ENV: ci
+      ALLOWED_HOSTS: "localhost,127.0.0.1,web,testserver"
+  celery:
+    pull_policy: never
+    environment:
+      ENV: ci
+      ALLOWED_HOSTS: "localhost,127.0.0.1,web,testserver"

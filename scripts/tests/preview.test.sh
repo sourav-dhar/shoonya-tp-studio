@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=27
+TOTAL=43
 PASSED=0
 N=0
 OUT=""
@@ -80,6 +80,7 @@ for s in npm nohup; do
   cat > "$BIN/$s" <<STUB
 #!/usr/bin/env bash
 echo "$s \$*" >> "\$STUB_LOG"
+echo "launch-env NO_UPDATE_CHECK=\${NO_UPDATE_CHECK:-}" >> "\$STUB_LOG"
 exit 0
 STUB
 done
@@ -90,6 +91,37 @@ for a in "$@"; do
   case "$a" in clone|fetch) exit "${STUB_GIT_NET:-0}" ;; ls-remote|pull|push|submodule) echo "git $a is not allowed in the preview test" >&2; exit 1 ;; esac
 done
 exec "$REAL_GIT" "$@"
+STUB
+cat > "$BIN/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "gh $*" >> "$STUB_LOG"
+case "$1 $2" in
+  "pr view")
+    if [ "${STUB_GH_PR_EXIT:-0}" -ne 0 ]; then echo "GraphQL: Could not resolve to a PullRequest" >&2; exit "$STUB_GH_PR_EXIT"; fi
+    printf '%s\n' "${STUB_GH_PR:-}"; exit 0 ;;
+  "run list")
+    # like gh: --commit <sha> keeps only the runs of that commit (the second column of the stub's line)
+    commit=""; prev=""
+    for a in "$@"; do [ "$prev" = "--commit" ] && commit="$a"; prev="$a"; done
+    if [ -n "$commit" ] && [ -n "${STUB_GH_RUNS:-}" ]; then
+      sha="$(printf '%s' "$STUB_GH_RUNS" | cut -f2)"
+      [ "$sha" = "$commit" ] || exit 0
+    fi
+    printf '%s' "${STUB_GH_RUNS:-}"; [ -n "${STUB_GH_RUNS:-}" ] && echo; exit 0 ;;
+  "run download")
+    if [ "${STUB_GH_DOWNLOAD_EXIT:-0}" -ne 0 ]; then echo "gh: download failed" >&2; exit "$STUB_GH_DOWNLOAD_EXIT"; fi
+    dir=""; prev=""
+    for a in "$@"; do [ "$prev" = "-D" ] && dir="$a"; prev="$a"; done
+    [ -n "$dir" ] || { echo "no -D" >&2; exit 1; }
+    if [ -d "$dir" ] && [ -n "$(ls -A "$dir")" ]; then echo "error extracting \"index.html\": file exists" >&2; exit 1; fi
+    mkdir -p "$dir/static/js"
+    echo '<html></html>' > "$dir/index.html"
+    echo "const r={BASE_URL:\"http://localhost:${STUB_BUNDLE_PORT:-8010}\"};" > "$dir/static/js/main.0123abcd.js"
+    [ -n "${STUB_BUNDLE_SYMLINK:-}" ] && ln -s /etc/hosts "$dir/static/js/link.js"
+    exit 0 ;;
+esac
+echo "gh $* is not allowed in the preview test" >&2
+exit 1
 STUB
 chmod +x "$BIN"/*
 
@@ -111,6 +143,7 @@ fixture() {
     for f in "$SRC_ROOT"/scripts/seed/*; do
       case "$f" in *.test.*) ;; *) [ -f "$f" ] && cp "$f" scripts/seed/ ;; esac
     done
+    [ -f "$SRC_ROOT/ops/ci/compose.ci.yml" ] && cp "$SRC_ROOT/ops/ci/compose.ci.yml" ops/ci/
     printf 'node_modules\nops/preview/.state/\n' > .gitignore
     : > "$D/calls.log"
     printf 'placeholder\n' > ops/ci/core-ref
@@ -164,6 +197,18 @@ make_fake_node() {
   printf '#!/bin/sh\nwhile :; do sleep 1; done\n' > "$D/fake/node"
   chmod +x "$D/fake/node"
 }
+# make_bundle <dir> [port]: a built bundle whose API base is http://localhost:<port> (default 8010), as build:preview makes.
+make_bundle() {
+  mkdir -p "$1/static/js"
+  echo '<html></html>' > "$1/index.html"
+  echo "const r={BASE_URL:\"http://localhost:${2:-8010}\"};" > "$1/static/js/main.0123abcd.js"
+}
+# make_serve: a node_modules/.bin/serve in the fixture (the stubbed launch never runs it).
+make_serve() {
+  mkdir -p "$R/node_modules/.bin"
+  printf '#!/bin/sh\nexit 0\n' > "$R/node_modules/.bin/serve"
+  chmod +x "$R/node_modules/.bin/serve"
+}
 calls() { cat "$D/calls.log"; }
 # The dev server stub runs in the background of the script under test: give it up to 3 s to log its call.
 wait_call() { local n=0; while [ "$n" -lt 30 ] && ! grep -qF -- "$1" "$D/calls.log"; do sleep 0.1; n=$((n + 1)); done; }
@@ -209,7 +254,7 @@ expect_code 0 || ok=1
   "+ $C up -d --wait --wait-timeout 180 web celery" \
   "+ node scripts/seed/accounts-file.js ensure ops/preview/.state/accounts.local.json --source seed" \
   "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml" \
-  "REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start" || ok=1; }
+  "REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 HOST=127.0.0.1 BROWSER=none npm start" || ok=1; }
 printf '%s\n' "$OUT" | grep -qF "/ops/bootstrap.py" && { ok=1; MISSING="no line runs the bootstrap when the seed runs"; }
 finish "up --reset prints the full sequence" $ok
 
@@ -290,7 +335,7 @@ ok=0
 expect_code 0 || ok=1
 expect_out "Preview ready" || ok=1
 wait_call 'nohup env '
-calls | grep -qF 'nohup env REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 BROWSER=none npm start' || { ok=1; MISSING="calls.log holds the real nohup launch line with both API variables (calls: $(calls | grep nohup))"; }
+calls | grep -qF 'nohup env REACT_APP_BASE_URL=http://localhost:8010 REACT_APP_APIGW_BASE_URL=http://localhost:8010 PORT=3010 HOST=127.0.0.1 BROWSER=none npm start' || { ok=1; MISSING="calls.log holds the real nohup launch line with both API variables (calls: $(calls | grep nohup))"; }
 finish "our own running stack is not a clash" $ok
 
 # 10
@@ -564,6 +609,313 @@ expect_code 0 || ok=1
 expect_out "Seeded: 1 organisations, 2 users, 3 workspaces, 2 datasets, 1,240 rows, 4 projects, 168 tasks (ids in ops/preview/.state/manifest.json)" || ok=1
 printf '%s\n' "$OUT" | grep -qF "15 users, 5 workspaces" && { ok=1; MISSING="the summary is derived from the manifest, not hard-coded"; }
 finish "the seeded summary comes from the manifest" $ok
+
+# 28
+fixture; ok=0
+pv PREVIEW_DRY_RUN=1 up --reset --ci-env
+expect_code 0 || ok=1
+[ "$(printf '%s\n' "$OUT" | grep -c -F 'docker compose')" -ge 6 ] || { ok=1; MISSING="at least 6 docker compose lines"; }
+printf '%s\n' "$OUT" | grep -F 'docker compose' | grep -v -F -- '-f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml' > "$D/plain.txt"
+[ -s "$D/plain.txt" ] && { ok=1; MISSING="every compose line has both files: $(head -2 "$D/plain.txt" | tr '\n' ' ')"; }
+expect_out "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml ops/ci/compose.ci.yml" || ok=1
+expect_out "Preview ready (backend $(printf '%s' "$SHA_B" | cut -c1-7), ENV ci, compose project shoonya-preview)" || ok=1
+rm "$R/ops/ci/compose.ci.yml"
+pv PREVIEW_DRY_RUN=1 up --ci-env
+expect_code 2 || ok=1
+expect_err "ops/ci/compose.ci.yml is missing" || ok=1
+calls | grep -q 'compose' && { ok=1; MISSING="no compose call when the CI override is missing"; }
+finish "--ci-env uses the CI environment" $ok
+
+# 29
+fixture; ok=0
+pv up --ci-env --no-frontend
+expect_code 0 || ok=1
+[ "$(cat "$STATE/env" 2> /dev/null)" = ci ] || { ok=1; MISSING="$STATE/env holds ci (got: $(cat "$STATE/env" 2> /dev/null))"; }
+calls | grep -qF -- '-f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml exec -T web' || { ok=1; MISSING="the seed's exec call carries both compose files (calls: $(calls | grep exec))"; }
+pv PREVIEW_DRY_RUN=1 seed
+expect_out "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml ops/ci/compose.ci.yml" || ok=1
+pv PREVIEW_DRY_RUN=1 logs web
+expect_out "+ docker compose -p shoonya-preview -f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml logs --tail 200 web" || ok=1
+pv status
+expect_out "env: ci" || ok=1
+pv PREVIEW_DRY_RUN=1 down
+expect_out "+ docker compose -p shoonya-preview -f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml down --remove-orphans" || ok=1
+: > "$D/calls.log"
+pv up --no-frontend
+expect_code 0 || ok=1
+[ "$(cat "$STATE/env" 2> /dev/null)" = dev ] || { ok=1; MISSING="a plain up returns to dev (got: $(cat "$STATE/env" 2> /dev/null))"; }
+[ "$(calls | grep -c 'compose.ci.yml')" = 0 ] || { ok=1; MISSING="a plain up passes no CI override"; }
+finish "the environment is remembered for the other commands" $ok
+
+# 30
+fixture; ok=0
+CI_YML="$SRC_ROOT/ops/ci/compose.ci.yml"
+if [ -f "$CI_YML" ]; then
+  [ "$(grep -c '^    pull_policy: never$' "$CI_YML")" = 2 ] || { ok=1; MISSING="pull_policy: never twice"; }
+  [ "$(grep -c '^      ENV: ci$' "$CI_YML")" = 2 ] || { ok=1; MISSING="ENV: ci twice"; }
+  [ "$(grep -c '^      ALLOWED_HOSTS: "localhost,127.0.0.1,web,testserver"$' "$CI_YML")" = 2 ] || { ok=1; MISSING="ALLOWED_HOSTS twice"; }
+  [ "$(grep -E '^  [a-z]+:$' "$CI_YML" | tr -d ' \n')" = "web:celery:" ] || { ok=1; MISSING="services are exactly web and celery"; }
+  grep -n -E 'ports:|image:|build:|volumes:|env_file:|command:|@|https?://|backend-repo|\.env\.prod|linode' "$CI_YML" > "$D/bad.txt" && { ok=1; MISSING="only the environment is overridden: $(head -2 "$D/bad.txt" | tr '\n' ' ')"; }
+else
+  ok=1; MISSING="$CI_YML exists"
+fi
+finish "the CI override changes only the environment" $ok
+
+# 31
+fixture; ok=0
+make_bundle "$R/b"; make_serve
+pv PREVIEW_DRY_RUN=1 up --bundle "$R/b"
+expect_code 0 || ok=1
+expect_out "+ NO_UPDATE_CHECK=1 nohup node_modules/.bin/serve -s $R/b -l tcp://127.0.0.1:3010 -n --no-port-switching > ops/preview/.state/frontend.log 2>&1 &" || ok=1
+expect_out "App:  http://localhost:3010 (bundle $R/b)" || ok=1
+printf '%s\n' "$OUT" | grep -qF 'npm start' && { ok=1; MISSING="no line starts the dev server in bundle mode"; }
+(cd "$R/scripts" && PATH="$BIN:$PATH" STUB_LOG="$D/calls.log" CORE_DIR="$CORE" PREVIEW_DRY_RUN=1 bash preview.sh up --bundle ../b > "$D/out" 2> "$D/err")
+CODE=$?; OUT="$(cat "$D/out")"; ERR="$(cat "$D/err")"
+expect_code 0 || ok=1
+expect_out "serve -s $R/b -l tcp://127.0.0.1:3010" || ok=1
+[ "$(grep -c 'tcp://127.0.0.1:' "$SRC_ROOT/scripts/preview.sh")" -ge 1 ] || { ok=1; MISSING="preview.sh binds the bundle server to tcp://127.0.0.1"; }
+# shellcheck disable=SC2016  # the pattern is a literal "$WEB_PORT" on purpose
+grep -E 'serve .*-l "?\$WEB_PORT' "$SRC_ROOT/scripts/preview.sh" > /dev/null && { ok=1; MISSING="no serve -l <port> form (it listens on every interface)"; }
+finish "--bundle serves a build on 127.0.0.1" $ok
+
+# 32
+fixture; ok=0
+make_serve
+make_bundle "$D/b8000" 8000
+pv PREVIEW_DRY_RUN=1 up --bundle "$D/b8000"
+expect_code 2 || ok=1
+expect_err "was not built for http://localhost:8010" || ok=1
+make_bundle "$R/b"
+pv PREVIEW_DRY_RUN=1 PREVIEW_API_PORT=8011 up --bundle "$R/b"
+expect_code 2 || ok=1
+expect_err "was not built for http://localhost:8011" || ok=1
+mkdir -p "$D/empty"
+pv PREVIEW_DRY_RUN=1 up --bundle "$D/empty"
+expect_code 2 || ok=1
+expect_err "is not a built bundle (no index.html)" || ok=1
+pv PREVIEW_DRY_RUN=1 up --bundle "$D/absent"
+expect_code 2 || ok=1
+expect_err "no bundle directory at" || ok=1
+for args in "up --bundle" "up --bundle $R/b --pr 3" "up --bundle $R/b --no-frontend"; do
+  pv PREVIEW_DRY_RUN=1 $args
+  expect_code 2 || ok=1
+  printf '%s\n' "$ERR" | head -1 | grep -q '^usage: scripts/preview.sh' || { ok=1; MISSING="'$args' prints usage (got: $ERR)"; }
+done
+calls | grep -q 'docker' && { ok=1; MISSING="no docker call before a refusal (calls: $(calls | tr '\n' '|'))"; }
+make_bundle "$D/b8011" 8011
+pv PREVIEW_DRY_RUN=1 PREVIEW_API_PORT=8011 up --bundle "$D/b8011"
+expect_code 0 || ok=1
+finish "--bundle refuses a bundle it cannot serve" $ok
+
+# 33
+fixture; ok=0
+make_serve; make_bundle "$R/b"; make_fake_node
+mkdir -p "$STATE"
+"$D/fake/node" &
+FAKE=$!
+printf '%s\n%s\n' "$FAKE" "$(ps -p "$FAKE" -o lstart= | sed 's/^ *//')" > "$STATE/frontend.pid"
+echo dev > "$STATE/frontend.mode"
+pv up --bundle "$R/b" --no-seed
+expect_code 0 || ok=1
+sleep 1
+kill -0 "$FAKE" 2> /dev/null && { ok=1; MISSING="the dev server is stopped when a bundle is asked for"; kill -9 "$FAKE" 2> /dev/null; }
+wait "$FAKE" 2> /dev/null
+wait_call 'nohup node_modules/.bin/serve'
+calls | grep -qF "nohup node_modules/.bin/serve -s $R/b -l tcp://127.0.0.1:3010" || { ok=1; MISSING="the bundle server is launched (calls: $(calls | grep nohup))"; }
+[ "$(cat "$STATE/frontend.mode" 2> /dev/null)" = "bundle $R/b" ] || { ok=1; MISSING="frontend.mode holds 'bundle $R/b' (got: $(cat "$STATE/frontend.mode" 2> /dev/null))"; }
+"$D/fake/node" &
+FAKE=$!
+printf '%s\n%s\n' "$FAKE" "$(ps -p "$FAKE" -o lstart= | sed 's/^ *//')" > "$STATE/frontend.pid"
+echo "bundle $R/b" > "$STATE/frontend.mode"
+: > "$D/calls.log"
+pv up --bundle "$R/b" --no-seed
+expect_code 0 || ok=1
+expect_out "frontend already running" || ok=1
+calls | grep -q 'nohup' && { ok=1; MISSING="a bundle server of the same directory is kept (no nohup call)"; }
+kill -0 "$FAKE" 2> /dev/null || { ok=1; MISSING="the bundle server of the same directory is not stopped"; }
+pv up --no-seed
+expect_code 0 || ok=1
+sleep 1
+kill -0 "$FAKE" 2> /dev/null && { ok=1; MISSING="the bundle server is stopped when the dev server is asked for"; kill -9 "$FAKE" 2> /dev/null; }
+wait "$FAKE" 2> /dev/null
+wait_call 'nohup env '
+calls | grep -qF 'npm start' || { ok=1; MISSING="the dev server is launched again (calls: $(calls | grep nohup))"; }
+[ "$(cat "$STATE/frontend.mode" 2> /dev/null)" = dev ] || { ok=1; MISSING="frontend.mode holds dev (got: $(cat "$STATE/frontend.mode" 2> /dev/null))"; }
+pv down
+[ ! -f "$STATE/frontend.mode" ] || { ok=1; MISSING="down removes frontend.mode"; }
+finish "switching between the dev server and a bundle restarts the frontend" $ok
+
+# The repository path as the script sees it (git reports the physical path: /private/var on macOS).
+real_root() { (cd "$R" && pwd -P); }
+GH_REPO="sourav-dhar/shoonya-tp-studio"
+
+# 34
+fixture; ok=0
+make_serve; RP="$(real_root)"
+pv PREVIEW_DRY_RUN=1 up --pr 12
+expect_code 0 || ok=1
+[ "$ok" -eq 0 ] && { in_order "$OUT" \
+  "+ docker info" \
+  "+ gh pr view 12 --repo $GH_REPO --json headRefName,headRefOid,isCrossRepository" \
+  "+ gh run list --repo $GH_REPO --workflow CI --commit <head sha of PR 12> --status success --limit 1 --json databaseId,headSha" \
+  "+ gh run download <run id> --repo $GH_REPO -n preview-bundle -D ops/preview/.state/bundle-pr12.tmp" \
+  "+ git -C $CORE fetch --quiet origin" \
+  "+ NO_UPDATE_CHECK=1 nohup node_modules/.bin/serve -s $RP/ops/preview/.state/bundle-pr12 -l tcp://127.0.0.1:3010" || ok=1; }
+printf '%s\n' "$OUT" | grep -qF 'npm start' && { ok=1; MISSING="no line starts the dev server in --pr mode"; }
+calls | grep -q '^gh ' && { ok=1; MISSING="a dry run calls no gh (calls: $(calls | tr '\n' '|'))"; }
+finish "--pr downloads the CI bundle" $ok
+
+# 35
+fixture; ok=0
+make_serve; RP="$(real_root)"
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+expect_code 0 || ok=1
+calls | grep -qF "gh run download 4242 --repo $GH_REPO -n preview-bundle -D ops/preview/.state/bundle-pr12.tmp" || { ok=1; MISSING="the download call (calls: $(calls | grep '^gh' | tr '\n' '|'))"; }
+[ -f "$STATE/bundle-pr12/index.html" ] || { ok=1; MISSING="the bundle is in $STATE/bundle-pr12"; }
+[ ! -e "$STATE/bundle-pr12.tmp" ] || { ok=1; MISSING="the .tmp directory is gone"; }
+[ "$(cat "$STATE/bundle-pr12.run" 2> /dev/null)" = 4242 ] || { ok=1; MISSING="bundle-pr12.run holds 4242"; }
+wait_call 'nohup node_modules/.bin/serve'
+calls | grep -qF "serve -s $RP/ops/preview/.state/bundle-pr12 -l tcp://127.0.0.1:3010" || { ok=1; MISSING="the serve line names the bundle (calls: $(calls | grep nohup))"; }
+expect_out "App:  http://localhost:3010 (PR 12: CI run 4242 of $(printf '%s' "$SHA_B" | cut -c1-7))" || ok=1
+calls | grep '^gh run list' | grep -qF -- "--commit $SHA_B" || { ok=1; MISSING="gh run list selects by --commit <head sha> (calls: $(calls | grep 'gh run list' | head -1))"; }
+calls | grep '^gh run list' | grep -qF -- '--branch' && { ok=1; MISSING="gh run list does not rely on the branch name (a fork's branch can share it)"; }
+calls | grep -qF 'launch-env NO_UPDATE_CHECK=1' || { ok=1; MISSING="the bundle server is launched with NO_UPDATE_CHECK=1 (calls: $(calls | grep launch-env))"; }
+: > "$D/calls.log"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+expect_code 0 || ok=1
+expect_out "reusing the bundle of CI run 4242" || ok=1
+calls | grep -q 'gh run download' && { ok=1; MISSING="the same run is not downloaded twice"; }
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$(printf '4243\t%s' "$SHA_B")" up --pr 12 --no-seed
+expect_code 0 || ok=1
+[ "$(cat "$STATE/bundle-pr12.run" 2> /dev/null)" = 4243 ] || { ok=1; MISSING="a newer run replaces the bundle (run file: $(cat "$STATE/bundle-pr12.run" 2> /dev/null); stderr: $ERR)"; }
+finish "--pr serves the newest successful run and reuses it" $ok
+
+# 36
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+calls | grep '^gh run list' | grep -qF -- '--status success' || { ok=1; MISSING="gh run list asks for --status success (calls: $(calls | grep 'gh run list' | head -1))"; }
+: > "$D/calls.log"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS= up --pr 12
+expect_code 3 || ok=1
+expect_err "no successful CI run for the head of PR 12 ($(printf '%s' "$SHA_B" | cut -c1-7)) yet" || ok=1
+calls | grep -q -E 'compose.* up |nohup' && { ok=1; MISSING="nothing is started without a successful run"; }
+finish "--pr uses only a successful run" $ok
+
+# 37
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$(printf '4242\t%s' "$SHA_A")" up --pr 12 --no-seed
+expect_code 3 || ok=1
+expect_err "no successful CI run for the head of PR 12 ($(printf '%s' "$SHA_B" | cut -c1-7)) yet" || ok=1
+[ ! -e "$STATE/bundle-pr12" ] || { ok=1; MISSING="a run of another commit is not downloaded"; }
+calls | grep -q -E 'gh run download|nohup' && { ok=1; MISSING="nothing is downloaded or started for a run of another commit"; }
+finish "--pr serves only a run of the PR head commit" $ok
+
+# 38
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+for bad in 12abc 0 '1;touch x' ../1 ''; do
+  pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr "$bad"
+  expect_code 2 || ok=1
+done
+pv up --pr
+expect_code 2 || ok=1
+calls | grep -q -E '^(gh|docker) ' && { ok=1; MISSING="no gh or docker call before the number is validated (calls: $(calls | tr '\n' '|'))"; }
+[ -e "$R/x" ] || [ -e "$R/ops/preview/.state/x" ] && { ok=1; MISSING="'1;touch x' ran nothing"; }
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$(printf '4242;x\t%s' "$SHA_B")" up --pr 12
+expect_code 3 || ok=1
+calls | grep -q 'gh run download' && { ok=1; MISSING="a run id that is not digits is never passed to gh run download"; }
+pv STUB_GH_PR="$(printf 'feature-x\t%s\ttrue' "$SHA_B")" STUB_GH_RUNS="$RUN_OK" up --pr 12
+expect_code 2 || ok=1
+expect_err "comes from another repository" || ok=1
+pv STUB_GH_PR_EXIT=1 up --pr 12
+expect_code 3 || ok=1
+expect_err "cannot read PR 12" || ok=1
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" STUB_GH_DOWNLOAD_EXIT=1 up --pr 12
+expect_code 3 || ok=1
+expect_err "could not be downloaded" || ok=1
+expect_err "kept 14 days" || ok=1
+[ ! -e "$STATE/bundle-pr12.tmp" ] || { ok=1; MISSING="a failed download leaves no .tmp"; }
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" STUB_BUNDLE_PORT=8000 up --pr 12
+expect_code 2 || ok=1
+expect_err "was not built for http://localhost:8010" || ok=1
+[ ! -e "$STATE/bundle-pr12.tmp" ] && [ ! -e "$STATE/bundle-pr12" ] || { ok=1; MISSING="a refused bundle is neither kept nor served"; }
+: > "$D/calls.log"
+pv STUB_DOCKER_INFO=1 up --pr 12
+expect_code 4 || ok=1
+calls | grep -q '^gh ' && { ok=1; MISSING="Docker is checked before gh is called"; }
+finish "--pr refuses a bad number, another repository's PR, and explains a failed lookup or download" $ok
+
+# 39
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+expect_code 0 || ok=1
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" PREVIEW_API_PORT=8011 PREVIEW_HEALTH_TIMEOUT=1 up --pr 12 --no-seed
+expect_code 2 || ok=1
+expect_err "the kept bundle of CI run 4242 in" || ok=1
+expect_err "was not built for http://localhost:8011" || ok=1
+finish "--pr checks a kept bundle against the API port too" $ok
+
+# 40
+fixture; ok=0
+make_serve
+pv PREVIEW_DRY_RUN=1 up
+expect_code 0 || ok=1
+expect_out "PORT=3010 HOST=127.0.0.1 BROWSER=none npm start" || ok=1
+pv up --no-seed
+expect_code 0 || ok=1
+wait_call 'nohup env '
+calls | grep 'npm start' | grep -qF 'HOST=127.0.0.1' || { ok=1; MISSING="the real dev server launch line binds HOST=127.0.0.1 (calls: $(calls | grep nohup))"; }
+finish "the dev server binds 127.0.0.1" $ok
+
+# 41
+fixture; ok=0
+make_serve
+PR_OK="$(printf 'feature-x\t%s\tfalse' "$SHA_B")"; RUN_OK="$(printf '4242\t%s' "$SHA_B")"
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" STUB_BUNDLE_SYMLINK=1 up --pr 12 --no-seed
+expect_code 3 || ok=1
+expect_err "link or special file" || ok=1
+[ ! -e "$STATE/bundle-pr12.tmp" ] && [ ! -e "$STATE/bundle-pr12" ] || { ok=1; MISSING="a bundle with a link is neither kept nor served"; }
+calls | grep -q 'nohup' && { ok=1; MISSING="nothing is served for a bundle with a link"; }
+fixture
+make_serve
+pv STUB_GH_PR="$PR_OK" STUB_GH_RUNS="$RUN_OK" up --pr 12 --no-seed
+expect_code 0 || ok=1
+[ "$(file_mode "$STATE")" = "700" ] || { ok=1; MISSING="$STATE is private (mode 700; got $(file_mode "$STATE"))"; }
+finish "--pr refuses a downloaded bundle with a link and keeps its state private" $ok
+
+# 42
+fixture; ok=0
+mkdir -p "$STATE"; echo ci > "$STATE/env"; rm "$R/ops/ci/compose.ci.yml"
+for c in down status "logs web"; do
+  pv PREVIEW_DRY_RUN=1 $c
+  expect_code 0 || ok=1
+  expect_err "ops/ci/compose.ci.yml is missing" || ok=1
+done
+pv PREVIEW_DRY_RUN=1 down
+expect_out "+ docker compose -p shoonya-preview -f ops/preview/compose.preview.yml down --remove-orphans" || ok=1
+pv PREVIEW_DRY_RUN=1 seed
+expect_code 2 || ok=1
+finish "down, status and logs still work when the CI override is gone" $ok
+
+# 43
+fixture; ok=0
+# shellcheck disable=SC2016  # a literal $( in a name on purpose
+for name in "shoonya-preview -f /tmp/evil.yml" "shoonya-preview;x" 'shoonya-preview$(x)'; do
+  pv PREVIEW_DRY_RUN=1 PREVIEW_PROJECT="$name" up --no-frontend
+  expect_code 2 || ok=1
+  expect_err "PREVIEW_PROJECT must start with shoonya-preview" || ok=1
+done
+pv PREVIEW_DRY_RUN=1 PREVIEW_PROJECT=shoonya-preview_2-b up --no-frontend
+expect_code 0 || ok=1
+finish "a project name is one word" $ok
 
 echo "PASS $PASSED/$TOTAL"
 [ "$PASSED" -eq "$TOTAL" ] || exit 1
