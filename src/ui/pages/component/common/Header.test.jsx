@@ -242,6 +242,21 @@ test("Escape closes the transliteration modal", async () => {
   await waitFor(() => expect(screen.queryByText("Transliteration panel")).toBeNull());
 });
 
+test("clicking outside the transliteration dialog closes it", async () => {
+  http = shellHttp(userForRole(5));
+  renderWithProviders(<Header />, { role: 5 });
+  await open("Settings");
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Transliteration" }));
+  expect(await screen.findByText("Transliteration panel")).toBeInTheDocument();
+  // MUI renders the backdrop as an unnamed, aria-hidden div, so there is no role or text to find it by; the closed
+  // menus are kept mounted and own backdrops too, so the one of this dialog is found from the panel inside it
+  // eslint-disable-next-line testing-library/no-node-access
+  const dialogRoot = screen.getByText("Transliteration panel").closest('[role="presentation"]');
+  // eslint-disable-next-line testing-library/no-node-access
+  fireEvent.click(dialogRoot.querySelector(".MuiBackdrop-root"));
+  await waitFor(() => expect(screen.queryByText("Transliteration panel")).toBeNull());
+});
+
 test("help opens the AI4Bharat FAQ in a new window", async () => {
   http = shellHttp(userForRole(1));
   jest.spyOn(window, "open").mockImplementation(() => null);
