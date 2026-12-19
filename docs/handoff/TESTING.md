@@ -198,6 +198,25 @@ Rules for the kit:
 Role matrices use `test.each([1, 2, 3, 4, 5, 6])`. Charts are tested by mocking `react-chartjs-2` or `recharts` and
 asserting the data passed in, never pixels. Nothing in the app persists redux state (K-44).
 
+## Route guard (3a-3.2)
+
+`src/ui/navigation/routeAccess.js` lists which roles may open a restricted page; `RoleRoute.jsx` applies it inside
+`Layout`. **It is a convenience for the person using the app, not a security control**: the page code is in the public
+bundle, anyone can change the JavaScript or call the API directly, and the backend checks the role on every request
+(P-123, K-113). The guard only has to agree with the backend and fail closed on anything that is not a known role.
+
+- `src/web.route.access.test.jsx` is the proof: every signed-in route x role 1 to 6 (page stubs inside the real `Layout`),
+  other spellings of each guarded URL (upper case, trailing slash, percent escape), the not-yet-known role (loader, never
+  the page), signed out (start page), the 404 route, and a `?next=` address (ignored: the guard never redirects). Its
+  expected role lists are written out in the test, not read from `routeAccess.js`: change a row in both on purpose.
+- Add a route to `web.route.js`: wrap its `component=` in `<RoleRoute>`, add a row to `routeAccess.js` when roles are
+  restricted, and add a line to the matrix. Label Studio, audio, OCR and CL-transcription routes stay unwrapped.
+- Mocked e2e `e2e/route-guard.spec.js` (desktop and mobile) signs in with an explicit `me` body per role (the role-mode
+  `mockApi` arrives with 3.0-4b2); the real-backend spec (`annotator` on `/admin`, `manager` on `/workspaces`) arrives
+  with 3.0-5b.
+- The error boundary (`AppErrorBoundary`) shows a fixed message and writes the error to the console only; the tests assert
+  the page never contains the error's message or stack.
+
 ## Mocked e2e
 
 `mockApi(page, { role, strict, overrides })` (3.0-4b) answers from `e2e/fixtures/real/role-<n>.json`; in strict mode an
