@@ -357,7 +357,7 @@ finish "the throwaway login is private and stable" $ok
 # 14
 ok=0
 FILES="$SRC_ROOT/scripts/preview.sh $SRC_ROOT/ops/preview/compose.preview.yml $SRC_ROOT/ops/preview/preview.env $SRC_ROOT/ops/preview/healthcheck.py $SRC_ROOT/ops/preview/bootstrap.py"
-for f in accounts.json accounts-file.js seed_preview.py seed_rows.py verify_seed.py run-seed.sh; do FILES="$FILES $SRC_ROOT/scripts/seed/$f"; done
+for f in accounts.json accounts-file.js seed_preview.py seed_rows.py work_rows.py seed_work.py backend_calls.py verify_seed.py run-seed.sh; do FILES="$FILES $SRC_ROOT/scripts/seed/$f"; done
 for f in $FILES; do [ -f "$f" ] || { ok=1; MISSING="$f exists"; }; done
 if [ "$ok" -eq 0 ]; then
   if grep -n -E 'backend-repo|\.env\.prod|linode' $FILES > "$WORK/names.txt" 2>&1 && [ -s "$WORK/names.txt" ]; then
@@ -549,7 +549,7 @@ finish "seed reruns only the seed" $ok
 # 26
 ok=0
 if command -v python3 > /dev/null 2>&1; then
-  for t in seed-guards seed-rows; do
+  for t in seed-guards seed-rows seed-work-rows seed-calls; do
     python3 -I "$SRC_ROOT/scripts/tests/$t.test.py" > "$WORK/$t.txt" 2>&1 || { ok=1; MISSING="$t tests: $(tail -5 "$WORK/$t.txt" | tr '\n' '|')"; }
   done
 else
@@ -559,9 +559,9 @@ finish "the seed's no-Docker tests pass" $ok
 
 # 27
 fixture; ok=0
-pv STUB_SEED_MANIFEST='{"seedVersion": 1, "org": {"a": 1}, "users": {"x": 1, "y": 2}, "workspaces": {"w": 1, "v": 2, "u": 3}, "datasets": {"d": 1, "e": 2}, "counts": {"dataItems": {"d": 40, "e": 1200}}}' up --no-frontend
+pv STUB_SEED_MANIFEST='{"seedVersion": 1, "org": {"a": 1}, "users": {"x": 1, "y": 2}, "workspaces": {"w": 1, "v": 2, "u": 3}, "datasets": {"d": 1, "e": 2}, "projects": {"p": 1, "q": 2, "r": 3, "s": 4}, "counts": {"dataItems": {"d": 40, "e": 1200}, "tasks": {"p": 60, "q": 101, "r": 0, "s": 7}}}' up --no-frontend
 expect_code 0 || ok=1
-expect_out "Seeded: 1 organisations, 2 users, 3 workspaces, 2 datasets, 1,240 rows (ids in ops/preview/.state/manifest.json)" || ok=1
+expect_out "Seeded: 1 organisations, 2 users, 3 workspaces, 2 datasets, 1,240 rows, 4 projects, 168 tasks (ids in ops/preview/.state/manifest.json)" || ok=1
 printf '%s\n' "$OUT" | grep -qF "15 users, 5 workspaces" && { ok=1; MISSING="the summary is derived from the manifest, not hard-coded"; }
 finish "the seeded summary comes from the manifest" $ok
 

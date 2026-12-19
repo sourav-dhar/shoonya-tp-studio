@@ -100,6 +100,17 @@ class Recording(types.ModuleType):
         return lambda *args, **kwargs: STATE.writes.append("dataset-call:" + name)
 
 
+class RecordingWork(types.ModuleType):
+    """A fake of seed_work.py: any attribute read is recorded (the work part of the seed must not be reached by a refusal)."""
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        STATE.touched.append("work:" + name)
+        STATE.writes.append("work:" + name)
+        return lambda *args, **kwargs: STATE.writes.append("work-call:" + name)
+
+
 def install_fakes():
     django = types.ModuleType("django")
     conf = types.ModuleType("django.conf")
@@ -123,7 +134,8 @@ def install_fakes():
     users.models = models
     sys.modules.update({"django": django, "django.conf": conf, "django.db": db, "users": users, "users.models": models})
     sys.modules.update({"dataset": Recording("dataset"), "dataset.models": Recording("dataset.models"), "dataset.tasks": Recording("dataset.tasks")})
-    for name in ("organizations", "organizations.models", "workspaces", "workspaces.models", "seed_rows"):
+    sys.modules["seed_work"] = RecordingWork("seed_work")
+    for name in ("organizations", "organizations.models", "workspaces", "workspaces.models", "seed_rows", "work_rows", "backend_calls"):
         sys.modules.pop(name, None)
 
 
@@ -288,6 +300,136 @@ class SeedGuards(unittest.TestCase):
         finally:
             sys.modules.pop("seed_rows", None)
             shutil.rmtree(tmp)
+
+    def test_work_tables_refused_before_any_write(self):
+        # the work tables are checked like the datasets: before any write, exit 7, one reason each
+        tmp = tempfile.mkdtemp(prefix="seed-guards-")
+        try:
+            for name in ("accounts.json", "seed_rows.py"):
+                shutil.copy(os.path.join(SEED_DIR, name), os.path.join(tmp, name))
+            shutil.copy(TARGET, os.path.join(tmp, "seed_preview.py"))
+            with open(os.path.join(SEED_DIR, "work_rows.py"), encoding="utf-8") as handle:
+                work_source = handle.read()
+            mutations = [
+                ("a title naming another host", lambda t: t.replace("Kokborok QA review (seed)", "Kokborok https://example.invalid/x (seed)", 1), "example.invalid"),
+                ("a note naming another host", lambda t: t.replace("[seed] please check the spelling", "[seed] see http://elsewhere.invalid/a", 1), "elsewhere.invalid"),
+                ("an unknown person", lambda t: t + "\nPROJECTS[0]['annotators'].append('nobody')\n", "nobody"),
+                ("an unknown workspace", lambda t: t + "\nPROJECTS[0]['workspace'] = 'nowhere'\n", "nowhere"),
+                ("an unknown dataset", lambda t: t + "\nPROJECTS[1]['dataset'] = 'missing-rows'\n", "missing-rows"),
+                ("a type that does not fit its dataset", lambda t: t + "\nPROJECTS[2]['project_type'] = 'SummarizationEditing'\n", "mixed-audit"),
+                ("a collection with a dataset", lambda t: t + "\nPROJECTS[7]['dataset'] = 'kok-qa'\n", "Collection"),
+                ("a language the seed may not use", lambda t: t + "\nPROJECTS[0]['src_language'] = 'Klingon'\n", "Klingon"),
+                ("a type that needs the prediction user", lambda t: t + "\nPROJECTS[0]['project_type'] = 'AudioSegmentation'\n", "AudioSegmentation"),
+                ("a title that does not end in (seed)", lambda t: t.replace("Kokborok QA review (seed)", "Kokborok QA review", 1), "(seed)"),
+                ("a script step for a person who does not exist", lambda t: t + "\nSCRIPT[0]['actor'] = 'ghost'\n", "ghost"),
+                ("a bookmark of a project that does not exist", lambda t: t + "\nBOOKMARKS.append(('owner', 'ghost-project'))\n", "ghost-project"),
+                ("expected states that do not match the task count", lambda t: t + "\nEXPECTED['qa-published']['tasks'] = 61\n", "qa-published"),
+            ]
+            for label, mutate, text in mutations:
+                with open(os.path.join(tmp, "work_rows.py"), "w", encoding="utf-8") as handle:
+                    handle.write(mutate(work_source))
+                self.assertNotEqual(mutate(work_source), work_source, label)
+                for name in ("work_rows", "seed_rows"):
+                    sys.modules.pop(name, None)
+                self.refused(7, text, target=os.path.join(tmp, "seed_preview.py"))
+                self.assertNotIn("work:", " ".join(STATE.touched), label)
+        finally:
+            for name in ("work_rows", "seed_rows"):
+                sys.modules.pop(name, None)
+            shutil.rmtree(tmp)
+
+    def test_refusals_never_reach_the_work_part(self):
+        cases = [
+            (3, {"env": {"SHOONYA_PREVIEW": "0"}}, {}),
+            (4, {"env": {"ENV": "prod"}}, {}),
+            (5, {}, {"prod_security": True}),
+            (5, {}, {"db": {"HOST": "db", "USER": "someone", "NAME": "main"}}),
+            (6, {}, {"outsiders": 1}),
+            (2, {"stdin": ""}, {}),
+        ]
+        for code, kwargs, state in cases:
+            STATE.writes, STATE.touched, STATE.outsiders, STATE.prod_security = [], [], 0, False
+            STATE.db = {"HOST": "db", "USER": "preview", "NAME": "main"}
+            for name, value in state.items():
+                setattr(STATE, name, value)
+            sys.modules["seed_work"] = RecordingWork("seed_work")
+            got, _, err = run_script(**kwargs)
+            self.assertEqual(got, code, (kwargs, state, err))
+            self.assertEqual([w for w in STATE.writes if w.startswith("work")], [], (kwargs, state))
+            self.assertEqual([t for t in STATE.touched if t.startswith("work")], [], (kwargs, state))
+
+    def test_the_work_part_sits_behind_the_guards(self):
+        # structure: main() validates the work tables after the datasets and before the passwords; seed_work is named only
+        # inside seed() (after the guards), work_rows only inside validate_work(); no module-level import of either
+        with open(TARGET, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read())
+        functions = dict((node.name, node) for node in tree.body if isinstance(node, ast.FunctionDef))
+        main_calls = [n.func.id for n in ast.walk(functions["main"]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+        self.assertLess(main_calls.index("validate_datasets"), main_calls.index("validate_work"))
+        self.assertLess(main_calls.index("validate_work"), main_calls.index("read_passwords"))
+        self.assertLess(main_calls.index("read_passwords"), main_calls.index("seed"))
+        for node in tree.body:
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                names = [a.name for a in node.names] + [getattr(node, "module", None) or ""]
+                for forbidden in ("seed_work", "work_rows", "backend_calls"):
+                    self.assertNotIn(forbidden, names, "no module-level import of " + forbidden)
+        for name, function in functions.items():
+            imported = []
+            for n in ast.walk(function):
+                if isinstance(n, ast.Import):
+                    imported += [a.name for a in n.names]
+                elif isinstance(n, ast.ImportFrom):
+                    imported.append(n.module or "")
+            self.assertEqual("seed_work" in imported, name == "seed", "seed_work is imported only by seed(): " + name)
+            self.assertEqual("work_rows" in imported, name == "validate_work", "work_rows is imported only by validate_work(): " + name)
+        # the work comes after the datasets, and the work's dates are the last write of the transaction
+        with open(TARGET, encoding="utf-8") as handle:
+            seed_source = ast.get_source_segment(handle.read(), functions["seed"])
+        self.assertLess(seed_source.index("upload_data_to_data_instance("), seed_source.index("seed_work.seed_work("))
+        self.assertLess(seed_source.index("seed_work.seed_work("), seed_source.index("seed_work.fix_work_dates("))
+        self.assertLess(seed_source.index("DatasetUploadLog.objects.filter"), seed_source.index("seed_work.fix_work_dates("))
+        self.assertLess(seed_source.index("seed_work.fix_work_dates("), seed_source.index("manifest = {"))
+
+    def test_the_guards_are_wired_and_the_whitelist_is_exactly_two_tasks(self):
+        # structure: guards() enters no_network, no_mail and inline_celery(..., app_class=celery.Celery) with one shared
+        # guard; the whitelist is literally the two tasks the views queue; seed() opens its transaction only through
+        # guarded_transaction() (so the dataset upload and on-commit hooks are inside the guards) and hands the guard to the work
+        with open(os.path.join(SEED_DIR, "seed_work.py"), encoding="utf-8") as handle:
+            source = handle.read()
+        tree = ast.parse(source)
+        functions = dict((node.name, node) for node in tree.body if isinstance(node, ast.FunctionDef))
+        allowed = None
+        for node in tree.body:
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "ALLOWED_TASKS" for t in node.targets):
+                allowed = ast.literal_eval(node.value)
+        self.assertEqual(allowed, {"projects.tasks.create_parameters_for_task_creation", "projects.tasks.export_project_in_place"})
+        guard_withs = [n for n in ast.walk(functions["guards"]) if isinstance(n, ast.With)]
+        calls_in_with = []
+        for node in guard_withs:
+            for item in node.items:
+                call = item.context_expr
+                if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute):
+                    keywords = dict((k.arg, ast.get_source_segment(source, k.value)) for k in call.keywords)
+                    calls_in_with.append((call.func.attr, keywords))
+        by_name = dict(calls_in_with)
+        for name in ("no_network", "no_mail", "inline_celery"):
+            self.assertIn(name, by_name, name + " is part of the guards")
+            self.assertEqual(by_name[name].get("guard"), "guard", name + " records into the shared guard")
+        self.assertEqual(by_name["inline_celery"].get("app_class"), "celery.Celery", "send_task is refused too")
+        with open(TARGET, encoding="utf-8") as handle:
+            seed_source = handle.read()
+        seed_tree = ast.parse(seed_source)
+        seed_function = [n for n in seed_tree.body if isinstance(n, ast.FunctionDef) and n.name == "seed"][0]
+        body = ast.get_source_segment(seed_source, seed_function)
+        self.assertIn("with seed_work.guarded_transaction() as guard:", body)
+        self.assertNotIn("transaction.atomic", body, "the transaction is opened only inside the guards")
+        self.assertIn("report, guard", body)
+        guarded = ast.get_source_segment(source, functions["guarded_transaction"])
+        self.assertLess(guarded.index("with guards() as guard"), guarded.index("with transaction.atomic():"))
+        self.assertLess(guarded.index("hook()"), guarded.index("guard.finish()"))
+        self.assertLess(guarded.index("yield guard"), guarded.index("guard.finish()"))
+        work = ast.get_source_segment(source, functions["seed_work"])
+        self.assertIn("guard.active", work, "the work refuses to run outside the guards")
 
     def test_refusals_never_reach_the_datasets_part(self):
         cases = [

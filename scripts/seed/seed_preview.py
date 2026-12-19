@@ -11,13 +11,19 @@ Guards run in this order before any write; each prints "refusing: <reason>" to s
      file also calls its host "db" and the name "main" is not distinctive; the database user, which differs there, is
      what tells the preview apart)
   6  a user outside @preview.shoonya.invalid exists
-  7  the seed's own data is inconsistent or names an address or a URL outside the domain (the account catalogue and
-     the dataset tables and rows of seed_rows.py)
+  7  the seed's own data is inconsistent or names an address or a URL outside the domain (the account catalogue, the
+     dataset tables and rows of seed_rows.py, the work tables of work_rows.py; and, before the first write of the work, a
+     project that does not fit the backend's registry or the seeded datasets)
   2  stdin is not the accounts state file, or lacks the password of a seeded login account
   1  any other error (the transaction is rolled back; the last line of the traceback is printed)
 The datasets are loaded through the backend's own upload task, called inline (the same code path as the upload route,
 including its duplicate-file guard and the upload log), inside the seed's one transaction; the seed itself never calls
-.delay() and sends no mail.
+.delay() and sends no mail. The work (projects, members, tasks, annotations, reviews, super-checks, bookmarks; 3.0-3b) is
+made by seed_work.py through the backend's own views as the seeded people, in the same transaction: the Celery tasks those
+views queue run inline from a whitelist, any other task, any mail and any name lookup other than db, redis and localhost
+refuses the run (exit 1, everything rolled back). The guards are entered before the transaction opens and left after it
+commits, so they also cover the dataset upload and the hooks registered with transaction.on_commit (those run, still under
+the guards, before the commit); every refusal is recorded, so one that a view swallowed with try/except still fails the run.
 Success prints one "SEED <created|exists> <kind> <key> id=<id>" line per object, "SEED OK (<n> created, <m> already
 there)" and, as the last line, "SEED_MANIFEST <json>".
 """
@@ -122,6 +128,57 @@ def validate_datasets(catalogue):
                     refuse(7, "dataset %s row %d: %s is not a language the seed may use" % (key, number, value))
 
 
+def validate_work(catalogue):
+    """The work tables of work_rows.py, checked before any write; exits 7 when they are inconsistent or any text names an
+    address or a URL outside the preview domain. Pure Python: no database."""
+    import seed_rows
+    import work_rows
+
+    accounts = catalogue["accounts"]
+    datasets = dict((d["key"], d) for d in seed_rows.DATASETS)
+    workspaces = dict((w["key"], w) for w in seed_rows.WORKSPACES)
+    titles = []
+    for project in work_rows.PROJECTS:
+        key = project["key"]
+        if project["title"] in titles or not project["title"].endswith(" (seed)") or len(project["title"]) > 100:
+            refuse(7, "project %s: the title is repeated, does not end in (seed) or is over 100 characters" % key)
+        titles.append(project["title"])
+        workspace = workspaces.get(project["workspace"])
+        if workspace is None or workspace["org"] != project["org"]:
+            refuse(7, "project %s: workspace %s is not a seeded workspace of its organisation" % (key, project["workspace"]))
+        if project["dataset"] is not None and (project["dataset"] not in datasets or datasets[project["dataset"]]["org"] != project["org"]):
+            refuse(7, "project %s: dataset %s is not a seeded dataset of its organisation" % (key, project["dataset"]))
+        if project["project_type"] not in work_rows.TYPE_INPUT or project["project_type"] in work_rows.PREDICTION_TYPES:
+            refuse(7, "project %s: type %s is not one the seed may use" % (key, project["project_type"]))
+        for language in [project["src_language"], project["tgt_language"]] + list(project["variable_parameters"].values()):
+            if language is not None and language not in seed_rows.PLATFORM_LANGUAGES_USED:
+                refuse(7, "project %s: %s is not a language the seed may use" % (key, language))
+        wanted = work_rows.TYPE_INPUT[project["project_type"]]
+        if project["dataset"] is not None and datasets[project["dataset"]]["dataset_type"] != wanted:
+            refuse(7, "project %s: dataset %s is a %s, but %s takes %s" % (key, project["dataset"], datasets[project["dataset"]]["dataset_type"], project["project_type"], wanted))
+        if (project["project_mode"] == "Collection") != (project["dataset"] is None):
+            refuse(7, "project %s: a Collection project has no dataset and an Annotation project has one" % key)
+        for person in [project["created_by"]] + project["annotators"] + project["reviewers"] + project["supercheckers"]:
+            account = accounts.get(person)
+            if account is None or account.get("source") != "seed" or account.get("org") != project["org"]:
+                refuse(7, "project %s names %s, who is not a seeded account of its organisation" % (key, person))
+        if key not in work_rows.EXPECTED or work_rows.EXPECTED[key]["tasks"] != project["tasks"]:
+            refuse(7, "project %s has no matching entry in the expected states" % key)
+        for text in (project["title"], work_rows.description(project["title"])):
+            for problem in seed_rows.foreign_reference(text):
+                refuse(7, "project %s: %s" % (key, problem))
+    for number, step in enumerate(work_rows.SCRIPT, 1):
+        if step["project"] not in work_rows.PROJECT_INDEX or step["actor"] not in accounts:
+            refuse(7, "script step %d names %s as %s: not a project or a seeded account" % (number, step["project"], step["actor"]))
+        for problem in seed_rows.foreign_reference(step.get("notes", "")):
+            refuse(7, "script step %d: %s" % (number, problem))
+    for problem in seed_rows.foreign_reference(work_rows.UPDATE_DESCRIPTION):
+        refuse(7, "the update description: %s" % problem)
+    for user, project in work_rows.BOOKMARKS:
+        if user not in accounts or project not in work_rows.PROJECT_INDEX:
+            refuse(7, "bookmark %s:%s names an account or a project that does not exist" % (user, project))
+
+
 def read_passwords(stream, catalogue):
     """{key: password} for every seeded login account, from the accounts state file on stdin; exits 2 otherwise."""
     try:
@@ -167,9 +224,9 @@ def seed(catalogue, passwords):
     """
     import seed_rows
     from dataset.models import DatasetInstance, DatasetUploadLog
+    import seed_work
     from dataset.tasks import upload_data_to_data_instance
     from django.apps import apps
-    from django.db import transaction
     from organizations.models import Invite, Organization
     from users.models import User
     from workspaces.models import Workspace
@@ -228,7 +285,7 @@ def seed(catalogue, passwords):
         report.add(created, "organisation", name, org.pk)
         orgs[name] = org
 
-    with transaction.atomic():
+    with seed_work.guarded_transaction() as guard:
         ensure_user("neighbour_owner")
         ensure_org("neighbour", seed_rows.NEIGHBOUR_ORG, "neighbour_owner")
         ensure_user("owner")
@@ -317,6 +374,12 @@ def seed(catalogue, passwords):
             report.add(created, "dataset", row["key"], instance.pk)
             datasets[row["key"]] = instance
 
+        # the work (3.0-3b): projects, members, tasks, annotations, reviews, super-checks and bookmarks, made through the
+        # backend's own views as the seeded people (see seed_work.py); it comes after the datasets it samples
+        work = seed_work.seed_work(
+            {"users": users, "orgs": orgs, "workspaces": workspaces, "datasets": datasets}, report, guard
+        )
+
         # fixed dates, written after every other write of the run
         for key, user in users.items():
             when = seed_rows.dated(index[key])
@@ -329,6 +392,7 @@ def seed(catalogue, passwords):
             Workspace.objects.filter(pk=workspaces[row["key"]].pk).update(created_at=seed_rows.dated(number))
         for number, row in enumerate(seed_rows.DATASETS):
             DatasetUploadLog.objects.filter(instance_id=datasets[row["key"]].pk).update(created_at=seed_rows.dated(number))
+        seed_work.fix_work_dates(work["projects"])
 
     manifest = {
         "seedVersion": 1,
@@ -337,7 +401,8 @@ def seed(catalogue, passwords):
         "users": dict((key, user.pk) for key, user in users.items()),
         "workspaces": dict((key, ws.pk) for key, ws in workspaces.items()),
         "datasets": dict((key, instance.pk) for key, instance in datasets.items()),
-        "counts": {"dataItems": data_items},
+        "projects": work["projects"],
+        "counts": dict(work["counts"], dataItems=data_items),
     }
     return manifest, report
 
@@ -346,10 +411,15 @@ def main():
     check_guards()
     catalogue = load_catalogue(CATALOGUE_PATH)
     validate_datasets(catalogue)
+    validate_work(catalogue)
     passwords = read_passwords(sys.stdin, catalogue)
     try:
         manifest, report = seed(catalogue, passwords)
     except Exception as error:  # the transaction inside seed() is rolled back
+        from backend_calls import SeedDataMismatch
+
+        if isinstance(error, SeedDataMismatch):  # the tables do not fit the backend: nothing of the work was written
+            refuse(7, str(error))
         print("seed failed: %s: %s" % (type(error).__name__, error), file=sys.stderr)
         sys.exit(1)
     for line in report.lines:

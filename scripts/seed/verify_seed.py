@@ -1,5 +1,6 @@
 """Read-only check of what seed_preview.py created (3.0-3a: accounts, organisations, invite, join request, workspaces;
-3.0-3a2: datasets, their rows and upload logs, and what each role may see of them).
+3.0-3a2: datasets, their rows and upload logs, and what each role may see of them; 3.0-3b: projects, members, tasks,
+annotations, reviews, super-checks, bookmarks, notifications and the fixed dates of the work).
 
 Run inside the preview web container, with no stdin:
     python manage.py shell -c "import runpy; runpy.run_path('/seed/verify_seed.py', run_name='__main__')"
@@ -9,6 +10,7 @@ or "verify: FAILED (<k> of <n> checks)" (exit 1). It writes nothing and prints n
 import datetime
 import json
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -114,10 +116,157 @@ def verify_datasets(seed_rows, orgs, users, limit, platform_languages, DatasetIn
             "owner_plain sees no dataset of the neighbour",
             not visible_datasets(users["owner_plain"]).filter(instance_name="Neighbour sentences (seed)").exists(),
         )
+    return instances
+
+
+def _histogram(queryset, field):
+    counts = {}
+    for value in queryset.values_list(field, flat=True):
+        counts[value] = counts.get(value, 0) + 1
+    return counts
+
+
+def verify_work(seed_rows, work_rows, orgs, users, workspaces, instances, limit, domain):
+    """The work of seed_work.py (3.0-3b): every project as planned, its members, task and annotation states, the loops'
+    counters, what was exported, bookmarks, notifications, dates, and nothing left behind by the Celery tasks."""
+    from django.db.models import F
+    from django_celery_beat.models import PeriodicTask
+    from django_celery_results.models import TaskResult
+    from notifications.models import Notification
+    from projects.models import Project, ProjectBookmark, ProjectTaskRequestLock
+    from tasks.models import Annotation, Task
+
+    user_keys = dict((u.pk, k) for k, u in users.items())
+
+    def keys(queryset):
+        return sorted(user_keys.get(pk, "?%s" % pk) for pk in queryset.values_list("pk", flat=True))
+
+    projects = {}
+    for index, row in enumerate(work_rows.PROJECTS):
+        key, org = row["key"], orgs.get(row["org"])
+        found = list(Project.objects.filter(organization_id=org, title=row["title"])) if org else []
+        check("project %s exists once" % key, len(found) == 1, "found %d" % len(found))
+        if len(found) != 1:
+            continue
+        project = found[0]
+        projects[key] = project
+        workspace = workspaces.get(row["workspace"])
+        check("project %s type, mode, stage" % key, (project.project_type, project.project_mode, project.project_stage) == (row["project_type"], row["project_mode"], row["stage"]), "%s %s %s" % (project.project_type, project.project_mode, project.project_stage))
+        check("project %s workspace" % key, workspace is not None and project.workspace_id_id == workspace.pk)
+        want_datasets = [instances[row["dataset"]].pk] if row["dataset"] in instances else []
+        check("project %s dataset" % key, sorted(project.dataset_id.values_list("pk", flat=True)) == want_datasets)
+        check("project %s is_published, is_archived" % key, (project.is_published, project.is_archived) == (row["publish"], key == "archived"), "%s %s" % (project.is_published, project.is_archived))
+        check("project %s created_by" % key, project.created_by_id == users[row["created_by"]].pk)
+        later = [u for step in work_rows.SCRIPT if step["project"] == key and step["do"] == "add_annotators" for u in step["users"]]
+        check("project %s annotators" % key, keys(project.annotators) == sorted(row["annotators"] + later), str(keys(project.annotators)))
+        check("project %s reviewers" % key, keys(project.annotation_reviewers) == sorted(row["reviewers"]), str(keys(project.annotation_reviewers)))
+        check("project %s super-checkers" % key, keys(project.review_supercheckers) == sorted(row["supercheckers"]), str(keys(project.review_supercheckers)))
+        check("project %s frozen users" % key, keys(project.frozen_users) == (["frozen"] if key == "qa-published" else []), str(keys(project.frozen_users)))
+        check("project %s languages" % key, (project.src_language, project.tgt_language) == (row["src_language"], row["tgt_language"]), "%s %s" % (project.src_language, project.tgt_language))
+        check("project %s text starts with [seed]" % key, project.title.endswith(" (seed)") and project.description.startswith("[seed]"))
+        check("project %s dates" % key, project.created_at <= limit and (project.published_at is None or project.published_at <= limit))
+        check("project %s published_at is set exactly when published" % key, (project.published_at is not None) == project.is_published)
+
+        expected = work_rows.EXPECTED[key]
+        tasks = Task.objects.filter(project_id=project.pk)
+        check("project %s task count" % key, tasks.count() == expected["tasks"], "%d tasks, expected %d" % (tasks.count(), expected["tasks"]))
+        check("project %s task statuses" % key, _histogram(tasks, "task_status") == expected.get("task_status", {}), str(_histogram(tasks, "task_status")))
+        for kind, name in ((1, "annotator"), (2, "reviewer"), (3, "superchecker")):
+            got = _histogram(Annotation.objects.filter(task__project_id=project.pk, annotation_type=kind), "annotation_status")
+            check("project %s %s annotations" % (key, name), got == expected.get(name, {}), str(got))
+
+        order = list(tasks.order_by("id"))
+        if key == "translation-review":
+            counts = [(n, t.revision_loop_count["review_count"]) for n, t in enumerate(order, 1) if t.revision_loop_count["review_count"]]
+            check("translation-review: tasks 28-32 went round the review loop once", counts == [(n, 1) for n in range(28, 33)], str(counts))
+        elif key == "audit-supercheck":
+            counts = [(n, t.revision_loop_count["super_check_count"]) for n, t in enumerate(order, 1) if t.revision_loop_count["super_check_count"]]
+            check("audit-supercheck: tasks 16-20 went round the super-check loop once", counts == [(n, 1) for n in range(16, 21)], str(counts))
+        else:
+            check("project %s: no revision loop" % key, all(t.revision_loop_count == {"review_count": 0, "super_check_count": 0} for t in order))
+        # the answer a finished task stands on
+        finished = {"annotated": 1 if row["stage"] == 1 else None, "exported": 1, "reviewed": 2 if row["stage"] == 2 else None, "super_checked": 3}
+        wrong = []
+        for task in order:
+            kind = finished.get(task.task_status)
+            if kind is None:
+                continue
+            if task.correct_annotation_id is None or task.correct_annotation.annotation_type != kind:
+                wrong.append(task.pk)
+        check("project %s: finished tasks point at the right annotation" % key, not wrong, "tasks %s" % wrong[:5])
+        exported = [t for t in order if t.task_status == "exported"]
+        check("project %s: exported tasks write back into their own row" % key, all(t.output_data_id == t.input_data_id for t in exported), "%d exported" % len(exported))
+    check("one project per planned row", len(projects) == len(work_rows.PROJECTS), "%d projects" % len(projects))
+    check("the five exported tasks of qa-published", Task.objects.filter(project_id__title="Kokborok QA review (seed)", task_status="exported").count() == 5)
+
+    seeded = [p.pk for p in projects.values()]
+    check("%d tasks in all" % work_rows.TOTAL_TASKS, Task.objects.filter(project_id__in=seeded).count() == work_rows.TOTAL_TASKS)
+    check("%d annotations in all" % work_rows.TOTAL_ANNOTATIONS, Annotation.objects.filter(task__project_id__in=seeded).count() == work_rows.TOTAL_ANNOTATIONS)
+
+    bookmarks = sorted((b.user.username, b.project.title) for b in ProjectBookmark.objects.all())
+    wanted = sorted((who, work_rows.PROJECTS[work_rows.PROJECT_INDEX[key]]["title"]) for who, key in work_rows.BOOKMARKS)
+    check("bookmarks are exactly the planned ones", bookmarks == wanted, str(bookmarks))
+    check("bookmark dates", not ProjectBookmark.objects.filter(bookmarked_at__gt=limit).exists())
+
+    bad_links = [n.pk for n in Notification.objects.all() if not (n.on_click or "").startswith("/projects/")]
+    check("every notification links to a project", not bad_links, "notifications %s" % bad_links[:5])
+    outsiders = [(n.pk, u.email) for n in Notification.objects.all() for u in n.reciever_user_id.all() if not u.email.lower().endswith(domain)]
+    check("every notification receiver is on %s" % domain, not outsiders, "%s" % outsiders[:3])
+    check("notification dates", not Notification.objects.filter(created_at__gt=limit).exists())
+    check("annotation dates are not after the anchor", not Annotation.objects.filter(task__project_id__in=seeded).filter(created_at__gt=limit).exists() and not Annotation.objects.filter(task__project_id__in=seeded).filter(updated_at__gt=limit).exists() and not Annotation.objects.filter(task__project_id__in=seeded, annotated_at__gt=limit).exists())
+    stamps = list(Annotation.objects.filter(task__project_id__in=seeded).values_list("updated_at", flat=True))
+    check("annotations span at least 90 days", bool(stamps) and (max(stamps) - min(stamps)).days >= 90, "%s" % ((max(stamps) - min(stamps)) if stamps else "none"))
+    check("no work date lies in the future", not Project.objects.filter(published_at__gt=limit).exists())
+
+    # the notifications of the projects that exist (those of a project deleted and made again are not counted)
+    live = set(p.pk for p in projects.values())
+    mine = []
+    for n in Notification.objects.all():
+        found = re.match(r"/projects/(\d+)", n.on_click or "")
+        if found and int(found.group(1)) in live:
+            mine.append(n)
+    expected_notes = work_rows.EXPECTED_NOTIFICATIONS
+    types = {}
+    receivers = {}
+    for n in mine:
+        types[n.notification_type] = types.get(n.notification_type, 0) + 1
+        for person in n.reciever_user_id.all():
+            receivers[person.username] = receivers.get(person.username, 0) + 1
+    check("notifications of the projects: %d in all" % expected_notes["total"], len(mine) == expected_notes["total"], "%d" % len(mine))
+    check("notifications by type", types == expected_notes["types"], str(sorted(types.items())))
+    check("notifications by receiver", receivers == expected_notes["receivers"], str(sorted(receivers.items())))
+
+    # who did the work: the annotations' authors and the tasks' reviewer links follow the script
+    for key, project in projects.items():
+        steps = [st for st in work_rows.SCRIPT if st["project"] == key]
+        removed = set(st["user"] for st in steps if st["do"] == "remove_annotator")
+        wanted = {
+            1: set(st["actor"] for st in steps if st["do"] == "pull") - removed,
+            2: set(st["actor"] for st in steps if st["do"] == "pull_review"),
+            3: set(st["actor"] for st in steps if st["do"] == "pull_supercheck"),
+        }
+        for kind, name in ((1, "annotator"), (2, "reviewer"), (3, "super-check")):
+            authors = set(Annotation.objects.filter(task__project_id=project.pk, annotation_type=kind).values_list("completed_by__username", flat=True))
+            check("project %s: %s annotations are by %s" % (key, name, sorted(wanted[kind])), authors == wanted[kind], str(sorted(authors)))
+        wrong = []
+        for task in Task.objects.filter(project_id=project.pk):
+            for kind, field in ((2, "review_user_id"), (3, "super_check_user_id")):
+                author = Annotation.objects.filter(task_id=task.pk, annotation_type=kind).values_list("completed_by_id", flat=True).first()
+                if getattr(task, field) != author:
+                    wrong.append((task.pk, field))
+        check("project %s: review and super-check users of the tasks follow the annotations" % key, not wrong, str(wrong[:3]))
+        bad_parent = Annotation.objects.filter(task__project_id=project.pk, annotation_type__in=(2, 3)).exclude(parent_annotation__task_id=F("task_id")).count()
+        check("project %s: every review and super-check has a parent on the same task" % key, bad_parent == 0, "%d" % bad_parent)
+
+    check("no Celery result row (nothing reached the worker)", TaskResult.objects.count() == 0, "%d rows" % TaskResult.objects.count())
+    own = PeriodicTask.objects.exclude(name="celery.backend_cleanup")
+    check("no periodic task of the seed", not own.exists(), "%d rows" % own.count())
+    check("no pull lock is left behind", ProjectTaskRequestLock.objects.count() == 0, "%d locks" % ProjectTaskRequestLock.objects.count())
 
 
 def main():
     import seed_rows
+    import work_rows
     from dataset.models import DatasetInstance, DatasetUploadLog
     from django.apps import apps
     from organizations.models import Invite, Organization
@@ -199,12 +348,14 @@ def main():
         pending = sorted(User.objects.filter(organization=orgs["main"], is_approved=False).values_list("username", flat=True))
         check("pending users of main are exactly requested", pending == ["requested"], str(pending))
 
+    workspaces = {}
     for row in seed_rows.WORKSPACES:
         org = orgs[row["org"]]
         workspace = Workspace.objects.filter(organization=org, workspace_name=row["workspace_name"]).first() if org else None
         check("workspace %s exists" % row["key"], workspace is not None)
         if workspace is None:
             continue
+        workspaces[row["key"]] = workspace
 
         def keys(queryset):
             by_pk = dict((u.pk, k) for k, u in users.items())
@@ -221,7 +372,8 @@ def main():
         )
         check("workspace %s created_at" % row["key"], workspace.created_at <= limit)
 
-    verify_datasets(seed_rows, orgs, users, limit, platform_languages, DatasetInstance, DatasetUploadLog, apps, visible_datasets)
+    instances = verify_datasets(seed_rows, orgs, users, limit, platform_languages, DatasetInstance, DatasetUploadLog, apps, visible_datasets)
+    verify_work(seed_rows, work_rows, orgs, users, workspaces, instances, limit, domain)
 
     failed = [r for r in RESULTS if not r[1]]
     for name, ok, why in RESULTS:

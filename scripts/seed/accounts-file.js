@@ -176,6 +176,12 @@ function main(argv) {
       const rows = Object.values(items).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
       parts.push(`${rows.toLocaleString("en-US")} rows`);
     }
+    if (size(manifest.projects) !== null) parts.push(`${size(manifest.projects)} projects`);
+    const tasks = manifest.counts && manifest.counts.tasks;
+    if (size(tasks) !== null) {
+      const total = Object.values(tasks).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
+      parts.push(`${total.toLocaleString("en-US")} tasks`);
+    }
     process.stdout.write(parts.join(", ") + "\n");
     return 0;
   }
