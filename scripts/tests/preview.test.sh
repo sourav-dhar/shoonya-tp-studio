@@ -559,9 +559,9 @@ finish "the seed's no-Docker tests pass" $ok
 
 # 27
 fixture; ok=0
-pv STUB_SEED_MANIFEST='{"seedVersion": 1, "org": {"a": 1}, "users": {"x": 1, "y": 2}, "workspaces": {"w": 1, "v": 2, "u": 3}}' up --no-frontend
+pv STUB_SEED_MANIFEST='{"seedVersion": 1, "org": {"a": 1}, "users": {"x": 1, "y": 2}, "workspaces": {"w": 1, "v": 2, "u": 3}, "datasets": {"d": 1, "e": 2}, "counts": {"dataItems": {"d": 40, "e": 1200}}}' up --no-frontend
 expect_code 0 || ok=1
-expect_out "Seeded: 1 organisations, 2 users, 3 workspaces (ids in ops/preview/.state/manifest.json)" || ok=1
+expect_out "Seeded: 1 organisations, 2 users, 3 workspaces, 2 datasets, 1,240 rows (ids in ops/preview/.state/manifest.json)" || ok=1
 printf '%s\n' "$OUT" | grep -qF "15 users, 5 workspaces" && { ok=1; MISSING="the summary is derived from the manifest, not hard-coded"; }
 finish "the seeded summary comes from the manifest" $ok
 

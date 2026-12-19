@@ -1,4 +1,4 @@
-"""Seed the throwaway preview database (organisations, users, workspaces).
+"""Seed the throwaway preview database (organisations, users, workspaces, datasets and their rows).
 
 Run inside the preview web container, by scripts/seed/run-seed.sh, with the accounts state file on stdin:
     python manage.py shell -c "import runpy; runpy.run_path('/seed/seed_preview.py', run_name='__main__')" < accounts.local.json
@@ -11,9 +11,13 @@ Guards run in this order before any write; each prints "refusing: <reason>" to s
      file also calls its host "db" and the name "main" is not distinctive; the database user, which differs there, is
      what tells the preview apart)
   6  a user outside @preview.shoonya.invalid exists
-  7  the seed's own data is inconsistent or names an address outside the domain
+  7  the seed's own data is inconsistent or names an address or a URL outside the domain (the account catalogue and
+     the dataset tables and rows of seed_rows.py)
   2  stdin is not the accounts state file, or lacks the password of a seeded login account
   1  any other error (the transaction is rolled back; the last line of the traceback is printed)
+The datasets are loaded through the backend's own upload task, called inline (the same code path as the upload route,
+including its duplicate-file guard and the upload log), inside the seed's one transaction; the seed itself never calls
+.delay() and sends no mail.
 Success prints one "SEED <created|exists> <kind> <key> id=<id>" line per object, "SEED OK (<n> created, <m> already
 there)" and, as the last line, "SEED_MANIFEST <json>".
 """
@@ -83,6 +87,41 @@ def load_catalogue(path):
     return catalogue
 
 
+def validate_datasets(catalogue):
+    """The dataset tables and rows of seed_rows.py, checked before any write; exits 7 when they are inconsistent or
+    name an address or a URL outside the preview domain. Pure Python: no database."""
+    import seed_rows
+
+    accounts = catalogue["accounts"]
+    seen = []
+    for dataset in seed_rows.DATASETS:
+        key = dataset["key"]
+        if key in seen:
+            refuse(7, "dataset %s is listed twice" % key)
+        if dataset["org"] not in ("main", "neighbour"):
+            refuse(7, "dataset %s: org is not main or neighbour" % key)
+        if not dataset["users"]:
+            refuse(7, "dataset %s has no users" % key)
+        for user in dataset["users"]:
+            account = accounts.get(user)
+            if account is None or account.get("source") != "seed" or account.get("org") != dataset["org"]:
+                refuse(7, "dataset %s names user %s, who is not a seeded account of its organisation" % (key, user))
+        if dataset["parent"] is not None and dataset["parent"] not in seen:
+            refuse(7, "dataset %s: its parent %s is not listed before it" % (key, dataset["parent"]))
+        seen.append(key)
+        rows = seed_rows.rows_for(key)
+        if len(rows) != dataset["rows"]:
+            refuse(7, "dataset %s has %d rows but its table says %d" % (key, len(rows), dataset["rows"]))
+        for number, row in enumerate(rows, 1):
+            for column, value in row.items():
+                if not isinstance(value, str):
+                    continue
+                for problem in seed_rows.foreign_reference(value):
+                    refuse(7, "dataset %s row %d (%s): %s" % (key, number, column, problem))
+                if column in ("language", "input_language", "output_language") and value not in seed_rows.PLATFORM_LANGUAGES_USED:
+                    refuse(7, "dataset %s row %d: %s is not a language the seed may use" % (key, number, value))
+
+
 def read_passwords(stream, catalogue):
     """{key: password} for every seeded login account, from the accounts state file on stdin; exits 2 otherwise."""
     try:
@@ -127,6 +166,9 @@ def seed(catalogue, passwords):
     again on every run with QuerySet.update(), which bypasses auto_now and auto_now_add.
     """
     import seed_rows
+    from dataset.models import DatasetInstance, DatasetUploadLog
+    from dataset.tasks import upload_data_to_data_instance
+    from django.apps import apps
     from django.db import transaction
     from organizations.models import Invite, Organization
     from users.models import User
@@ -230,6 +272,51 @@ def seed(catalogue, passwords):
             report.add(created, "workspace", row["key"], workspace.pk)
             workspaces[row["key"]] = workspace
 
+        # datasets (3.0-3a2): created by (organisation, name); the rows go in only when the instance was created in this
+        # run, through the backend's own upload task called inline (as the upload route calls it: duplicate-file guard,
+        # advisory lock, one transaction per file, upload log). Nested in this transaction it is a savepoint: a failed
+        # upload raises, and the whole run is rolled back.
+        datasets, data_items = {}, {}
+        for number, row in enumerate(seed_rows.DATASETS):
+            org = orgs[row["org"]]
+            instance = DatasetInstance.objects.filter(organisation_id=org, instance_name=row["instance_name"]).first()
+            created = instance is None
+            model = apps.get_model("dataset", row["dataset_type"])
+            if created:
+                instance = DatasetInstance.objects.create(
+                    organisation_id=org,
+                    instance_name=row["instance_name"],
+                    instance_description=seed_rows.DATASET_DESCRIPTION,
+                    dataset_type=row["dataset_type"],
+                    public_to_managers=row["public_to_managers"],
+                    parent_instance_id=datasets[row["parent"]].pk if row["parent"] else None,
+                )
+            instance.users.add(*[users[k] for k in row["users"]])
+            # parent_instance_id is a plain integer, not a foreign key: nothing follows a parent that was deleted and
+            # created again, so an existing child is pointed at the parent's current id
+            parent_id = datasets[row["parent"]].pk if row["parent"] else None
+            if instance.parent_instance_id != parent_id:
+                instance.parent_instance_id = parent_id
+                instance.save(update_fields=["parent_instance_id"])
+            if created and row["rows"] > 0:
+                text = seed_rows.csv_text(row["key"])
+                upload_data_to_data_instance(
+                    dataset_string=text,
+                    pk=instance.pk,
+                    dataset_type=row["dataset_type"],
+                    content_type="csv",
+                    deduplicate=False,
+                    file_sha256=seed_rows.sha256_hex(text),
+                    filename="seed-%s.csv" % row["key"],
+                    uploaded_by=users[row["users"][0]].pk,
+                    force_duplicate=False,
+                )
+            data_items[row["key"]] = model.objects.filter(instance_id=instance.pk).count()
+            if created and data_items[row["key"]] != row["rows"]:
+                raise RuntimeError("dataset %s holds %d rows, expected %d" % (row["key"], data_items[row["key"]], row["rows"]))
+            report.add(created, "dataset", row["key"], instance.pk)
+            datasets[row["key"]] = instance
+
         # fixed dates, written after every other write of the run
         for key, user in users.items():
             when = seed_rows.dated(index[key])
@@ -240,6 +327,8 @@ def seed(catalogue, passwords):
         Organization.objects.filter(pk=orgs["main"].pk).update(created_at=seed_rows.dated(1), updated_at=seed_rows.dated(1))
         for number, row in enumerate(seed_rows.WORKSPACES):
             Workspace.objects.filter(pk=workspaces[row["key"]].pk).update(created_at=seed_rows.dated(number))
+        for number, row in enumerate(seed_rows.DATASETS):
+            DatasetUploadLog.objects.filter(instance_id=datasets[row["key"]].pk).update(created_at=seed_rows.dated(number))
 
     manifest = {
         "seedVersion": 1,
@@ -247,6 +336,8 @@ def seed(catalogue, passwords):
         "org": dict((name, org.pk) for name, org in orgs.items()),
         "users": dict((key, user.pk) for key, user in users.items()),
         "workspaces": dict((key, ws.pk) for key, ws in workspaces.items()),
+        "datasets": dict((key, instance.pk) for key, instance in datasets.items()),
+        "counts": {"dataItems": data_items},
     }
     return manifest, report
 
@@ -254,6 +345,7 @@ def seed(catalogue, passwords):
 def main():
     check_guards()
     catalogue = load_catalogue(CATALOGUE_PATH)
+    validate_datasets(catalogue)
     passwords = read_passwords(sys.stdin, catalogue)
     try:
         manifest, report = seed(catalogue, passwords)

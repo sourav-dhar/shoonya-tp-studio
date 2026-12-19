@@ -6,6 +6,7 @@ Each case runs the script in-process with runpy and checks the exit code, the me
 nothing was written and that the database was touched at most to count users outside the preview domain. The seed's
 own data step is not run here (it needs Django); tests/seed-real.test.sh runs it. Run by `npm run test:preview`.
 """
+import ast
 import contextlib
 import copy
 import io
@@ -18,6 +19,8 @@ import tempfile
 import types
 import unittest
 from unittest import mock
+
+sys.dont_write_bytecode = True  # the seed directory stays clean
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SEED_DIR = os.path.join(HERE, "..", "seed")
@@ -85,6 +88,18 @@ class FakeAtomic:
         return False
 
 
+class Recording(types.ModuleType):
+    """A fake module of the backend's dataset app: any attribute read or call is recorded (the datasets part of the
+    seed must not be reached by a refusal)."""
+
+    def __getattr__(self, name):
+        if name.startswith("__"):
+            raise AttributeError(name)
+        STATE.touched.append("dataset:" + name)
+        STATE.writes.append("dataset:" + name)
+        return lambda *args, **kwargs: STATE.writes.append("dataset-call:" + name)
+
+
 def install_fakes():
     django = types.ModuleType("django")
     conf = types.ModuleType("django.conf")
@@ -107,6 +122,7 @@ def install_fakes():
     django.conf, django.db = conf, db
     users.models = models
     sys.modules.update({"django": django, "django.conf": conf, "django.db": db, "users": users, "users.models": models})
+    sys.modules.update({"dataset": Recording("dataset"), "dataset.models": Recording("dataset.models"), "dataset.tasks": Recording("dataset.tasks")})
     for name in ("organizations", "organizations.models", "workspaces", "workspaces.models", "seed_rows"):
         sys.modules.pop(name, None)
 
@@ -226,6 +242,92 @@ class SeedGuards(unittest.TestCase):
             check(lambda a: a["owner"].update(superuser=False), "superuser")
         finally:
             shutil.rmtree(tmp)
+
+    def test_dataset_data_outside_the_domain(self):
+        # the datasets' own rows are checked before any write, like the catalogue: an address or a URL on another host
+        tmp = tempfile.mkdtemp(prefix="seed-guards-")
+        try:
+            shutil.copy(os.path.join(SEED_DIR, "accounts.json"), os.path.join(tmp, "accounts.json"))
+            shutil.copy(TARGET, os.path.join(tmp, "seed_preview.py"))
+            with open(os.path.join(SEED_DIR, "seed_rows.py"), encoding="utf-8") as handle:
+                rows_source = handle.read()
+            self.assertIn("https://media.preview.shoonya.invalid", rows_source)
+            with open(os.path.join(tmp, "seed_rows.py"), "w", encoding="utf-8") as handle:
+                handle.write(rows_source.replace("https://media.preview.shoonya.invalid", "https://example.invalid"))
+            sys.modules.pop("seed_rows", None)
+            self.refused(7, "example.invalid", target=os.path.join(tmp, "seed_preview.py"))
+            with open(os.path.join(tmp, "seed_rows.py"), "w", encoding="utf-8") as handle:
+                handle.write(rows_source + "\nDATASETS[0]['users'] = ['nobody']\n")
+            sys.modules.pop("seed_rows", None)
+            self.refused(7, "nobody", target=os.path.join(tmp, "seed_preview.py"))
+            with open(os.path.join(tmp, "seed_rows.py"), "w", encoding="utf-8") as handle:
+                handle.write(rows_source + "\nDATASETS[0]['rows'] = 41\n")
+            sys.modules.pop("seed_rows", None)
+            self.refused(7, "kok-sentences", target=os.path.join(tmp, "seed_preview.py"))
+        finally:
+            sys.modules.pop("seed_rows", None)
+            shutil.rmtree(tmp)
+
+    def test_the_tripwire_refuses_hidden_references_in_any_cell(self):
+        tmp = tempfile.mkdtemp(prefix="seed-guards-")
+        try:
+            shutil.copy(os.path.join(SEED_DIR, "accounts.json"), os.path.join(tmp, "accounts.json"))
+            shutil.copy(TARGET, os.path.join(tmp, "seed_preview.py"))
+            with open(os.path.join(SEED_DIR, "seed_rows.py"), encoding="utf-8") as handle:
+                rows_source = handle.read()
+            for text in ("HTTPS://example.invalid/x", "//evil.invalid/x", "www.example.invalid", "JavaScript:alert(1)", "call 9876543210", "a@@b.invalid", "https://[::1]/x", "FTP://x"):
+                with open(os.path.join(tmp, "seed_rows.py"), "w", encoding="utf-8") as handle:
+                    handle.write(
+                        rows_source
+                        + "\n_orig = _BUILDERS['kok-qa-derived']\n"
+                        + "def _bad():\n    r = _orig()\n    r[3]['answer'] += %r\n    return r\n" % (" " + text)
+                        + "_BUILDERS['kok-qa-derived'] = _bad\n"
+                    )
+                sys.modules.pop("seed_rows", None)
+                err = self.refused(7, "dataset kok-qa-derived row 4 (answer)", target=os.path.join(tmp, "seed_preview.py"))
+        finally:
+            sys.modules.pop("seed_rows", None)
+            shutil.rmtree(tmp)
+
+    def test_refusals_never_reach_the_datasets_part(self):
+        cases = [
+            (3, {"env": {"SHOONYA_PREVIEW": "0"}}, {}),
+            (4, {"env": {"ENV": "prod"}}, {}),
+            (5, {}, {"prod_security": True}),
+            (5, {}, {"db": {"HOST": "db", "USER": "someone", "NAME": "main"}}),
+            (6, {}, {"outsiders": 1}),
+            (2, {"stdin": ""}, {}),
+        ]
+        for code, kwargs, state in cases:
+            STATE.writes, STATE.touched, STATE.outsiders, STATE.prod_security = [], [], 0, False
+            STATE.db = {"HOST": "db", "USER": "preview", "NAME": "main"}
+            for name, value in state.items():
+                setattr(STATE, name, value)
+            got, _, err = run_script(**kwargs)
+            self.assertEqual(got, code, (kwargs, state, err))
+            self.assertEqual([w for w in STATE.writes if w.startswith("dataset")], [], (kwargs, state))
+            self.assertEqual([t for t in STATE.touched if t.startswith("dataset")], [], (kwargs, state))
+
+    def test_the_datasets_part_sits_behind_the_guards(self):
+        # structure: main() runs the guards first; the upload task and the dataset models are named only inside
+        # seed(), which main() calls after read_passwords(); nothing at module level imports them
+        with open(TARGET, encoding="utf-8") as handle:
+            tree = ast.parse(handle.read())
+        functions = dict((node.name, node) for node in tree.body if isinstance(node, ast.FunctionDef))
+        main_calls = [n.func.id for n in ast.walk(functions["main"]) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+        self.assertEqual(main_calls[0], "check_guards")
+        self.assertLess(main_calls.index("check_guards"), main_calls.index("load_catalogue"))
+        self.assertLess(main_calls.index("load_catalogue"), main_calls.index("validate_datasets"))
+        self.assertLess(main_calls.index("validate_datasets"), main_calls.index("read_passwords"))
+        self.assertLess(main_calls.index("read_passwords"), main_calls.index("seed"))
+        mentions = []
+        for node in tree.body:
+            if isinstance(node, (ast.Import, ast.ImportFrom)):
+                mentions += [a.name for a in node.names] + [getattr(node, "module", None) or ""]
+        self.assertEqual([m for m in mentions if "dataset" in m], [], "no module-level import of the dataset app")
+        for name, function in functions.items():
+            uses = [n for n in ast.walk(function) if isinstance(n, ast.Name) and n.id == "upload_data_to_data_instance"]
+            self.assertEqual(bool(uses), name == "seed", "the upload task is used only by seed(): " + name)
 
     def test_stdin_missing(self):
         self.refused(2, "stdin is not the accounts file", stdin="")

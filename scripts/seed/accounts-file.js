@@ -170,6 +170,12 @@ function main(argv) {
       `${size(manifest.users) === null ? seeded.length : size(manifest.users)} users`,
     ];
     if (size(manifest.workspaces) !== null) parts.push(`${size(manifest.workspaces)} workspaces`);
+    if (size(manifest.datasets) !== null) parts.push(`${size(manifest.datasets)} datasets`);
+    const items = manifest.counts && manifest.counts.dataItems;
+    if (size(items) !== null) {
+      const rows = Object.values(items).reduce((sum, n) => sum + (Number.isFinite(n) ? n : 0), 0);
+      parts.push(`${rows.toLocaleString("en-US")} rows`);
+    }
     process.stdout.write(parts.join(", ") + "\n");
     return 0;
   }

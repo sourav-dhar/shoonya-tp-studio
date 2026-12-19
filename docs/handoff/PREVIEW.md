@@ -4,8 +4,9 @@ One command brings up the backend in Docker, migrates, seeds throwaway data and 
 owner and every agent preview each task this way. Status: the stack, `up`/`down`/`status`/`logs`/`accounts`, `--reset`,
 `--build` and `--no-frontend` exist since task **3.0-2a**; the seed (two organisations, 15 users, the invite and the
 join request, five workspaces), `seed`, `--no-seed` and the per-account logins since **3.0-3a**; `--bundle`, `--pr` and
-`--ci-env` arrive with **3.0-2b**; the datasets with **3.0-3a2** and the projects, tasks, annotations, notifications and
-scheduled mails with **3.0-3b** (parts below marked with those ids describe what they will deliver). Everything here is
+`--ci-env` arrive with **3.0-2b**; the twelve datasets and their 1,433 rows with **3.0-3a2**; the projects, tasks,
+annotations, notifications and scheduled mails with **3.0-3b** (parts below marked with that id describe what it will
+deliver). Everything here is
 local and throwaway: no value in it is used on the live server, and nothing here talks to it.
 
 ## Which backend runs
@@ -131,14 +132,14 @@ on `up --reset` (CI generates its own in the job). Never create these accounts o
 superuser (like the live owner, P-53). `invited` and `requested` have no password (`(no login)`): the login does not
 check `has_accepted_invite` (K-59), so the seed gives `invited` an unusable password.
 
-| Key | Role | Organisation | What it shows today (3.0-3a) |
+| Key | Role | Organisation | What it shows today (3.0-3a, 3.0-3a2) |
 |---|---|---|---|
-| `neighbour_owner` | 5 Organisation owner | Neighbour organisation (seed) | creator of the second organisation (user and organisation id 1 on a fresh database); owner of "Neighbour workspace (seed)"; the other organisation's members list holds only itself |
-| `owner` | 5, **superuser** | Shoonya TP preview (seed) | creator of the main organisation; member of the four main workspaces; the Organization page lists 4 workspaces and 14 members and, under Invites, "Invited Users" `invited` and `requested` and "Manager Suggestions" `requested`; Admin lists every user of both organisations and the project and dataset lists every organisation's (K-58); the role-5 account of the screenshots |
-| `owner_plain` | 5 | main | a plain owner (not creator, not superuser): the same 4 workspaces, 14 members and invites, and nothing of the neighbour anywhere: the account for "never sees another organisation" |
+| `neighbour_owner` | 5 Organisation owner | Neighbour organisation (seed) | creator of the second organisation (user and organisation id 1 on a fresh database); owner of "Neighbour workspace (seed)"; the other organisation's members list holds only itself; Datasets lists 1: "Neighbour sentences (seed)" |
+| `owner` | 5, **superuser** | Shoonya TP preview (seed) | creator of the main organisation; member of the four main workspaces; the Organization page lists 4 workspaces and 14 members and, under Invites, "Invited Users" `invited` and `requested` and "Manager Suggestions" `requested`; Admin lists every user of both organisations and the project and dataset lists every organisation's (K-58); Datasets lists all 12 (11 of its own organisation and "Neighbour sentences (seed)"); the role-5 account of the screenshots |
+| `owner_plain` | 5 | main | a plain owner (not creator, not superuser): the same 4 workspaces, 14 members and invites, and nothing of the neighbour anywhere (Datasets lists 11); the account for "never sees another organisation" |
 | `admin` | 6 Admin, not a superuser | main | the Organization page and its Members list work (14); the workspace list shows "No records" (the API answers 403), the project list shows "No records" (400 "Please Login!"), the dataset list is refused (403) and Manager Suggestions shows "No records" (403): the screens swallow the errors (K-57), real backend behaviour, not a regression |
-| `manager` | 4 Workspace manager | main | manages "Kokborok text (seed)"; the Workspaces page lists only it; may read the organisation's 14 users but not the pending users |
-| `annotator` | 1 | main | languages Kokborok, Bengali, Khas Bangla; member of Kokborok text and Bengali text; the workspace list is refused (403, "No records") |
+| `manager` | 4 Workspace manager | main | manages "Kokborok text (seed)"; the Workspaces page lists only it; may read the organisation's 14 users but not the pending users; Datasets lists 3: "Kokborok sentences (seed)" and "Kokborok QA (seed)" (it was added to them) and "Bengali sentences (seed)" (public to managers); the dataset page's items are refused (403: item lists are for organisation owners) |
+| `annotator` | 1 | main | languages Kokborok, Bengali, Khas Bangla; member of Kokborok text and Bengali text; the workspace list is refused (403, "No records"), so is the dataset list (403) |
 | `reviewer` | 2 | main | languages Kokborok, English; member of Kokborok text and Bengali text |
 | `superchecker` | 3 | main | language Kokborok; member of Kokborok text |
 | `frozen` | 1 | main | frozen in Kokborok text (a member, listed under frozen users) |
@@ -154,17 +155,21 @@ What the real API answers per role (checked by `npm run test:seed-real`, case 10
 `neighbour_owner` 1, roles 1-3 and 6 refused (403); `GET /organizations/<main id>/users/`: 14 users for `owner`,
 `owner_plain`, `admin` and `manager`, none of the neighbour; 403 for roles 1-3; 404 for `neighbour_owner`;
 `GET /users/invite/pending_users/?organisation_id=<main id>`: `requested` for `owner` and `owner_plain`, 403 for everyone
-else of the main organisation; projects and datasets arrive with 3.0-3b and 3.0-3a2 (until then every projects list is
-empty, `admin` gets 400).
+else of the main organisation; `GET /data/instances/` (case 10 too): `owner` 12 (a superuser sees every organisation's),
+`owner_plain` 11, `manager` 3, `neighbour_owner` 1, roles 1-3 and `admin` 403; `POST /data/dataitems/get_data_items/`
+for "English to Kokborok pairs (seed)": `count` 1,200 for `owner` and `owner_plain`, 403 for `manager`, 404 for
+`neighbour_owner`; projects arrive with 3.0-3b (until then every projects list is empty, `admin` gets 400).
 
 **The seed and an existing database.** `up` without `--reset` keeps whatever the database holds: a database from
 3.0-2a keeps its bootstrap user next to the seeded ones (the neighbour then has user id 2, not 1); run `up --reset`
 once for the ids the manifest promises. The seed never deletes anything and changes no seeded user, organisation or
-workspace except for what a rerun does on purpose: it puts missing seeded workspace members and managers back and
-freezes the `frozen_users` again (it never removes anyone), it fixes a password that no longer matches the accounts
+workspace or dataset except for what a rerun does on purpose: it puts missing seeded workspace members and managers and
+dataset users back and freezes the `frozen_users` again (it never removes anyone), it creates a dataset that is missing
+again with a new id and uploads its rows (an existing derived dataset is pointed at its parent's current id: `parent_instance_id` is a plain integer, not a foreign key; rows are loaded only into an instance created in the same run, so a dataset
+that exists is never topped up or changed, and the upload log keeps one entry per dataset), it fixes a password that no longer matches the accounts
 file (a deleted `accounts.local.json` is regenerated with new passwords and the seed resets the database to match),
 and it writes the fixed dates (`date_joined` and `activity_at` of every seeded user, the organisations' and workspaces'
-`created_at`) again. It refuses at once when the database is not the preview's (see
+`created_at`, the upload logs' `created_at`) again. It refuses at once when the database is not the preview's (see
 "`--no-seed`" above for the guards; exit 10 from `preview.sh`).
 
 ## Seeded data (names end in "(seed)")
@@ -174,11 +179,39 @@ and it writes the fixed dates (`date_joined` and `activity_at` of every seeded u
 | Organisations | "Shoonya TP preview (seed)" (`main`) and "Neighbour organisation (seed)" (`neighbour`, created first: id 1) | 3.0-3a |
 | Workspaces | `kok-text` "Kokborok text (seed)" (manager `manager`, 7 members, `frozen` frozen, `public_analytics` on), `bengali-text` (3 members, off), `archived` (archived), `empty`, `neighbour` (other organisation, on); `owner` is a member of every main workspace; `public_analytics` is set explicitly (the model defaults it to on) | 3.0-3a |
 | Invite and join request | `invited` (code `seedinvite0001`, never mailed) and `requested` | 3.0-3a |
-| Datasets | `kok-sentences` (40), `bn-sentences` (30), `en-kok-pairs` (1,200: large pages), `bn-dialect-pairs` (28), `kok-qa` (60), `kok-qa-derived` (10, has a parent), `kok-summaries` (20), `mixed-audit` (30: mixed scripts including 5 Chakma-script rows, a 2,000-character row, a duplicate pair), `empty-sentences` (0), `speech` (5), `ocr-docs` (5), `neighbour-sentences` (5) | 3.0-3a2 |
+| Datasets | `kok-sentences` "Kokborok sentences (seed)" (40, SentenceText; rows 1-20 Bengali-script syllable placeholders, 21-40 Latin; users `owner`, `manager`), `bn-sentences` (30, standard Bengali, public to managers), `en-kok-pairs` (1,200 TranslationPair: large pages; English to Kokborok), `bn-dialect-pairs` (28: Bengali to Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh, Dhakaiya, 4 rows each in that order), `kok-qa` (60 QuestionAnswer; rows 1-20 with a context passage; users `owner`, `manager`), `kok-qa-derived` (10, `parent_instance_id` is `kok-qa`), `kok-summaries` (20), `mixed-audit` (30 TextAudit: 5 Chakma-script rows, 5 with digits, 1 with U+FFFD, a 2,000-character row, 4 Hindi (Devanagari) rows, rows 29 and 30 an identical pair), `empty-sentences` (0: no upload, the task refuses an empty file), `speech` (5, URLs on `media.preview.shoonya.invalid`), `ocr-docs` (5, same host), `neighbour-sentences` (5, other organisation); 1,433 rows in all | 3.0-3a2 |
 | Projects | `qa-published` (stage 1; labeled, draft, skipped, assigned and unassigned tasks), `translation-review` (stage 2; review states), `audit-supercheck` (stage 3; super-check states), `summaries-draft` (not published, no members), `bn-mono-translation`, `contextual`, `collection` (collection mode), `archived`, `no-unassigned` (pull disabled), `acoustic` (audio screen link), `ocr` (OCR screen link), `neighbour` (other organisation: must never appear for `owner_plain`; a superuser sees it, K-58) | 3.0-3b |
 
-`ops/preview/.state/manifest.json` maps every key to its id (3.0-3a: `seedVersion`, `anchor`, `org`, `users`,
-`workspaces`; later cards add `datasets`, `counts` and the projects), for example `/#/my-organization/<org.main>`.
+`ops/preview/.state/manifest.json` maps every key to its id (`seedVersion`, `anchor`, `org`, `users`, `workspaces`,
+`datasets`, and `counts.dataItems` with the row count of each dataset; 3.0-3b adds the projects), for example
+`/#/my-organization/<org.main>`. On a fresh database (after `up --reset`) the datasets have ids 1 to 12 in the order of
+the table above.
+
+**What the dataset rows are.** Synthetic and clearly fake, none of it real data and no copyrighted text: invented short
+sentences in English and standard Bengali (eight each, same meaning and order, cycled), and syllable placeholders (they
+look like text of the script, they are not words of any language) for Kokborok in Bengali and Latin script, the seven
+Bengali dialects, Chakma and Hindi. Every text starts `[seed NNNN]` (the row number) and every row has
+`metadata_json` `{"dataset": "<key>", "seed": true}`. Edge shapes the screens need: empty optional fields (`context` of
+most sentences, `summary` of the last summary, `answer` of the last QA row, empty `machine_translation`), a text with
+`& < > "` (`kok-sentences` row 37, `kok-qa` row 59, `en-kok-pairs` row 1000), a single 120-character and a
+150-character token without spaces (`kok-sentences` row 38, `en-kok-pairs` row 1199), long texts (`kok-sentences` row
+39, `kok-summaries` row 19, the 2,000-character `mixed-audit` row 12). No markup that would run is seeded. The Text
+Audit "auto flags" of every `mixed-audit` row mention digits and, for non-Latin rows, Latin letters: they come from the
+`[seed NNNN]` marker itself. The files are loaded through the backend's own upload task (the same code path as the
+upload route: duplicate-file guard, advisory lock, upload log; the log names `seed-<key>.csv`), so uploading the same
+CSV again is refused as "already uploaded" (a real test checks it). A manager gets 403 for dataset items (organisation
+owners only): to look inside a dataset log in as `owner` or `owner_plain`.
+
+**What the checks do not cover.** `verify_seed.py` compares only the main columns of each row (text, language, URLs;
+the others are covered by the row counts and the `seed` mark), so a changed `domain`, `context` of a pair or
+`metadata_json` beyond the mark is not named. A natural-key regression (a dataset found by another name or
+organisation) is caught only by the Docker test (`npm run test:seed-real`, cases 7, 14, 16), not by the no-Docker tests:
+3.0-5 should run it in CI. The structural test that the upload task sits behind the guards (`ast`) does not see an
+`importlib` import before them; the recording fakes of the dataset app in `seed-guards.test.py` do. A failed upload
+rolls the whole run back, but Postgres sequences are not rolled back: the next successful run gets higher ids (case 17
+shows two ids lost), so ids 1 to 12 are promised only after `up --reset`. The exit-7 tripwire (`seed_rows.foreign_reference`)
+refuses every URL scheme but http(s), `//host`, `www.`, userinfo, ports, IPv6 and non-ASCII hosts, `x@@y`, any host off
+`preview.shoonya.invalid` (localhost too) and phone-like runs of 7 or more digits in every cell.
 `ops/preview/.state/seed.log` holds the last seed run's output (mode 600; no password).
 
 **Dates.** The seed is fixed: anchor 12 Dec 2026, 09:00 UTC; item `i` of a table is dated `(i * 7) % 120` days before it, and
@@ -217,4 +250,4 @@ next seed refuse (exit 10; `up --reset` recovers).
 | "the bootstrap login was refused" (exit 9, `up --no-seed`) | the message names the guard: a user outside `@preview.shoonya.invalid` exists (usually an invite sent during a preview: `up --reset`; if it is a database you did not create with the preview, stop: it is not a preview database), the database is not the preview's (host `db`, user `preview`, name `main`), production security is on, `ENV` is not `dev` or `ci`, or the container is not a preview container |
 | the first image build stalls for many minutes (K-56) | the image downloads the nltk `punkt` data from `raw.githubusercontent.com` while building: stop it (Ctrl-C), check the network, run `scripts/preview.sh up --build` again; a cold build takes about 7 minutes with a good network |
 | a page answers 500 | `scripts/preview.sh logs web`, then add a row to `KNOWN-ISSUES.md` with the traceback's last line (Admin "Queued Tasks Status" always does: K-41) |
-| "the seed did not complete (exit n)" (exit 10) | the seed's own message is printed above it and `ops/preview/.state/seed.log` holds the output: exit 3, 4 or 5 mean the container is not a preview container or the database is not the preview's (stop: never seed it); exit 6, a user outside `@preview.shoonya.invalid` (usually an invite sent during a preview): `scripts/preview.sh up --reset`; exit 7 a data error in `scripts/seed`; exit 2 the accounts file is damaged (delete `ops/preview/.state/accounts.local.json`, then `scripts/preview.sh up --reset`); exit 1 anything else (rolled back: nothing was written), often because the stack is not running: `scripts/preview.sh status` |
+| "the seed did not complete (exit n)" (exit 10) | the seed's own message is printed above it and `ops/preview/.state/seed.log` holds the output: exit 3, 4 or 5 mean the container is not a preview container or the database is not the preview's (stop: never seed it); exit 6, a user outside `@preview.shoonya.invalid` (usually an invite sent during a preview): `scripts/preview.sh up --reset`; exit 7 a data error in `scripts/seed` (the account catalogue, the dataset tables or a row naming an address or URL off the preview domain); exit 2 the accounts file is damaged (delete `ops/preview/.state/accounts.local.json`, then `scripts/preview.sh up --reset`); exit 1 anything else (rolled back: nothing was written), often because the stack is not running: `scripts/preview.sh status` |
