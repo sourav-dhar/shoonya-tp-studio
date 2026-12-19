@@ -855,7 +855,7 @@
       "no-unused-vars": {
         "errors": 0,
         "suppressed": 0,
-        "warnings": 3
+        "warnings": 2
       },
       "react-hooks/exhaustive-deps": {
         "errors": 0,
@@ -1360,7 +1360,7 @@
       "no-unused-vars": {
         "errors": 0,
         "suppressed": 0,
-        "warnings": 8
+        "warnings": 6
       }
     },
     "src/ui/pages/container/Dataset/DeduplicateDataItems.jsx": {
@@ -2368,6 +2368,6 @@
     "errors": 30,
     "files": 204,
     "suppressedSecurity": 8,
-    "warnings": 1151
+    "warnings": 1148
   }
 }
