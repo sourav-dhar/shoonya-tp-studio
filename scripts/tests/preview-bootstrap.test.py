@@ -24,7 +24,7 @@ class FakeState:
         self.writes = []
         self.outsiders = 0
         self.prod_security = False
-        self.db_host = "db"
+        self.db = {"HOST": "db", "USER": "preview", "NAME": "main"}
 
 
 STATE = FakeState()
@@ -85,7 +85,7 @@ def install_fakes():
 
         @property
         def DATABASES(self):
-            return {"default": {"HOST": STATE.db_host}}
+            return {"default": dict(STATE.db)}
 
     conf.settings = Settings()
     db.transaction = types.SimpleNamespace(atomic=lambda: FakeAtomic())
@@ -111,7 +111,8 @@ def run_script(**env):
 
 class BootstrapGuards(unittest.TestCase):
     def setUp(self):
-        STATE.writes, STATE.outsiders, STATE.prod_security, STATE.db_host = [], 0, False, "db"
+        STATE.writes, STATE.outsiders, STATE.prod_security = [], 0, False
+        STATE.db = {"HOST": "db", "USER": "preview", "NAME": "main"}
         install_fakes()
 
     def refused(self, code, text, **env):
@@ -152,11 +153,19 @@ class BootstrapGuards(unittest.TestCase):
 
     def test_production_security(self):
         STATE.prod_security = True
-        self.refused(5, "production settings", )
+        self.refused(5, "production settings or a database that is not the preview's")
 
     def test_database_host(self):
-        STATE.db_host = "elsewhere"
-        self.refused(5, "database host other than the preview's")
+        STATE.db["HOST"] = "elsewhere"
+        self.refused(5, "a database that is not the preview's")
+
+    def test_database_user(self):
+        STATE.db["USER"] = "someone"
+        self.refused(5, "a database that is not the preview's")
+
+    def test_database_name(self):
+        STATE.db["NAME"] = "other"
+        self.refused(5, "a database that is not the preview's")
 
     def test_outsider_user(self):
         STATE.outsiders = 2
