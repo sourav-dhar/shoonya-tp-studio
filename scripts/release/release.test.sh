@@ -403,6 +403,17 @@ case_package_refusals() {
   chk "control: the clean build packages" [ "$RC" -eq 0 ]
   run bash "$REL/package.sh" "$T/build" "$TAG" "$T/o"
   chk "a second package into the same dir replaces the first (exit 0)" [ "$RC" -eq 0 ]
+  # a symbolic link left in the out dir is replaced, never written through
+  rm -rf "$T/o"
+  mkdir -p "$T/o"
+  echo precious > "$T/victim1"
+  echo precious > "$T/victim2"
+  ln -s "$T/victim1" "$T/o/$TAG.tar.gz"
+  ln -s "$T/victim2" "$T/o/SHA256SUMS"
+  run bash "$REL/package.sh" "$T/build" "$TAG" "$T/o"
+  chk "symlinks in the out dir: exit 0" [ "$RC" -eq 0 ]
+  chk "symlinks in the out dir: the targets are untouched" bash -c "[ \"\$(cat '$T/victim1')\" = precious ] && [ \"\$(cat '$T/victim2')\" = precious ]"
+  chk "symlinks in the out dir: replaced by regular files" bash -c "[ ! -L '$T/o/$TAG.tar.gz' ] && [ ! -L '$T/o/SHA256SUMS' ]"
 }
 
 case_replay() {
