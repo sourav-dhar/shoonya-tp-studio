@@ -2,7 +2,8 @@ import { createTheme } from "@mui/material/styles";
 import Card from "../../assets/Card.svg";
 import { tokens } from "./tokens";
 
-const themeDefault = createTheme({
+// The options are exported so tests can read the overrides as written (theme.test.js); the app uses the created theme.
+export const themeOptions = {
   palette: {
     primary: {
       light: tokens.color.contour,
@@ -11,10 +12,10 @@ const themeDefault = createTheme({
       contrastText: tokens.color.white,
     },
     secondary: {
-      light: "#FFFFFF",
-      main: "#FFFFFF",
-      dark: "#FFFFFF",
-      contrastText: "#000000",
+      light: tokens.color.white,
+      main: tokens.color.white,
+      dark: tokens.color.white,
+      contrastText: tokens.legacy.black,
     },
     // MUI's default error red (#d32f2f) is 4.48:1 on paper; field labels,
     // helper text and borders in error all draw from this.
@@ -85,14 +86,14 @@ const themeDefault = createTheme({
       fontSize: "0.875rem",
       fontFamily: tokens.font.body,
       fontWeight: "400",
-      color: "#0C0F0F",
+      color: tokens.legacy.body2,
       lineHeight: "22px",
     },
     caption: {
       fontSize: "0.75rem",
       fontFamily: tokens.font.body,
       fontWeight: "400",
-      color: "#3A3A3A"
+      color: tokens.legacy.caption,
     },
     subtitle1: {
       fontSize: "1.125rem",
@@ -142,32 +143,20 @@ const themeDefault = createTheme({
       styleOverrides: {
         root: {
           "&:nth-child(odd)": {
-            backgroundColor: "#D6EAF8",
+            backgroundColor: tokens.legacy.zebraOdd,
           },
           "&:nth-child(even)": {
-            backgroundColor: "#E9F7EF",
+            backgroundColor: tokens.legacy.zebraEven,
           },
           "&.MuiTableRow-hover:hover:nth-of-type(odd)": {
-            backgroundColor: "#D6EAF8",
+            backgroundColor: tokens.legacy.zebraOdd,
           },
           "&.MuiTableRow-hover:hover:nth-of-type(even)": {
-            backgroundColor: "#E9F7EF",
+            backgroundColor: tokens.legacy.zebraEven,
           },
           "&.MuiTableRow-footer": {
-            backgroundColor: "#fff",
+            backgroundColor: tokens.color.white,
           },
-        },
-      },
-    },
-    MUIDataTablePagination: {
-      styleOverrides: {
-        backgroundColor: "#fff",
-      },
-    },
-    MUIDataTableFilterList: {
-      styleOverrides: {
-        chip: {
-          display: "none",
         },
       },
     },
@@ -175,18 +164,6 @@ const themeDefault = createTheme({
       styleOverrides: {
         list: {
           minWidth: "210px",
-        },
-      },
-    },
-    MUIDataTableFilter: {
-      styleOverrides: {
-        root: {
-          backgroundColor: "white",
-          width: "80%",
-          fontFamily: tokens.font.body,
-        },
-        checkboxFormControl: {
-          minWidth: "200px",
         },
       },
     },
@@ -213,56 +190,11 @@ const themeDefault = createTheme({
         },
       },
     },
-    MUIDataTable: {
-      styleOverrides: {
-        paper: {
-          minHeight: "674px",
-          boxShadow: "0px 0px 2px #00000029",
-          border: "0",
-        },
-        responsiveBase: {
-          minHeight: "560px",
-        },
-      },
-    },
-    MUIDataTableToolbar: {
-      styleOverrides: {
-        filterPaper: {
-          width: "310px",
-        },
-        MuiButton: {
-          root: {
-            display: "none",
-          },
-        },
-      },
-    },
-    MUIDataTableBodyCell: {
-      styleOverrides: {
-        root: {
-          padding: ".5rem .5rem .5rem .8rem",
-          textTransform: "capitalize",
-        },
-
-        stackedParent: {
-          "@media (max-width: 400px)": {
-            display: "table-row",
-          },
-        },
-      },
-    },
-    MuiGrid: {
-      styleOverrides: {
-        grid: {
-          maxWidth: "100%",
-        },
-      },
-    },
     MuiTableCell: {
       styleOverrides: {
         head: {
           padding: ".6rem .5rem .6rem 1.5rem",
-          backgroundColor: "#F8F8FA !important",
+          backgroundColor: tokens.legacy.tableHeadImportant,
           marginLeft: "25px",
           letterSpacing: "0.74",
           fontWeight: "bold",
@@ -275,7 +207,7 @@ const themeDefault = createTheme({
         root: {
           boxShadow: "none !important",
           borderRadius: 0,
-          border: "1px solid rgb(224 224 224)",
+          border: tokens.legacy.paperBorderRule,
         },
       },
     },
@@ -288,7 +220,7 @@ const themeDefault = createTheme({
       styleOverrides: {
         root: {
           backgroundColor: tokens.color.forestDeep,
-          color: "#FFFFFF"
+          color: tokens.color.white,
         }
       }
     },
@@ -305,7 +237,7 @@ const themeDefault = createTheme({
           boxSizing: "border-box",
           margin: "-1px",
           padding: "0px",
-          backgroundImage: "linear-gradient(to right, #f1f1f1, #ffffff)",
+          backgroundImage: tokens.legacy.appBarGradient,
         },
       },
     },
@@ -337,19 +269,6 @@ const themeDefault = createTheme({
           borderRadius: "none",
           textTransform: "none",
         },
-        label: {
-          textTransform: "none",
-          fontFamily: tokens.font.body,
-          fontSize: "16px",
-          letterSpacing: "0.16px",
-          textAlign: "center",
-          display: "flex",
-          justifyContent: "center",
-          height: "19px",
-          "@media (max-width:640px)": {
-            fontSize: "10px",
-          },
-        },
         sizeLarge: {
           height: "40px",
           borderRadius: "20px",
@@ -367,7 +286,7 @@ const themeDefault = createTheme({
     MuiTabs: {
       styleOverrides: {
         indicator: {
-          backgroundColor: "#FD7F23",
+          backgroundColor: tokens.legacy.tabIndicator,
         },
       },
     },
@@ -383,9 +302,9 @@ const themeDefault = createTheme({
           textTransform: "none",
           marginRight: "28px",
           opacity: 1,
-          color: "#3A3A3A",
+          color: tokens.legacy.tabText,
           "&.Mui-selected": {
-            color: "#3A3A3A",
+            color: tokens.legacy.tabText,
           },
           "@media (min-width:600px)": {
             minWidth: "auto",
@@ -399,86 +318,13 @@ const themeDefault = createTheme({
           },
         },
         textColorInherit: {
-          color: "#3A3A3A",
+          color: tokens.legacy.tabText,
           opacity: 1,
           "&.Mui-selected": {
             fontWeight: "bold",
           },
         },
-        wrapper: {
-          alignItems: "flex-start",
-          textTransform: "none",
-        },
       },
-    },
-    MuiBox: {
-      root: {
-        padding: "24px 0px",
-      },
-    },
-    MUIDataTableBodyRow: {
-      root: {
-        "&:nth-of-type(odd)": {
-          backgroundColor: "#D6EAF8",
-        },
-        "&:nth-of-type(even)": {
-          backgroundColor: "#E9F7EF",
-        },
-      },
-    },
-    MUIDataTableFilterList: {
-      chip: {
-        display: "none",
-      },
-    },
-    MUIDataTable: {
-      paper: {
-        minHeight: "674px",
-        boxShadow: "0px 0px 2px #00000029",
-        border: "1px solid #0000001F",
-      },
-      responsiveBase: {
-        minHeight: "560px",
-      },
-    },
-    MUIDataTableToolbar: {
-      filterPaper: {
-        width: "310px",
-      },
-      MuiButton: {
-        root: {
-          display: "none",
-        },
-      },
-    },
-    MUIDataTableFilter: {
-      root: {
-        backgroundColor: "white",
-        width: "80%",
-        fontFamily: tokens.font.body,
-      },
-      checkboxFormControl: {
-        minWidth: "200px",
-      },
-    },
-    MUIDataTableHeadCell: {
-      root: {
-        "&:nth-of-type(1)": {
-          width: "25%",
-        },
-        "&:nth-of-type(2)": {
-          width: "18%",
-        },
-        "&:nth-of-type(3)": {
-          width: "18%",
-        },
-        "&:nth-of-type(4)": {
-          width: "18%",
-        },
-      },
-    },
-    MUIDataTableBodyCell: {
-      root: { padding: ".5rem .5rem .5rem .8rem", textTransform: "capitalize" },
     },
     MuiSelect: {
       styleOverrides: {
@@ -502,7 +348,9 @@ const themeDefault = createTheme({
       }
     }
   },
-});
+};
+
+const themeDefault = createTheme(themeOptions);
 
 themeDefault.container = {
   backgroundImage: `url(${Card})`,
@@ -512,7 +360,7 @@ themeDefault.typography.lightText = {
   fontSize: "0.75rem",
   fontFamily: tokens.font.body,
   fontWeight: "400",
-  color: "rgb(255 255 255 / 82%)",
+  color: tokens.legacy.onDarkMuted,
 };
 
 export default themeDefault;

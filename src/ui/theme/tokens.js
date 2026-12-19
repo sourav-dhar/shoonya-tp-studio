@@ -86,11 +86,30 @@ const focusRing = {
   boxShadow: `0 0 0 2px ${color.ink}`,
 };
 
+// What the logged-in app's theme draws today (3a-2b.1), named so that 3a-2b.2 can replace each value on purpose.
+// Every entry is exactly the string theme.js used to hold, so moving it here changes nothing a person can see. They
+// are not part of the Language Atlas palette: no new code reads one, and 3a-2b.2 removes the ones it replaces.
+// `#FFFFFF`, `#fff` and `white` in the theme are `color.white`: the same colour.
+const legacy = {
+  zebraOdd: "#D6EAF8", // table rows 1, 3, 5 (blue)
+  zebraEven: "#E9F7EF", // table rows 2, 4, 6 (green)
+  tableHeadImportant: "#F8F8FA !important", // MuiTableCell head fill
+  paperBorderRule: "1px solid rgb(224 224 224)", // every MuiPaper's border
+  appBarGradient: "linear-gradient(to right, #f1f1f1, #ffffff)",
+  tabIndicator: "#FD7F23", // orange underline of the selected tab
+  tabText: "#3A3A3A", // tab labels, selected or not
+  caption: "#3A3A3A", // typography.caption
+  body2: "#0C0F0F", // typography.body2
+  black: "#000000", // palette.secondary.contrastText
+  onDarkMuted: "rgb(255 255 255 / 82%)", // typography.lightText
+};
+
 export const tokens = {
   color,
   field,
   focusRing,
   font,
+  legacy,
   radius: { sm: "4px", md: "12px" },
   space: (n) => `${n * 8}px`,
   motion: { fast: "120ms", base: "240ms" },

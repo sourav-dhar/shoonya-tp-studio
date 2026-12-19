@@ -1,0 +1,150 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`typography is frozen (P13) every typography variant and every live component font rule 1`] = `
+Object {
+  "MuiAutocompleteInputRoot": Object {
+    "fontSize": "0.875rem",
+  },
+  "MuiFormControlLabel": Object {
+    "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+    "fontSize": "0.875rem",
+    "media": Object {
+      "@media (max-width:640px)": "10px",
+    },
+  },
+  "MuiInputLabelSmall": Object {
+    "fontSize": "0.875rem",
+  },
+  "MuiList": Object {
+    "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+  },
+  "MuiMenuItem": Object {
+    "fontSize": "0.875rem",
+    "media": Object {
+      "@media (max-width:670px)": "0.875rem",
+    },
+  },
+  "MuiSelect": Object {
+    "fontSize": "0.875rem",
+  },
+  "MuiTab": Object {
+    "root": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "18px",
+      "fontWeight": "600",
+      "letterSpacing": "0px",
+      "media": Object {
+        "@media (max-width:550px)": "1rem",
+      },
+    },
+    "selectedInherit": "bold",
+  },
+  "MuiTableCellHead": Object {
+    "fontWeight": "bold",
+  },
+  "base": Object {
+    "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+    "fontSize": 14,
+    "fontWeight": "400",
+    "htmlFontSize": 16,
+  },
+  "variants": Object {
+    "body1": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.25rem",
+      "fontWeight": "400",
+      "lineHeight": 1.5,
+    },
+    "body2": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.875rem",
+      "fontWeight": "400",
+      "lineHeight": "22px",
+    },
+    "caption": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.75rem",
+      "fontWeight": "400",
+      "lineHeight": 1.66,
+    },
+    "h1": Object {
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "3.125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.167,
+      "media": Object {
+        "@media (max-width:550px)": "2rem",
+      },
+    },
+    "h2": Object {
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "2.5rem",
+      "fontWeight": "300",
+      "lineHeight": 1.2,
+      "media": Object {
+        "@media (max-width:550px)": "1.5rem",
+      },
+    },
+    "h3": Object {
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.6875rem",
+      "fontWeight": "300",
+      "letterSpacing": "0px",
+      "lineHeight": 1.167,
+      "media": Object {
+        "@media (max-width:550px)": "1.3rem",
+      },
+    },
+    "h4": Object {
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.5rem",
+      "fontWeight": "300",
+      "lineHeight": 1.235,
+      "media": Object {
+        "@media (max-width:550px)": "0.9rem",
+      },
+    },
+    "h5": Object {
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.3125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.334,
+      "media": Object {
+        "@media (max-width:550px)": "1rem",
+      },
+    },
+    "h6": Object {
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.125rem",
+      "fontWeight": "300",
+      "lineHeight": 1.6,
+      "media": Object {
+        "@media (max-width:550px)": "1rem",
+      },
+    },
+    "lightText": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "0.75rem",
+      "fontWeight": "400",
+    },
+    "subtitle1": Object {
+      "fontFamily": "\\"Roboto\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1.125rem",
+      "fontWeight": "400",
+      "lineHeight": 1.75,
+      "media": Object {
+        "@media (max-width:550px)": ".9rem",
+      },
+    },
+    "subtitle2": Object {
+      "fontFamily": "\\"Bricolage Grotesque Variable\\", \\"Anek Bangla Variable\\", \\"Noto Sans Chakma\\", sans-serif",
+      "fontSize": "1rem",
+      "fontWeight": "300",
+      "lineHeight": 1.57,
+      "media": Object {
+        "@media (max-width:550px)": ".7rem",
+      },
+    },
+  },
+}
+`;
