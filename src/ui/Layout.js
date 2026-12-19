@@ -114,7 +114,7 @@ const Layout= (props) => {
           { Backbutton  && 
            < BackButton startIcon={<  ArrowBackIcon />} sx={{ color:"white" ,   mt:1.5,mb:1.5,ml:1,mr:1 }} backPressNavigationPath={backPressNavigationPath ? backPressNavigationPath : ""} label={translate("label.backToPreviousPage")}/>
            }
-          <AppErrorBoundary resetKey={location.pathname}>
+          <AppErrorBoundary resetKey={location.key}>
             <Suspense fallback={<div>Loading....</div>}>
               {component}
             </Suspense>

@@ -6,7 +6,8 @@ import ErrorPage from "./ErrorPage";
 
 /**
  * Catches an error thrown while a page renders, so the header and the rest of the shell stay usable.
- * `resetKey` (the pathname in Layout) clears the error when it changes, so leaving the broken page works.
+ * `resetKey` (the router's location key in Layout: it changes on every navigation, also to the same address) clears the
+ * error when it changes, so leaving the broken page works, and so does "Go to your projects" when /projects threw.
  *
  * The page shows a fixed message: never the error's message, stack or component stack (they can hold names and
  * data). They go to the browser console only, where React already writes them; nothing is sent anywhere.
