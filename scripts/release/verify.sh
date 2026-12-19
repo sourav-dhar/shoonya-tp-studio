@@ -10,6 +10,7 @@
 #   - the archive's sha256 is that digest
 #   - the archive is within the size limit and holds only ./ paths, regular files and directories owned by 0:0 with safe modes, no duplicate,
 #     within the member and unpacked-size limits (a decompression bomb is stopped while counting), with ./index.html
+# RELEASE_MODE=1 (the release workflow, the puller's path) makes the expected tag mandatory.
 # Limits (environment, for tests): RELEASE_MAX_ARCHIVE_BYTES, RELEASE_MAX_UNPACKED_BYTES, RELEASE_MAX_MEMBERS.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -25,6 +26,10 @@ fi
 out="$1"
 allowed="$2"
 expected_tag="${3:-}"
+if [ "${RELEASE_MODE:-}" = 1 ] && [ -z "$expected_tag" ]; then
+  echo "verify: RELEASE_MODE=1 requires the expected tag as the third argument" >&2
+  exit 2
+fi
 if [ -n "$expected_tag" ] && ! [[ "$expected_tag" =~ $RELEASE_TAG_RE ]]; then
   echo "verify: the expected tag is not well formed" >&2
   exit 2

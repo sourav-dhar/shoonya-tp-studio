@@ -898,6 +898,7 @@ K = {
     "prefix-dot-gnu": IDX + member("index.js", b"x", prefix=b".") + END,
     "prefix-shadow-index": IDX + member("index.html", b"<script>EVIL</script>", prefix=b"./shadow") + END,
     "posix-magic-prefix": IDX + member("b.js", b"x", prefix=b"./a", magic=b"ustar\x0000") + END,
+    "non-utf8-name": IDX + member(b"./\xff\xfe.js", b"x") + END,
 }
 b2 = bytearray(hdr("./big.js", 0))
 b2[124:136] = b"\x80" + (10).to_bytes(11, "big")
@@ -936,7 +937,7 @@ case_header_controls() {
 case_header_differentials() {
   keys
   for kind in size-0o size-plus size-underscore size-tab size-blank mode-0o dir-with-size areg-type regular-with-linkname \
-    checksum-spaces prefix-gnu-magic prefix-dot-gnu prefix-shadow-index posix-magic-prefix base256-size; do
+    checksum-spaces prefix-gnu-magic prefix-dot-gnu prefix-shadow-index posix-magic-prefix base256-size non-utf8-name; do
     rm -rf "$T/e"
     raw_release "$T/e" "$kind"
     run bash "$REL/verify.sh" "$T/e" "$T/allowed"
@@ -974,9 +975,16 @@ for n in range(4999):
   chk "5000 members: verifies" [ "$RC" -eq 0 ]
   rm -rf "$T/e"
   evil_release "$T/e" "$PY_ADD
+add('./index.html', b'<html></html>')
 add('./big.bin', b'\\0' * 201000000)"
   run bash "$REL/verify.sh" "$T/e" "$T/allowed"
   chk "201 MB unpacked (default limit 200 MB): refused" [ "$RC" -eq 1 ]
+  rm -rf "$T/e"
+  evil_release "$T/e" "$PY_ADD
+add('./index.html', b'<html></html>')
+add('./big.bin', b'\\0' * 199000000)"
+  run bash "$REL/verify.sh" "$T/e" "$T/allowed"
+  chk "199 MB unpacked: verifies" [ "$RC" -eq 0 ]
 }
 
 case_vendored_copy_pinned() {

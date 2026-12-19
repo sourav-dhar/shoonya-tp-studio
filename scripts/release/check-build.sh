@@ -3,7 +3,8 @@
 # The checks the server's smoke step makes, made here first so a release the server would refuse is never published:
 #   index.html of at least 500 bytes with id="root", <title>Shoonya TP Studio</title> and a /static/js/main.* script
 #   that exists; asset-manifest.json parses and every file it lists exists; total size between 1 MB and 200 MB;
-#   no *.map file; <api-origin> is https://host (letters, digits, dots, hyphens only) and occurs inside static/js.
+#   no source map (any case), no dot file or directory, no service worker, no HTML file but index.html, no file over
+#   50 MB, and every file is listed in the manifest or is one of the named public files (ALLOWED_PUBLIC below); <api-origin> is https://host (letters, digits, dots, hyphens only) and occurs inside static/js.
 # Prints "check-build: OK" or "check-build: FAILED <reason>" (exit 1; exit 2 for bad arguments). The origin is a masked
 # secret in CI: it is never printed, not even in a refusal.
 set -euo pipefail
@@ -62,17 +63,40 @@ for item in listed:
     if ".." in rel.split("/") or not os.path.isfile(os.path.join(build, rel)):
         fail("a file listed in asset-manifest.json is missing")
 
+# The files public/ ships next to the bundle, the only files a build may hold that the manifest does not list
+# (plus the LICENSE.txt files webpack writes beside bundles). Add a name here when a file is added to public/.
+ALLOWED_PUBLIC = {
+    "index.html", "asset-manifest.json", "manifest.json", "robots.txt", "favicon.ico", "logo.svg", "logo192.png",
+    "logo512.png", "ai4bharat.png", "ai4bharat1.png", "Shoonya_Logo.png",
+}
+listed_set = {item.lstrip("/") for item in listed}
 total = 0
-for root, _, names in os.walk(build):
+for root, dirs, names in os.walk(build):
+    for name in dirs + names:
+        if name.startswith("."):
+            fail("the build contains a dot file or directory")
     for name in names:
-        total += os.lstat(os.path.join(root, name)).st_size
+        full = os.path.join(root, name)
+        rel = os.path.relpath(full, build).replace(os.sep, "/")
+        lower = name.lower()
+        size = os.lstat(full).st_size
+        total += size
+        if lower.endswith(".map"):
+            fail("the build contains a source map")
+        if lower == "sw.js" or lower.startswith("service-worker"):
+            fail("the build contains a service worker")
+        if lower.endswith((".html", ".htm")) and rel != "index.html":
+            fail("the build contains an HTML file other than index.html")
+        if size > 50_000_000:
+            fail("the build contains a file over 50 MB")
+        if rel not in listed_set and rel not in ALLOWED_PUBLIC and not (rel.startswith("static/") and name.endswith(".LICENSE.txt")):
+            fail("the build contains a file that neither the manifest nor the allow-list names")
 if total < 1_000_000:
     fail("the build is under 1 MB")
 if total > 200_000_000:
     fail("the build is over 200 MB")
 PY
 
-[ -z "$(find "$build" -name '*.map' -print -quit)" ] || fail "the build contains a source map"
 [[ "$origin" =~ ^https://[A-Za-z0-9.-]+$ ]] || fail "the API origin is not https://host"
 # the origin must end where a host name ends: https://api.example.org must not be satisfied by https://api.example.org.evil
 escaped="${origin//./\\.}"
