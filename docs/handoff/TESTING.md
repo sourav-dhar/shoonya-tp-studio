@@ -104,6 +104,16 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   `Ratchet-growth: <reason>` in the PR's own commits (growth then prints `::warning::` and is reviewed in the PR). Use
   it for a dependency upgrade that adds axe rules or counts no screen change caused, or for a decision recorded in
   `DECISIONS.md` (for example D15 changing the roles of the keys); never for a restyle.
+  The reason needs at least 8 characters, which is a hint that it says something, not a control (the reviewer reads
+  it); a trailer with only blanks never counts, for any of the escape-hatch trailers (`trailerValues` drops it).
+  **The first baselines** (3.0-6a2, `npm run ratchet:apply -- --actual <dir> --init`) are growth against a base of `{}`:
+  that commit carries `Ratchet-growth: starting baselines measured in CI (3.0-6a2)`, and so does any later `--allow-growth`
+  commit (for example `Ratchet-growth: D15 changes the roles of the keys`).
+  `--collect` refuses a measurement directory that lacks the `a11y/` or the `layout/` directory (that kind was not
+  measured, so `--prune` must not wipe its baseline), records of different commits, and keys that are empty, `__proto__`
+  or hold a control character; `--actual` writes both baselines all or nothing. `RATCHET_WRITE=1` is refused when `CI`
+  is set. Like its siblings, the growth check runs from the pull request's own checkout, so a PR that edits it is judged by
+  its own edit: 3.0-9 puts the check, the engine and the baselines under CODEOWNERS (K-54).
 - **Bundle budget.** `scripts/bundle/budget.json` holds the budget (measured plus 2 %, rounded up) of the gzip size
   (level 9) of the main script, of all scripts and of all styles, recorded from the `build` job's own bytes
   (Node 22): `gh run download <run id> --repo sourav-dhar/shoonya-tp-studio -n bundle-sizes` then `npm run
