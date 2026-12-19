@@ -432,7 +432,7 @@ const handleRTLChange = (event) => {
   ];
   const helpMenu = [
     {
-      name: "Help",
+      name: "Shoonya (AI4Bharat) FAQ",
       onclick: () => {
         const url = "https://github.com/AI4Bharat/Shoonya/wiki/Shoonya-FAQ";
         window.open(url, "_blank");
@@ -447,7 +447,7 @@ const handleRTLChange = (event) => {
 
   const appInfo = [
     {
-      name: "Help",
+      name: "Shoonya (AI4Bharat) FAQ",
       onclick: () => {
         const url = "https://github.com/AI4Bharat/Shoonya/wiki/Shoonya-FAQ";
         window.open(url, "_blank");

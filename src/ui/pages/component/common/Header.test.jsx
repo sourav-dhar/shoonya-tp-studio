@@ -247,7 +247,7 @@ test("help opens the AI4Bharat FAQ in a new window", async () => {
   jest.spyOn(window, "open").mockImplementation(() => null);
   renderWithProviders(<Header />, { role: 1 });
   await open("help");
-  await userEvent.click(await screen.findByRole("menuitem", { name: "Help" }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Shoonya (AI4Bharat) FAQ" }));
   expect(window.open).toHaveBeenCalledWith("https://github.com/AI4Bharat/Shoonya/wiki/Shoonya-FAQ", "_blank");
 });
 
