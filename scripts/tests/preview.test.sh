@@ -18,7 +18,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { "$REAL_GIT" -c user.name=preview-test -c user.email=preview-test@preview.shoonya.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=27
+TOTAL=30
 PASSED=0
 N=0
 OUT=""
@@ -91,6 +91,28 @@ for a in "$@"; do
 done
 exec "$REAL_GIT" "$@"
 STUB
+cat > "$BIN/gh" <<'STUB'
+#!/usr/bin/env bash
+echo "gh $*" >> "$STUB_LOG"
+case "$1 $2" in
+  "pr view")
+    if [ "${STUB_GH_PR_EXIT:-0}" -ne 0 ]; then echo "GraphQL: Could not resolve to a PullRequest" >&2; exit "$STUB_GH_PR_EXIT"; fi
+    printf '%s\n' "${STUB_GH_PR:-}"; exit 0 ;;
+  "run list") printf '%s' "${STUB_GH_RUNS:-}"; [ -n "${STUB_GH_RUNS:-}" ] && echo; exit 0 ;;
+  "run download")
+    if [ "${STUB_GH_DOWNLOAD_EXIT:-0}" -ne 0 ]; then echo "gh: download failed" >&2; exit "$STUB_GH_DOWNLOAD_EXIT"; fi
+    dir=""; prev=""
+    for a in "$@"; do [ "$prev" = "-D" ] && dir="$a"; prev="$a"; done
+    [ -n "$dir" ] || { echo "no -D" >&2; exit 1; }
+    if [ -d "$dir" ] && [ -n "$(ls -A "$dir")" ]; then echo "error extracting \"index.html\": file exists" >&2; exit 1; fi
+    mkdir -p "$dir/static/js"
+    echo '<html></html>' > "$dir/index.html"
+    echo "const r={BASE_URL:\"http://localhost:${STUB_BUNDLE_PORT:-8010}\"};" > "$dir/static/js/main.0123abcd.js"
+    exit 0 ;;
+esac
+echo "gh $* is not allowed in the preview test" >&2
+exit 1
+STUB
 chmod +x "$BIN"/*
 
 # --- fixture: a repository with the script and ops files, and a fake backend clone ------------------------------------
@@ -111,6 +133,7 @@ fixture() {
     for f in "$SRC_ROOT"/scripts/seed/*; do
       case "$f" in *.test.*) ;; *) [ -f "$f" ] && cp "$f" scripts/seed/ ;; esac
     done
+    [ -f "$SRC_ROOT/ops/ci/compose.ci.yml" ] && cp "$SRC_ROOT/ops/ci/compose.ci.yml" ops/ci/
     printf 'node_modules\nops/preview/.state/\n' > .gitignore
     : > "$D/calls.log"
     printf 'placeholder\n' > ops/ci/core-ref
@@ -564,6 +587,55 @@ expect_code 0 || ok=1
 expect_out "Seeded: 1 organisations, 2 users, 3 workspaces, 2 datasets, 1,240 rows, 4 projects, 168 tasks (ids in ops/preview/.state/manifest.json)" || ok=1
 printf '%s\n' "$OUT" | grep -qF "15 users, 5 workspaces" && { ok=1; MISSING="the summary is derived from the manifest, not hard-coded"; }
 finish "the seeded summary comes from the manifest" $ok
+
+# 28
+fixture; ok=0
+pv PREVIEW_DRY_RUN=1 up --reset --ci-env
+expect_code 0 || ok=1
+[ "$(printf '%s\n' "$OUT" | grep -c -F 'docker compose')" -ge 6 ] || { ok=1; MISSING="at least 6 docker compose lines"; }
+printf '%s\n' "$OUT" | grep -F 'docker compose' | grep -v -F -- '-f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml' > "$D/plain.txt"
+[ -s "$D/plain.txt" ] && { ok=1; MISSING="every compose line has both files: $(head -2 "$D/plain.txt" | tr '\n' ' ')"; }
+expect_out "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml ops/ci/compose.ci.yml" || ok=1
+expect_out "Preview ready (backend $(printf '%s' "$SHA_B" | cut -c1-7), ENV ci, compose project shoonya-preview)" || ok=1
+rm "$R/ops/ci/compose.ci.yml"
+pv PREVIEW_DRY_RUN=1 up --ci-env
+expect_code 2 || ok=1
+expect_err "ops/ci/compose.ci.yml is missing" || ok=1
+calls | grep -q 'compose' && { ok=1; MISSING="no compose call when the CI override is missing"; }
+finish "--ci-env uses the CI environment" $ok
+
+# 29
+fixture; ok=0
+pv up --ci-env --no-frontend
+expect_code 0 || ok=1
+[ "$(cat "$STATE/env" 2> /dev/null)" = ci ] || { ok=1; MISSING="$STATE/env holds ci (got: $(cat "$STATE/env" 2> /dev/null))"; }
+calls | grep -qF -- '-f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml exec -T web' || { ok=1; MISSING="the seed's exec call carries both compose files (calls: $(calls | grep exec))"; }
+pv PREVIEW_DRY_RUN=1 seed
+expect_out "+ env PREVIEW_PROJECT=shoonya-preview scripts/seed/run-seed.sh ops/preview/compose.preview.yml ops/ci/compose.ci.yml" || ok=1
+pv PREVIEW_DRY_RUN=1 logs web
+expect_out "+ docker compose -p shoonya-preview -f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml logs --tail 200 web" || ok=1
+pv status
+expect_out "env: ci" || ok=1
+: > "$D/calls.log"
+pv up --no-frontend
+expect_code 0 || ok=1
+[ "$(cat "$STATE/env" 2> /dev/null)" = dev ] || { ok=1; MISSING="a plain up returns to dev (got: $(cat "$STATE/env" 2> /dev/null))"; }
+[ "$(calls | grep -c 'compose.ci.yml')" = 0 ] || { ok=1; MISSING="a plain up passes no CI override"; }
+finish "the environment is remembered for the other commands" $ok
+
+# 30
+fixture; ok=0
+CI_YML="$SRC_ROOT/ops/ci/compose.ci.yml"
+if [ -f "$CI_YML" ]; then
+  [ "$(grep -c '^    pull_policy: never$' "$CI_YML")" = 2 ] || { ok=1; MISSING="pull_policy: never twice"; }
+  [ "$(grep -c '^      ENV: ci$' "$CI_YML")" = 2 ] || { ok=1; MISSING="ENV: ci twice"; }
+  [ "$(grep -c '^      ALLOWED_HOSTS: "localhost,127.0.0.1,web,testserver"$' "$CI_YML")" = 2 ] || { ok=1; MISSING="ALLOWED_HOSTS twice"; }
+  [ "$(grep -E '^  [a-z]+:$' "$CI_YML" | tr -d ' \n')" = "web:celery:" ] || { ok=1; MISSING="services are exactly web and celery"; }
+  grep -n -E 'ports:|image:|build:|volumes:|env_file:|command:|@|https?://|backend-repo|\.env\.prod|linode' "$CI_YML" > "$D/bad.txt" && { ok=1; MISSING="only the environment is overridden: $(head -2 "$D/bad.txt" | tr '\n' ' ')"; }
+else
+  ok=1; MISSING="$CI_YML exists"
+fi
+finish "the CI override changes only the environment" $ok
 
 echo "PASS $PASSED/$TOTAL"
 [ "$PASSED" -eq "$TOTAL" ] || exit 1
