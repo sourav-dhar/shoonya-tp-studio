@@ -134,7 +134,7 @@ describe.each(ALL)("role %i", (role) => {
 
 // The same URL spelled another way reaches the same route in the router, so it must meet the same guard: upper case,
 // a trailing slash. A percent escape may match no route at all; then it is the 404, never the page.
-describe.each([1, 4, 5])("role %i, other spellings of a guarded URL", (role) => {
+describe.each([1, 4])("role %i, other spellings of a guarded URL", (role) => {
   const SPELLINGS = [
     ["upper case", (url) => url.toUpperCase()],
     ["trailing slash", (url) => (url.endsWith("/") ? url : `${url}/`)],

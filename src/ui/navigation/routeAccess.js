@@ -23,9 +23,12 @@ export const ROUTE_ACCESS = Object.freeze([
   row("/datasets/:datasetId", [4, 5, 6]),
   row("/datasets/:datasetId/datasetsetting", [4, 5, 6]),
   row("/create-Dataset-Instance-Button", [4, 5, 6]),
-  // Static rows next to `/datasets/:datasetId`: the match below ranks them first (K-23).
-  row("/datasets/automate", [6]),
-  row("/datasets/create-dataset-and-project", [6]),
+  // Static rows next to `/datasets/:datasetId`: the match below ranks them first (K-23). Only role 6 can click the
+  // buttons that lead here (`DatasetList.jsx` disables them for any other role), but the dataset APIs these pages
+  // call accept roles 4, 5 and superusers, so a role-5 owner can use them by address today: the guard keeps that
+  // reachability (P-126). Role 4 stays out (the pages are the owners'). Automate itself goes with D2 / 3d.
+  row("/datasets/automate", [5, 6]),
+  row("/datasets/create-dataset-and-project", [5, 6]),
   row("/projects/:id/projectsetting", [4, 5, 6]),
   row("/create-annotation-project/:id", [4, 5, 6]),
   row("/create-collection-project/:id", [4, 5, 6]),
