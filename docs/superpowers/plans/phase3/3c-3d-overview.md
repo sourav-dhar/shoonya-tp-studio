@@ -1,7 +1,8 @@
 # Stages 3c and 3d: task plans, splits, waves and conflict map
 
 Written 2026-12-19 by a planning session (Opus, high effort), ahead of the cards' turn. On `master` at `64c977a6`, no
-stage 3a or 3b card has started and stage 3.0 is half done (3.0-3b seed PR #21 open). Every plan is therefore written
+stage 3a or 3b card has started and stage 3.0 is half done (the 3.0-3b seed, PR #21, merged while the plans were written; the plans were
+rebased onto it and onto the merged 3.0, 3a and 3b plans, see "Gate rows after splits"). Every plan is therefore written
 against the binding contracts of `stage-3a.md` ("Contracts") and starts with a **Task 0 prerequisites gate**: it checks
 that the contract files exist and that the dependency rows are `merged` in `PHASE3-STATUS.md`, and it prints a grep
 that re-checks the line numbers. If anything is missing, the session sets its row to `blocked` and stops. The
@@ -46,6 +47,50 @@ session passes 75 minutes, it stops after the last `fix:` and hands the remainin
 
 Branch names are those in each plan's split table (`phase3/<part id>-<slug>`). Each split is recorded by the first
 part's session as a `P-<next>` row, and its status row is replaced by one row per part.
+
+## Gate rows after splits
+
+The stage 3a and 3b plans (merged with PRs #25 and #27) split their cards into part rows. Stage 3a parts are `<id>.<n>`
+(`3a-1.1`, `3a-3.2`); stage 3b parts are `<id>` plus a letter or digit (`3b-6a`, `3b-10a1`). This set adds `3c-1a` and
+`3d-2a-1` style ids. A Task 0 row check that greps one card id would then find no row. Every plan's Task 0 therefore
+points here. Paste this function into the shell and use `card_merged <id>` for each dependency (tested against a status
+table with card rows, part rows and a missing row):
+
+```bash
+# card_merged <id> [status file]: true when the card's own row is merged or released, or, when the card was split and
+# its row replaced, when every part row is: stage 3a parts are <id>.<n> (3a-3.1); stage 3b, 3c and 3d parts are <id>
+# plus a letter or digit or -<n> (3b-6a, 3b-10a1, 3c-1a, 3d-2a-1, 3c-4a-1). Prints the rows that block.
+card_merged() {
+  local id="$1" f="${2:-docs/handoff/PHASE3-STATUS.md}" rows
+  rows=$(grep -E "^\| ${id//./\\.} \|" "$f")
+  if [ -z "$rows" ]; then
+    case "$id" in
+      3a-*) rows=$(grep -E "^\| ${id}\.[0-9]+ \|" "$f") ;;
+      *)    rows=$(grep -E "^\| ${id}([a-z]|[0-9]|-[0-9]+) \|" "$f") ;;
+    esac
+  fi
+  [ -n "$rows" ] || { echo "no row for $id"; return 1; }
+  echo "$rows" | grep -vE "\| (merged|released) \|" | cut -c1-60 | grep . && return 1
+  return 0
+}
+# example: for id in 3a-1 3a-3b 3b-6 3c-1a; do card_merged "$id" || miss=1; done
+```
+
+Later planner decisions from the 3a plans that these plans must follow (re-read `tasks/3a-overview.md` at each
+session's Task 0):
+
+- P-70 and P-71: `mockHttp` builds keys in the 3.0-4a `requestKey` format, and `renderWithProviders` takes a history
+  array and returns `getLocation()`.
+- P-72: `/my-organization/:orgId` stays roles 5 and 6.
+- P-73 and P-74: dataset routes stay roles 4, 5 and 6, and the guard checks `role` only. A role-5 superuser therefore
+  sees "Not available" on the two role-6-only dataset pages. 3d-5 changes the `create-dataset-and-project` row to
+  `null` (404 for everyone), and 3d-4b does the same for Automate under Branch R.
+- P-81: `TabPanel` ids are `${idPrefix}-panel-${index}`, with the `tabA11yProps` helper.
+- P-84: `DateRangeField` text and format.
+- P-77: the `NotificationsPanel` prop is additive.
+
+The 3b plans proposed D20 (role 5 is disabled on four Advanced project controls), so this set's proposed decisions
+start at D21.
 
 ## Dependency graph and parallel waves
 
@@ -117,16 +162,16 @@ answers, and is asked one at a time, at the part named.
 
 | Proposed | Question | Default | Asked at |
 |---|---|---|---|
-| D20 | Role 4 managers are offered three owner-only workspace actions (Assign Managers, Remove on the Managers tab, Archive) that the backend refuses with 403. | Keep the buttons; show the server's refusal; the archive dialog says only an owner can archive. | 3c-1a (also cited by 3c-2a, 3c-3b) |
-| D21 | Report date pickers cannot start before the workspace's or organisation's creation date, and the seed creates both in Dec 2026, so 15 Aug-12 Dec 2026 cannot be picked. | A seed change (3.0-3b2 or a small seed PR) dates the main organisation and its workspaces 30 Jul 2026; no frontend change. Until then, specs use the default range and assert rows, not counts. | 3c-4a-1 |
-| D22 | "Preferred Workspaces" calls four endpoints that exist only on upstream branches, not at the pinned backend. | Keep it, pinned and restyled; the alternative is to hide it as a `fix:`. | 3c-4b-2 |
-| D23 | The admin role select offers roles above the caller's rank; the backend refuses them with 403. | No change in phase 3; the server's message shows in the snackbar. | 3c-6b |
-| D24 | The dataset page's "Remaining" card calls `pipeline_dataset_stats`, which is dead like the D1 page. | Keep it (it fails silently; pinned) and remove it with the D1 file deletion after a release. | 3d-2a-1 |
-| D25 | The create-dataset form asks for the organisation id as free text. | No change. | 3d-4a |
-| D26 | Which roles may open Automate (asked only if the owner answers "keep Automate", Branch K). | Roles 5 and 6 (the backend allows role 5 or a superuser; the UI today allows only role 6). | 3d-4b |
-| D27 | Advance and Performance analytics fill their charts only when `statusText === "OK"`, which is empty over HTTP/2. | Fix: accept status 200/201. The owner can confirm on the live app: if Advance Analytics draws no chart after Submit, the bug is live. | 3d-7a-1 (3d-7b-1 reuses it) |
-| D28 | On the standalone `/transliteration/` page, "Copy Text" and "Close" throw a `TypeError` (the route passes no props). | Fix: Copy works on the page and the page has no Close button; the modal is unchanged. | 3d-8 |
-| D29 | With PR #4 closed, the page fetches the library's language list from the external host on mount. | Fix: seed the list from `languages.js`, so opening the page sends nothing outside (Branch C only). | 3d-8 |
+| D21 | Role 4 managers are offered three owner-only workspace actions (Assign Managers, Remove on the Managers tab, Archive) that the backend refuses with 403. | Keep the buttons; show the server's refusal; the archive dialog says only an owner can archive. | 3c-1a (also cited by 3c-2a, 3c-3b) |
+| D22 | Report date pickers cannot start before the workspace's or organisation's creation date, and the seed creates both in Dec 2026, so 15 Aug-12 Dec 2026 cannot be picked. | A seed change (3.0-3b2 or a small seed PR) dates the main organisation and its workspaces 30 Jul 2026; no frontend change. Until then, specs use the default range and assert rows, not counts. | 3c-4a-1 |
+| D23 | "Preferred Workspaces" calls four endpoints that exist only on upstream branches, not at the pinned backend. | Keep it, pinned and restyled; the alternative is to hide it as a `fix:`. | 3c-4b-2 |
+| D24 | The admin role select offers roles above the caller's rank; the backend refuses them with 403. | No change in phase 3; the server's message shows in the snackbar. | 3c-6b |
+| D25 | The dataset page's "Remaining" card calls `pipeline_dataset_stats`, which is dead like the D1 page. | Keep it (it fails silently; pinned) and remove it with the D1 file deletion after a release. | 3d-2a-1 |
+| D26 | The create-dataset form asks for the organisation id as free text. | No change. | 3d-4a |
+| D27 | Which roles may open Automate (asked only if the owner answers "keep Automate", Branch K). | Roles 5 and 6 (the backend allows role 5 or a superuser; the UI today allows only role 6). | 3d-4b |
+| D28 | Advance and Performance analytics fill their charts only when `statusText === "OK"`, which is empty over HTTP/2. | Fix: accept status 200/201. The owner can confirm on the live app: if Advance Analytics draws no chart after Submit, the bug is live. | 3d-7a-1 (3d-7b-1 reuses it) |
+| D29 | On the standalone `/transliteration/` page, "Copy Text" and "Close" throw a `TypeError` (the route passes no props). | Fix: Copy works on the page and the page has no Close button; the modal is unchanged. | 3d-8 |
+| D30 | With PR #4 closed, the page fetches the library's language list from the external host on mount. | Fix: seed the list from `languages.js`, so opening the page sends nothing outside (Branch C only). | 3d-8 |
 
 The plans also propose planner decisions for the splits, for deleting the never-rendered chart files (3d-6a-3,
 3d-6b-2) and for a possible `mockHttp` `statusText` extension (3d-7a-1), plus about 20 `KNOWN-ISSUES.md` rows. Each
@@ -161,8 +206,8 @@ plan lists them under "End of session".
 
 Each plan has a "Preview" task with exact clicks and expected results. The common frame:
 
-1. `scripts/preview.sh up --reset` (from 3.0-2b: `up --pr <n>` for the PR's own bundle). This needs 3.0-3b (PR #21)
-   merged for projects and tasks, and 3.0-3b2 for `edge-cases`.
+1. `scripts/preview.sh up --reset` (from 3.0-2b: `up --pr <n>` for the PR's own bundle). Projects and tasks come from 3.0-3b (PR #21, merged);
+   `edge-cases` and the inbox data come from 3.0-3b2.
 2. Ids come from `ops/preview/.state/manifest.json` (`org.main`, `workspaces.kok-text`, `datasets.kok-qa`, ...). Logins
    come from `scripts/preview.sh accounts`. Mail goes to Mailpit at `http://localhost:8025`.
 3. Accounts:
@@ -176,9 +221,9 @@ Each plan has a "Preview" task with exact clicks and expected results. The commo
 5. Known preview limits the plans account for:
    - K-35 / K-65: logs need Celery results.
    - K-41: queue 500 for `owner` only; 403 for others.
-   - D21: dates before the seeded creation date.
+   - D22: dates before the seeded creation date.
    - Payment and Detailed report mails: checked in Mailpit and the worker log.
-   - Advance/Performance HTTP/2 (D27): not visible in the preview; the unit test is the proof.
+   - Advance/Performance HTTP/2 (D28): not visible in the preview; the unit test is the proof.
 
 ## What could not be verified while planning
 
@@ -190,9 +235,9 @@ Each plan has a "Preview" task with exact clicks and expected results. The commo
   archive toggle, Payment body and permissions, the Celery queue of the Detailed report mail, the D2 model
   configuration (public env templates only; the live environment file is private and was not read) and the
   `DELETE /data/instances/<id>/` status.
-- **3.0-3b (PR #21) is unmerged**, so these are unconfirmed: seeded project titles, task ids (read through the API at
-  run time), dated ContextualTranslation/TranslationEditing work in 15 Aug-12 Dec 2026, and Celery log rows.
-- **Live server:** its HTTP version (D27) and whether the live worker consumes `reports` (D16).
+- **3.0-3b (PR #21) merged after the plans were read against the code.** The seeded titles the preview steps name
+  were checked against the merged seed (all present). Still unconfirmed: task ids (read through the API at run time), dated ContextualTranslation/TranslationEditing work in 15 Aug-12 Dec 2026, and Celery log rows.
+- **Live server:** its HTTP version (D28) and whether the live worker consumes `reports` (D16).
 - **3b-6 and 3b-10a final shapes:** `AddUsersDialog`, `InviteUsersDialog`, `MembersTable` and the 3b-10a preview
   table setup, which 3c-1, 3c-2b and 3d-2a-2 build on.
 - **Interaction details:**
