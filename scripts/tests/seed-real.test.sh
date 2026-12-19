@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Docker test of the preview seed against the REAL backend: refusals write nothing, the seed verifies, a second run adds
-# nothing, no mail is sent, every login answers as designed, each role sees what it should (workspaces, users,
-# datasets), nothing prints a password, a refusal writes no dataset and the upload task's duplicate guard holds.
+# nothing, no mail is sent and no Celery task reaches the worker, every login answers as designed, each role sees what it
+# should (workspaces, users, datasets, projects, tasks), nothing prints a password, a refusal writes no dataset, the upload
+# task's duplicate guard holds, and a seed that fails halfway leaves nothing behind.
 #   npm run test:seed-real          (local only until 3.0-5; needs Docker and the preview's ports 8010 and 8025)
 # It starts with `scripts/preview.sh up --reset --no-frontend --no-seed` (a migrated database holding only the bootstrap
 # login), uses only the compose project shoonya-preview*, and leaves the stack running (scripts/preview.sh down stops it).
@@ -23,7 +24,7 @@ STATE="ops/preview/.state"
 ACC="$STATE/accounts.local.json"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-TOTAL=17
+TOTAL=19
 PASSED=0
 : > "$WORK/captured.txt"
 
@@ -60,11 +61,14 @@ token() { # <key>
 }
 # get <token> <path>: body in $WORK/body.json, prints the status code
 get() { curl -s -o "$WORK/body.json" -w '%{http_code}' -H "Authorization: JWT $1" "$API$2"; }
-names() { # the sorted workspace names or addresses of $WORK/body.json, joined by |
+names() { # the sorted workspace names, dataset names, addresses or project titles of $WORK/body.json (a list, or a page with "results"), joined by |
   python3 -I -c 'import json, sys
 rows = json.load(open(sys.argv[1]))
-print("|".join(sorted(r.get("workspace_name") or r.get("instance_name") or r.get("email") or "" for r in rows)))' "$WORK/body.json"
+if isinstance(rows, dict):
+    rows = rows.get("results", [])
+print("|".join(sorted(r.get("workspace_name") or r.get("instance_name") or r.get("email") or r.get("title") or "" for r in rows)))' "$WORK/body.json"
 }
+joined() { printf '%s\n' "$@" | LC_ALL=C sort | tr '\n' '|' | sed 's/|$//'; } # the sorted arguments joined by |
 
 echo "preparing: up --reset --no-frontend --no-seed (a migrated database with only the bootstrap login)"
 if ! scripts/preview.sh up --reset --no-frontend --no-seed > "$WORK/up.txt" 2>&1; then
@@ -111,6 +115,7 @@ C exec -T web python manage.py shell -c "from users.models import User; User.obj
 finish "5 a non-seed user makes the seed refuse" $ok "exit 10 with the hint, nothing written (got exit $rc: $(tail -3 "$WORK/o5.err" | tr '\n' ' '))"
 
 # 6: the seed runs and verifies
+SEED_SINCE="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 T0="$(now_ms)"
 scripts/preview.sh seed > "$WORK/o6.out" 2> "$WORK/o6.err"
 rc=$?
@@ -126,12 +131,12 @@ ok=0
 COUNTS="$(python3 -I -c 'import json, sys
 m = json.load(open(sys.argv[1]))
 c = m["counts"]["dataItems"]
-print(len(m["datasets"]), sum(c.values()), c["en-kok-pairs"], c["empty-sentences"])' "$STATE/manifest.json" 2>&1)"
-[ "$COUNTS" = "12 1433 1200 0" ] || ok=1
-finish "6 seeds and verifies (seed ${FIRST_MS} ms; $(tail -1 "$WORK/verify1.txt"); datasets, rows: ${COUNTS})" $ok "seed exit $rc, verify exit $vrc, manifest '12 1433 1200 0' got '$COUNTS': $(grep -v '^ok ' "$WORK/verify1.txt" | head -3 | tr '\n' '|')"
+print(len(m["datasets"]), sum(c.values()), c["en-kok-pairs"], c["empty-sentences"], len(m["projects"]), sum(m["counts"]["tasks"].values()), m["counts"]["annotations"], m["counts"]["bookmarks"])' "$STATE/manifest.json" 2>&1)"
+[ "$COUNTS" = "12 1433 1200 0 13 311 325 4" ] || ok=1
+finish "6 seeds and verifies (seed ${FIRST_MS} ms; $(tail -1 "$WORK/verify1.txt"); datasets, rows, projects, tasks, annotations, bookmarks: ${COUNTS})" $ok "seed exit $rc, verify exit $vrc, manifest '12 1433 1200 0 13 311 325 4' got '$COUNTS': $(grep -v '^ok ' "$WORK/verify1.txt" | head -3 | tr '\n' '|')"
 
 # 7: a second run adds nothing
-snapshot() { sql "select (select count(*) from \"user\"), (select count(*) from organizations_organization), (select count(*) from organizations_invite), (select count(*) from workspaces_workspace), (select count(*) from workspaces_workspace_members), (select count(*) from workspaces_workspace_managers), (select count(*) from workspaces_workspace_frozen_users), (select md5(string_agg(password, ',' order by id)) from \"user\"), (select md5(string_agg(date_joined::text || activity_at::text || organization_id::text || coalesce(invited_by_id::text, '-'), ',' order by id)) from \"user\"), (select md5(string_agg(created_at::text || updated_at::text, ',' order by id)) from organizations_organization), (select md5(string_agg(created_at::text, ',' order by id)) from workspaces_workspace), (select count(*) from dataset_instance), (select count(*) from dataset_upload_log), (select count(*) from dataset_datasetbase), (select count(*) from dataset_instance_users), (select md5(string_agg(created_at::text || rows_imported::text || sha256 || filename, ',' order by id)) from dataset_upload_log), (select md5(string_agg(instance_name || coalesce(parent_instance_id::text, '-') || public_to_managers::text, ',' order by instance_id)) from dataset_instance)" 2>&1; }
+snapshot() { sql "select (select count(*) from \"user\"), (select count(*) from organizations_organization), (select count(*) from organizations_invite), (select count(*) from workspaces_workspace), (select count(*) from workspaces_workspace_members), (select count(*) from workspaces_workspace_managers), (select count(*) from workspaces_workspace_frozen_users), (select md5(string_agg(password, ',' order by id)) from \"user\"), (select md5(string_agg(date_joined::text || activity_at::text || organization_id::text || coalesce(invited_by_id::text, '-'), ',' order by id)) from \"user\"), (select md5(string_agg(created_at::text || updated_at::text, ',' order by id)) from organizations_organization), (select md5(string_agg(created_at::text, ',' order by id)) from workspaces_workspace), (select count(*) from dataset_instance), (select count(*) from dataset_upload_log), (select count(*) from dataset_datasetbase), (select count(*) from dataset_instance_users), (select md5(string_agg(created_at::text || rows_imported::text || sha256 || filename, ',' order by id)) from dataset_upload_log), (select md5(string_agg(instance_name || coalesce(parent_instance_id::text, '-') || public_to_managers::text, ',' order by instance_id)) from dataset_instance), (select count(*) from projects_project), (select count(*) from tasks_task), (select count(*) from tasks_annotation), (select count(*) from projects_project_annotators), (select count(*) from projects_project_annotation_reviewers), (select count(*) from projects_project_review_supercheckers), (select count(*) from projects_project_frozen_users), (select count(*) from projects_projectbookmark), (select count(*) from notifications_notification), (select count(*) from notifications_notification_reciever_user_id), (select md5(string_agg(task_status, ',' order by id)) from tasks_task), (select md5(string_agg(annotation_status || annotation_type::text || coalesce(annotated_at::text, '-') || updated_at::text, ',' order by id)) from tasks_annotation), (select md5(string_agg(is_archived::text || is_published::text || coalesce(published_at::text, '-') || created_at::text, ',' order by id)) from projects_project), (select md5(string_agg(created_at::text, ',' order by id)) from notifications_notification), (select md5(string_agg(bookmarked_at::text, ',' order by id)) from projects_projectbookmark)" 2>&1; }
 cp "$STATE/manifest.json" "$WORK/manifest1.json"
 SNAP1="$(snapshot)"
 T0="$(now_ms)"
@@ -151,10 +156,28 @@ cmp -s "$WORK/manifest1.json" "$STATE/manifest.json" || ok=1
 grep -qF "SEED OK (0 created" "$WORK/o7.out" || ok=1
 finish "7 a second run adds nothing (${SECOND_MS} ms)" $ok "manifest, row counts, password hashes and dates equal (exit $rc; $SNAP1 vs $SNAP2)"
 
-# 8: no mail
+# 8: no mail, and no Celery task reached the worker (the views' queued tasks ran inline inside the seed). The worker logs a
+# received task as "Task <name>[<id>] received"; a control task proves that this check can see one (it is deleted again:
+# verify counts the stored task results)
 MAILS="$(curl -s "$MAIL/api/v1/messages")"
-printf '%s' "$MAILS" | grep -q '"total":0' && ok=0 || ok=1
-finish "8 no mail is sent" $ok "Mailpit total 0 (got: $(printf '%s' "$MAILS" | cut -c1-120))"
+ok=0
+printf '%s' "$MAILS" | grep -q '"total":0' || ok=1
+TASK_LINE='Task [^ ]+\[[0-9a-f-]+\] received'
+NOW8="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+RECEIVED="$(C logs --since "$SEED_SINCE" --until "$NOW8" celery 2> /dev/null | grep -cE "$TASK_LINE")"
+[ "$RECEIVED" = 0 ] || ok=1
+C logs celery 2> /dev/null | grep -q ' ready\.' || { ok=1; RECEIVED="$RECEIVED, and the worker log cannot be read"; }
+sleep 1
+C exec -T web python manage.py shell -c "from shoonya_backend.celery import celery_app; celery_app.send_task('celery.backend_cleanup')" < /dev/null > /dev/null 2>&1
+CONTROL=0
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  CONTROL="$(C logs --since "$NOW8" celery 2> /dev/null | grep -cE "$TASK_LINE")"
+  [ "$CONTROL" -ge 1 ] && break
+  sleep 1
+done
+[ "$CONTROL" -ge 1 ] || ok=1
+sql "delete from django_celery_results_taskresult" > /dev/null
+finish "8 no mail is sent and the Celery worker received no task" $ok "Mailpit total 0 (got: $(printf '%s' "$MAILS" | cut -c1-120)); 0 received-task lines between $SEED_SINCE and $NOW8 (got $RECEIVED); the control task shows up in the log (got $CONTROL lines)"
 
 # 9: logins answer as designed
 ok=0
@@ -266,7 +289,19 @@ grep -qF "FAIL workspace kok-text members" "$WORK/verify3.txt" || ok=1
 tail -1 "$WORK/verify3.txt" | grep -qE '^verify: FAILED \(1 of [0-9]+ checks\)$' || ok=1
 scripts/preview.sh seed > /dev/null 2>&1 || ok=1
 C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify4.txt" 2>&1 || ok=1
-finish "12 verify names drift and a rerun restores the membership" $ok "verify exit 1 naming the workspace, then OK after the rerun ($(tail -1 "$WORK/verify3.txt"))"
+# the work drifts too: a task sent back by hand shows up in the task statuses of its project (a rerun does not touch the work of a
+# project that exists: it only creates what is missing), and putting it back makes verify pass again
+DRIFT_TASK="$(sql "select id from tasks_task where task_status = 'annotated' order by id limit 1")"
+sql "update tasks_task set task_status = 'incomplete' where id = $DRIFT_TASK" > /dev/null
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify3b.txt" 2>&1
+[ "$?" -eq 1 ] || ok=1
+grep -qE '^FAIL project .* task statuses' "$WORK/verify3b.txt" || ok=1
+scripts/preview.sh seed > /dev/null 2>&1 || ok=1
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify3c.txt" 2>&1
+[ "$?" -eq 1 ] || ok=1  # the rerun does not repair it
+sql "update tasks_task set task_status = 'annotated' where id = $DRIFT_TASK" > /dev/null
+C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify3d.txt" 2>&1 || ok=1
+finish "12 verify names drift and a rerun restores the membership" $ok "verify exit 1 naming the workspace, then OK after the rerun ($(tail -1 "$WORK/verify3.txt")); a task sent back by hand fails the task statuses of its project, a rerun leaves it, putting it back passes"
 
 # 13: the seeded e-mail change can be verified (both codes are set, as the real flow does), then the row is restored
 ok=0
@@ -322,14 +357,24 @@ grep -qF "DUP rows 40 -> 40, logs 1" "$WORK/o15.txt" || ok=1
 finish "15 the duplicate-upload guard refuses the seeded file again" $ok "refused with 'already uploaded', 40 rows before and after, one log (got: $(tr '\n' '|' < "$WORK/o15.txt" | cut -c1-200))"
 
 # 16: a deleted parent comes back with a new id and a rerun re-points the derived child at it (parent_instance_id is a
-# plain integer, not a foreign key: nothing follows the parent on its own)
+# plain integer, not a foreign key: nothing follows the parent on its own). The two projects that sample from the parent
+# and the child go first (their tasks would cascade with the dataset, and a rerun only builds the work of a project it
+# creates); the rerun builds them again, with their work.
 sdelete() { # <instance name>: delete a dataset the way the ORM does (cascade to its rows and upload log)
   C exec -T web python manage.py shell -c "from dataset.models import DatasetInstance; DatasetInstance.objects.filter(instance_name='$1').delete()" < /dev/null > /dev/null 2>&1
 }
+pdelete() { # <project title>: delete a project the way the ORM does (cascade to its tasks, annotations and bookmarks); a dataset
+  # that projects sample from cannot be deleted alone: its tasks would go with it and a rerun cannot bring them back
+  C exec -T web python manage.py shell -c "from projects.models import Project; Project.objects.filter(title='$1').delete()" < /dev/null > /dev/null 2>&1
+}
 dcounts() { sql 'select (select count(*) from dataset_instance), (select count(*) from dataset_datasetbase), (select count(*) from dataset_upload_log)'; }
+pcounts() { sql 'select (select count(*) from projects_project), (select count(*) from tasks_task), (select count(*) from tasks_annotation)'; }
 ok=0
 WHY=""
 OLD_PARENT="$(sql "select instance_id from dataset_instance where instance_name = 'Kokborok QA (seed)'")"
+pdelete "Kokborok QA review (seed)"
+pdelete "Archived project (seed)"
+[ "$(pcounts)" = "11|241|265" ] || { ok=1; WHY="$WHY [after deleting two projects: $(pcounts)]"; }
 sdelete "Kokborok QA (seed)"
 scripts/preview.sh seed > "$WORK/o16.out" 2> "$WORK/o16.err" || { ok=1; WHY="$WHY [seed exit]"; }
 cat "$WORK/o16.out" "$WORK/o16.err" >> "$WORK/captured.txt"
@@ -339,18 +384,21 @@ CHILD_PARENT="$(sql "select parent_instance_id from dataset_instance where insta
 [ "$CHILD_PARENT" = "$NEW_PARENT" ] || { ok=1; WHY="$WHY [the child points at $CHILD_PARENT, not at $NEW_PARENT]"; }
 C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify7.txt" 2>&1 || { ok=1; WHY="$WHY [verify: $(grep -v '^ok ' "$WORK/verify7.txt" | head -2 | tr '\n' '|')]"; }
 [ "$(dcounts)" = "12|1433|11" ] || { ok=1; WHY="$WHY [counts $(dcounts)]"; }
-finish "16 a rerun re-points the derived dataset at a recreated parent" $ok "parent $OLD_PARENT -> $NEW_PARENT, the child follows, verify OK, 12|1433|11 $WHY"
+[ "$(pcounts)" = "13|311|325" ] || { ok=1; WHY="$WHY [the two projects were not rebuilt with their work: $(pcounts)]"; }
+finish "16 a rerun re-points the derived dataset at a recreated parent" $ok "parent $OLD_PARENT -> $NEW_PARENT, the child follows, the two projects come back with their work (13|311|325), verify OK, 12|1433|11 $WHY"
 
 # 17: when the upload task raises, the whole run is rolled back: nothing created, nothing uploaded, nothing logged (a
 # mutated copy of the seed gives the LAST dataset a domain the model refuses: validate_datasets does not look at it)
 ok=0
 WHY=""
+pdelete "Neighbour project (seed)"
 sdelete "Speech placeholders (seed)"
 sdelete "Neighbour sentences (seed)"
 BEFORE17="$(dcounts)"
+PBEFORE17="$(pcounts)"
 NEXT_ID_BEFORE="$(sql "select last_value from dataset_instance_instance_id_seq")"
 mkdir -p "$WORK/mut17"
-cp scripts/seed/seed_preview.py scripts/seed/seed_rows.py scripts/seed/accounts.json "$WORK/mut17/"
+cp scripts/seed/seed_preview.py scripts/seed/seed_rows.py scripts/seed/work_rows.py scripts/seed/seed_work.py scripts/seed/backend_calls.py scripts/seed/accounts.json "$WORK/mut17/"
 python3 -I - "$WORK/mut17/seed_rows.py" << 'PY'
 import sys
 path = sys.argv[1]
@@ -370,12 +418,72 @@ cat "$WORK/o17.out" "$WORK/o17.err" >> "$WORK/captured.txt"
 grep -qF "seed failed: DatasetUploadError" "$WORK/o17.err" || { ok=1; WHY="$WHY [no 'seed failed: DatasetUploadError': $(tail -2 "$WORK/o17.err" | tr '\n' ' ')]"; }
 grep -q "^SEED OK" "$WORK/o17.out" && { ok=1; WHY="$WHY [it printed SEED OK]"; }
 [ "$(dcounts)" = "$BEFORE17" ] || { ok=1; WHY="$WHY [counts changed: $BEFORE17 -> $(dcounts)]"; }
+[ "$(pcounts)" = "$PBEFORE17" ] || { ok=1; WHY="$WHY [projects, tasks or annotations changed: $PBEFORE17 -> $(pcounts)]"; }
 [ "$(sql "select count(*) from dataset_instance where instance_name in ('Speech placeholders (seed)', 'Neighbour sentences (seed)')")" = 0 ] || { ok=1; WHY="$WHY [a deleted dataset was recreated]"; }
 NEXT_ID_AFTER="$(sql "select last_value from dataset_instance_instance_id_seq")"
 scripts/preview.sh seed > "$WORK/o17b.out" 2> "$WORK/o17b.err" || { ok=1; WHY="$WHY [the real rerun failed]"; }
 [ "$(dcounts)" = "12|1433|11" ] || { ok=1; WHY="$WHY [after the real rerun: $(dcounts)]"; }
+[ "$(pcounts)" = "13|311|325" ] || { ok=1; WHY="$WHY [after the real rerun the work is $(pcounts)]"; }
 C exec -T web python manage.py shell -c "$RUN_VERIFY" < /dev/null > "$WORK/verify8.txt" 2>&1 || { ok=1; WHY="$WHY [verify]"; }
-finish "17 a failing upload rolls the whole run back (sequence ${NEXT_ID_BEFORE} -> ${NEXT_ID_AFTER}: ids are not rolled back)" $ok "exit 1, 'seed failed: DatasetUploadError', counts $BEFORE17 unchanged, neither deleted dataset recreated, then a real rerun restores 12|1433|11 $WHY"
+finish "17 a failing upload rolls the whole run back (sequence ${NEXT_ID_BEFORE} -> ${NEXT_ID_AFTER}: ids are not rolled back)" $ok "exit 1, 'seed failed: DatasetUploadError', dataset and work counts unchanged, neither deleted dataset nor the deleted project recreated, then a real rerun restores 12|1433|11 and 13|311|325 $WHY"
+
+# 18: each role sees the projects it should, and the work is in them (the plan's table "Who sees which projects")
+ok=0
+WHY=""
+T_QA="Kokborok QA review (seed)"; T_TR="English to Kokborok translation (seed)"; T_AU="Text audit with super-check (seed)"
+T_SUM="Kokborok summaries, draft (seed)"; T_BN="Bengali to Khas Bangla (seed)"; T_DI="Bengali dialect drafts (seed)"
+T_CX="Contextual translation (seed)"; T_CO="Kokborok sentence collection (seed)"; T_AR="Archived project (seed)"
+T_NU="Fully assigned project (seed)"; T_SI="English to Kokborok similarity (seed)"; T_OC="OCR segment categorisation (seed)"
+T_NB="Neighbour project (seed)"
+list_of() { # <account>: HTTP status of the project list, the titles in $WORK/body.json
+  get "$(token "$1")" /projects/projects_list/optimized/
+}
+for pair in \
+  "owner|$(joined "$T_QA" "$T_TR" "$T_AU" "$T_SUM" "$T_BN" "$T_DI" "$T_CX" "$T_CO" "$T_AR" "$T_NU" "$T_SI" "$T_OC" "$T_NB")" \
+  "owner_plain|$(joined "$T_QA" "$T_TR" "$T_AU" "$T_SUM" "$T_BN" "$T_DI" "$T_CX" "$T_CO" "$T_AR" "$T_NU" "$T_SI" "$T_OC")" \
+  "manager|$(joined "$T_QA" "$T_TR" "$T_AU" "$T_SUM" "$T_CO" "$T_AR" "$T_NU" "$T_SI")" \
+  "annotator|$(joined "$T_QA" "$T_TR" "$T_AU" "$T_BN" "$T_DI" "$T_CO" "$T_NU" "$T_SI" "$T_OC")" \
+  "reviewer|$(joined "$T_QA" "$T_TR" "$T_AU" "$T_CX")" \
+  "superchecker|$T_AU" \
+  "frozen|$T_QA" \
+  "photo|$T_SI" \
+  "neighbour_owner|$T_NB" \
+  "nolang|" \
+  "unverified|"; do
+  who="${pair%%|*}"
+  want "$who project list status" "$(list_of "$who")" 200
+  want "$who projects" "$(names)" "${pair#*|}"
+done
+want "admin project list (K-57)" "$(list_of admin)" 400
+# a project's own page: the paging edges and the stage
+OWNER_T="$(token owner)"
+want "owner reads the fully assigned project" "$(get "$OWNER_T" "/projects/$(manifest projects no-unassigned)/")" 200
+want "fully assigned: nothing left to pull" "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["unassigned_task_count"])' "$WORK/body.json")" 0
+want "owner reads the translation project" "$(get "$OWNER_T" "/projects/$(manifest projects translation-review)/")" 200
+want "translation project: stage 2, published" "$(python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); print(d["project_stage"], d["is_published"])' "$WORK/body.json")" "2 True"
+want "owner reads the QA project" "$(get "$OWNER_T" "/projects/$(manifest projects qa-published)/")" 200
+want "QA project: 10 unassigned tasks, one frozen member" "$(python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); print(d["unassigned_task_count"], [u["username"] for u in d["frozen_users"]])' "$WORK/body.json")" "10 ['frozen']"
+# the annotator's task list and the profile's bookmarks
+ANNOTATOR_T="$(token annotator)"
+want "annotator's draft tasks status" "$(get "$ANNOTATOR_T" "/task/?project_id=$(manifest projects qa-published)&annotation_status=%5B%22draft%22%5D")" 200
+want "annotator's draft tasks in the QA project" "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["total_count"])' "$WORK/body.json")" 5
+want "annotator's labeled tasks in the QA project" "$(get "$ANNOTATOR_T" "/task/?project_id=$(manifest projects qa-published)&annotation_status=%5B%22labeled%22%5D" > /dev/null; python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["total_count"])' "$WORK/body.json")" 20
+want "owner's bookmarks status" "$(get "$OWNER_T" /projects/user-projects/)" 200
+want "owner's bookmarks" "$(names)" "$(joined "$T_QA" "$T_TR")"
+want "annotator's bookmarks" "$(get "$ANNOTATOR_T" /projects/user-projects/ > /dev/null; names)" "$T_QA"
+want "nolang's bookmarks" "$(get "$(token nolang)" /projects/user-projects/ > /dev/null; names)" ""
+# analytics over the seeded range: the annotator's own labeled tasks (20 + 48 + 30 + 8 + 7 + 4 + 1 = 118, exported ones included)
+ANNOTATOR_ID="$(manifest users annotator)"
+want "annotator's analytics status" "$(post "$ANNOTATOR_T" /users/user_analytics/ "{\"user_id\":$ANNOTATOR_ID,\"start_date\":\"2026-08-01\",\"end_date\":\"2026-12-12\",\"project_type\":\"all\",\"reports_type\":\"annotation\"}")" 200
+want "annotator's annotated tasks in the seeded range" "$(python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["total_summary"][0]["Annotated Tasks"])' "$WORK/body.json")" 118
+want "the months before the work started hold nothing" "$(post "$ANNOTATOR_T" /users/user_analytics/ "{\"user_id\":$ANNOTATOR_ID,\"start_date\":\"2026-01-01\",\"end_date\":\"2026-07-31\",\"project_type\":\"all\",\"reports_type\":\"annotation\"}" > /dev/null; python3 -I -c 'import json, sys; print(json.load(open(sys.argv[1]))["total_summary"][0]["Annotated Tasks"])' "$WORK/body.json")" 0
+finish "18 each role sees the projects it should, and the work is in them" $ok "$WHY"
+
+# 19: the seed stays fast (it makes about 320 view calls, not 3 seconds of inserts)
+ok=0
+[ "$FIRST_MS" -lt 60000 ] || ok=1
+[ "$SECOND_MS" -lt 30000 ] || ok=1
+finish "19 the seed stays fast (first ${FIRST_MS} ms under 60000, rerun ${SECOND_MS} ms under 30000)" $ok "first run under 60 s, rerun under 30 s"
 
 echo "timing: first seed ${FIRST_MS} ms, second ${SECOND_MS} ms (both include docker compose and Django start-up)"
 echo "PASS $PASSED/$TOTAL"

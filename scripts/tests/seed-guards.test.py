@@ -316,6 +316,8 @@ class SeedGuards(unittest.TestCase):
                 ("an unknown person", lambda t: t + "\nPROJECTS[0]['annotators'].append('nobody')\n", "nobody"),
                 ("an unknown workspace", lambda t: t + "\nPROJECTS[0]['workspace'] = 'nowhere'\n", "nowhere"),
                 ("an unknown dataset", lambda t: t + "\nPROJECTS[1]['dataset'] = 'missing-rows'\n", "missing-rows"),
+                ("a type that does not fit its dataset", lambda t: t + "\nPROJECTS[2]['project_type'] = 'SummarizationEditing'\n", "mixed-audit"),
+                ("a collection with a dataset", lambda t: t + "\nPROJECTS[7]['dataset'] = 'kok-qa'\n", "Collection"),
                 ("a type that needs the prediction user", lambda t: t + "\nPROJECTS[0]['project_type'] = 'AudioSegmentation'\n", "AudioSegmentation"),
                 ("a title that does not end in (seed)", lambda t: t.replace("Kokborok QA review (seed)", "Kokborok QA review", 1), "(seed)"),
                 ("a script step for a person who does not exist", lambda t: t + "\nSCRIPT[0]['actor'] = 'ghost'\n", "ghost"),

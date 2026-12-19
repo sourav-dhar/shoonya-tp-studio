@@ -148,6 +148,11 @@ def validate_work(catalogue):
             refuse(7, "project %s: dataset %s is not a seeded dataset of its organisation" % (key, project["dataset"]))
         if project["project_type"] not in work_rows.TYPE_INPUT or project["project_type"] in work_rows.PREDICTION_TYPES:
             refuse(7, "project %s: type %s is not one the seed may use" % (key, project["project_type"]))
+        wanted = work_rows.TYPE_INPUT[project["project_type"]]
+        if project["dataset"] is not None and datasets[project["dataset"]]["dataset_type"] != wanted:
+            refuse(7, "project %s: dataset %s is a %s, but %s takes %s" % (key, project["dataset"], datasets[project["dataset"]]["dataset_type"], project["project_type"], wanted))
+        if (project["project_mode"] == "Collection") != (project["dataset"] is None):
+            refuse(7, "project %s: a Collection project has no dataset and an Annotation project has one" % key)
         for person in [project["created_by"]] + project["annotators"] + project["reviewers"] + project["supercheckers"]:
             account = accounts.get(person)
             if account is None or account.get("source") != "seed" or account.get("org") != project["org"]:
