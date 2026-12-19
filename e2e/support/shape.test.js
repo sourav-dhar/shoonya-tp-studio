@@ -43,19 +43,20 @@ test("an array is not an object", () => {
   assert.deepEqual(diffShapes(shapeOf([1]), shapeOf("x")), ["$: expected array, live string"]);
 });
 
+// Members sort by their canonical JSON, so a primitive (`"null"`) comes before an object (`{"object":...}`).
 test("mixed elements make a sorted union", () => {
   const forward = shapeOf([1, "x", 2]);
   const backward = shapeOf(["x", 1]);
   assert.deepEqual(forward, { array: { union: ["number", "string"] } });
   assert.deepEqual(forward, backward);
   assert.deepEqual(shapeOf([null, { a: 1 }, { b: 2 }]), {
-    array: { union: [{ object: { a: "number", b: "number" } }, "null"] },
+    array: { union: ["null", { object: { a: "number", b: "number" } }] },
   });
 });
 
 test("nested unions flatten", () => {
   assert.deepEqual(shapeOf([[1], ["x"], [null]]), { array: { array: { union: ["null", "number", "string"] } } });
-  assert.deepEqual(shapeOf([[1, "x"], null]), { array: { union: [{ array: { union: ["number", "string"] } }, "null"] } });
+  assert.deepEqual(shapeOf([[1, "x"], null]), { array: { union: ["null", { array: { union: ["number", "string"] } }] } });
 });
 
 test("a union accepts its members", () => {
