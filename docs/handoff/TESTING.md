@@ -32,7 +32,7 @@ Playwright loads only `*.spec.js` (every project has `testMatch: /.*\.spec\.js$/
 | Job | Runs | Required check | Typical time |
 |---|---|---|---|
 | `unit` | Jest (`--json`, with coverage), script tests (`npm run test:scripts`), the Jest test-count ratchet, the coverage floor, the characterization check (PRs), the handoff-check test (`npm run test:handoff`), the preview script test (`npm run test:preview`), "Playwright's list parses"; later: release script test (3.0-7) | yes | about 1 to 1.5 min (1 m 12 s with the new gates) |
-| `lint` | `eslint --quiet` (security rules, no errors outside tests), then the lint ratchet against `origin/master`; later: axe and layout ratchet growth (3.0-6a) | yes | about 35 s to 1 min |
+| `lint` | `eslint --quiet` (security rules, no errors outside tests), then the lint ratchet against `origin/master`, then the axe and layout baseline growth check (3.0-6a1) | yes | about 35 s to 1 min |
 | `build` | production bundle (`npm run build:preview`: API at `http://localhost:8010`), artifact `preview-bundle`, the gzip bundle budget, artifact `bundle-sizes` | yes | about 2 min (1 m 52 s with the budget) |
 | `build-e2e` | the mocked-e2e bundle (`npm run build:e2e`), artifact `e2e-bundle` | no (helper) | about 1.5 to 2 min |
 | `e2e-mocked` | `needs: build-e2e` and fails itself when that job did not succeed; Playwright `desktop`, `mobile` and `csp`, one retry, the flaky report, the Playwright count ratchet | yes | about 4 min |
@@ -87,10 +87,33 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   `Coverage-drop:` PR also runs `npm run coverage:update` and commits the new floor: otherwise the trailer only
   silences the PR, and the `unit` job of the master push (no trailer there) goes red.
 - **Ratchets only shrink.** `e2e/a11y-baseline.json` and `e2e/layout-baseline.json` hold, per
-  `<view>|role<r>[|check]`, a count per rule id. A rule whose count grows fails (a second instance of an existing
-  violation counts); a fixed one makes the spec fail until its entry is lowered
-  (`RATCHET_WRITE=1 npx playwright test e2e/a11y-routes.spec.js e2e/layout-routes.spec.js --project=desktop
-  --project=mobile`, then review the diff: only decreases). A new view must have no entry.
+  `<view>|role<r>[|check]`, a count per rule id (canonical JSON: keys sorted at both levels, two-space indent, trailing
+  newline, no zero count, no empty entry). A rule whose count grows fails (a second instance of an existing violation
+  counts); a fixed one makes the spec fail until its entry is lowered; a new view must have no entry. The engine is
+  `e2e/support/ratchet.js` (`ratchet(baseline, key, actual)` returns the rules that were `added` and `fixed`; malformed
+  input throws), tested by `npm run test:scripts`. **The measurement comes from CI, not from a laptop** (PD-6a.1):
+  `e2e-mocked` publishes the artifact `ratchet-actual` (3.0-6a2), and a card that fixed violations downloads it
+  (`gh run download <run id> --repo sourav-dhar/shoonya-tp-studio -n ratchet-actual -D reports/ratchet-actual`) and runs
+  `npm run ratchet:apply -- --actual reports/ratchet-actual`, which lowers counts and removes zeros but refuses any
+  growth (exit 1, nothing written). `--prune` also removes keys that were not measured (a removed view); `--init` fills
+  empty baselines (only once); `--allow-growth` takes higher counts and needs the trailer below.
+  `RATCHET_WRITE=1` writes a key of the local run into the baseline for exploration only: never commit its output.
+  The `lint` job runs `node scripts/ci/check-ratchet-growth.js e2e/a11y-baseline.json e2e/layout-baseline.json --against
+  "$BASE_REF"`: a count that is higher than on the base commit, a rule that is new in a key, a new key with counts, or a
+  file that is not canonical fails; a base without the file is a first run (notice). The only escape is a commit trailer
+  `Ratchet-growth: <reason>` in the PR's own commits (growth then prints `::warning::` and is reviewed in the PR). Use
+  it for a dependency upgrade that adds axe rules or counts no screen change caused, or for a decision recorded in
+  `DECISIONS.md` (for example D15 changing the roles of the keys); never for a restyle.
+  The reason needs at least 8 characters, which is a hint that it says something, not a control (the reviewer reads
+  it); a trailer with only blanks never counts, for any of the escape-hatch trailers (`trailerValues` drops it).
+  **The first baselines** (3.0-6a2, `npm run ratchet:apply -- --actual <dir> --init`) are growth against a base of `{}`:
+  that commit carries `Ratchet-growth: starting baselines measured in CI (3.0-6a2)`, and so does any later `--allow-growth`
+  commit (for example `Ratchet-growth: D15 changes the roles of the keys`).
+  `--collect` refuses a measurement directory that lacks the `a11y/` or the `layout/` directory (that kind was not
+  measured, so `--prune` must not wipe its baseline), records of different commits, and keys that are empty, `__proto__`
+  or hold a control character; `--actual` writes both baselines all or nothing. `RATCHET_WRITE=1` is refused when `CI`
+  is set. Like its siblings, the growth check runs from the pull request's own checkout, so a PR that edits it is judged by
+  its own edit: 3.0-9 puts the check, the engine and the baselines under CODEOWNERS (K-54).
 - **Bundle budget.** `scripts/bundle/budget.json` holds the budget (measured plus 2 %, rounded up) of the gzip size
   (level 9) of the main script, of all scripts and of all styles, recorded from the `build` job's own bytes
   (Node 22): `gh run download <run id> --repo sourav-dhar/shoonya-tp-studio -n bundle-sizes` then `npm run
