@@ -7,7 +7,7 @@ with PREVIEW_BOOTSTRAP_PASSWORD in the environment (never on a command line).
 Guards run before any write; each prints its reason to stderr and exits with its code:
   3  SHOONYA_PREVIEW is not 1 (not a preview container)
   4  ENV is not dev or ci
-  5  production settings, or a database host other than the preview's
+  5  production settings, or a database that is not the preview's (host db, user preview, name main)
   6  a user outside @preview.shoonya.invalid exists (not a preview database)
   1  anything else (for example an empty password)
 Success prints "BOOTSTRAP OK <user id>" and exits 0.
@@ -34,8 +34,10 @@ def main():
     from django.db import transaction
     from users.models import User
 
-    if settings.PROD_SECURITY or settings.DATABASES["default"]["HOST"] != "db":
-        refuse(5, "production settings or a database host other than the preview's")
+    database = settings.DATABASES["default"]
+    # The live compose file also calls its database host "db": the user and the name tell the preview apart.
+    if settings.PROD_SECURITY or (database["HOST"], database["USER"], database["NAME"]) != ("db", "preview", "main"):
+        refuse(5, "production settings or a database that is not the preview's")
     outsiders = User.objects.exclude(email__iendswith=DOMAIN).count()
     if outsiders > 0:
         refuse(6, "%d user(s) outside %s exist" % (outsiders, DOMAIN))
