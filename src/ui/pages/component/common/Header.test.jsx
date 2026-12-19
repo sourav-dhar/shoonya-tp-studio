@@ -328,3 +328,60 @@ test("the Unread tab asks for seen=False", async () => {
     expect(http.calls.some((c) => c.via === "fetch" && c.key === "GET /notifications/?seen=False")).toBe(true)
   );
 });
+
+test("the notification panel links each notification to the address it carries", async () => {
+  const user = userForRole(4);
+  http = shellHttp(user, NOTIFICATIONS(user.id));
+  renderWithProviders(<Header />, { role: 4 });
+  await open("Notifications");
+  const link = (await screen.findByText("ID: 101")).closest("a"); // eslint-disable-line testing-library/no-node-access
+  expect(link).toHaveAttribute("href", "/projects/101");
+  expect(screen.getByText("TITLE: publish_project")).toBeInTheDocument();
+  expect(screen.getAllByText("Sent on: Dec 10, 2026")).toHaveLength(2); // notifications 11 and 12
+});
+
+test("no notifications: the panel says so", async () => {
+  http = shellHttp(userForRole(4), []);
+  renderWithProviders(<Header />, { role: 4 });
+  await open("Notifications");
+  expect(await screen.findByText("No notifications found")).toBeInTheDocument();
+  await waitFor(() => expect(http.calls.some((c) => c.key === "GET /notifications/")).toBe(true));
+});
+
+test("a failed notifications request leaves the panel empty and the bar working", async () => {
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  http = mockHttp({
+    [ME]: { body: userForRole(4) },
+    "GET /notifications/": { status: 500, body: {} },
+  });
+  renderWithProviders(<Header />, { role: 4 });
+  await open("Notifications");
+  expect(await screen.findByText("No notifications found")).toBeInTheDocument();
+  expect(console.error).toHaveBeenCalledWith("Error fetching notifications:", 500, "");
+});
+
+test("the profile photo is the avatar of the user menu button", async () => {
+  const user = { ...userForRole(4), profile_photo: "https://photos.example.invalid/me.png" };
+  http = shellHttp(user);
+  renderWithProviders(<Header />, { role: 4 });
+  const button = await screen.findByRole("button", { name: "User Options" });
+  expect(await within(button).findByRole("img", { name: "user_profile_pic" })).toHaveAttribute(
+    "src",
+    "https://photos.example.invalid/me.png"
+  );
+});
+
+test("the audio task page gives the bar's container its own class (today)", async () => {
+  http = shellHttp(userForRole(1));
+  const { unmount } = renderWithProviders(<Header />, { role: 1, route: "/projects/1/AudioTranscriptionLandingPage/7" });
+  // eslint-disable-next-line testing-library/no-node-access
+  expect((await screen.findByRole("banner")).parentElement.className).toMatch(/AudioparentContainers/);
+  await waitFor(() => expect(meCalls().length).toBe(1));
+  unmount();
+  http.restore();
+  http = shellHttp(userForRole(1));
+  renderWithProviders(<Header />, { role: 1, route: "/projects" });
+  // eslint-disable-next-line testing-library/no-node-access
+  expect((await screen.findByRole("banner")).parentElement.className).not.toMatch(/AudioparentContainers/);
+  await waitFor(() => expect(meCalls().length).toBe(1));
+});
