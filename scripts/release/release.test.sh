@@ -1049,13 +1049,15 @@ case_check_build_allow_list() {
     chk "$1: exit 1" [ "$RC" -eq 1 ]
     chk "$1: says FAILED" grep -q '^check-build: FAILED' <<<"$OUT"
   }
-  one "a .env file" "echo SECRET=1 > .env"
-  one "a dot directory" "mkdir .git && echo x > .git/config"
-  one "a dot file in static" "echo x > static/js/.hidden"
-  one "a service worker" "echo x > sw.js"
-  one "a service worker named by pattern" "echo x > service-worker-v2.js"
-  one "another html page" "echo '<html></html>' > admin.html"
-  one "an upper-case source map" "echo '{}' > static/js/main.abc1234.JS.MAP"
+  # each of these is also listed in the manifest, so that the rule under test (not "unlisted file") is what refuses it
+  listit() { python3 -I -c 'import json,sys; m=json.load(open("asset-manifest.json")); m["files"][sys.argv[1]]="/"+sys.argv[1]; json.dump(m,open("asset-manifest.json","w"))' "$1"; }
+  one "a .env file" "echo SECRET=1 > .env && listit .env"
+  one "a dot directory" "mkdir .git && echo x > .git/config && listit .git/config"
+  one "a dot file in static" "echo x > static/js/.hidden && listit static/js/.hidden"
+  one "a service worker" "echo x > sw.js && listit sw.js"
+  one "a service worker named by pattern" "echo x > service-worker-v2.js && listit service-worker-v2.js"
+  one "another html page" "echo '<html></html>' > admin.html && listit admin.html"
+  one "an upper-case source map" "echo '{}' > static/js/main.abc1234.JS.MAP && listit static/js/main.abc1234.JS.MAP"
   one "a file that no manifest lists and no allow-list names" "echo x > static/js/extra.js"
   one "a file over 50 MB that the manifest lists" "head -c 51000000 /dev/zero > static/js/big.js && echo '{\"files\": {\"main.js\": \"/static/js/main.abc1234.js\", \"main.css\": \"/static/css/main.aaa1111.css\", \"c.js\": \"/static/js/321.def5678.chunk.js\", \"b\": \"/static/js/big.js\", \"index.html\": \"/index.html\"}}' > asset-manifest.json"
   # controls: the allow-listed names pass
