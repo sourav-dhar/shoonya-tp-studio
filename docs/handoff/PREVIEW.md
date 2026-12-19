@@ -86,7 +86,7 @@ in the git-ignored `ops/preview/.state/accounts.local.json` (mode 600), like the
 land on an empty Projects page (the table says "No records"). Both the bootstrap script and the seed refuse to run
 unless the container is a preview container (`SHOONYA_PREVIEW=1`), `ENV` is `dev` or `ci`, production security is off,
 the database is the preview's (host `db`, user `preview`, name `main`: the live compose file also names its database
-host `db`, so the host alone proves nothing, P-51) and every user in the database is on `@preview.shoonya.invalid`.
+host `db` and `main` is not distinctive, so the database user, which differs there, is what tells the preview apart, P-51) and every user in the database is on `@preview.shoonya.invalid`.
 
 The dev server is started with `REACT_APP_BASE_URL` and `REACT_APP_APIGW_BASE_URL` both set to the preview API
 (`src/config/config.js` reads both), so a value in your shell or in `.env.local` cannot send requests, or the
@@ -143,7 +143,7 @@ check `has_accepted_invite` (K-59), so the seed gives `invited` an unusable pass
 | `superchecker` | 3 | main | language Kokborok; member of Kokborok text |
 | `frozen` | 1 | main | frozen in Kokborok text (a member, listed under frozen users) |
 | `inactive` | 1 | main | the login answers "User is inactive." and stays on the landing page |
-| `unverified` | 1 | main | a pending e-mail change to `unverified-new@preview.shoonya.invalid`: `GET /users/account/me/fetch/` returns it as `unverified_email`, but no screen shows it today (K-60) |
+| `unverified` | 1 | main | a pending e-mail change to `unverified-new@preview.shoonya.invalid`, with both codes the real flow sets (`old_email_update_code` `seedoldcode01`, `new_email_verification_code` `seednewcode01`, throwaway): `POST /users/account/verify_email_updation/` with those two codes answers 200 and changes the address (a real test checks it, then restores the row); `GET /users/account/me/fetch/` returns `unverified_email`, but no screen shows it today (K-60) |
 | `nolang` | 1 | main | no languages, member of nothing (empty states; target of add-member flows) |
 | `photo` | 1 | main | profile photo `<frontend>/logo192.png` (the React logo: the frontend serves it) |
 | `invited` | 1 | main | an invite that was not accepted (invite code `seedinvite0001`); listed under Invites > Invited Users (K-61); no password |
@@ -160,9 +160,11 @@ empty, `admin` gets 400).
 **The seed and an existing database.** `up` without `--reset` keeps whatever the database holds: a database from
 3.0-2a keeps its bootstrap user next to the seeded ones (the neighbour then has user id 2, not 1); run `up --reset`
 once for the ids the manifest promises. The seed never deletes anything and changes no seeded user, organisation or
-workspace except for three things a rerun does on purpose: it puts a missing seeded workspace membership back, it fixes
-a password that no longer matches the accounts file (a deleted `accounts.local.json` is regenerated with new passwords
-and the seed resets the database to match), and it writes the fixed dates again. It refuses at once when the database is not the preview's (see
+workspace except for what a rerun does on purpose: it puts missing seeded workspace members and managers back and
+freezes the `frozen_users` again (it never removes anyone), it fixes a password that no longer matches the accounts
+file (a deleted `accounts.local.json` is regenerated with new passwords and the seed resets the database to match),
+and it writes the fixed dates (`date_joined` and `activity_at` of every seeded user, the organisations' and workspaces'
+`created_at`) again. It refuses at once when the database is not the preview's (see
 "`--no-seed`" above for the guards; exit 10 from `preview.sh`).
 
 ## Seeded data (names end in "(seed)")
