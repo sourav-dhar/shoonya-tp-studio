@@ -24,7 +24,8 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | in-review | `phase3/3.0-2-preview-stack` | #18 | | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 decided A; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
 | 3.0-2b | Preview: `--bundle`, `--pr`, `--ci-env` (`ops/ci/compose.ci.yml`) | 3.0-2a | todo | `phase3/3.0-2b-preview-bundles` | | | | plan: `tasks/3.0-2.md` Task 5 |
 | 3.0-3a | Seed: guard, organisations, users, workspaces, datasets | 3.0-2a | todo | `phase3/3.0-3a-seed-entities` | | | | adds the `scripts/seed` mount; decides the bootstrap login and where seed passwords live (P-46) |
-| 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a | todo | `phase3/3.0-3b-seed-work` | | | | |
+| 3.0-3b | Seed: projects, members, tasks, annotations, reviews, super-checks (both loops), export, archive, bookmarks, verify | 3.0-3a2 | planning | `phase3/3.0-3b-seed-work` | | | | plan: `tasks/3.0-3b.md` Tasks 1-5 (committed on the branch, cut from `master` `e132a920`; execution rebases on `master` after 3.0-3a and 3.0-3a2 merge); P-54 to P-58 and K-62 to K-65 proposed in the plan; owner questions 1-4 there (defaults apply) |
+| 3.0-3b2 | Seed: notifications (every type, read and unread, 0/1/50), scheduled mails, `enable_mail`, edge-case texts (RTL, very long) | 3.0-3b | todo | `phase3/3.0-3b2-seed-inbox` | | | | plan: `tasks/3.0-3b.md` Tasks 6-8; split by P-54 |
 | 3.0-4a | Fixture modules: requestKey, shape, sanitise, clock, routes with steps, session | 3.0-3b | todo | `phase3/3.0-4a-fixture-modules` | | | | |
 | 3.0-4b | Discover, record (pinned, `ENV=ci`), mockApi role mode | 3.0-4a, 3.0-2b | todo | `phase3/3.0-4b-fixtures` | | | | D15 before merge |
 | 3.0-5 | `e2e-real` job and contract test | 3.0-4b | todo | `phase3/3.0-5-e2e-real` | | | | |
