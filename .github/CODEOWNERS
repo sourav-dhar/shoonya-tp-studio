@@ -1,0 +1,4 @@
+# Fixtures are recorded from a live backend and committed to a public repository: the code that records and
+# checks them, and the fixtures themselves, need an owner's review.
+/scripts/fixtures/ @sourav-dhar
+/e2e/fixtures/ @sourav-dhar

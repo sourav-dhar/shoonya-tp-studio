@@ -220,11 +220,52 @@ git diff e2e/fixtures          # review: only the expected keys change
 Recording twice gives identical files. Mutation responses are never recorded. Bumping the backend pin is its own
 small PR: change `ops/ci/core-ref`, re-record, review the diff.
 
+**Safety (3.0-4a, P-92, P-94, P-97).** The repository is public and recorded bodies come from a live backend, so nothing
+is committed unless `scripts/fixtures/sanitise.js` finds nothing to report. It rewrites the harmless (the preview API
+origin becomes `http://api.test`, the preview web origin becomes root-relative, a timestamp later than the limit, which
+is `RECORDER_LIMIT` = `FIXED_NOW` plus one day for the recorder, becomes the seed anchor `2026-12-12T09:00:00Z`) and
+masks and **reports** the rest as findings of a kind: `jwt` (outside `access`/`refresh`), `secret-key` (a value below a
+secret-named key, in any spelling; a number when a key above it ends in a secret word), `password` of the P-49 format,
+`secret-pattern` (bearer and authorization headers, cloud and code-host keys, PEM blocks, `scheme://user:password@host`),
+`dummy-secret` (the committed `ops/preview/preview.env`), `denylist`, `email` outside `@preview.shoonya.invalid`
+(also percent-encoded, as an entity, full-width, with invisible characters, quoted, `user@localhost`), `ip` (IPv4 and
+IPv6), `home-path`, `origin` outside `http://api.test` (any scheme, `//host`). The recorder (3.0-4b1) refuses to write on
+any finding; a finding names a path and a kind, never the value, and a key that is not a plain word is shown as
+`[k<n>]`. `node scripts/fixtures/scan.js [root] [--require-files]` (default `e2e/fixtures`) checks every file under a
+root: JSON parsed and scanned again as raw text (a duplicate key cannot hide the first value), other text files raw,
+binary files skipped, a symlink or a file that cannot be read is a finding, and it exits 2 when it cannot scan at all
+(no such directory, `SHOONYA_FIXTURE_DENYLIST` set but unreadable); `--require-files` fails on an empty root (the CI
+step of 3.0-4b1). The test `committed fixtures contain no forbidden content` runs it in the `unit` job on every PR.
+`SHOONYA_FIXTURE_DENYLIST` names an optional file outside git (one literal per line, for example the live host) that
+is also masked and reported; nothing prints its content. A harmless public value that is flagged goes into
+`scripts/fixtures/allowed.json` (`origins`, `emails`, `ips`: exact entries, each with a reason in `_reasons`, guarded by
+`allowed.test.js`) and is reviewed in its PR (`.github/CODEOWNERS` names the owner of `scripts/fixtures/` and
+`e2e/fixtures/`; enforcement arrives with the branch protection of 3.0-9); a pattern is never weakened to get past a
+finding.
+
+Request classification (`scripts/fixtures/classify.js`, P-94): the deny list (`send_*`, `schedule_*`, `project_export`,
+`project_publish`, `archive`, `pull_new_items`, `remove_duplicates*`, `change_*`, the celery job routes) applies to
+**every** method, because the backend has GET routes that change state; then GET and HEAD and nine named analytics
+POSTs are replayed, the last path segment matching exactly, and a POST whose body has a truthy `send_mail` or a `send_*`
+key is not. `scripts/fixtures/backend-get-routes.json` lists every GET-capable route of the backend at `ops/ci/core-ref`
+with a hand-judged `mutating` flag; its test checks the classifier against it, and where a clone of the pinned backend
+exists (`SHOONYA_CORE_DIR`, or the sibling `backend-preview`) the table against the clone's code. After a pin bump:
+`node scripts/fixtures/backend-routes.js <clone> --write`, judge every `"mutating": null` by hand. Merging and writing
+`requests.json` is `scripts/fixtures/requests.js` (`mergeRequests` flips a stale `readOnly: true`; `isReplayable` asks
+the classifier again at replay time); the request key and the response-shape diff are `e2e/support/requestKey.js` and
+`shape.js`. All of these are pure modules with Node tests in `npm run test:scripts`.
+
 ## Views, visual baselines, axe and layout (3.0-6a, 3.0-6b)
 
 `e2e/routes.js` lists the views: `id`, `path` (with `{manifest.keys}` and `{self}`), `roles` (default 5 and 1 under
 D15; 6 and 1 for the views only role 6 may open), `widths` (default 1440 and 390), `tab` or `steps` (clicks, fills,
 key presses, waits that open a tab, menu, popover, dialog or snackbar), `ready`, `dense`, `visual`. Ids are permanent.
+Helpers (3.0-4a): `rolesOf(route)` and `widthsOf(route)` apply the defaults, `stepsOf(route)` expands `tab` to a first
+`click` step and checks that every step has exactly one action, `resolvePath(route, manifest, role)` fills the placeholders
+from the seed manifest (an unknown one throws `route <id>: unknown placeholder {..}`), `runSteps(page, route)` performs
+the steps (the caller waits for the page to settle before and after). `e2e/support/roles.js` holds the role-to-account
+map and the D15 role constants (`SHOT_ROLES`, `ROLE6_SHOT_ROLES`), `clock.js` `FIXED_NOW` and `fixClock`, `session.js`
+`signInAs`.
 Screenshot name `<id>--role<r>.png` under `e2e/__screenshots__/visual-1440/` and `visual-390/`.
 
 - **Baselines are written only in CI on amd64** (P-11). `scripts/visual-update.sh --update '<id pattern>'` (or
