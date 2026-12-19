@@ -109,7 +109,12 @@ test("a function route sees the request and sets the status", async () => {
 
 test("a function route receives method, url, key and body", async () => {
   const seen = [];
-  http = mockHttp({ "PATCH /n": (req) => (seen.push(req), { body: {} }) });
+  http = mockHttp({
+    "PATCH /n": (req) => {
+      seen.push(req);
+      return { body: {} };
+    },
+  });
   await axios.patch("http://h/n", { x: 1 });
   expect(seen).toEqual([{ method: "PATCH", url: "http://h/n", key: `PATCH /n #${sha10('{"x":1}')}`, body: { x: 1 } }]);
 });
