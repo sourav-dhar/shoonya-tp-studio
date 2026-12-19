@@ -469,7 +469,7 @@ test("secret-key: every secret-like name is masked, in any spelling", () => {
     "password", "PASSWORD", "Password", "NEWPASSWORD", "new_password", "newPassword", "oldPassword", "passwd", "pwd", "pass",
     "secret", "secretKey", "SECRET_KEY", "token", "accessToken", "refresh_token", "csrftoken", "csrf_token", "csrfmiddlewaretoken",
     "apiKey", "APIKEY", "API_KEY", "api-key", "private_key", "otp", "pin", "authorization", "Authorization", "cookie", "set-cookie",
-    "sessionid", "sessionId", "session_key", "credentials", "signature", "dsn", "database_url", "access", "refresh",
+    "csrf", "CSRF_KEY", "sessionid", "sessionId", "session_key", "credentials", "signature", "dsn", "database_url", "access", "refresh",
     "invite_code", "inviteCode", "reset_code", "resetCode", "verification_code", "email_verification_code", "update_code",
   ];
   for (const name of names) {
@@ -558,6 +558,7 @@ test("a folded copy catches other spellings of an address", () => {
     "named entity": `${user}&commat;${host}`,
     "full-width at-sign": `${user}\uFF20${host}`,
     "zero-width space inside": `us\u200Be\u200Dr@${host}`,
+    "zero-width space inside the host": `${user}@gma\u200Bil.com`,
     "non-latin local part": `\u044E\u0437\u0435\u0440@${host}`,
     "quoted local part": `"${user}"@${host}`,
     "no dot in the host": `${user}@localhost`,
@@ -576,6 +577,8 @@ test("a folded copy catches an encoded origin, an encoded home path and an encod
   assert.deepEqual(sanitiseCopy({ a: "http%3A%2F%2Fexample.org%2Fx" }).findings, [{ path: "$.a", kind: "origin" }]);
   assert.deepEqual(sanitiseCopy({ a: "%2FUsers%2Fsomeone" }).findings, [{ path: "$.a", kind: "home-path" }]);
   assert.deepEqual(sanitiseCopy({ a: `pv%2D${"A".repeat(24)}` }).findings, [{ path: "$.a", kind: "password" }]);
+  // an invisible character in the middle of a password
+  assert.deepEqual(sanitiseCopy({ a: `pv-${"A".repeat(12)}\u200B${"A".repeat(12)}` }).findings, [{ path: "$.a", kind: "password" }]);
   // a lone percent sign is not an error
   assert.deepEqual(sanitiseCopy({ a: "100% sure, 50%2 and %zz" }).findings, []);
 });
@@ -591,7 +594,7 @@ test("ip: addresses in more spellings, IPv6 included", () => {
   })) {
     assert.deepEqual(sanitiseCopy({ a: text }).findings, [{ path: "$.a", kind: "ip" }], name);
   }
-  for (const text of ["2026-12-15T10:00:00.123456Z", "time 10:30:45 ok", "v1.2.3", "1.2.3", "12:30"]) {
+  for (const text of ["2026-12-15T10:00:00.123456Z", "time 10:30:45 ok", "v1.2.3", "1.2.3", "12:30", "12345.1.2.3", "9.1.2.3333"]) {
     assert.deepEqual(sanitiseCopy({ a: text }).findings, [], text);
   }
 });
