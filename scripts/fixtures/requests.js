@@ -35,8 +35,17 @@ function pathOf(url) {
   return parsed.pathname + parsed.search;
 }
 
+// Whether an entry may be replayed NOW: the file says so AND today's classifier agrees (it knows more than the run that
+// wrote the entry: a deny-list entry added since, a body that asks to send mail). Discover, record and the merge below
+// all ask this, so a stale `readOnly: true` can never be replayed.
+function isReplayable(entry) {
+  return entry.readOnly === true && isReadOnly(entry.method, entry.path, { body: entry.body });
+}
+
 // observed: [{ method, url, body, role }] from a discover run. Keys come from `observed` only: a key that was not
-// seen is dropped (and listed). `readOnly` and `note` of a key that already exists are kept, never flipped.
+// seen is dropped (and listed). `readOnly` and `note` of a key that already exists are kept, except that a stale
+// `readOnly: true` is flipped to false when the classifier now says no (and listed in `flipped`); a false never
+// becomes true.
 function mergeRequests(previous, observed) {
   const before = new Map((previous || []).map((entry) => [entry.key, entry]));
   const seen = new Map();
@@ -51,23 +60,23 @@ function mergeRequests(previous, observed) {
     entry.roles.add(request.role);
     seen.set(key, entry);
   }
+  const flipped = [];
   const entries = [...seen.keys()].sort().map((key) => {
     const entry = seen.get(key);
     const old = before.get(key);
-    const readOnly = old ? old.readOnly : isReadOnly(entry.method, entry.path);
+    const classified = isReadOnly(entry.method, entry.path, { body: entry.body });
+    const readOnly = old ? old.readOnly === true && classified : classified;
+    if (old && old.readOnly === true && !classified) flipped.push(key);
     const out = { key, method: entry.method, path: entry.path };
     if ("body" in entry) out.body = entry.body;
     out.roles = [...entry.roles].sort((a, b) => a - b);
     out.readOnly = readOnly;
-    if (old) {
-      if (old.note !== undefined) out.note = old.note;
-    } else if (!readOnly) {
-      out.note = MUTATION_NOTE;
-    }
+    if (old && old.note !== undefined) out.note = old.note;
+    else if (!readOnly) out.note = MUTATION_NOTE;
     return out;
   });
   const dropped = [...before.keys()].filter((key) => !seen.has(key)).sort();
-  return { entries, dropped };
+  return { entries, dropped, flipped };
 }
 
-module.exports = { stableStringify, mergeRequests, MUTATION_NOTE };
+module.exports = { stableStringify, mergeRequests, isReplayable, MUTATION_NOTE };
