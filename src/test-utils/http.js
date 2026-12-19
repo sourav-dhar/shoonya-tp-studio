@@ -3,13 +3,18 @@ import axios from "axios";
 
 // The request key format of the mocked e2e fixtures (stage-3.0 task 3.0-4a, `requestKey`): "<METHOD> <pathname>",
 // then "?" and the query pairs sorted by name then value, then " #" and the first 10 hex of the sha1 of the body's
-// canonical JSON. The host is ignored. 3.0-4a adds a test that both implementations agree (P-70).
+// canonical JSON (a Date hashes as its ISO string, like `toJSON`). The host is ignored. Deliberate differences from
+// e2e/support/requestKey.js: a URLSearchParams, FormData or Blob body adds no hash here (the e2e key would hash its
+// empty own-property object). 3.0-4a (PR #30) merges the e2e module; the agreement test over a table of requests is
+// a follow-up in `PHASE3-STATUS.md` (P-103).
 
 const AXIOS_METHODS = ["get", "post", "put", "patch", "delete"];
 
 // JSON with object keys sorted recursively (arrays keep their order).
 const canonicalJson = (value) => {
   const order = (item) => {
+    // like JSON.stringify and the e2e requestKey: a Date (or anything with toJSON) is what its toJSON returns
+    if (item && typeof item === "object" && typeof item.toJSON === "function") return order(item.toJSON());
     if (Array.isArray(item)) return item.map(order);
     if (item && typeof item === "object") {
       return Object.keys(item)
@@ -71,7 +76,14 @@ export const requestKey = ({ method, url, body }) => {
 const withParams = (url, config) => {
   if (!config || !config.params) return url;
   const joined = new URL(String(url), "http://api.test");
-  Object.entries(config.params).forEach(([name, value]) => joined.searchParams.append(name, String(value)));
+  // as axios 0.27 serialises them: null and undefined are skipped, an array is sent as name[]=a&name[]=b, a Date as its
+  // ISO string, any other object as JSON
+  const text = (item) => (item instanceof Date ? item.toISOString() : item !== null && typeof item === "object" ? JSON.stringify(item) : String(item));
+  Object.entries(config.params).forEach(([name, value]) => {
+    if (value === null || value === undefined) return;
+    if (Array.isArray(value)) value.forEach((item) => joined.searchParams.append(`${name}[]`, text(item)));
+    else joined.searchParams.append(name, text(value));
+  });
   return /^https?:\/\//.test(String(url)) ? joined.toString() : `${joined.pathname}${joined.search}`;
 };
 
