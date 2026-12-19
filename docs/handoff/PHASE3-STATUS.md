@@ -30,8 +30,9 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-4a | Fixture modules: requestKey, shape, sanitise, clock, routes with steps, session | 3.0-3b | todo | `phase3/3.0-4a-fixture-modules` | | | | |
 | 3.0-4b | Discover, record (pinned, `ENV=ci`), mockApi role mode | 3.0-4a, 3.0-2b | todo | `phase3/3.0-4b-fixtures` | | | | D15 before merge |
 | 3.0-5 | `e2e-real` job and contract test | 3.0-4b | todo | `phase3/3.0-5-e2e-real` | | | | also run `npm run test:seed-real` in CI (natural-key regressions of the seed are caught only there; 3.0-3a2 review); when CI starts the stack with `scripts/preview.sh up`, the job reads every password from `ops/preview/.state/accounts.local.json` (`scripts/seed/accounts-file.js password <file> <key>`) and prints `::add-mask::<password>` for each before any step that could echo them (3.0-3a review) |
-| 3.0-6a | Axe and layout ratchets (rule counts) | 3.0-4b | todo | `phase3/3.0-6a-a11y-layout` | | | | |
-| 3.0-6b | Visual baselines written in CI, gallery, scope check | 3.0-6a | todo | `phase3/3.0-6b-visual` | | | | D10 before merge |
+| 3.0-6a1 | Ratchet engine: `ratchet.js`, `ratchet-apply.js`, `check-ratchet-growth.js` in `lint`, empty baselines | 3.0-1b | in-review | `phase3/3.0-6a1-ratchet-engine` | #31 | | | plan: `tasks/3.0-6a.md` Task D1; split by P-90; P-86 to P-90; K-85; `Ratchet-growth:` trailer |
+| 3.0-6a2 | Axe, 360 px and large-text specs on every view, CI measurement, starting baselines | 3.0-4b, 3.0-6a1 | todo | `phase3/3.0-6a2-a11y-layout` | | | | plan: `tasks/3.0-6a.md` Task D2; D15 or its default; after 3.0-5b to avoid `ci.yml` conflicts |
+| 3.0-6b | Visual baselines written in CI, gallery, scope check | 3.0-6a2 | todo | `phase3/3.0-6b-visual` | | | | D10 before merge |
 | 3.0-7 | Release: build and smoke test, sign and publish in the `release` environment | 3.0-1b | todo | `phase3/3.0-7-release` | | | | D13, D17; owner creates the environment and key (parked item P7) |
 | 3.0-8a | Puller script, tests, script CI (backend repo) | 3.0-7 | todo | `phase3/3.0-8a-frontend-puller` (backend) | | | | |
 | 3.0-8b | Units, Caddy, runbook, install and drills (backend repo) | 3.0-8a, backend PR #3 | todo | `phase3/3.0-8b-puller-install` (backend) | | | | install needs the owner's go |

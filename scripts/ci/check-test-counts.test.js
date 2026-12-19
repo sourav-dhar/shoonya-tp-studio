@@ -70,3 +70,12 @@ test("an empty --projects list fails even when a project lost all its tests", ()
   const r = run(dir, "--baseline", base, "--projects", "", "--playwright", l);
   assert.equal(r.status, 2, r.stdout + r.stderr);
 });
+
+test("a Test-count-decrease trailer with a blank reason does not count", () => {
+  const { dir, git } = repo(WITH_LIST);
+  const l = list(dir, { desktop: 2, mobile: 2 });
+  git("commit", "-q", "--allow-empty", "--cleanup=verbatim", "-m", "narrow\n\nTest-count-decrease:   \n\nmore text\n");
+  const r = run(dir, "--baseline", base, "--projects", "desktop,mobile", "--playwright", l);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /::warning::/);
+});
