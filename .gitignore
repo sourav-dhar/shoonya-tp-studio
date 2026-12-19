@@ -16,6 +16,9 @@ test-results/
 reports/
 coverage/
 
+# the decision and issue tables generated from docs/handoff/decisions, issues and the frozen tables (never committed)
+docs/handoff/generated/
+
 # Python bytecode (the seed tests set dont_write_bytecode; a stray run elsewhere must not dirty the tree)
 __pycache__/
 
