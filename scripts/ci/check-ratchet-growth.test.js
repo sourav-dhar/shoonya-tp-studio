@@ -302,3 +302,52 @@ test("usage errors exit 2", () => {
     cleanup(dir);
   }
 });
+
+test("a reason shorter than 8 characters does not count (a hint, not a control)", () => {
+  const { dir, git } = repo();
+  try {
+    set(dir, A11Y, { ...BASE_A, "p|role5": { "color-contrast": 4, "image-alt": 1 } });
+    commit(git, "grow\n\nRatchet-growth: ok");
+    const r = check(dir);
+    assert.equal(r.status, 1, out(r));
+    assert.match(r.stdout, /at least 8 characters/);
+    git("commit", "-q", "--amend", "-m", "grow\n\nRatchet-growth: 1234567");
+    assert.equal(check(dir).status, 1);
+    git("commit", "-q", "--amend", "-m", "grow\n\nRatchet-growth: 12345678");
+    assert.equal(check(dir).status, 0);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a key with a control character cannot forge a workflow command", () => {
+  const { dir, git } = repo();
+  try {
+    set(dir, A11Y, '{\n  "a\\n::error::injected": {\n    "x": 1\n  }\n}\n');
+    commit(git, "evil key");
+    const r = check(dir);
+    assert.equal(r.status, 1, out(r));
+    assert.doesNotMatch(out(r), /^::error::/m);
+    assert.match(r.stdout, /control/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a base whose baseline has a control-character key fails closed without printing it raw", () => {
+  const { dir, git } = repo();
+  try {
+    git("checkout", "-q", "base");
+    set(dir, A11Y, '{\n  "a\\n::error::injected": {\n    "x": 1\n  }\n}\n');
+    commit(git, "evil base");
+    git("checkout", "-q", "work");
+    git("rebase", "-q", "base");
+    set(dir, A11Y, { "p|role5": { x: 1 } });
+    commit(git, "repair");
+    const r = check(dir);
+    assert.equal(r.status, 2, out(r));
+    assert.doesNotMatch(out(r), /^::error::/m);
+  } finally {
+    cleanup(dir);
+  }
+});

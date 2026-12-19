@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { parseRefSpec, trailerValues, parseRenames } = require("./lib");
+const { parseRefSpec, trailerValues, parseRenames, commitBodies } = require("./lib");
 
 test("a ref spec splits at the first colon", () => {
   assert.deepEqual(parseRefSpec("origin/master:docs/handoff/test-baseline.json"), {
@@ -70,4 +70,32 @@ test("a file present on the base ref is read from the ref, not the working tree"
   const dir = tempRepo({ "b.json": '{"a":1}' });
   fs.writeFileSync(path.join(dir, "b.json"), '{"a":99}');
   assert.deepEqual(readJsonSpec("master:b.json", { cwd: dir }).data, { a: 1 });
+});
+
+// --- trailers and commit bodies (the helper every ratchet's escape hatch uses)
+test("a trailer with a blank reason is not a value, for every escape-hatch name the ratchets use", () => {
+  for (const name of ["Lint-baseline-growth", "Coverage-drop", "Bundle-budget-raise", "Characterization-change", "Test-count-decrease", "Test-skip", "Ratchet-growth"]) {
+    assert.deepEqual(trailerValues([`x\n\n${name}:   \n\nmore`, `y\n\n${name}:\t\nz`], name), [], name);
+    assert.deepEqual(trailerValues([`x\n\n${name}:   \n\nmore`, `y\n\n${name}: because\n`], name), ["because"], name);
+  }
+});
+
+test("commitBodies lists the branch's own commits and leaves merge commits out", () => {
+  const dir = tempRepo({ "a.txt": "a" });
+  const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...a], { cwd: dir, stdio: "pipe" });
+  git("branch", "base");
+  git("checkout", "-q", "-b", "side");
+  fs.writeFileSync(path.join(dir, "s.txt"), "s");
+  git("add", "s.txt");
+  git("commit", "-q", "-m", "side commit\n\nTest-skip: from the side");
+  git("checkout", "-q", "-b", "work", "base");
+  fs.writeFileSync(path.join(dir, "w.txt"), "w");
+  git("add", "w.txt");
+  git("commit", "-q", "-m", "work commit");
+  git("merge", "-q", "--no-ff", "side", "-m", "Merge side\n\nTest-skip: only in the merge commit");
+  const bodies = commitBodies("base", { cwd: dir });
+  assert.equal(bodies.some((b) => b.includes("only in the merge commit")), false, "the merge commit is skipped");
+  assert.equal(bodies.some((b) => b.includes("work commit")), true);
+  assert.equal(bodies.some((b) => b.includes("from the side")), true, "commits that came in through the merge are the branch's own");
+  assert.equal(bodies.length, 2);
 });

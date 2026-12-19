@@ -124,7 +124,7 @@ test("isCanonical is true only for byte-identical canonical text", () => {
   assert.equal(r.isCanonical(""), false);
 });
 
-test("recordActual writes one file per key and a retry overwrites it", () => {
+test("recordActual writes one file per key and a retry overwrites it", () => withEnv("GITHUB_SHA", undefined, () => {
   const dir = tmp();
   try {
     const f1 = r.recordActual("a11y", "projects|role5", { "color-contrast": 3, zero: 0 }, dir);
@@ -146,7 +146,7 @@ test("recordActual writes one file per key and a retry overwrites it", () => {
   } finally {
     cleanup(dir);
   }
-});
+}));
 
 test("recordActual refuses an unknown kind, an empty key and malformed counts", () => {
   const dir = tmp();
@@ -173,7 +173,20 @@ test("readBaseline reads the file of its kind and refuses malformed content", ()
   inRepo({}, () => assert.throws(() => r.readBaseline("a11y"), /ENOENT|a11y-baseline\.json/));
 });
 
-test("writeBaselineKey (RATCHET_WRITE) sets, replaces and removes one key, keeping the file canonical", () => {
+// Runs fn with process.env.<name> set to value (undefined removes it), then restores it.
+function withEnv(name, value, fn) {
+  const before = process.env[name];
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
+  try {
+    return fn();
+  } finally {
+    if (before === undefined) delete process.env[name];
+    else process.env[name] = before;
+  }
+}
+
+test("writeBaselineKey (RATCHET_WRITE) sets, replaces and removes one key, keeping the file canonical", () => withEnv("CI", undefined, () => {
   inRepo({ "e2e/layout-baseline.json": r.canonical({ "b|role1|360": { overflow: 1 } }) }, (dir) => {
     r.writeBaselineKey("layout", "a|role5|360", { overflow: 1, zero: 0 });
     const file = path.join(dir, "e2e/layout-baseline.json");
@@ -186,4 +199,63 @@ test("writeBaselineKey (RATCHET_WRITE) sets, replaces and removes one key, keepi
     r.writeBaselineKey("a11y", "k", { x: 1 });
     assert.equal(fs.readFileSync(path.join(dir, "e2e/a11y-baseline.json"), "utf8"), r.canonical({ k: { x: 1 } }));
   });
+}));
+
+test("writeBaselineKey refuses to run when CI is set (a CI run must never write a baseline)", () => {
+  inRepo({ "e2e/a11y-baseline.json": "{}\n" }, (dir) => {
+    for (const value of ["true", "1", "yes"]) {
+      withEnv("CI", value, () => assert.throws(() => r.writeBaselineKey("a11y", "k", { x: 1 }), /CI/));
+    }
+    assert.equal(fs.readFileSync(path.join(dir, "e2e/a11y-baseline.json"), "utf8"), "{}\n");
+  });
+});
+
+test("writeBaselineKey refuses an empty, non-string or __proto__ key", () => withEnv("CI", undefined, () => {
+  inRepo({ "e2e/a11y-baseline.json": "{}\n" }, (dir) => {
+    for (const key of ["", "__proto__", 5, null, "a\nb"]) {
+      assert.throws(() => r.writeBaselineKey("a11y", key, { x: 1 }), /key/, String(key));
+    }
+    assert.equal(fs.readFileSync(path.join(dir, "e2e/a11y-baseline.json"), "utf8"), "{}\n");
+  });
+}));
+
+test("recordActual refuses an empty, non-string, __proto__ or control-character key", () => {
+  const dir = tmp();
+  try {
+    for (const key of ["", "__proto__", 5, undefined, null, {}, "a\nb", "a\u0000b", "a\u007fb", "a\r::error::x"]) {
+      assert.throws(() => r.recordActual("a11y", key, {}, dir), /key/, String(key));
+    }
+    assert.deepEqual(fs.readdirSync(dir), []);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a key or a rule id with a control character is malformed (it could forge a workflow command)", () => {
+  const evil = "a\n::error::injected";
+  assert.throws(() => r.ratchet({}, evil, {}), /key/);
+  assert.throws(() => r.ratchet({}, "k", { [evil]: 1 }), /control/);
+  assert.throws(() => r.normalise({ "x\ty": 1 }), /control/);
+  assert.throws(() => r.normalise({ "x\u007f": 1 }), /control/);
+  for (const baseline of [{ [evil]: { x: 1 } }, { k: { [evil]: 1 } }]) {
+    const problems = r.validateBaseline(baseline);
+    assert.ok(problems.length > 0);
+    assert.match(problems.join("\n"), /control/);
+    // the message itself never carries the raw control characters
+    assert.doesNotMatch(problems.join("\n"), /[\u0000-\u0009\u000b-\u001f\u007f]/);
+    assert.equal(problems.every((line) => !line.includes("\n")), true);
+  }
+});
+
+test("recordActual stamps the commit it ran on when GITHUB_SHA is set, and only then", () => {
+  const dir = tmp();
+  try {
+    const sha = "0123456789abcdef0123456789abcdef01234567";
+    const f1 = withEnv("GITHUB_SHA", sha, () => r.recordActual("a11y", "k1", { x: 1 }, dir));
+    assert.deepEqual(JSON.parse(fs.readFileSync(f1, "utf8")), { commit: sha, counts: { x: 1 }, key: "k1" });
+    const f2 = withEnv("GITHUB_SHA", undefined, () => r.recordActual("a11y", "k2", { x: 1 }, dir));
+    assert.deepEqual(JSON.parse(fs.readFileSync(f2, "utf8")), { counts: { x: 1 }, key: "k2" });
+  } finally {
+    cleanup(dir);
+  }
 });

@@ -22,9 +22,9 @@ const read = (dir, name) => fs.readFileSync(path.join(dir, name), "utf8");
 const baseline = (dir, kind) => JSON.parse(read(dir, `e2e/${kind}-baseline.json`));
 
 // One measurement file as the specs' recordActual writes it.
-function measurement(root, kind, key, counts, file = keyFile(key)) {
+function measurement(root, kind, key, counts, file = keyFile(key), extra = {}) {
   fs.mkdirSync(path.join(root, kind), { recursive: true });
-  fs.writeFileSync(path.join(root, kind, file), JSON.stringify({ key, counts }));
+  fs.writeFileSync(path.join(root, kind, file), JSON.stringify({ key, counts, ...extra }));
 }
 // A collected directory as --collect writes it.
 function actualDir(dir, a11y, layout) {
@@ -277,6 +277,151 @@ test("usage errors exit 2", () => {
       const r = run(dir, ...args);
       assert.equal(r.status, 2, `${args.join(" ")}: ${r.stdout}${r.stderr}`);
     }
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("collect refuses a measurement directory that lacks a kind, and --prune can then not wipe that baseline", () => {
+  const dir = setup({ layout: { "k|role1|360": { y: 4 } } });
+  try {
+    const raw = path.join(dir, "raw");
+    measurement(raw, "a11y", "p|role5", { x: 1 }); // the layout specs never ran: no layout/ directory
+    const r = run(dir, "--collect", "raw", "--out", "out");
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout + r.stderr, /layout/);
+    assert.equal(fs.existsSync(path.join(dir, "out")), false, "nothing is written");
+    // and the other way round
+    const dir2 = setup({ a11y: { "k|role1": { y: 4 } } });
+    try {
+      measurement(path.join(dir2, "raw"), "layout", "p|role5|360", { overflow: 1 });
+      const r2 = run(dir2, "--collect", "raw", "--out", "out");
+      assert.equal(r2.status, 1, r2.stdout + r2.stderr);
+      assert.match(r2.stdout + r2.stderr, /a11y/);
+    } finally {
+      cleanup(dir2);
+    }
+    // a baseline is still intact (no out dir to prune with)
+    assert.equal(read(dir, "e2e/layout-baseline.json"), canonical({ "k|role1|360": { y: 4 } }));
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a kind whose directory is present but has no key is fine (a view set with nothing to check)", () => {
+  const dir = setup();
+  try {
+    const raw = path.join(dir, "raw");
+    measurement(raw, "a11y", "p|role5", {});
+    fs.mkdirSync(path.join(raw, "layout"));
+    const r = run(dir, "--collect", "raw", "--out", "out");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(read(dir, "out/layout.json"), "{}\n");
+    assert.match(r.stdout, /layout: 0 keys measured/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("collect refuses a measurement whose key is __proto__ (it used to be dropped silently)", () => {
+  const dir = setup();
+  try {
+    const raw = path.join(dir, "raw");
+    measurement(raw, "a11y", "ok|role5", { x: 1 });
+    measurement(raw, "layout", "ok|role5|360", {});
+    measurement(raw, "a11y", "__proto__", { x: 1 });
+    const r = run(dir, "--collect", "raw", "--out", "out");
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout + r.stderr, /__proto__/);
+    assert.equal(fs.existsSync(path.join(dir, "out")), false);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("collect refuses a key with a control character and never prints it raw", () => {
+  const dir = setup();
+  try {
+    const raw = path.join(dir, "raw");
+    measurement(raw, "layout", "ok|role5|360", {});
+    measurement(raw, "a11y", "a\n::error::injected", { x: 1 });
+    const r = run(dir, "--collect", "raw", "--out", "out");
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout + r.stderr, /^::error::/m);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("--init refuses when only the a11y baseline is filled", () => {
+  const dir = setup({ a11y: { "p|role5": { x: 1 } } });
+  try {
+    const r = run(dir, "--actual", actualDir(dir, { "p|role5": { x: 1 } }, { "p|role5|360": { overflow: 1 } }), "--init");
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stdout + r.stderr, /a11y-baseline\.json/);
+    assert.equal(read(dir, "e2e/layout-baseline.json"), "{}\n");
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("--init tells the user that the commit needs a Ratchet-growth trailer", () => {
+  const dir = setup();
+  try {
+    const r = run(dir, "--actual", actualDir(dir, { "p|role5": { x: 2 } }, {}), "--init");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /Ratchet-growth: starting baselines measured in CI/);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("collect refuses records of different commits, or a mix of stamped and unstamped records", () => {
+  const dir = setup();
+  try {
+    const stamped = (sha) => ({ commit: sha });
+    const a = "a".repeat(40);
+    const b = "b".repeat(40);
+    const mk = (name, records) => {
+      const raw = path.join(dir, name);
+      records.forEach(([kind, key, extra], i) => measurement(raw, kind, key, { x: i + 1 }, undefined, extra));
+      return run(dir, "--collect", name, "--out", `out-${name}`);
+    };
+    const same = mk("same", [["a11y", "k1", stamped(a)], ["a11y", "k2", stamped(a)], ["layout", "k3|360", stamped(a)]]);
+    assert.equal(same.status, 0, same.stdout + same.stderr);
+    const mixed = mk("mixed", [["a11y", "k1", stamped(a)], ["layout", "k3|360", stamped(b)]]);
+    assert.equal(mixed.status, 1, mixed.stdout + mixed.stderr);
+    assert.match(mixed.stdout + mixed.stderr, /commit/);
+    const partial = mk("partial", [["a11y", "k1", stamped(a)], ["layout", "k3|360", {}]]);
+    assert.equal(partial.status, 1, partial.stdout + partial.stderr);
+    const none = mk("none", [["a11y", "k1", {}], ["layout", "k3|360", {}]]);
+    assert.equal(none.status, 0, none.stdout + none.stderr);
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a write that fails halfway leaves both baselines as they were (all or nothing)", () => {
+  const dir = setup({ a11y: { "p|role5": { x: 3 } }, layout: { "p|role5|360": { overflow: 1 } } });
+  try {
+    // the layout temp file cannot be created: a directory sits where it would go
+    fs.mkdirSync(path.join(dir, "e2e/layout-baseline.json.tmp"));
+    const before = [read(dir, "e2e/a11y-baseline.json"), read(dir, "e2e/layout-baseline.json")];
+    const r = run(dir, "--actual", actualDir(dir, { "p|role5": { x: 1 } }, { "p|role5|360": {} }));
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.deepEqual([read(dir, "e2e/a11y-baseline.json"), read(dir, "e2e/layout-baseline.json")], before);
+    assert.equal(fs.existsSync(path.join(dir, "e2e/a11y-baseline.json.tmp")), false, "no temp file is left behind");
+  } finally {
+    cleanup(dir);
+  }
+});
+
+test("a successful apply leaves no temp file", () => {
+  const dir = setup({ a11y: { "p|role5": { x: 3 } }, layout: { "p|role5|360": { overflow: 1 } } });
+  try {
+    const r = run(dir, "--actual", actualDir(dir, { "p|role5": { x: 1 } }, { "p|role5|360": {} }));
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.deepEqual(fs.readdirSync(path.join(dir, "e2e")).sort(), ["a11y-baseline.json", "layout-baseline.json"]);
   } finally {
     cleanup(dir);
   }
