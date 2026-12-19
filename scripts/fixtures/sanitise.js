@@ -1,4 +1,4 @@
-// The sanitiser every recorded response passes before it may be committed (P-61, P-62). It rewrites what is harmless
+// The sanitiser every recorded response passes before it may be committed (P-92, P-93). It rewrites what is harmless
 // (origins, dates the server computed from its own clock) and masks AND REPORTS everything that must never reach a
 // public repository: passwords of the generated format, secret-named fields (and everything below them), JWTs, generic
 // credentials, addresses outside the seed domain, IP addresses, home directories, unknown origins, the committed dummy
@@ -235,7 +235,7 @@ function timestampRule(ctx) {
   }
 }
 
-// Order matters (P-61). One rule per line: the tests prove that removing any line makes one of them fail.
+// Order matters (P-92). One rule per line: the tests prove that removing any line makes one of them fail.
 const RULES = [
   { name: "origins", apply: (ctx) => originsRule(ctx) },
   { name: "jwt", apply: (ctx) => jwtRule(ctx) },
@@ -256,6 +256,17 @@ const ENTITIES = { commat: "@", period: ".", amp: "&", lt: "<", gt: ">", quot: '
 // The string as another reader would see it: compatibility-normalised (a full-width at-sign becomes "@"), without
 // zero-width and other format characters, HTML entities and percent escapes decoded.
 function folded(text) {
+  let out = text;
+  // up to three rounds, so a doubly encoded value (`%2540`) is also decoded
+  for (let round = 0; round < 3; round += 1) {
+    const next = unfold(out);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+
+function unfold(text) {
   let out = text.normalize("NFKC").replace(/\p{Cf}/gu, "");
   out = out.replace(/&#(\d+);|&#x([0-9a-f]+);|&([a-z]+);/gi, (match, dec, hex, name) => {
     if (name) return ENTITIES[name.toLowerCase()] || match;
