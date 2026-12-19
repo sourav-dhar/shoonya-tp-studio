@@ -12,14 +12,16 @@ Guards run in this order before any write; each prints "refusing: <reason>" to s
      what tells the preview apart)
   6  a user outside @preview.shoonya.invalid exists
   7  the seed's own data is inconsistent or names an address or a URL outside the domain (the account catalogue, the
-     dataset tables and rows of seed_rows.py, the work tables of work_rows.py; and, before the first write of the work, a
+     dataset tables and rows of seed_rows.py, the work and inbox tables of work_rows.py (projects, the owner's notifications, the
+     unread plan, the scheduled mails); and, before the first write of the work, a
      project that does not fit the backend's registry or the seeded datasets)
   2  stdin is not the accounts state file, or lacks the password of a seeded login account
   1  any other error (the transaction is rolled back; the last line of the traceback is printed)
 The datasets are loaded through the backend's own upload task, called inline (the same code path as the upload route,
 including its duplicate-file guard and the upload log), inside the seed's one transaction; the seed itself never calls
 .delay() and sends no mail. The work (projects, members, tasks, annotations, reviews, super-checks, bookmarks; 3.0-3b) is
-made by seed_work.py through the backend's own views as the seeded people, in the same transaction: the Celery tasks those
+made by seed_work.py through the backend's own views as the seeded people, in the same transaction (3.0-3b2 adds the owner's
+notifications and who has read what, the scheduled report mails and enable_mail, through the backend's own handler and views): the Celery tasks those
 views queue run inline from a whitelist, any other task, any mail and any name lookup other than db, redis and localhost
 refuses the run (exit 1, everything rolled back). The guards are entered before the transaction opens and left after it
 commits, so they also cover the dataset upload and the hooks registered with transaction.on_commit (those run, still under
