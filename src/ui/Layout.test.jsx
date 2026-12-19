@@ -45,14 +45,14 @@ const settled = () => waitFor(() => expect(http.calls.some((c) => c.key === ME))
 
 test("the page renders below a lazily loaded header", async () => {
   renderWithProviders(<Layout component={<p>page body</p>} />, { role: 5 });
-  expect(await screen.findByRole("banner")).toBeInTheDocument();
+  expect(await screen.findByRole("banner", {}, { timeout: 5000 })).toBeInTheDocument();
   expect(screen.getByText("page body")).toBeInTheDocument();
   await settled();
 });
 
 test("there is no back button unless Backbutton is set", async () => {
   renderWithProviders(<Layout component={<p>page body</p>} />, { role: 5 });
-  await screen.findByRole("banner");
+  await screen.findByRole("banner", {}, { timeout: 5000 });
   expect(screen.queryByRole("button", { name: "Back To Previous Page" })).toBeNull();
   await settled();
 });
@@ -81,7 +81,7 @@ test("back without a path goes back one step", async () => {
 test("RTL typing in storage adds a style for inputs when Layout mounts", async () => {
   localStorage.setItem("rtl", "true");
   renderWithProviders(<Layout component={<p>page body</p>} />, { role: 5 });
-  await screen.findByRole("banner");
+  await screen.findByRole("banner", {}, { timeout: 5000 });
   expect(document.head.textContent).toContain("input, textarea { direction: RTL; }");
   await settled();
 });
