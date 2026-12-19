@@ -163,7 +163,11 @@ fi
 # 10. decision and issue entries (docs/handoff/decisions, issues) are valid; then the full tables are written to
 # docs/handoff/generated/ (git-ignored, never committed): read them with grep '^| P-' docs/handoff/generated/DECISIONS.md
 if command -v node > /dev/null 2>&1 && [ -f scripts/handoff/index.js ]; then
-  ENTRIES="$(node scripts/handoff/index.js --check 2>&1)"
+  # with origin/master known, a change to a frozen table fails here, as it does in CI
+  AGAINST=""
+  if git rev-parse --verify --quiet refs/remotes/origin/master > /dev/null 2>&1; then AGAINST="--against origin/master"; fi
+  # shellcheck disable=SC2086
+  ENTRIES="$(node scripts/handoff/index.js --check $AGAINST 2>&1)"
   ENTRIES_RC=$?
   if [ "$ENTRIES_RC" -eq 0 ]; then
     if node scripts/handoff/index.js --out docs/handoff/generated > /dev/null 2>&1; then
@@ -175,6 +179,8 @@ if command -v node > /dev/null 2>&1 && [ -f scripts/handoff/index.js ]; then
     ENTRIES_N="$(printf '%s\n' "$ENTRIES" | tail -1 | sed -n 's/.*(\([0-9][0-9]*\))$/\1/p')"
     ENTRIES_MORE=""
     if [ -n "$ENTRIES_N" ] && [ "$ENTRIES_N" -gt 1 ]; then ENTRIES_MORE=" (+$((ENTRIES_N - 1)) more)"; fi
+    # an old docs/handoff/generated/ must not be read as current: --out removes it and writes INVALID.txt
+    node scripts/handoff/index.js --out docs/handoff/generated > /dev/null 2>&1
     fail "handoff entries: $(printf '%s\n' "$ENTRIES" | head -1)$ENTRIES_MORE"
   fi
 else
