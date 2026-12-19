@@ -1,8 +1,8 @@
 # Phase 3 status
 
-NEXT: task 3.0-3a (seed: accounts and generated passwords, guards, organisations, users, workspaces, preview wiring): execute `docs/superpowers/plans/phase3/tasks/3.0-3a.md` Tasks 1-5 on branch `phase3/3.0-3a-seed-entities`; 3.0-2b may run in parallel.
+NEXT: task 3.0-3b (seed: projects, tasks, annotations, notifications, mails, verify) once 3.0-3a2 merges: rebase `phase3/3.0-3b-seed-work` onto `origin/master` (notes in `sessions/2026-12-19-3.0-3a2.md`) and execute `docs/superpowers/plans/phase3/tasks/3.0-3b.md`; 3.0-2b may run in parallel.
 
-Updated 2026-12-19 by the 3.0-3a execution session. One row per task; update a row whenever its state changes and move
+Updated 2026-12-19 by the 3.0-3a2 execution session. One row per task; update a row whenever its state changes and move
 `NEXT:` when a task merges (`scripts/handoff-check.sh` prints the `NEXT:` line, so keep it on one line starting with
 `NEXT:`). States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. "Inv." is the
 inventory's task id (section 5) each card covers; the 33 inventory tasks became 42 cards (splits explained at the top
@@ -23,8 +23,8 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3.0-1b | Bundle budget, coverage floor, characterization check, handoff check | 3.0-1a | merged | `phase3/3.0-1b-ci-budgets` | #17 | `e1892de0` | | plan: `tasks/3.0-1b.md` (committed on the branch; replaces `tasks/3.0-1.md` Part B); P-41 to P-45 |
 | 3.0-2a | Preview stack on the pinned backend clone: compose, clone and pin, throwaway login, dev server, CI dry-run test | 3.0-1b | merged | `phase3/3.0-2-preview-stack` | #18 | `e132a920` | | plan: `tasks/3.0-2.md` Tasks 1-4; D14 decided A; creates `ops/ci/core-ref`; split by P-47; P-46, P-48 |
 | 3.0-2b | Preview: `--bundle`, `--pr`, `--ci-env` (`ops/ci/compose.ci.yml`) | 3.0-2a | todo | `phase3/3.0-2b-preview-bundles` | | | | plan: `tasks/3.0-2.md` Task 5; after 3.0-3a: `--ci-env` must also pass `ops/ci/compose.ci.yml` to `scripts/seed/run-seed.sh` (extra compose file arguments) and its dry-run-line case in `preview.test.sh` changes; renumber the cases (`TOTAL` is 27 after 3.0-3a) |
-| 3.0-3a | Seed: accounts and generated passwords, guards, organisations, users, workspaces, `preview.sh` wiring | 3.0-2a | in-review | `phase3/3.0-3a-seed-entities` | #19 | | | plan: `tasks/3.0-3a.md` Tasks 1-5 (committed on the branch); P-49 to P-53; seed replaces the bootstrap login in `up` (`--no-seed` keeps it); passwords generated per database into the git-ignored state file |
-| 3.0-3a2 | Seed: datasets and rows (through the real upload task) | 3.0-3a | todo | `phase3/3.0-3a2-seed-datasets` | | | | plan: `tasks/3.0-3a.md` Task 6; split by P-52 |
+| 3.0-3a | Seed: accounts and generated passwords, guards, organisations, users, workspaces, `preview.sh` wiring | 3.0-2a | merged | `phase3/3.0-3a-seed-entities` | #19 | `02b40d1b` | | plan: `tasks/3.0-3a.md` Tasks 1-5 (committed on the branch); P-49 to P-53; seed replaces the bootstrap login in `up` (`--no-seed` keeps it); passwords generated per database into the git-ignored state file |
+| 3.0-3a2 | Seed: datasets and rows (through the real upload task) | 3.0-3a | in-review | `phase3/3.0-3a2-seed-datasets` | PRNUM | | | plan: `tasks/3.0-3a.md` Task 6; split by P-52; P-59; K-67; 12 datasets, 1,433 rows, `test:seed-real` PASS 15/15 |
 | 3.0-3b | Seed: projects, tasks, annotations, notifications, mails, verify | 3.0-3a2 | todo | `phase3/3.0-3b-seed-work` | | | | |
 | 3.0-4a | Fixture modules: requestKey, shape, sanitise, clock, routes with steps, session | 3.0-3b | todo | `phase3/3.0-4a-fixture-modules` | | | | |
 | 3.0-4b | Discover, record (pinned, `ENV=ci`), mockApi role mode | 3.0-4a, 3.0-2b | todo | `phase3/3.0-4b-fixtures` | | | | D15 before merge |
