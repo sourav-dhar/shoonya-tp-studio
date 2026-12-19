@@ -186,7 +186,6 @@ test("a trailer with no reason, or in a commit the base already had, does not co
     fs.writeFileSync(path.join(dir, "NOTE"), "n\n");
     git("add", "NOTE");
     git("commit", "-q", "-m", "older change\n\nRatchet-growth: an older reason");
-    git("branch", "-f", "base", "HEAD");
     git("checkout", "-q", "work");
     git("rebase", "-q", "base");
     const r = check(dir);
@@ -253,7 +252,6 @@ test("a base whose baseline cannot be read fails closed", () => {
     git("checkout", "-q", "base");
     set(dir, A11Y, "{not json");
     commit(git, "break the base");
-    git("branch", "-f", "base", "HEAD");
     git("checkout", "-q", "work");
     git("rebase", "-q", "base");
     const r = check(dir);
