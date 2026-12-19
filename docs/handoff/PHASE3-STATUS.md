@@ -50,7 +50,7 @@ include about 1.5 hours of fixed overhead per session; a task plan over 6 hours 
 | 3a-2a | Remove MUI 4 | 3a-2 | 3a-1.1 | merged | `phase3/3a-2a-remove-mui4` | #38 | `762ecc51` | | plan: `tasks/3a-2a.md`; P-143, K-124; the legacy provider took MUI 4 sheets that styled MUI 5 (mobile drawer, Change Password); Jest +15 net; main bundle -14 KB gzip; MUI 4 remains only in `TranscriptionRightPanel.jsx` and the dead `DragAndDrop.jsx` (guarded by `noMui4.test.js`) |
 | 3a-2b.1 | Theme cleanup: dead and duplicate keys, colour literals to `tokens.legacy`, typography pin | 3a-2 | 3a-2a | in-review | `phase3/3a-2b-1-theme-cleanup` | #43 | | | plan: `tasks/3a-2b.md` Part 1; P-151 to P-157, K-129 to K-132; no visible change: pinned resolved theme and rendered CSS (`theme.pin.test.js`), typography snapshot (P13), 60 mocked-e2e screenshots before and after; Jest 679 to 699; `scripts/preview/shots.js` not created (K-131); K-10 resolved |
 | 3a-2b.2 | Operate values, `html.atlas-sheet` exception, DESIGN "Operate surfaces" | 3a-2 | 3a-2b.1 | todo | `phase3/3a-2b.2-operate-values` | | | | plan: `tasks/3a-2b.md`; `--update-all` allowed |
-| 3a-3.1 | Navigation table (D4), Help label (D7), brand link, modal close, menu keys | 3a-3 | 3a-1.2 | todo | `phase3/3a-3.1-nav-table` | | | | plan: `tasks/3a-3.md`; D4, D7 |
+| 3a-3.1 | Navigation table (D4), Help label (D7), brand link, modal close, menu keys | 3a-3 | 3a-1.2 | in-review | `phase3/3a-3-1-nav-table` | #39 | | | plan: `tasks/3a-3.md`; D4, D7 applied (default); P-117 to P-122; K-108 to K-111; Jest 679 to 721; `Visual-views: none` |
 | 3a-3.2 | Route guard, 404, not-available page, error boundary | 3a-3 | 3a-1.2 | todo | `phase3/3a-3.2-route-guard` | | | | plan: `tasks/3a-3.md`; D3 |
 | 3a-3b.1 | Layout frame: `PageHeader`, landmarks, skip link, sticky geometry, scroll-listener fix | 3a-3 | 3a-3.1, 3a-3.2, 3a-2b.2 | todo | `phase3/3a-3b.1-layout-frame` | | | | plan: `tasks/3a-3b.md` |
 | 3a-3b.2 | Desktop app bar and menus restyled, unique menu ids | 3a-3 | 3a-3b.1 | todo | `phase3/3a-3b.2-desktop-bar` | | | | plan: `tasks/3a-3b.md` |
@@ -134,8 +134,8 @@ go"). The default applies in the plans until the owner answers. Full text and ou
 | D13 (review Q1) | Release once per stage (plus urgent fixes) by dispatch from `master` | before 3.0-7 merges | pending (new) |
 | D17 (review Q5) | Accept the API hostname and mailbox in public assets; keep them as repository secrets so logs mask them | before 3.0-7 merges | pending (new) |
 | D3 | Client-side route guard mirroring the backend, "Not available for your role" page | 3a-3 | pending |
-| D4 | One navigation table for desktop and mobile (roles 1-3, 4, 5-6 as tabled) | 3a-3 | pending |
-| D7 | Keep the Help link, labelled "Shoonya (AI4Bharat) FAQ" | 3a-3 | pending |
+| D4 | One navigation table for desktop and mobile (roles 1-3, 4, 5-6 as tabled) | 3a-3 | default applied in 3a-3.1 (#39) |
+| D7 | Keep the Help link, labelled "Shoonya (AI4Bharat) FAQ" | 3a-3 | default applied in 3a-3.1 (#39) |
 | D9 | One accessible re-auth dialog instead of `window.alert`, same calls | 3a-5 | pending |
 | D5 | `/edit-profile` redirects to your profile; duplicate deleted after a release | 3a-8 | pending |
 | D11 | Replace the two hard-coded super-checker PINs with the password check | 3b-6 | pending (new) |

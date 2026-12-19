@@ -881,11 +881,6 @@
         "suppressed": 0,
         "warnings": 1
       },
-      "jsx-a11y/anchor-is-valid": {
-        "errors": 0,
-        "suppressed": 0,
-        "warnings": 1
-      },
       "no-restricted-properties": {
         "errors": 0,
         "suppressed": 2,
@@ -2361,6 +2356,6 @@
     "errors": 30,
     "files": 203,
     "suppressedSecurity": 8,
-    "warnings": 1143
+    "warnings": 1142
   }
 }
