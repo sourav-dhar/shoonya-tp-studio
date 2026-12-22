@@ -47,11 +47,12 @@ export const goToLanding = () => {
  */
 export const handleUnauthorized = (url, redirect = goToLanding) => {
   if (!isApiUrl(url) || isPublicCall(url)) return false;
+  // before the next line: a Log out in another tab has taken the token, and this tab still holds its advice
+  forgetAdvice();
   if (!localStorage.getItem("shoonya_access_token")) return false;
 
   store.dispatch(Logout());
   localStorage.clear();
-  forgetAdvice();
   try {
     sessionStorage.setItem(EXPIRED_FLAG, "1");
   } catch (error) {
