@@ -10,7 +10,7 @@ import React, {
   useState,
   useRef,
 } from "react";
-import PhoneticInput from "../../component/phonetic/PhoneticInput";
+import PhoneticScope from "../../component/phonetic/PhoneticScope";
 import TranscriptionRightPanel from "./TranscriptionRightPanel";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -1446,31 +1446,7 @@ useEffect(() => {
                 height: "max-content"
               }}
             >
-              {stdTranscriptionSettings.enableTransliteration ? (
-                <PhoneticInput
-                  lang={stdTranscriptionSettings.targetlang}
-                  value={stdTranscription}
-                  onChange={(e) => {
-                    setStdTranscription(e.target.value);
-                  }}
-                  onChangeText={() => { }}
-                  enabled={stdTranscriptionSettings.enableTransliterationSuggestion}
-                  containerStyles={{
-                    width: "100%",
-                  }}
-                  renderComponent={(props) => (
-                    <div className={classes.relative} style={{ width: "100%" }}>
-                      <textarea
-                        className={classes.customTextarea}
-                        dir={stdTranscriptionSettings.rtl ? "rtl" : "ltr"}
-                        rows={4}
-                        style={{ fontSize: stdTranscriptionSettings.fontSize, height: "120px" }}
-                        {...props}
-                      />
-                    </div>
-                  )}
-                />
-              ) : (
+              <PhoneticScope language={stdTranscriptionSettings.targetlang}>
                 <div className={classes.relative} style={{ width: "100%" }}>
                   <textarea
                     onChange={(e) => {
@@ -1486,7 +1462,8 @@ useEffect(() => {
                     rows={4}
                   />
                 </div>
-              )}
+              </PhoneticScope>
+
             </div>
             <div
               className={classes.collapse}

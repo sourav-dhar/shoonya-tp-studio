@@ -25,7 +25,6 @@ export const HELP = {
       ["t``", "ৎ"],
       ["rr", "র্ (reph)"],
       ["Z", "্য"],
-      ["$", "৳"],
     ],
     credit: "Bengali rules: Avro Phonetic (jsAvroPhonetic, Mozilla Public License 1.1).",
   },
@@ -64,5 +63,5 @@ export const TIPS = [
   "Ctrl+Z gives the last word back in Roman letters.",
   "Backspace inside a word takes back one key.",
   "On a phone keyboard the word changes when you finish it (space).",
-  "Pasted text, text after a backslash and <tags> are never changed.",
+  "Pasted text, <tags>, [notes], $maths$ and \\commands are left as typed.",
 ];

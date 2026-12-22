@@ -1953,7 +1953,6 @@ const handleTranscribe = useCallback((text) => {
                 enableRTL={enableRTL}
                 showGrid={showGrid}
                 alternateRowColor={alternateRowColor}
-                enableTransliteration={enableTransliteration}
                 ProjectDetails={ProjectDetails}
                 mergedCells={mergedCells}
                 onMergedCellsChange={setMergedCells}

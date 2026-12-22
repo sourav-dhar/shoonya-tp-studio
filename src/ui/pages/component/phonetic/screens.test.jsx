@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, render, screen } from "@testing-library/react";
 import DataTable from "../../container/OCRTable.jsx/DataTable";
 import PhoneticScope from "./PhoneticScope";
@@ -25,18 +26,28 @@ const typeIn = async (field, text) => {
 
 const CTRL_M = { key: "m", code: "KeyM", ctrlKey: true };
 
-// Switching must not swap the box for another one: the focus and the caret stay, and Ctrl+M can switch back.
-it("the OCR table keeps the same box when phonetic typing is switched off and on", async () => {
-  render(
+const COLUMNS = [{ accessor: "a", Header: "A" }];
+
+// The table with rows that keep what is typed, as the screen above it does.
+const Table = ({ rows }) => {
+  const [data, setData] = useState(rows);
+  return (
     <DataTable
-      columns={[{ accessor: "a", Header: "A" }]}
-      data={[{ a: "" }]}
-      onCellEdit={() => {}}
+      columns={COLUMNS}
+      data={data}
+      onCellEdit={(row, column, value) =>
+        setData((old) => old.map((cells, i) => (i === row ? { ...cells, [column]: value } : cells)))
+      }
       onCellSelect={() => {}}
       mergedCells={{}}
       ProjectDetails={{ tgt_language: "Bengali" }}
-    />,
+    />
   );
+};
+
+// Switching must not swap the box for another one: the focus and the caret stay, and Ctrl+M can switch back.
+it("the OCR table keeps the same box when phonetic typing is switched off and on", async () => {
+  render(<Table rows={[{ a: "" }]} />);
   // eslint-disable-next-line testing-library/no-node-access
   const cell = document.querySelector("td .cell-content, tbody td:not(:first-child)");
   await act(async () => {

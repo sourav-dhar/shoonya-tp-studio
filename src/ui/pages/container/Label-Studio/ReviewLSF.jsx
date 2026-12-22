@@ -1884,7 +1884,7 @@ useEffect(() => {
       )}
       <Box sx={{ border: "1px solid rgb(224 224 224)" }}>
         <PhoneticBar language={ProjectDetails?.tgt_language} sx={{ px: 1 }} />
-        <PhoneticScope language={ProjectDetails?.tgt_language}>
+        <PhoneticScope language={ProjectDetails?.tgt_language} fields="labelStudio">
           <div
             className={`label-studio-root ${
               ProjectDetails?.project_type?.includes("OCR")

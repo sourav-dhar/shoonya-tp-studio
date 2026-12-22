@@ -16,14 +16,15 @@
 export const SCRIPTS = {
   bengali: {
     label: "Bengali",
-    // Letters and digits, and the marks the Avro rules read: ` : ^ $ . ,
-    isWordChar: (ch) => /^[A-Za-z0-9`:^$.,]$/.test(ch),
+    // Letters and digits, and the marks the Avro rules read: ` : ^ . ,
+    // Not "$" (Avro's taka sign): the transcription screen opens its tags on "$$$", and LaTeX is written with it.
+    isWordChar: (ch) => /^[A-Za-z0-9`:^.,]$/.test(ch),
     load: () => import("./bengali").then((module) => module.default),
   },
   devanagari: {
     label: "Hindi (Devanagari)",
-    // Digits stay as typed in Devanagari.
-    isWordChar: (ch) => /^[A-Za-z`^~|.]$/.test(ch),
+    // Digits stay as typed in Devanagari, and so does "|" (a choice between two readings is written {a | b}).
+    isWordChar: (ch) => /^[A-Za-z`^~.]$/.test(ch),
     load: () => import("./hindi").then((module) => module.default),
   },
 };

@@ -21,7 +21,7 @@ const load = (script) =>
 
 const failed = () => setPhoneticFailed(true);
 
-const PhoneticScope = ({ language, children }) => {
+const PhoneticScope = ({ language, fields, children }) => {
   const root = useRef(null);
   const current = useRef(language);
   current.current = language;
@@ -40,9 +40,10 @@ const PhoneticScope = ({ language, children }) => {
       onToggle: () => togglePhonetic(current.current),
       onError: failed,
       onUse: setLastUsed,
+      fields,
     });
     return controller.detach;
-  }, [available]);
+  }, [available, fields]);
 
   // Fetch the rules before the first key.
   useEffect(() => {
@@ -59,6 +60,8 @@ const PhoneticScope = ({ language, children }) => {
 PhoneticScope.propTypes = {
   /** The target language: a label or a code of utils/LanguageCode.js. */
   language: PropTypes.string,
+  /** "labelStudio": only Label Studio's answer boxes, not its own search boxes. */
+  fields: PropTypes.oneOf(["all", "labelStudio"]),
   children: PropTypes.node,
 };
 

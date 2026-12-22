@@ -8,19 +8,55 @@
 // that still has the focus: a Label Studio committed line saves on blur, so a later change would be shown and not saved.
 import { setNativeValue } from "./nativeValue";
 
-const FIELD = 'textarea, input:not([type]), input[type="text"]';
+const FIELDS = {
+  all: 'textarea, input:not([type]), input[type="text"]',
+  // Label Studio draws search boxes of its own (the OCR label filter), whose words are English. Its answer boxes are
+  // textareas, one-line boxes named by their tag, and the lines already added.
+  labelStudio:
+    'textarea, input[name]:not([type]), input[name][type="text"], [data-testid="textarea-region"] input',
+};
+// What the keyboard does while writing. Anything else (a deletion, a paste, a drop, the browser's own undo, text put
+// in by another script) ends what Ctrl+Z may reach back to: it belongs to the browser and the screen again.
+const TYPING = ["insertText", "insertLineBreak", "insertParagraph"];
+const COMPOSING = ["insertCompositionText", "insertFromComposition"];
 const OWN = "phoneticOwn";
 const REMEMBERED_WORDS = 100;
 const PHONE_ATTRIBUTES = [["autocapitalize", "none"], ["autocorrect", "off"]];
 
-// Words that are not prose: LaTeX commands, tags, names after "@", and whatever continues an English word or number.
+// Inside a tag or a bracketed note (<long pause>, [cough]) or the braces of a maths command.
+const NOTATION = [
+  /<\/?[A-Za-z][^<>\n]*$/,
+  /\[[A-Za-z][^\]\n]*$/,
+  /\\(?:frac|fraction|sqrt)(?:\{[^{}\n]*\})*\{[^{}\n]*$/,
+];
+
+// Inside $...$: an odd number of "$" before, the last one opening something ("$x", "${"), so not a price.
+const inMaths = (line) => (line.split("$").length - 1) % 2 === 1 && /\$[A-Za-z\\{][^$\n]*$/.test(line);
+
+// Words that are not prose: LaTeX, tags, names after "@", and whatever continues an English word or number.
 const isLiteral = (value, start, end) => {
   const previous = value[start - 1] || "";
+  const line = value.slice(0, start).split("\n").pop();
   return (
-    /[A-Za-z0-9\\<@#]/.test(previous) ||
+    /[A-Za-z0-9\\<@#$[]/.test(previous) ||
     (previous === "/" && value[start - 2] === "<") ||
-    /[A-Za-z]/.test(value[end] || "")
+    /[A-Za-z]/.test(value[end] || "") ||
+    NOTATION.some((pattern) => pattern.test(line)) ||
+    inMaths(line)
   );
+};
+
+const forget = (state) => {
+  state.words = [];
+  state.open = null;
+};
+
+// Words are remembered for the text they were typed into. If the value is not what was last seen here, something else
+// wrote it (the same box showing another cell, segment or task): none of them is where it was.
+const sync = (el, state) => {
+  if (el.value === state.before) return;
+  forget(state);
+  state.before = el.value;
 };
 
 // Moves the remembered words past an edit that turned `before` into `after`; words the edit touched are forgotten.
@@ -50,9 +86,10 @@ const shift = (state, before, after, keep) => {
  * @param {() => void} options.onToggle          Ctrl+M
  * @param {(error) => void} options.onError      an engine could not be loaded or failed
  * @param {(undo) => void} [options.onUse]       a field here is being used; `undo()` is for a button outside
+ * @param {"all"|"labelStudio"} [options.fields] which of the fields inside convert
  * @returns {{ undo: () => boolean, detach: () => void }}
  */
-export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, onError, onUse }) {
+export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, onError, onUse, fields = "all" }) {
   const states = new WeakMap();
   let lastField = null;
 
@@ -67,7 +104,7 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
 
   const fieldOf = (event) => {
     const el = event.target;
-    if (!el?.matches?.(FIELD) || el.readOnly || el.disabled || el.closest('[data-phonetic="off"]')) return null;
+    if (!el?.matches?.(FIELDS[fields]) || el.readOnly || el.disabled || el.closest('[data-phonetic="off"]')) return null;
     // A scope inside this one looks after its own fields.
     const scope = el.closest("[data-phonetic-scope]");
     return scope && scope !== root ? null : el;
@@ -96,9 +133,13 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     return true;
   };
 
-  const usable = (el, state, word, id) =>
-    word.seq === id && el.isConnected && el.ownerDocument.activeElement === el && !state.composing &&
-    state.words.includes(word);
+  const usable = (el, state, word, id) => {
+    if (!state.composing) sync(el, state);
+    return (
+      word.seq === id && el.isConnected && el.ownerDocument.activeElement === el && !state.composing &&
+      state.words.includes(word)
+    );
+  };
 
   const convert = (el, state, word) => {
     const id = (word.seq += 1);
@@ -121,7 +162,10 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     const el = fieldOf(event);
     if (!el || event[OWN]) return;
     const state = stateOf(el);
-    if (!state.composing) state.before = el.value;
+    if (state.composing) return;
+    sync(el, state);
+    // Typing over a selection removes text: that is for the browser's own undo.
+    if (el.selectionStart !== el.selectionEnd) forget(state);
   };
 
   const onInput = (event) => {
@@ -129,13 +173,15 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     if (!el || event[OWN]) return;
     const state = stateOf(el);
     lastField = el;
-    if (state.composing || event.isComposing) return;
+    // (Firefox reports the composed text once more after the composition has ended.)
+    if (state.composing || event.isComposing || COMPOSING.includes(event.inputType)) return;
     const value = el.value;
     shift(state, state.before, value);
     state.before = value;
 
     const script = getScript();
     const ch = event.data;
+    if (!TYPING.includes(event.inputType) || (typeof ch === "string" && ch.length > 1)) forget(state);
     if (!script || event.inputType !== "insertText" || typeof ch !== "string" || ch.length !== 1) {
       state.open = null;
       return;
@@ -162,8 +208,10 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     const el = fieldOf(event);
     if (!el) return;
     const state = stateOf(el);
+    sync(el, state);
     state.composing = { value: el.value, start: el.selectionStart, end: el.selectionEnd };
     state.open = null;
+    if (el.selectionStart !== el.selectionEnd) forget(state);
   };
 
   const onCompositionEnd = (event) => {
@@ -185,6 +233,8 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     let from = head.length;
     let to = value.length - tail.length;
     if (!(value.startsWith(head) && value.endsWith(tail) && to >= from)) {
+      // The keyboard took back or replaced text.
+      forget(state);
       const before = snapshot.value;
       const max = Math.min(before.length, value.length);
       from = 0;
@@ -209,6 +259,7 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
   const undoIn = (el) => {
     const state = el && states.get(el);
     if (!state) return false;
+    sync(el, state);
     for (let i = state.words.length - 1; i >= 0; i -= 1) {
       const word = state.words[i];
       if (word.shown !== word.roman && el.value.slice(word.start, word.start + word.shown.length) === word.shown) {
@@ -225,7 +276,9 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
   // Backspace inside the word being typed takes back keys, not parts of letters.
   const backspace = (event, el) => {
     const state = states.get(el);
-    const word = state?.open;
+    if (!state) return;
+    sync(el, state);
+    const word = state.open;
     if (!word || word.shown === word.roman || el.selectionStart !== el.selectionEnd) return;
     const end = word.start + word.shown.length;
     if (el.selectionStart !== end || el.value.slice(word.start, end) !== word.shown) return;
@@ -280,7 +333,7 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
   const onFocusIn = (event) => {
     const el = fieldOf(event);
     if (!el) return;
-    stateOf(el).before = el.value;
+    sync(el, stateOf(el));
     lastField = el;
     onUse?.(controller.undo);
     // A phone would capitalise the first letter ("tumi" -> "Tumi", another word) or "correct" the Roman spelling.
@@ -293,9 +346,10 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     }
   };
 
+  // Ctrl+Z reaches back only while the person stays in the field.
   const onFocusOut = (event) => {
     const state = states.get(event.target);
-    if (state) state.open = null;
+    if (state && !state.composing) forget(state);
   };
 
   const listeners = [

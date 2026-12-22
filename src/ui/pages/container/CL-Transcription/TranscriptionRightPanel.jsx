@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState, useRef, memo } from "react";
-import PhoneticInput from "../../component/phonetic/PhoneticInput";
+import PhoneticScope from "../../component/phonetic/PhoneticScope";
 import PhoneticBar from "../../component/phonetic/PhoneticBar";
 import { usePhonetic } from "../../../../utils/phonetic/store";
 import { useDispatch, useSelector } from "react-redux";
@@ -1907,174 +1907,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                         }
                       }}
                     >
-                      {ProjectDetails?.tgt_language !== "en" &&
-                      enableTransliteration ? (
-                        <PhoneticInput
-                          lang={targetlang}
-                          value={item.text}
-                          onChange={(event) => {
-                            changeTranscriptHandler(
-                              event,
-                              index + idxOffset,
-                              false
-                            );
-                          }}
-                          enabled={enableTransliterationSuggestion}
-                          onChangeText={() => {}}
-                          onDoubleClick={(event)=>{
-                            const textarea = textRefs.current[index]
-                            console.log(textarea);
-                            if(textarea){
-                              const start = textarea.selectionStart
-                              const end = textarea.selectionEnd
-                              const selectedText = textarea.value.substring(start,end)
-
-                              if (selectedText.trim().length > 0) {
-                                const trimmedText = selectedText.trim();
-                                if (trimmedText !== selectedText) {
-                                  const leadingSpaces = selectedText.length - selectedText.trimStart().length;
-                                  const newStart = start + leadingSpaces;
-                                  const newEnd = newStart + trimmedText.length;
-
-                                  textarea.setSelectionRange(newStart, newEnd);
-                                }
-                              }
-
-                            }
-
-
-                          }}
-
-                          onKeyDown={(event) => {
-                            console.log(event,"log",document.activeElement);
-
-                            if ( event.ctrlKey && event.shiftKey && event.key === "<") {
-                              const textArea = textRefs.current[index];
-                              console.log("helo");
-
-                              if (textArea) {
-                                const start = textArea.selectionStart;
-                                const end = textArea.selectionEnd;
-
-                                const newStart = Math.max(start - 1, 0);
-                                textArea.setSelectionRange(newStart, end);
-                                event.preventDefault(); 
-                              }
-                            }
-                            else if (event.ctrlKey && event.shiftKey && event.key === ">") {
-                              const textArea = textRefs.current[index];
-                              if (textArea) {
-                                const start = textArea.selectionStart;
-                                const end = textArea.selectionEnd;
-
-                                const newEnd = Math.min(end + 1, textArea.value.length);
-                                textArea.setSelectionRange(start, newEnd);
-
-
-                                event.preventDefault(); 
-                              }
-                            }
-                          }}
-
-                          onMouseUp={(e) => onMouseUp(e, index + idxOffset)}
-                          containerStyles={{ width: "100%", height: "100%" }}
-                          onBlur={() => {
-                            setTimeout(() => {
-                              setShowPopOver(false);
-                            }, 200);
-                          }}
-                          style={{ fontSize: fontSize, height: "100%" }}
-                          renderComponent={(props) => {
-                            textRefs.current[index] = props.ref.current;
-                            return (
-                              <div
-                                className={classes.relative}
-                                style={{ width: "100%", height: "100%" }}
-                              >
-                                <textarea
-                                  className={`${classes.customTextarea} ${
-                                    currentIndex === idxOffset + index
-                                      ? classes.boxHighlight
-                                      : ""
-                                  }`}
-                                  dir={enableRTL_Typing ? "rtl" : "ltr"}
-                                  onDoubleClick={(event)=>{
-                                    const textarea = textRefs.current[index]
-                                    console.log(textarea);
-                                    if(textarea){
-                                      const start = textarea.selectionStart
-                                      const end = textarea.selectionEnd
-                                      const selectedText = textarea.value.substring(start,end)
-        
-                                      if (selectedText.trim().length > 0) {
-                                        const trimmedText = selectedText.trim();
-                                        if (trimmedText !== selectedText) {
-                                          const leadingSpaces = selectedText.length - selectedText.trimStart().length;
-                                          const newStart = start + leadingSpaces;
-                                          const newEnd = newStart + trimmedText.length;
-        
-                                          textarea.setSelectionRange(newStart, newEnd);
-                                        }
-                                      }
-        
-                                    }
-        
-        
-                                  }}
-        
-                                  onKeyDown={(event) => {
-                                    console.log(event,"log",document.activeElement);
-        
-                                    if ( event.ctrlKey && event.shiftKey && event.key === "<") {
-                                      const textArea = textRefs.current[index];
-                                      console.log("helo");
-        
-                                      if (textArea) {
-                                        const start = textArea.selectionStart;
-                                        const end = textArea.selectionEnd;
-        
-                                        const newStart = Math.max(start - 1, 0);
-                                        textArea.setSelectionRange(newStart, end);
-                                        event.preventDefault(); 
-                                      }
-                                    }
-                                    else if (event.ctrlKey && event.shiftKey && event.key === ">") {
-                                      const textArea = textRefs.current[index];
-                                      if (textArea) {
-                                        const start = textArea.selectionStart;
-                                        const end = textArea.selectionEnd;
-        
-                                        const newEnd = Math.min(end + 1, textArea.value.length);
-                                        textArea.setSelectionRange(start, newEnd);
-        
-        
-                                        event.preventDefault(); 
-                                      }
-                                    }
-                                  }}
-        
-                                  onMouseUp={(e) =>
-                                    onMouseUp(e, index + idxOffset)
-                                  }
-                                  onBlur={() => {
-                                    setTimeout(() => {
-                                      setShowPopOver(false);
-                                    }, 200);
-                                  }}
-                                  {...props}
-                                  onClick={(event) => {
-                                    if (props.onClick) props.onClick(event);
-                                    handleTextareaClick(event, index + idxOffset, true);
-                                  }}
-                                />
-                                {/* <span id="charNum" className={classes.wordCount}>
-                        {targetLength(index)}
-                      </span> */}
-                              </div>
-                            );
-                          }}
-                        />
-                      ) : (
+                      <PhoneticScope language={ProjectDetails?.tgt_language}>
                         <div
                           className={classes.relative}
                           style={{ width: "100%", height: "100%" }}
@@ -2097,34 +1930,34 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                                 const start = textarea.selectionStart
                                 const end = textarea.selectionEnd
                                 const selectedText = textarea.value.substring(start,end)
-  
+
                                 if (selectedText.trim().length > 0) {
                                   const trimmedText = selectedText.trim();
                                   if (trimmedText !== selectedText) {
                                     const leadingSpaces = selectedText.length - selectedText.trimStart().length;
                                     const newStart = start + leadingSpaces;
                                     const newEnd = newStart + trimmedText.length;
-  
+
                                     textarea.setSelectionRange(newStart, newEnd);
                                   }
                                 }
-  
+
                               }
-  
-  
+
+
                             }}
-  
+
                             onKeyDown={(event) => {
                               console.log(event,"log",document.activeElement);
-  
+
                               if ( event.ctrlKey && event.shiftKey && event.key === "<") {
                                 const textArea = textRefs.current[index];
                                 console.log("helo");
-  
+
                                 if (textArea) {
                                   const start = textArea.selectionStart;
                                   const end = textArea.selectionEnd;
-  
+
                                   const newStart = Math.max(start - 1, 0);
                                   textArea.setSelectionRange(newStart, end);
                                   event.preventDefault(); 
@@ -2135,16 +1968,16 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                                 if (textArea) {
                                   const start = textArea.selectionStart;
                                   const end = textArea.selectionEnd;
-  
+
                                   const newEnd = Math.min(end + 1, textArea.value.length);
                                   textArea.setSelectionRange(start, newEnd);
-  
-  
+
+
                                   event.preventDefault(); 
                                 }
                               }
                             }}
-  
+
                             value={item.text}
                             dir={enableRTL_Typing ? "rtl" : "ltr"}
                             className={`auto-resizable-textarea ${
@@ -2168,259 +2001,101 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                         {targetLength(index)}
                       </span> */}
                         </div>
-                      )}
+                      </PhoneticScope>
                       {showAcousticText &&
-                        (ProjectDetails?.tgt_language !== "en" &&
-                        enableTransliteration ? (
-                          <PhoneticInput
-                            lang={targetlang}
-                            value={item.acoustic_normalised_text}
-                            onDoubleClick={(event)=>{
-                              const textarea = textRefs.current[index]
-                              console.log(textarea);
-                              if(textarea){
-                                const start = textarea.selectionStart
-                                const end = textarea.selectionEnd
-                                const selectedText = textarea.value.substring(start,end)
-  
-                                if (selectedText.trim().length > 0) {
-                                  const trimmedText = selectedText.trim();
-                                  if (trimmedText !== selectedText) {
-                                    const leadingSpaces = selectedText.length - selectedText.trimStart().length;
-                                    const newStart = start + leadingSpaces;
-                                    const newEnd = newStart + trimmedText.length;
-  
-                                    textarea.setSelectionRange(newStart, newEnd);
-                                  }
+                        (
+                          <PhoneticScope language={ProjectDetails?.tgt_language}>
+                            <div
+                              className={classes.relative}
+                              style={{ width: "100%", height: "100%" }}
+                            >
+                              <textarea
+                                ref={(el) =>
+                                  (textRefs.current[
+                                    index + currentPageData?.length
+                                  ] = el)
                                 }
-  
-                              }
-  
-  
-                            }}
-  
-                            onKeyDown={(event) => {
-                              console.log(event,"log",document.activeElement);
-  
-                              if ( event.ctrlKey && event.shiftKey && event.key === "<") {
-                                const textArea = textRefs.current[index];
-                                console.log("helo");
-  
-                                if (textArea) {
-                                  const start = textArea.selectionStart;
-                                  const end = textArea.selectionEnd;
-  
-                                  const newStart = Math.max(start - 1, 0);
-                                  textArea.setSelectionRange(newStart, end);
-                                  event.preventDefault(); 
-                                }
-                              }
-                              else if (event.ctrlKey && event.shiftKey && event.key === ">") {
-                                const textArea = textRefs.current[index];
-                                if (textArea) {
-                                  const start = textArea.selectionStart;
-                                  const end = textArea.selectionEnd;
-  
-                                  const newEnd = Math.min(end + 1, textArea.value.length);
-                                  textArea.setSelectionRange(start, newEnd);
-  
-  
-                                  event.preventDefault(); 
-                                }
-                              }
-                            }}
-  
-                            onChange={(event) => {
-                              changeTranscriptHandler(
-                                event,
-                                index + idxOffset,
-                                true
-                              );
-                            }}
-                            enabled={enableTransliterationSuggestion}
-                            onChangeText={() => {}}
-                            containerStyles={{ width: "100%", height: "100%" }}
-                            style={{ fontSize: fontSize, height: "100%" }}
-                            renderComponent={(props) => {
-                              textRefs.current[
-                                index + currentPageData?.length
-                              ] = props.ref.current;
-                              return (
-                                <div
-                                  className={classes.relative}
-                                  style={{ width: "100%", height: "100%" }}
-                                >
-                                  <textarea
-                                    className={`${classes.customTextarea} ${
-                                      currentIndex === idxOffset + index
-                                        ? classes.boxHighlight
-                                        : ""
-                                    }`}
-                                    dir={enableRTL_Typing ? "rtl" : "ltr"}
-                                    onDoubleClick={(event)=>{
-                                      const textarea = textRefs.current[index]
-                                      console.log(textarea);
-                                      if(textarea){
-                                        const start = textarea.selectionStart
-                                        const end = textarea.selectionEnd
-                                        const selectedText = textarea.value.substring(start,end)
-          
-                                        if (selectedText.trim().length > 0) {
-                                          const trimmedText = selectedText.trim();
-                                          if (trimmedText !== selectedText) {
-                                            const leadingSpaces = selectedText.length - selectedText.trimStart().length;
-                                            const newStart = start + leadingSpaces;
-                                            const newEnd = newStart + trimmedText.length;
-          
-                                            textarea.setSelectionRange(newStart, newEnd);
-                                          }
-                                        }
-          
+                                onChange={(event) => {
+                                  changeTranscriptHandler(
+                                    event,
+                                    index + idxOffset,
+                                    true
+                                  );
+                                }}
+                                onDoubleClick={(event)=>{
+                                  const textarea = textRefs.current[index]
+                                  console.log(textarea);
+                                  if(textarea){
+                                    const start = textarea.selectionStart
+                                    const end = textarea.selectionEnd
+                                    const selectedText = textarea.value.substring(start,end)
+
+                                    if (selectedText.trim().length > 0) {
+                                      const trimmedText = selectedText.trim();
+                                      if (trimmedText !== selectedText) {
+                                        const leadingSpaces = selectedText.length - selectedText.trimStart().length;
+                                        const newStart = start + leadingSpaces;
+                                        const newEnd = newStart + trimmedText.length;
+
+                                        textarea.setSelectionRange(newStart, newEnd);
                                       }
-          
-          
-                                    }}
-          
-                                    onKeyDown={(event) => {
-                                      console.log(event,"log",document.activeElement);
-          
-                                      if ( event.ctrlKey && event.shiftKey && event.key === "<") {
-                                        const textArea = textRefs.current[index];
-                                        console.log("helo");
-          
-                                        if (textArea) {
-                                          const start = textArea.selectionStart;
-                                          const end = textArea.selectionEnd;
-          
-                                          const newStart = Math.max(start - 1, 0);
-                                          textArea.setSelectionRange(newStart, end);
-                                          event.preventDefault(); 
-                                        }
-                                      }
-                                      else if (event.ctrlKey && event.shiftKey && event.key === ">") {
-                                        const textArea = textRefs.current[index];
-                                        if (textArea) {
-                                          const start = textArea.selectionStart;
-                                          const end = textArea.selectionEnd;
-          
-                                          const newEnd = Math.min(end + 1, textArea.value.length);
-                                          textArea.setSelectionRange(start, newEnd);
-          
-          
-                                          event.preventDefault(); 
-                                        }
-                                      }
-                                    }}
-          
-                                    onFocus={() =>
-                                      showAcousticText &&
-                                      populateAcoustic(index + idxOffset)
                                     }
-                                     {...props}
-                                     onClick={(event) => {
-                                       handleTextareaClick(event, index + idxOffset, false);
-                                     }}
-                                     onMouseLeave={() => {
-                                      if (handleCharTagPopover) {
-                                        handleCharTagPopover(null);
-                                      }
-                                    }}
-                                  />
-                                </div>
-                              );
-                            }}
-                          />
-                        ) : (
-                          <div
-                            className={classes.relative}
-                            style={{ width: "100%", height: "100%" }}
-                          >
-                            <textarea
-                              ref={(el) =>
-                                (textRefs.current[
-                                  index + currentPageData?.length
-                                ] = el)
-                              }
-                              onChange={(event) => {
-                                changeTranscriptHandler(
-                                  event,
-                                  index + idxOffset,
-                                  true
-                                );
-                              }}
-                              onDoubleClick={(event)=>{
-                                const textarea = textRefs.current[index]
-                                console.log(textarea);
-                                if(textarea){
-                                  const start = textarea.selectionStart
-                                  const end = textarea.selectionEnd
-                                  const selectedText = textarea.value.substring(start,end)
-    
-                                  if (selectedText.trim().length > 0) {
-                                    const trimmedText = selectedText.trim();
-                                    if (trimmedText !== selectedText) {
-                                      const leadingSpaces = selectedText.length - selectedText.trimStart().length;
-                                      const newStart = start + leadingSpaces;
-                                      const newEnd = newStart + trimmedText.length;
-    
-                                      textarea.setSelectionRange(newStart, newEnd);
+
+                                  }
+
+
+                                }}
+
+                                onKeyDown={(event) => {
+                                  console.log(event,"log",document.activeElement);
+
+                                  if ( event.ctrlKey && event.shiftKey && event.key === "<") {
+                                    const textArea = textRefs.current[index];
+                                    console.log("helo");
+
+                                    if (textArea) {
+                                      const start = textArea.selectionStart;
+                                      const end = textArea.selectionEnd;
+
+                                      const newStart = Math.max(start - 1, 0);
+                                      textArea.setSelectionRange(newStart, end);
+                                      event.preventDefault(); 
                                     }
                                   }
-    
-                                }
-    
-    
-                              }}
-    
-                              onKeyDown={(event) => {
-                                console.log(event,"log",document.activeElement);
-    
-                                if ( event.ctrlKey && event.shiftKey && event.key === "<") {
-                                  const textArea = textRefs.current[index];
-                                  console.log("helo");
-    
-                                  if (textArea) {
-                                    const start = textArea.selectionStart;
-                                    const end = textArea.selectionEnd;
-    
-                                    const newStart = Math.max(start - 1, 0);
-                                    textArea.setSelectionRange(newStart, end);
-                                    event.preventDefault(); 
-                                  }
-                                }
-                                else if (event.ctrlKey && event.shiftKey && event.key === ">") {
-                                  const textArea = textRefs.current[index];
-                                  if (textArea) {
-                                    const start = textArea.selectionStart;
-                                    const end = textArea.selectionEnd;
-    
-                                    const newEnd = Math.min(end + 1, textArea.value.length);
-                                    textArea.setSelectionRange(start, newEnd);
-    
-    
-                                    event.preventDefault(); 
-                                  }
-                                }
-                              }}
-    
-                              onFocus={() =>
-                                      showAcousticText &&
-                                      populateAcoustic(index + idxOffset)
+                                  else if (event.ctrlKey && event.shiftKey && event.key === ">") {
+                                    const textArea = textRefs.current[index];
+                                    if (textArea) {
+                                      const start = textArea.selectionStart;
+                                      const end = textArea.selectionEnd;
+
+                                      const newEnd = Math.min(end + 1, textArea.value.length);
+                                      textArea.setSelectionRange(start, newEnd);
+
+
+                                      event.preventDefault(); 
                                     }
-                              value={item.acoustic_normalised_text}
-                              dir={enableRTL_Typing ? "rtl" : "ltr"}
-                              className={`${classes.customTextarea} ${
-                                currentIndex === idxOffset + index
-                                  ? classes.boxHighlight
-                                  : ""
-                              }`}
-                              style={{ fontSize: fontSize, height: "100%" }}
-                                       onClick={(event) => {
-                                handleTextareaClick(event, index + idxOffset, false);
-                              }}
-                            />
-                          </div>
-                        ))}
+                                  }
+                                }}
+
+                                onFocus={() =>
+                                        showAcousticText &&
+                                        populateAcoustic(index + idxOffset)
+                                      }
+                                value={item.acoustic_normalised_text}
+                                dir={enableRTL_Typing ? "rtl" : "ltr"}
+                                className={`${classes.customTextarea} ${
+                                  currentIndex === idxOffset + index
+                                    ? classes.boxHighlight
+                                    : ""
+                                }`}
+                                style={{ fontSize: fontSize, height: "100%" }}
+                                         onClick={(event) => {
+                                  handleTextareaClick(event, index + idxOffset, false);
+                                }}
+                              />
+                            </div>
+                          </PhoneticScope>
+                        )}
                     </CardContent>
                   </Box>
                 </Resizable>
