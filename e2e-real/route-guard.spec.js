@@ -5,13 +5,23 @@ const { loginViaUi } = require("./support/login");
 
 const NOT_AVAILABLE = "Not available for your role";
 
-// Signs in, waits until the app knows who it is, then opens the address.
+// Signs in, waits for the app's own `me` answer (the role the guard reads), then opens the address.
 async function open(page, key, route) {
+  const me = page.waitForResponse(
+    (response) => response.request().method() === "GET" && new URL(response.url()).pathname === "/users/account/me/fetch/"
+  );
   await loginViaUi(page, key);
+  expect((await me).status()).toBe(200);
   await expect(page).toHaveURL(/#\/projects$/);
-  await page.waitForLoadState("networkidle");
   await page.goto(`/#${route}`);
 }
+
+// The control for the two refusals below: a role that may open /admin gets the page.
+test("an admin can open /admin", async ({ page }) => {
+  await open(page, "admin", "/admin");
+  await expect(page.getByRole("tab", { name: "Task Details" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: NOT_AVAILABLE })).toHaveCount(0);
+});
 
 test("an annotator cannot open /admin", async ({ page }) => {
   await open(page, "annotator", "/admin");

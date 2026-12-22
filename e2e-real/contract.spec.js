@@ -29,6 +29,10 @@ test.describe.configure({ mode: "serial" });
 test("fixtures come from the pinned backend and this seed", async () => {
   const live = fs.readFileSync(path.join(ROOT, "ops/preview/.state/core-sha"), "utf8").trim();
   test.info().annotations.push({ type: "live backend", description: live.slice(0, 7) });
+  // The file, not HEAD: a core_ref dispatch writes the backend it asked for there, and that one must be running.
+  expect(live, "the running backend is not ops/ci/core-ref: scripts/preview.sh up --reset --ci-env").toBe(
+    fs.readFileSync(path.join(ROOT, "ops/ci/core-ref"), "utf8").trim()
+  );
   expect(readJson("e2e/fixtures/real/meta.json").coreRef, `meta.json is not from the pinned backend: ${RERECORD}`).toBe(committedPin());
   expect(manifest(), `the seed manifest differs from the recorded one: ${RERECORD}`).toEqual(readJson("e2e/fixtures/real/manifest.json"));
 });

@@ -2,22 +2,12 @@
 // write is aborted and fails the test.
 "use strict";
 const base = require("@playwright/test");
-const { verdict } = require("./guard");
+const { guardContext } = require("./guard");
 const { API } = require("./accounts");
 
 const test = base.test.extend({
   readOnly: [
-    async ({ context }, use) => {
-      const writes = [];
-      await context.route("**/*", (route) => {
-        const request = route.request();
-        const answer = verdict(request.method(), request.url(), API);
-        if (answer === "write") writes.push(`${request.method()} ${new URL(request.url()).pathname}`);
-        return answer === "pass" ? route.fallback() : route.abort();
-      });
-      await use(writes);
-      base.expect(writes, "a real-backend spec must not write").toEqual([]);
-    },
+    async ({ context }, use) => guardContext(context, use, API),
     { auto: true },
   ],
 });

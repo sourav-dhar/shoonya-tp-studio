@@ -5,7 +5,7 @@
     "csp": 33,
     "desktop": 132,
     "mobile": 82,
-    "real": 13
+    "real": 14
   },
   "skipped": {
     "jest": 0,
