@@ -79,3 +79,63 @@ test("a Test-count-decrease trailer with a blank reason does not count", () => {
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.doesNotMatch(r.stdout, /::warning::/);
 });
+
+// Named project lists (3.0-5b): the real-backend run is compared with the base's real list, never the mocked one.
+const BOTH_LISTS = { config: { pwProjects: "desktop,mobile,csp", pwRealProjects: "contract,real" } };
+
+test("--project-list pwRealProjects compares with the base's real list, so the mocked projects are not 'dropped'", () => {
+  const { dir } = repo(BOTH_LISTS);
+  const l = list(dir, { contract: 7, real: 13 });
+  const r = run(dir, "--baseline", base, "--project-list", "pwRealProjects", "--projects", "contract,real", "--playwright", l);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.doesNotMatch(r.stdout, /not run/);
+});
+
+test("--project-list pwRealProjects reports a real project the run no longer runs", () => {
+  const { dir } = repo(BOTH_LISTS);
+  const l = list(dir, { contract: 7 });
+  const r = run(dir, "--baseline", base, "--project-list", "pwRealProjects", "--projects", "contract", "--playwright", l);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /playwright real: \? -> not run/);
+});
+
+test("without --project-list the mocked list is compared, as before", () => {
+  const { dir } = repo(BOTH_LISTS);
+  const l = list(dir, { contract: 7, real: 13 });
+  const r = run(dir, "--baseline", base, "--projects", "contract,real", "--playwright", l);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /playwright csp: 1 -> not run/);
+});
+
+test("a base without the named list is a first run", () => {
+  const { dir } = repo(WITH_LIST);
+  const l = list(dir, { contract: 7, real: 13 });
+  const r = run(dir, "--baseline", base, "--project-list", "pwRealProjects", "--projects", "contract,real", "--playwright", l);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /no project list on base yet \(first run\)/);
+});
+
+test("--project-list names a config key of the two the repo has", () => {
+  const { dir } = repo(BOTH_LISTS);
+  const l = list(dir, { contract: 7 });
+  const r = run(dir, "--baseline", base, "--project-list", "pwNoSuchList", "--projects", "contract", "--playwright", l);
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stderr, /unknown project list/);
+});
+
+test("writing one list's counts keeps the other list's, both ways", () => {
+  const { dir } = repo(BOTH_LISTS);
+  const out = path.join(dir, "out.json");
+  fs.writeFileSync(out, JSON.stringify({ playwright: { csp: 1, desktop: 2, mobile: 2, gone: 4 }, skipped: { playwright: { desktop: 1 } } }));
+  const real = list(dir, { contract: 7, real: 13 });
+  const w = run(dir, "--project-list", "pwRealProjects", "--projects", "contract,real", "--playwright", real, "--playwright-results", real, "--write", out);
+  assert.equal(w.status, 0, w.stdout + w.stderr);
+  let got = JSON.parse(fs.readFileSync(out, "utf8"));
+  assert.deepEqual(got.playwright, { contract: 7, csp: 1, desktop: 2, mobile: 2, real: 13 });
+  assert.deepEqual(got.skipped.playwright, { contract: 0, desktop: 1, real: 0 });
+  const mocked = list(dir, { desktop: 3, mobile: 2, csp: 1 });
+  const m = run(dir, "--projects", "desktop,mobile,csp", "--playwright", mocked, "--write", out);
+  assert.equal(m.status, 0, m.stdout + m.stderr);
+  got = JSON.parse(fs.readFileSync(out, "utf8"));
+  assert.deepEqual(got.playwright, { contract: 7, csp: 1, desktop: 3, mobile: 2, real: 13 });
+});

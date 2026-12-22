@@ -111,15 +111,21 @@ function droppedProjects(baseProjects, projects, baseCounts) {
   return out;
 }
 
-// Merges measured kinds into a counts object; unmeasured kinds are kept, a measured kind replaces the old one.
-function mergeCounts(existing, actual) {
+// Merges measured kinds into a counts object; unmeasured kinds are kept, a measured kind replaces the old one. `keep`
+// names the Playwright projects of the OTHER named lists (mocked, real): a run measures only its own list, so their
+// counts stay; any project in neither is dropped.
+function mergeCounts(existing, actual, keep = []) {
   const out = JSON.parse(JSON.stringify(existing || {}));
+  const playwright = (old, measured) => {
+    const kept = Object.fromEntries(Object.entries(old || {}).filter(([project]) => keep.includes(project)));
+    return { ...kept, ...measured };
+  };
   if (typeof actual.jest === "number") out.jest = actual.jest;
-  if (actual.playwright) out.playwright = { ...actual.playwright };
+  if (actual.playwright) out.playwright = playwright(out.playwright, actual.playwright);
   if (actual.skipped) {
     out.skipped = out.skipped || {};
     if (typeof actual.skipped.jest === "number") out.skipped.jest = actual.skipped.jest;
-    if (actual.skipped.playwright) out.skipped.playwright = { ...actual.skipped.playwright };
+    if (actual.skipped.playwright) out.skipped.playwright = playwright(out.skipped.playwright, actual.skipped.playwright);
   }
   return out;
 }
