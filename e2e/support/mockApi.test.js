@@ -112,6 +112,12 @@ test("lookup order: exact key, base key, longest prefix, recording", async () =>
   assert.ok(Array.isArray((await answer([])).result), "the recorded task list");
 });
 
+test("only a key ending in * is a prefix", async () => {
+  // One character more than the request's key: cut by one, each would be a prefix of it.
+  const { page } = await open({ role: 1, overrides: { [`GET ${ME}x`]: { body: "wrong" } } });
+  assert.equal((await page.send(ME)).body.role, 1);
+});
+
 test("an override has status 200 by default, may carry a status and a delay, or be a function", async () => {
   const { page } = await open({
     role: 1,
@@ -134,8 +140,8 @@ test("an override has status 200 by default, may carry a status and a delay, or 
   assert.equal((await page.send("/echo-default/", { method: "POST" })).status, 200);
 });
 
-test("a 204 override has no body", async () => {
-  const { page } = await open({ role: 1, overrides: { "DELETE /bookmarks/1/": { status: 204 } } });
+test("a 204 answer has no body, although the recorder stores null for one", async () => {
+  const { page } = await open({ role: 1, overrides: { "DELETE /bookmarks/1/": { status: 204, body: null } } });
   const answer = await page.send("/bookmarks/1/", { method: "DELETE" });
   assert.deepEqual([answer.status, answer.body], [204, undefined]);
 });
