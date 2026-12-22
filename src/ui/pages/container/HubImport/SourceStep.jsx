@@ -1,22 +1,10 @@
 import React, { useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { Box, Button, TextField, Typography } from "@mui/material";
+import { Fact, Facts, Licence } from "./Facts";
 import JobStatus from "./JobStatus";
 import Section from "./Section";
-import { configsOf, count, licenceUnknown, repoIdOk, revisionOk } from "./hubModel";
-
-const Fact = ({ name, children }) => (
-  <>
-    <Typography component="dt" variant="body2" sx={{ fontWeight: 700 }}>
-      {name}
-    </Typography>
-    <Typography component="dd" variant="body2" sx={{ m: 0, minWidth: 0, overflowWrap: "anywhere" }}>
-      {children}
-    </Typography>
-  </>
-);
-
-Fact.propTypes = { name: PropTypes.string.isRequired, children: PropTypes.node.isRequired };
+import { configsOf, count, repoIdOk, revisionOk } from "./hubModel";
 
 const plural = (number, word) => `${count(number)} ${word}${number === 1 ? "" : "s"}`;
 
@@ -26,33 +14,12 @@ const Found = ({ repo, inspect }) => {
   const splits = inspect.splits || [];
   return (
     <>
-      <Box
-        component="dl"
-        sx={{
-          display: "grid",
-          gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "10rem minmax(0, 1fr)" },
-          columnGap: 2,
-          rowGap: { xs: 0, sm: 1 },
-          "& dd": { mb: { xs: 1, sm: 0 } },
-        }}
-      >
+      <Facts>
         <Fact name="Repository">
           <bdi>{repo}</bdi>
         </Fact>
         <Fact name="Licence">
-          {licenceUnknown(inspect.license) ? (
-            <Box component="span" sx={{ color: "error.main", fontWeight: 700 }}>
-              {inspect.license ? (
-                <>
-                  <bdi>{inspect.license}</bdi>: the licence is not known. Use the data only for private use.
-                </>
-              ) : (
-                "No licence is stated. Use the data only for private use."
-              )}
-            </Box>
-          ) : (
-            <bdi>{inspect.license}</bdi>
-          )}
+          <Licence license={inspect.license} />
         </Fact>
         <Fact name="Access">{access.length ? access.join(", ") : "Public"}</Fact>
         <Fact name="Commit">{inspect.revision_sha}</Fact>
@@ -61,7 +28,7 @@ const Found = ({ repo, inspect }) => {
             {plural(configsOf(splits).size, "config")}, {plural(splits.length, "split")}
           </Fact>
         )}
-      </Box>
+      </Facts>
       {access.length > 0 && (
         <Typography variant="body2" sx={{ mb: 1 }}>
           Private and gated repositories cannot be read yet.
