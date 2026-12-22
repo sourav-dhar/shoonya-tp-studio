@@ -59,7 +59,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { entriesToSave } from "./annotationSave";
+import { CANNOT_SHOW_REVIEW, cannotShow, draftRefusal, entriesToSave } from "./annotationSave";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -259,6 +259,9 @@ const LabelStudioWrapper = ({
   const load_time = useRef();
   const [autoSave, setAutoSave] = useState(true);
   const { projectId, taskId } = useParams();
+  // While another task loads, the last one is still on screen with its notes already emptied: auto-save nothing then.
+  const urlTaskId = useRef();
+  urlTaskId.current = taskId;
   const userData = useSelector((state) => state.fetchLoggedInUserData.data);
   const ProjectDetails = useSelector((state) => state.getProjectDetails.data);
   const filterdataitemsList = useSelector(
@@ -375,6 +378,11 @@ useEffect(() => {
   ) {
     let interfaces = [];
     if (predictions == null) predictions = [];
+    // Left over from the task before this one.
+    setAutoSave(true);
+    setDisableBtns(false);
+    setDisableButton(false);
+    setFilterMessage(null);
     LabelStudio.current = projectType?.includes("OCR") ? LabelStudio1 : LabelStudio2;
 
     const [filteredAnnotations, disableLSFControls, disableSkip] = filterAnnotations(
@@ -440,7 +448,13 @@ useEffect(() => {
       ];
     }
 
-    if (disableLSFControls) setAutoSave(false);
+    const ownRow = annotations.find((annotation) => annotation.annotation_type === 2);
+    // The server refuses to auto-save accepted work.
+    if (disableLSFControls || ownRow?.annotation_status?.startsWith("accepted")) setAutoSave(false);
+    if (!disableLSFControls && cannotShow(ownRow, labelConfig)) {
+      setAutoSave(false);
+      setFilterMessage(CANNOT_SHOW_REVIEW);
+    }
 
     if (rootRef.current) {
       if (lsfRef.current) {
@@ -505,8 +519,15 @@ useEffect(() => {
               load_time.current,
               review.lead_time,
               "skipped",
+              null,
+              undefined,
               JSON.stringify(reviewNotesRef.current.getEditor().getContents())
-              ).then(() => {
+              ).then((res) => {
+              if (res.status !== 200) {
+                hideLoader();
+                setSnackbarInfo({ open: true, message: "Error in saving annotation", variant: "error" });
+                return;
+              }
               getNextProject(projectId, taskData.id, "review").then((res) => {
                 hideLoader();
                 tasksComplete(res?.id || null);
@@ -635,7 +656,7 @@ useEffect(() => {
                 if (curr.from_name === "labels")
                   acc.labels++;
                 else if (["transcribed_json", "verbatim_transcribed_json"].includes(curr.from_name)) {
-                  if(curr.type === "relation"){
+                  if(curr.type !== "relation"){
                     if (curr.value.text[0] === "")
                     acc.empty++;
                   acc.textareas++;
@@ -668,30 +689,45 @@ useEffect(() => {
               let review = annotations.filter(
                 (annotation) => annotation.annotation_type === 2
               )[0];
-              patchReview(
-                taskId,
-                review.id,
-                load_time.current,
-                review.lead_time,
-                review_status.current,
-                temp,
-                review.parent_annotation,
-                JSON.stringify(reviewNotesRef.current.getEditor().getContents()),
-                false,
-                selectedLanguages,
-                ocrDomain
-              ).then(() => {
-                if (localStorage.getItem("labelAll"))
-                  getNextProject(projectId, taskData.id, "review").then(
-                    (res) => {
-                      hideLoader();
-                      tasksComplete(res?.id || null);
-                    }
-                  );
-                else {
+              const status = review_status.current;
+              const check =
+                status === "draft"
+                  ? fetchAnnotation(taskId).then((stored) => draftRefusal(review, stored))
+                  : Promise.resolve(null);
+              check.then((refusal) => {
+                if (refusal) {
                   hideLoader();
-                  window.location.reload();
+                  setSnackbarInfo({ open: true, message: refusal, variant: "error" });
+                  return;
                 }
+                patchReview(
+                  taskId,
+                  review.id,
+                  load_time.current,
+                  review.lead_time,
+                  status,
+                  temp,
+                  review.parent_annotation,
+                  JSON.stringify(reviewNotesRef.current.getEditor().getContents()),
+                  false,
+                  selectedLanguages,
+                  ocrDomain
+                ).then((res) => {
+                  if (res.status !== 200) {
+                    hideLoader();
+                    setSnackbarInfo({ open: true, message: "Error in saving annotation", variant: "error" });
+                  } else if (localStorage.getItem("labelAll"))
+                    getNextProject(projectId, taskData.id, "review").then(
+                      (res) => {
+                        hideLoader();
+                        tasksComplete(res?.id || null);
+                      }
+                    );
+                  else {
+                    hideLoader();
+                    window.location.reload();
+                  }
+                });
               });
             } else
               setSnackbarInfo({
@@ -1049,7 +1085,7 @@ useEffect(() => {
   }, [taskId]);
 
   const autoSaveReview = () => {
-    if (autoSave && lsfRef.current?.store?.annotationStore?.selected && taskData.task_status.toLowerCase() !== "accepted" && taskData.task_status.toLowerCase() !== "accepted_with_minor_changes" && taskData.task_status.toLowerCase() !== "accepted_with_major_changes") {
+    if (autoSave && lsfRef.current?.store?.annotationStore?.selected && String(taskData?.id) === urlTaskId.current && taskData.task_status.toLowerCase() !== "accepted" && taskData.task_status.toLowerCase() !== "accepted_with_minor_changes" && taskData.task_status.toLowerCase() !== "accepted_with_major_changes") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
         // a prediction on screen is not this user's work: never write it into their row unasked

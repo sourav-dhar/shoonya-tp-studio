@@ -168,11 +168,15 @@ const patchReview = async (
   languages,
   ocr_domain
 ) => {
+  // Skip sends no answers; auto-save of a skipped row does (the backend reads them on every auto-save)
+  const answers = (review_status !== "skipped" || autoSave) && {
+    result: cleanOcrBidiIsolates(result),
+  };
   try {
-    await axiosInstance.patch(`/annotation/${annotationID}/`, {
+    return await axiosInstance.patch(`/annotation/${annotationID}/`, {
       lead_time: (new Date() - load_time) / 1000 + Number(lead_time ?? 0),
       annotation_status: review_status,
-      result: cleanOcrBidiIsolates(result),
+      ...answers,
       task_id: taskId,
       review_notes: reviewnotes,
       ...((review_status === "to_be_revised" ||
@@ -214,12 +218,16 @@ const patchSuperChecker = async (
   ocr_domain
 ) => {
   console.log(superchecknotes,"superchecknotes")
+  // as in patchReview: Skip sends no answers, auto-save of a skipped row does
+  const answers = (review_status !== "skipped" || autoSave) && {
+    result: cleanOcrBidiIsolates(result),
+  };
   try {
-    await axiosInstance.patch(`/annotation/${annotationID}/`, {
+    return await axiosInstance.patch(`/annotation/${annotationID}/`, {
       lead_time: (new Date() - load_time) / 1000 + Number(lead_time ?? 0),
       annotation_status: review_status,
       task_id: taskId,
-      result: cleanOcrBidiIsolates(result),
+      ...answers,
       parent_annotation: parentAnnotation,
       supercheck_notes: superchecknotes,
       ...(languages && {languages: languages.current}),

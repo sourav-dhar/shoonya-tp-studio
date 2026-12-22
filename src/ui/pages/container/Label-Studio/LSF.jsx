@@ -59,7 +59,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { cannotShow, editableRow, entriesToSave } from "./annotationSave";
+import { cannotShow, draftRefusal, editableRow, entriesToSave } from "./annotationSave";
 
 const filterAnnotations = (
   annotations,
@@ -209,6 +209,9 @@ const LabelStudioWrapper = ({
   const [autoSave, setAutoSave] = useState(true);
   let isAudioProject = useRef();
   const { projectId, taskId } = useParams();
+  // While another task loads, the last one is still on screen with its notes already emptied: auto-save nothing then.
+  const urlTaskId = useRef();
+  urlTaskId.current = taskId;
   const userData = useSelector((state) => state.fetchLoggedInUserData.data);
   let loaded = useRef();
 
@@ -321,6 +324,11 @@ const LabelStudioWrapper = ({
     let interfaces = [];
 
     if (predictions == null) predictions = [];
+    // Left over from the task before this one.
+    setAutoSave(true);
+    setDisableBtns(false);
+    setDisableButton(false);
+    setFilterMessage(null);
     const [filteredAnnotations, disableLSFControls, disableSkip] =
       filterAnnotations(
         annotations,
@@ -615,32 +623,44 @@ const LabelStudioWrapper = ({
                   temp[i].value.text = entriesToSave(temp[i], labelConfig);
                 }
               }
-              patchAnnotation(
-                taskId,
-                temp,
-                row.id,
-                load_time.current,
-                row.lead_time,
-                annotation_status.current,
-                JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
-                false,
-                selectedLanguages,
-                ocrDomain
-              ).then((res) => {
-                hideLoader();
-                if (res.status !== 200) {
-                  setSnackbarInfo({
-                    open: true,
-                    message: "Error in saving annotation",
-                    variant: "error",
-                  });
-                } else if (localStorage.getItem("labelAll"))
-                  getNextProject(projectId, taskData.id).then((res) => {
-                    tasksComplete(res?.id || null);
-                  });
-                else {
-                  window.location.reload();
+              const status = annotation_status.current;
+              const check =
+                status === "draft"
+                  ? fetchAnnotation(taskId).then((stored) => draftRefusal(row, stored))
+                  : Promise.resolve(null);
+              check.then((refusal) => {
+                if (refusal) {
+                  hideLoader();
+                  setSnackbarInfo({ open: true, message: refusal, variant: "error" });
+                  return;
                 }
+                patchAnnotation(
+                  taskId,
+                  temp,
+                  row.id,
+                  load_time.current,
+                  row.lead_time,
+                  status,
+                  JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+                  false,
+                  selectedLanguages,
+                  ocrDomain
+                ).then((res) => {
+                  hideLoader();
+                  if (res.status !== 200) {
+                    setSnackbarInfo({
+                      open: true,
+                      message: "Error in saving annotation",
+                      variant: "error",
+                    });
+                  } else if (localStorage.getItem("labelAll"))
+                    getNextProject(projectId, taskData.id).then((res) => {
+                      tasksComplete(res?.id || null);
+                    });
+                  else {
+                    window.location.reload();
+                  }
+                });
               });
             } else
               setSnackbarInfo({
@@ -869,6 +889,7 @@ const LabelStudioWrapper = ({
     if (
       autoSave &&
       lsfRef.current?.store?.annotationStore?.selected &&
+      String(taskData?.id) === urlTaskId.current &&
       taskData.task_status.toLowerCase() !== "labeled"
     ) {
       if (taskData?.annotation_status !== "freezed") {

@@ -16,6 +16,7 @@ import {
   Typography,
   Popover,
   Autocomplete,
+  Alert,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
@@ -58,7 +59,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { entriesToSave } from "./annotationSave";
+import { CANNOT_SHOW_REVIEW, cannotShow, draftRefusal, entriesToSave } from "./annotationSave";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -183,7 +184,11 @@ const LabelStudioWrapper = ({
   const [annotations, setAnnotations] = useState([]);
   const load_time = useRef();
   const [autoSave, setAutoSave] = useState(true);
+  const [filterMessage, setFilterMessage] = useState(null);
   const { projectId, taskId } = useParams();
+  // While another task loads, the last one is still on screen with its notes already emptied: auto-save nothing then.
+  const urlTaskId = useRef();
+  urlTaskId.current = taskId;
   const userData = useSelector((state) => state.fetchLoggedInUserData.data);
   const ProjectDetails = useSelector((state) => state.getProjectDetails.data);
   const filterdataitemsList = useSelector(
@@ -297,7 +302,14 @@ useEffect(() => {
     let interfaces = [];
     if (predictions == null) predictions = [];
     const [filteredAnnotations, disableSkip, disableAutoSave] = filterAnnotations(annotations, userData);
-    if (disableSkip || disableAutoSave) setAutoSave(false);
+    const ownRow = annotations.find((annotation) => annotation.annotation_type === 3);
+    // The server refuses to auto-save validated work.
+    setAutoSave(!(disableSkip || disableAutoSave || ownRow?.annotation_status?.startsWith("validated")));
+    setFilterMessage(null);
+    if (!disableSkip && cannotShow(ownRow, labelConfig)) {
+      setAutoSave(false);
+      setFilterMessage(CANNOT_SHOW_REVIEW);
+    }
     LabelStudio.current = projectType?.includes("OCR") ? LabelStudio1 : LabelStudio2;
 
     if (taskData.task_status === "freezed") {
@@ -417,8 +429,15 @@ useEffect(() => {
               load_time.current,
               review.lead_time,
               "skipped",
+              null,
+              undefined,
               JSON.stringify(superCheckerNotesRef.current.getEditor().getContents())
-            ).then(() => {
+            ).then((res) => {
+              if (res.status !== 200) {
+                hideLoader();
+                setSnackbarInfo({ open: true, message: "Error in saving annotation", variant: "error" });
+                return;
+              }
               getNextProject(projectId, taskData.id, "supercheck").then(
                 (res) => {
                   hideLoader();
@@ -493,30 +512,45 @@ useEffect(() => {
                 (value) => value.annotation_type === 3
               )[0];
 
-              patchSuperChecker(
-                taskId,
-                superChecker.id,
-                load_time.current,
-                superChecker.lead_time,
-                review_status.current,
-                temp,
-                superChecker.parent_annotation,
-                JSON.stringify(superCheckerNotesRef.current.getEditor().getContents()),
-                false,
-                selectedLanguages,
-                ocrDomain
-              ).then(() => {
-                if (localStorage.getItem("labelAll"))
-                  getNextProject(projectId, taskData.id, "supercheck").then(
-                    (res) => {
-                      hideLoader();
-                      tasksComplete(res?.id || null);
-                    }
-                  );
-                else {
+              const status = review_status.current;
+              const check =
+                status === "draft"
+                  ? fetchAnnotation(taskId).then((stored) => draftRefusal(superChecker, stored))
+                  : Promise.resolve(null);
+              check.then((refusal) => {
+                if (refusal) {
                   hideLoader();
-                  window.location.reload();
+                  setSnackbarInfo({ open: true, message: refusal, variant: "error" });
+                  return;
                 }
+                patchSuperChecker(
+                  taskId,
+                  superChecker.id,
+                  load_time.current,
+                  superChecker.lead_time,
+                  status,
+                  temp,
+                  superChecker.parent_annotation,
+                  JSON.stringify(superCheckerNotesRef.current.getEditor().getContents()),
+                  false,
+                  selectedLanguages,
+                  ocrDomain
+                ).then((res) => {
+                  if (res.status !== 200) {
+                    hideLoader();
+                    setSnackbarInfo({ open: true, message: "Error in saving annotation", variant: "error" });
+                  } else if (localStorage.getItem("labelAll"))
+                    getNextProject(projectId, taskData.id, "supercheck").then(
+                      (res) => {
+                        hideLoader();
+                        tasksComplete(res?.id || null);
+                      }
+                    );
+                  else {
+                    hideLoader();
+                    window.location.reload();
+                  }
+                });
               });
             } else
               setSnackbarInfo({
@@ -766,7 +800,7 @@ useEffect(() => {
   }, [taskData]);
 
   const autoSaveSuperCheck = () => {
-    if (autoSave && lsfRef.current?.store?.annotationStore?.selected && taskData.task_status.toLowerCase() !== "validated" && taskData.task_status.toLowerCase() !== "validated_with_changes") {
+    if (autoSave && lsfRef.current?.store?.annotationStore?.selected && String(taskData?.id) === urlTaskId.current && taskData.task_status.toLowerCase() !== "validated" && taskData.task_status.toLowerCase() !== "validated_with_changes") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
         // a prediction on screen is not this user's work: never write it into their row unasked
@@ -1240,8 +1274,13 @@ useEffect(() => {
 
   return (
     <div>
+      {filterMessage && (
+        <Alert severity="info" sx={{ mb: 3 }}>
+          {filterMessage}
+        </Alert>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr" }}>
-        {taskData?.super_check_user === userData?.id &&
+        {taskData?.super_check_user === userData?.id && !filterMessage &&
           <div style={{ textAlign: "left", marginBottom: "15px" }}>
             {autoSave ? <Typography variant="body" color="#000000">
               Auto-save is enabled for this scenario.
