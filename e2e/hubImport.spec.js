@@ -52,6 +52,8 @@ const PREVIEWED = job({
   kind: "preview",
   state: "done",
   revision_sha: SHA,
+  config: "trp_Latn",
+  split: "train",
   preview: {
     columns: [
       { name: "text", type: "string" },
@@ -290,7 +292,7 @@ async function pick(page, select, option) {
 }
 
 test("map the columns, sample, acknowledge the licence and import, with the keyboard alone", async ({ page }) => {
-  const { sent } = await open(page);
+  const { sent } = await open(page, { jobs: { 11: [CHECKED] } });
   await toPreview(page);
   await expectNoSideScroll(page);
   expect(await analyze(page)).toEqual([]);
@@ -321,7 +323,7 @@ test("map the columns, sample, acknowledge the licence and import, with the keyb
   await expectNoSideScroll(page);
   expect(await analyze(page)).toEqual([]);
   await expect(page.getByText("The import is finished.")).toBeVisible({ timeout: 20000 });
-  await expect(page.getByText("Imported before (already_imported)")).toBeVisible();
+  await expect(page.getByText("Already imported before")).toBeVisible();
 
   const body = sent[sent.length - 1].body;
   expect(body.options.seed).toEqual(expect.any(Number));
@@ -379,7 +381,7 @@ test("an import that is running when the page opens can be cancelled", async ({ 
 
 test("a dataset of another type can be copied into a document dataset", async ({ page }) => {
   const { sent } = await open(page, { path: "/#/datasets/8/datasetsetting" });
-  await page.route("http://api.test/data/instances/8/**", (route) => {
+  await page.route(/api\.test\/data\/instances\/8(\/|$)/, (route) => {
     const request = route.request();
     if (request.method() === "OPTIONS") return route.fallback();
     const copy = request.method() === "POST";
@@ -401,6 +403,8 @@ test("a dataset of another type can be copied into a document dataset", async ({
   await button.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("textbox", { name: /Name of the new dataset/ })).toHaveValue("Old (documents)");
+  // the dialog fades in: colours are measured once it is there
+  await expect(page.locator(".MuiDialog-container")).toHaveCSS("opacity", "1");
   expect((await new AxeBuilder({ page }).include('[role="dialog"]').analyze()).violations).toEqual([]);
   await tabTo(page, page.getByRole("button", { name: "Copy", exact: true }));
   await page.keyboard.press("Enter");

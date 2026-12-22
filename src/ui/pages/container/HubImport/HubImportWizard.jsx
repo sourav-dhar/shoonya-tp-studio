@@ -2,13 +2,16 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Box, Card, Typography } from "@mui/material";
 import GetDatasetDetailsAPI from "../../../../redux/actions/api/Dataset/GetDatasetDetails";
+import ListHubJobsAPI from "../../../../redux/actions/api/Hub/ListHubJobs";
 import callApi from "../AnnotationSchema/callApi";
+import ImportProgress from "./ImportProgress";
+import ImportSteps from "./ImportSteps";
 import PreviewTable from "./PreviewTable";
 import Section from "./Section";
 import SourceStep from "./SourceStep";
 import SubsetStep from "./SubsetStep";
 import { choiceOf, configsOf } from "./hubModel";
-import useHubJob from "./useHubJob";
+import useHubJob, { ACTIVE } from "./useHubJob";
 
 const pageStyle = {
   // a stacking level of its own, below the header's: the fields' floating labels scroll under it, not over it
@@ -39,9 +42,16 @@ function useDataset(datasetId) {
   return dataset;
 }
 
+/** The import of this dataset that the server has not finished, or nothing. */
+async function runningImport(datasetId) {
+  const { ok, data } = await callApi(new ListHubJobsAPI(datasetId), { timeoutMs: 30000 });
+  return ok ? data?.results?.find((job) => job.kind === "import" && ACTIVE.includes(job.state)) : undefined;
+}
+
 /**
- * Import from Hugging Face, the first three steps (card P4-3a): check a repository, choose a config and a split, look
- * at the first rows. Mapping, sampling and the import itself are card P4-3b.
+ * Import from Hugging Face (cards P4-3a and P4-3b), one page whose steps appear as they become possible: check a
+ * repository, choose a config and a split, look at the first rows, map the columns, set the sample, confirm, and
+ * watch the import. An import goes on without this page, so one that is still running is shown when it is opened.
  */
 const HubImportWizard = () => {
   const { datasetId } = useParams();
@@ -50,15 +60,38 @@ const HubImportWizard = () => {
   const [picked, setPicked] = useState(NOTHING_PICKED);
   const check = useHubJob();
   const preview = useHubJob();
+  const importing = useHubJob();
 
   const inspect = check.phase === "done" ? check.job.inspect : null;
   const configs = useMemo(() => configsOf(inspect?.splits), [inspect]);
   const choice = choiceOf(configs, picked);
   const shown = preview.phase === "done" ? preview.job.preview : null;
 
+  const running = importing.phase === "sending" || importing.phase === "active";
+  const documents = dataset?.dataset_type === "DocumentRecord";
+
+  useEffect(() => {
+    if (!documents) return undefined;
+    let live = true;
+    runningImport(datasetId).then((job) => {
+      if (live && job) importing.follow(job);
+    });
+    return () => {
+      live = false;
+    };
+    // once for each dataset: `follow` leaves a job the page is already watching alone
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [datasetId, documents]);
+
+  /** What was said of an earlier import goes when the choices above change; a running one stays. */
+  const forgetResult = () => {
+    if (!running) importing.reset();
+  };
+
   const forget = () => {
     preview.reset();
     setPicked(NOTHING_PICKED);
+    forgetResult();
   };
 
   const edit = (words) => {
@@ -79,7 +112,17 @@ const HubImportWizard = () => {
 
   const choose = (next) => {
     preview.reset();
+    forgetResult();
     setPicked(next);
+  };
+
+  const startImport = async (body) => {
+    const answer = await importing.start(body);
+    // 409: one is running already. No answer: ours may have been made all the same. Show it, if it is this dataset's
+    if (answer && (answer.status === 409 || answer.status === 0)) {
+      const job = await runningImport(datasetId);
+      if (job) importing.follow(job);
+    }
   };
 
   const startPreview = () =>
@@ -137,11 +180,27 @@ const HubImportWizard = () => {
                 rows={shown.rows}
                 label={`First rows of ${preview.job.config}, ${preview.job.split}`}
               />
-              <Alert severity="info" sx={{ mt: 2 }}>
-                Choosing columns and starting the import are not built yet. Nothing has been imported.
-              </Alert>
             </Section>
           )}
+          <Box sx={{ maxWidth: 960 }}>
+            {shown && (
+              <ImportSteps
+                key={preview.job.id}
+                datasetId={datasetId}
+                job={preview.job}
+                license={inspect?.license}
+                running={running}
+                onStart={startImport}
+              />
+            )}
+            {importing.phase !== "idle" && (
+              <ImportProgress
+                datasetId={datasetId}
+                title={shown ? "7. Import" : running ? "Import in progress" : "Import"}
+                task={importing}
+              />
+            )}
+          </Box>
         </>
       )}
     </Card>

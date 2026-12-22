@@ -1,4 +1,4 @@
-// Shared by the wizard's Jest files: mocked routes, and the steps that lead to a preview. Call `useClock()` once at
+// Shared by the wizard's Jest files: mocked routes, and the steps that lead to a preview. Call `fakeClock()` once at
 // the top of a test file.
 import React from "react";
 import { act, fireEvent, screen } from "@testing-library/react";
@@ -12,7 +12,7 @@ export const DATASET = { instance_id: 7, instance_name: "Kokborok web text", dat
 
 export const env = { http: null };
 
-export function useClock() {
+export function fakeClock() {
   jest.setTimeout(30000);
   beforeEach(() => {
     jest.useFakeTimers();

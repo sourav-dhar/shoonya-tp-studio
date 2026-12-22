@@ -23,6 +23,17 @@ const WORDS = {
     cancel: "Cancel the preview",
     again: "Ask for the preview again.",
   },
+  import: {
+    sending: "Starting the import.",
+    queued: "Waiting for the import to start.",
+    running: "Importing.",
+    cancel_requested: "Cancelling the import. Rows already saved stay in the dataset.",
+    done: "The import is finished.",
+    cancelled: "The import was cancelled. Rows already saved stay in the dataset.",
+    cancel: "Cancel the import",
+    again: "The dataset's items show what arrived.",
+    slow: "A large sample takes a long time. You can keep waiting or cancel.",
+  },
 };
 
 /**
@@ -70,7 +81,9 @@ const JobStatus = ({ kind, task, doneLine, returnFocus }) => {
           <Typography variant="body2">The state of the job could not be read. Trying again.</Typography>
         )}
         {slow && waiting && (
-          <Typography variant="body2">This is taking longer than usual. You can keep waiting or cancel.</Typography>
+          <Typography variant="body2">
+            {words.slow || "This is taking longer than usual. You can keep waiting or cancel."}
+          </Typography>
         )}
       </Box>
       {waiting && <LinearProgress aria-label={line} sx={{ my: 1 }} />}
@@ -101,7 +114,7 @@ const JobStatus = ({ kind, task, doneLine, returnFocus }) => {
 };
 
 JobStatus.propTypes = {
-  kind: PropTypes.oneOf(["check", "preview"]).isRequired,
+  kind: PropTypes.oneOf(["check", "preview", "import"]).isRequired,
   task: PropTypes.shape({
     phase: PropTypes.string.isRequired,
     job: PropTypes.object,

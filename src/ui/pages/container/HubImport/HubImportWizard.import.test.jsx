@@ -11,13 +11,13 @@ import {
   settle,
   tick,
   toPreview,
-  useClock,
+  fakeClock,
 } from "./__fixtures__/wizard";
 import { HOSTILE_COLUMNS, HOSTILE_ROWS, PROGRESS, SHA, checked, imported, inspectOf, mappable } from "./__fixtures__/jobs";
 
 // Card P4-3b: columns, sample, licence, the import with its progress, and what comes after it.
 
-useClock();
+fakeClock();
 
 const heading = (name) => screen.queryByRole("heading", { level: 2, name });
 const keep = (name) => screen.getByRole("checkbox", { name: `Keep ${name}` });
@@ -225,7 +225,7 @@ it("shows the result counts and leads on to the items and to a project", async (
   expect(count("Rows saved")).toHaveTextContent("500");
   expect(count("Rows fetched")).toHaveTextContent("900");
   expect(count("Left out by your filters")).toHaveTextContent("120");
-  expect(count("Imported before (already_imported)")).toHaveTextContent("40");
+  expect(count("Already imported before")).toHaveTextContent("40");
   expect(count("Duplicates: the same text")).toHaveTextContent("3");
   expect(count("Duplicates: nearly the same text")).toHaveTextContent("2");
   expect(count("Could not be saved")).toHaveTextContent("1");
@@ -249,7 +249,7 @@ it("shows zeros when nothing was saved, and offers no project", async () => {
   await tick(2000);
   await settle();
   expect(count("Rows saved")).toHaveTextContent("0");
-  expect(count("Imported before (already_imported)")).toHaveTextContent("30");
+  expect(count("Already imported before")).toHaveTextContent("30");
   expect(screen.queryByText("Duplicates: nearly the same text", { selector: "dt" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Create a project from this dataset" })).toBeNull();
 });
