@@ -66,9 +66,9 @@ test("nothing compares with a committed counts file, and only the action calls t
   assert.equal(fs.existsSync(path.join(ROOT, "docs/handoff/test-baseline.json")), false);
 });
 
-test("the jobs that count tests are unit (Jest) and e2e-mocked (Playwright), each under its own name", () => {
+test("the jobs that count tests are unit (Jest), e2e-mocked and e2e-real (Playwright), each under its own name", () => {
   const names = USERS.map(([job, block]) => [job, /^ {10}name: (\S+)$/m.exec(block.slice(block.indexOf(USES)))[1]]);
-  for (const [job, name] of [["unit", "jest"], ["e2e-mocked", "pw"]]) {
+  for (const [job, name] of [["unit", "jest"], ["e2e-mocked", "pw"], ["e2e-real", "pw-real"]]) {
     assert.ok(names.some(([j, n]) => j === job && n === name), `${job} counts as ${name}`);
   }
   assert.equal(new Set(names.map(([, n]) => n)).size, names.length, "one cache name per job");
@@ -87,7 +87,7 @@ test("every job that counts may read the caches, has the history, and has time t
 });
 
 test("the count step runs after the tests, also when they failed, and on a push whatever happened before", () => {
-  for (const [job, id] of [["unit", "jest"], ["e2e-mocked", "e2e"]]) {
+  for (const [job, id] of [["unit", "jest"], ["e2e-mocked", "e2e"], ["e2e-real", "e2e"]]) {
     const list = steps(jobBlocks()[job] || "", 6);
     const count = list.findIndex((s) => s.includes(USES));
     assert.ok(count > list.findIndex((s) => s.includes(`id: ${id}\n`)), `${job}: after the ${id} step`);
@@ -108,7 +108,7 @@ test("e2e-mocked checks out before its build guard, so a master run without a bu
 
 test("the restore directory is emptied right before the restore, which runs only when the wait found master's entry", () => {
   const rm = actionSteps.findIndex((s) => /run: rm -rf reports\/base-counts$/.test(s));
-  const restore = indexOfStep("actions/cache/restore@v4");
+  const restore = indexOfStep("actions/cache/restore@");
   assert.ok(indexOfStep("wait-base-cache.js") < rm && rm >= 0);
   assert.equal(restore, rm + 1);
   // a run that saves always restores: a floor must never restart from its own measurement while an older one exists
@@ -125,13 +125,43 @@ test("the restore directory is emptied right before the restore, which runs only
 });
 
 test("counts are saved by runs on master only, under the commit's own sha and the run attempt", () => {
-  const save = stepWith("actions/cache/save@v4");
+  const save = stepWith("actions/cache/save@");
   assert.match(save, /if: \$\{\{ !cancelled\(\) && steps\.floor\.outputs\.saved == 'true' \}\}/);
   assert.match(save, /key: test-counts-\$\{\{ inputs\.name \}\}\.\$\{\{ github\.sha \}\}-\$\{\{ github\.run_id \}\}\.\$\{\{ github\.run_attempt \}\}$/m);
   assert.match(stepWith("id: floor"), /if: \$\{\{ !cancelled\(\) && steps\.base\.outputs\.saving == 'true' \}\}/);
   const paths = [...ACTION.matchAll(/^ +path: (\S+.*)$/gm)].map((m) => m[1]);
   assert.equal(paths.length, 2);
   assert.equal(paths[0], paths[1], "a cache entry is found only under the path it was saved from");
+});
+
+test("the real-backend job lists its own projects, compares them with that list and saves them apart", () => {
+  const list = steps(jobBlocks()["e2e-real"], 6);
+  const listing = list.find((s) => s.includes("id: list")) || "";
+  assert.ok(listing.includes("if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}"), listing);
+  const lines = script(listing).split("\n");
+  for (const line of [
+    "PW_FLAGS=$(node scripts/ci/pw-projects.js flags real)",
+    "PW_CSV=$(node scripts/ci/pw-projects.js csv real)",
+    "E2E_REAL=1 npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list-real.json", // no `|| true`
+    'echo "projects=$PW_CSV" >> "$GITHUB_OUTPUT"',
+  ]) assert.ok(lines.includes(line), line);
+  const count = list.find((s) => s.includes(USES)) || "";
+  assert.match(count, /^ {10}list-key: pwRealProjects$/m);
+  assert.ok(
+    count.includes(
+      "measure: ${{ steps.list.outcome == 'success' && format('--project-list pwRealProjects --projects {0} --playwright reports/pw-list-real.json --playwright-results reports/pw-results.json', steps.list.outputs.projects) || '' }}",
+    ),
+    count,
+  );
+  assert.match(count, /tests-passed: \$\{\{ steps\.e2e\.outcome == 'success' && steps\.list\.outcome == 'success' \}\}$/m);
+});
+
+test("the action's own actions are pinned by sha (it runs in the job that handles passwords), and its check cannot be waved through", () => {
+  const uses = [...ACTION.matchAll(/^\s*(?:- )?uses: (\S+)/gm)].map((m) => m[1]);
+  assert.equal(uses.length, 2);
+  for (const ref of uses) assert.match(ref, /^actions\/cache\/(restore|save)@[0-9a-f]{40}$/);
+  assert.doesNotMatch(ACTION, /continue-on-error/);
+  assert.ok(script(stepWith("id: check")).split("\n").includes('node scripts/ci/check-test-counts.js "${args[@]}" $MEASURE'));
 });
 
 test("no script of the action expands an expression", () => {
@@ -147,7 +177,7 @@ function checkout() {
   const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: dir, stdio: "pipe" });
   git("init", "-q", "-b", "master");
   fs.mkdirSync(path.join(dir, "scripts/ci"), { recursive: true });
-  for (const f of ["lib.js", "test-counts.js", "counts-base.js", "check-test-counts.js", "wait-base-cache.js"]) {
+  for (const f of ["lib.js", "pw-projects.js", "test-counts.js", "counts-base.js", "check-test-counts.js", "wait-base-cache.js"]) {
     fs.copyFileSync(path.join(__dirname, f), path.join(dir, "scripts/ci", f));
   }
   fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ config: { pwProjects: "desktop" } }));

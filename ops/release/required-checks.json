@@ -1,1 +1,1 @@
-["unit", "lint", "build", "e2e-mocked"]
+["unit", "lint", "build", "e2e-mocked", "e2e-real"]

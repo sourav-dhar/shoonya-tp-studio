@@ -12,8 +12,9 @@ const fs = require("node:fs");
 const lib = require("./lib");
 const tc = require("./test-counts");
 const cb = require("./counts-base");
+const pw = require("./pw-projects");
 
-const LIST_KEYS = ["pwProjects", "pwRealProjects"];
+const LIST_KEYS = Object.values(pw.LISTS);
 const VALUES = ["--jest", "--playwright", "--playwright-results", "--projects", "--project-list", "--base-counts", "--baseline", "--against", "--save"];
 const SWITCHES = ["--require-base", "--incomplete"];
 
@@ -149,7 +150,7 @@ function main() {
   }
 
   const projects = projectsOf(opts);
-  const listKey = opts["project-list"] || "pwProjects";
+  const listKey = opts["project-list"] || pw.LISTS.mocked;
   const baseList = ref && opts.playwright ? cb.baseProjectList(ref, listKey) : null;
   if (ref && opts.playwright && !baseList) console.log(`test counts: no project list on ${ref} yet (first run)`);
   const measured = typeof actual.jest === "number" || !!actual.playwright;

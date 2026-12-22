@@ -5,7 +5,7 @@ description: >-
   `actions: read` and a timeout that covers a 15-minute wait. docs/handoff/TESTING.md, "Test counts only grow".
 inputs:
   name:
-    description: "Names the cache entry (jest, pw): one per job that counts"
+    description: "Names the cache entry (jest, pw, pw-real): one per job that counts"
     required: true
   measure:
     description: "The measurement arguments of scripts/ci/check-test-counts.js"
@@ -63,7 +63,7 @@ runs:
     # own measurement while an older entry of this name exists (the last line of restore-keys).
     - id: restore
       if: steps.wait.outputs.restore == 'true' || steps.base.outputs.saving == 'true'
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: reports/base-counts/test-counts-${{ inputs.name }}.json
         # The primary key is never saved, so restore-keys picks the newest run attempt of the base commit.
@@ -117,7 +117,7 @@ runs:
           echo "saved=true" >> "$GITHUB_OUTPUT"
         fi
     - if: ${{ !cancelled() && steps.floor.outputs.saved == 'true' }}
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: reports/base-counts/test-counts-${{ inputs.name }}.json
         key: test-counts-${{ inputs.name }}.${{ github.sha }}-${{ github.run_id }}.${{ github.run_attempt }}

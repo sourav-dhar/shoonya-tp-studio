@@ -11,12 +11,12 @@ file: D15 (screenshot and axe roles, default 5 and 1); see `DECISIONS.md`.
 | Layer | Command | What it proves | Arrives with |
 |---|---|---|---|
 | Unit and integration (Jest + Testing Library) | `npm run test:ci` (CI adds `--coverage`) | components, hooks, request bodies, role matrices | exists; kit 3a-1 |
-| Script tests (Node test runner) | `npm run test:scripts` | CI helpers, fixture tools, ratchets, the Node tests under `e2e/support/` | 3.0-1a |
+| Script tests (Node test runner) | `npm run test:scripts` | CI helpers, fixture tools, ratchets, the Node tests under `e2e/support/` and `e2e-real/support/` | 3.0-1a |
 | Lint against the baseline | `npm run lint:check` (`npm run lint:baseline` locks in improvements) | no new ESLint problem in any file, per rule; no new `eslint-disable` of a security rule; new files clean | 3.0-1a |
 | Test counts | `npm run counts:show` (Jest total and skipped, Playwright totals per project: printed, nothing to commit) | in CI, no total below and no skipped count above what the base commit's `master` run measured | 3.0-1a, 3.0-10c |
 | Mocked e2e (Playwright `desktop`, `mobile`, `csp`) | `npm run build:e2e && npx playwright test --project=desktop --project=mobile --project=csp` | flows against recorded fixtures, axe and layout ratchets | exists; role fixtures 3.0-4b2, ratchets 3.0-6a |
 | Visual | the CI job `visual` (authoritative); locally only `scripts/visual-update.sh --check --platform linux/amd64` for debugging | screenshots equal the committed baselines | 3.0-6b |
-| Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | login per role, critical flows, fixture contract | 3.0-5 |
+| Real backend | `scripts/preview.sh up --reset --ci-env --no-frontend && npm run e2e:real` (CI job `e2e-real`) | the recorded fixtures against the live answers (`contract`, 7 tests), then logins, the project list and the route guard through the real UI (`real`, 14 tests) | 3.0-5b |
 | Bundle budget | `npm run build:preview && npm run bundle:check` (advisory on a laptop: CI's Node 22 decides; `npm run bundle:update -- <sizes.json>` records the budget from the `bundle-sizes` artifact of a CI `build` run) | gzip of the main script, all scripts and all styles within `scripts/bundle/budget.json` | 3.0-1b |
 | Coverage | check: `npm run test:ci -- --coverage --coverageReporters=json-summary && node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json`; write the floor: `npm run coverage:update` (Jest with coverage, about 10 s) | lines, statements, functions and branches at or above `docs/handoff/coverage-baseline.json` | 3.0-1b |
 | Release scripts | `npm run test:release` (`bash scripts/release/release.test.sh && bash scripts/release/setup-release-env.test.sh`; throwaway keys generated in its own temporary directories, no network, no Docker; needs bash, python3, jq, ssh-keygen and sha256sum or shasum; about 1 min; `RELEASE_TEST_ONLY=<regex of case function names>` runs only those cases, for mutation checks) | `scripts/release/{package,sign,verify,check-build}.sh`: reproducible archive, tamper, wrong key, other namespace, replay of an old release, stale `.sig`, a signer that exits 0 without signing, unsafe archive members (traversal, absolute paths, links, devices, modes, duplicates), size and zip-bomb limits, the key never on disk or in output, the build checks; since 3.0-7b also `ci-green.sh` (newest run per required check, the GitHub Actions app only, only `ci.yml` runs of `push` or `pull_request` on that commit, a gh that fails is never green; fixtures in `scripts/release/fixtures/ci-green/`), `publish.sh` against a fake gh (`fixtures/fake-gh-publish.sh`: draft, read back, public; never deletes a public release) and `setup-release-env.sh` against a fake gh (`fixtures/fake-gh-setup.sh`: nothing before a typed yes, the key never printed or left on disk, one namespace-restricted public line, idempotent re-run, rotation, refusals) | 3.0-7a, 3.0-7b |
@@ -41,16 +41,17 @@ Playwright loads only `*.spec.js` (every project has `testMatch: /.*\.spec\.js$/
 | `visual` | `visual-1440` and `visual-390` in the Playwright image on amd64, gallery artifact `visual-gallery`, baseline scope check (PRs) | yes (3.0-6b) |
 | `visual-update` | only on `workflow_dispatch` with `visual_update=<pattern or all>`: writes baselines on amd64, artifact `visual-baselines` | no (tool) |
 | `seed-real` | the backend and service images from the Actions cache (action `.github/actions/core-images`, one zstd tarball keyed by the backend sha; a miss builds and saves it), then `bash scripts/tests/seed-real.test.sh` (the `test:seed-real` script) with every password masked; on failure the compose logs, the seed log and the output, redacted, as artifact `seed-real-logs`; a dispatch input `core_ref` may override the sha | no until 3.0-9 (P-71) | cold (cache miss, image build and save) 6 m 26 s, warm (cache hit) 3 m 16 s; PR #32, 2026-12-19 |
-| `e2e-real` | backend at the sha in `ops/ci/core-ref` (a dispatch input `core_ref` may override), migrate, seed, `contract` then `real` projects | yes (3.0-5) |
+| `e2e-real` | the images of `seed-real`'s action, `scripts/preview.sh up --ci-env --no-frontend` (backend at the pin, migrate, seed) while `build-real` is built, then Playwright with `E2E_REAL=1`: `contract`, then `real`; the flaky report and the count ratchet; on failure redacted text and zipped traces as artifact `e2e-real-report`; `core_ref` as for `seed-real` | yes (3.0-5b; listed in `ops/release/required-checks.json`, branch protection arrives with 3.0-9) | warm (images, npm, webpack and browser caches hit) 3 m 42 s: images 33 s, `npm ci` 25 s, backend start and bundle 88 s, Playwright 45 s; PR #48, 2026-12-22. A cold image build (new pin) was not measured for this job (`seed-real`'s action: 2 m 55 s cold, 25 s warm) |
 
-Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned, P-37). Times are from CI on the PR that introduced the jobs (2026-12-18; a range is cold cache to warm cache); local runs are rough (Node 26, shared CPU). `e2e-real` takes about 12 minutes with a warm cache (3.0-5).
+Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned, P-37). Times are from CI on the PR that introduced the jobs (2026-12-18; a range is cold cache to warm cache); local runs are rough (Node 26, shared CPU). 
 
 ## Rules
 
 - **Test counts only grow, and skipped tests may not.** Nothing is committed (3.0-10c): the base of a pull request is
   what its base commit's own `master` run measured, kept in the Actions cache (`test-counts-jest.<sha>-<run>.<attempt>`
-  and `test-counts-pw.<sha>-...`: Jest's total and skipped counts and, per Playwright project, total and skipped). The
-  action `.github/actions/test-counts` does it, as the last step of `unit` and `e2e-mocked`:
+  and `test-counts-pw.<sha>-...`: Jest's total and skipped counts and, per Playwright project, total and skipped; the real-backend projects
+  `contract` and `real` are `test-counts-pw-real.<sha>-...`). The action `.github/actions/test-counts` does it, as the
+  last step of `unit`, `e2e-mocked` and `e2e-real`:
   - *Pull request.* It waits up to 15 minutes for the entry of `HEAD^1` (that `master` run is often still running),
     restores it and compares. Without a base it **fails**: `no test counts measured on <sha> yet ...: re-run this job
     when master's CI for <sha> is green`. The summary table shows `base` beside `measured`. Only a base commit from
@@ -71,9 +72,11 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   - *Escape hatches* are commit trailers in the pull request's own commits (`<base>..HEAD` without merge commits),
     visible in the PR: `Test-count-decrease: <reason>` (a total falls), `Test-skip: <reason>` (a skipped count rises);
     with the trailer the finding becomes a `::warning::`.
-  - The Playwright projects CI runs and counts are `package.json` `config.pwProjects` (one list for the run, the
-    `--list` and the count check); adding a project means adding it there. Dropping a project the base runs needs
-    `Test-count-decrease:`; `PW_PROJECTS` is ignored in Actions. A new job that counts adds a step `uses:
+  - The Playwright projects CI runs and counts are named lists in `package.json` `config`: `pwProjects` (mocked) and
+    `pwRealProjects` (real backend), one list for the run, the `--list` and the count check
+    (`pw-projects.js flags|csv [mocked|real]`, `check-test-counts.js --project-list <config key>`); adding a project
+    means adding it to its list. Dropping a project the base runs needs `Test-count-decrease:`; `PW_PROJECTS` is
+    ignored in Actions. A new job that counts adds a step `uses:
     ./.github/actions/test-counts` with its own `name` (no `.` in it), `list-key` and a timeout that covers the wait.
 - **Floors are raised in ratchet-tighten pull requests.** Feature pull requests do not run `npm run coverage:update`
   (lint lock-ins of the files they changed stay fine). The coverage floor and other lint lock-ins are raised in a pull
@@ -90,7 +93,7 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   because the CI builds run without the CRA ESLint plugin. `e2e/` and `scripts/` are not linted by the ratchet:
   `react-app/jest` rules misfire on Playwright specs.
 - **Flaky tests: owned or foreign.** Playwright retries once in CI (`retries: process.env.CI ? 1 : 0`); a test that
-  passed only on retry is listed in the `e2e-mocked` summary and as an annotation. It fails the job on a
+  passed only on retry is listed in the `e2e-mocked` or `e2e-real` summary and as an annotation. It fails the job on a
   `pull_request` only when the PR changed that test's spec file (`scripts/ci/flaky-report.js --fail`); a flaky test in
   a spec the PR did not touch only warns (never block an unrelated PR). Whoever sees a foreign flake opens a
   `KNOWN-ISSUES.md` row with an owning card and quarantines the test with `test.fixme` and the row id, never silently. A `test.fixme` raises the skipped count, so that PR also carries a `Test-skip: <K-row id>` trailer.
@@ -239,8 +242,8 @@ bundle, anyone can change the JavaScript or call the API directly, and the backe
   that has neither a matrix line nor an allow-list entry, and for a signed-in route outside the list without `RoleRoute`.
 - The guard reads `role` only (the backend's `me` has no `is_superuser`): a superuser with role 1 is refused by address (K-114).
 - Mocked e2e `e2e/route-guard.spec.js` (desktop and mobile) signs in with an explicit `me` body per role (the role-mode
-  `mockApi` arrives with 3.0-4b2); the real-backend spec (`annotator` on `/admin`, `manager` on `/workspaces`) arrives
-  with 3.0-5b.
+  `mockApi` arrives with 3.0-4b2); the real-backend spec is `e2e-real/route-guard.spec.js` (`annotator` on `/admin`,
+  `manager` on `/workspaces` and `/admin`).
 - The error boundary (`AppErrorBoundary`) shows a fixed message and writes the error to the console only; the tests assert
   the page never contains the error's message or stack.
 
@@ -453,8 +456,32 @@ against the backend at the pin. Four things to know:
   `pull_request`, `push` to `master` and `workflow_dispatch`; a structure test fails on `pull_request_target` or
   `workflow_run`.
 
-`scripts/e2e-real.sh [--rebuild] [playwright args]` builds `build-real` against the preview API, checks the API
-answers, then runs `E2E_REAL=1 npx playwright test` (projects `contract` then `real`, one worker). The first contract
+**CI job `e2e-real` and the local run (3.0-5b).** `scripts/e2e-real.sh [--rebuild] [playwright args]` (`npm run e2e:real`)
+builds `build-real/` with the `build` job's own command when it is missing (**after a change under `src/`, use
+`--rebuild`**), checks that the API answers, then runs `E2E_REAL=1 npx playwright test` (projects `contract` then `real`,
+one worker). `E2E_REAL=1` switches `playwright.config.js` to `e2e-real/`: the bundle on `http://localhost:4175`
+(loopback only), `Asia/Kolkata`, `en-IN`, trace kept on failure, **no HTML report**. Exit 2: `PREVIEW_API_PORT` is not
+8010 (the bundle is built for it); exit 3: no preview answers. The specs:
+
+- `contract.spec.js` (no browser): the pin and seed manifest, then for each role every recorded request of
+  `e2e/fixtures/real/role-<n>.json` is sent again with that account's token (only entries `requests.json` marks
+  read-only, the recorder's redirect rule) and status and shape must be equal (`e2e/support/shape.js`), a list recorded
+  with elements must not come back empty, and every read-only request of the role must have a fixture (P-3.0-5b-5). A role
+  with no fixture fails, and so does a running backend other than `ops/ci/core-ref`. `scripts/ci/contract-run.test.js`
+  runs this spec against a stub backend in the `unit` job.
+- `login.spec.js` (8), `projects.spec.js` (3), `route-guard.spec.js` (3), through the real UI. `e2e-real/support/test.js`
+  aborts every request to another machine and **fails a test whose page wrote anything** (any request to the API that is
+  not a read or the login). The project list shows ten rows a page: look a project up with its search field
+  (`support/projects.js`), and assert "not listed" on the list's own response.
+
+In CI the job starts the stack with the same `scripts/preview.sh up --ci-env --no-frontend` in the foreground while the
+bundle builds in the background, so the mask lines (below) reach the runner and a failed start fails that step. On
+failure it uploads `test-results/`, `reports/pw-results.json`, `reports/backend-logs.txt` and `reports/seed.log` after
+`redact` and `scan` over every file but the zips. **`test-results/*/error-context.md` holds what was typed into a form,
+a password included** (K-3.0-5b-1). The zipped traces are not redacted (P-70). A new artifact path must go into both the
+redact step and the upload list; `scripts/ci/e2e-real-workflow.test.js` pins both.
+
+The first contract
 test asserts that the fixtures were recorded from the pinned backend and that the live seed manifest equals the
 recorded one (if not: re-record, it is not flaky). Accounts: the catalogue `scripts/seed/accounts.json` (no passwords) and
 the passwords the job generated into `ops/preview/.state/accounts.local.json` (`readCatalogue` and `ensureAccounts` of
@@ -472,4 +499,5 @@ tests and previews use `@preview.shoonya.invalid` addresses only (K-48).
 | project `summaries-draft` | 3b-6 add and remove a member | remove in the same test |
 | workspace `empty` | 3c-2 add and remove a member | remove in the same test |
 
-Read-only specs may use any seeded entity; they must not depend on counts another test changes.
+Read-only specs may use any seeded entity; they must not depend on counts another test changes. The specs of 3.0-5 are
+all read-only and reserve nothing (P-3.0-5b-2).

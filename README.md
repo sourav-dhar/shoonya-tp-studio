@@ -170,8 +170,8 @@ All four are self-hosted; the landing and sign-in pages request no third-party f
   points below the recorded measurement), on pull requests a check that the tests pinned before a change also pass on
   the unchanged code, and a test-count ratchet: the Jest test count may not fall and the skipped count may not rise
   compared with what the base commit's `master` run measured (nothing is committed; the Playwright counts per project
-  are checked the same way in `e2e-mocked`; the projects CI runs and counts are `config.pwProjects` in
-  `package.json`).
+  are checked the same way in `e2e-mocked` and `e2e-real`; the projects CI runs and counts are `config.pwProjects`
+  and `config.pwRealProjects` in `package.json`).
 - **`build`**: the production bundle, uploaded as an artifact, and a gzip budget for the main script, all scripts and
   all styles (`scripts/bundle/budget.json`).
 - **`build-e2e`**: builds with `npm run build:e2e` (a mock API host, so no backend is needed) for the end-to-end job.

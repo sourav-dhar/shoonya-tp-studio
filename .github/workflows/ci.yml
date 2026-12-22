@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       core_ref:
-        description: "Full backend sha for seed-real (default: ops/ci/core-ref). Dispatch it on a throwaway branch only: a run writes check runs with the job names on that commit."
+        description: "Full backend sha for seed-real and e2e-real (default: ops/ci/core-ref). Dispatch it on a throwaway branch only: a run writes check runs with the job names on that commit."
         default: ""
         type: string
 permissions:
@@ -79,6 +79,8 @@ jobs:
         run: npm run test:release
       - name: Playwright's list parses (it loads no Node unit tests)
         run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
+      - name: Playwright's list of the real-backend specs parses (no backend is started)
+        run: E2E_REAL=1 npx playwright test --list --reporter=json > reports/pw-list-real.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-real.json','utf8'))"
       # Last, so that the wait for the base commit's counts starts as late as possible. Outside a pull request it also runs
       # after a failed step: a commit of master must still hand a floor to the pull requests based on it.
       - name: Test counts (Jest) against what the base commit measured
@@ -304,6 +306,125 @@ jobs:
           name: seed-real-logs
           path: |
             reports/seed-real.txt
+            reports/backend-logs.txt
+            reports/seed.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e-real:
+    # The real UI and the recorded fixtures against the real backend at the pin (3.0-5): projects contract, then real
+    # (e2e-real/). A required check: no `needs`, so it can never be reported as skipped. Passwords as in seed-real:
+    # masked the moment they are generated (ACCOUNTS_MASK_FD) and scrubbed from the text files this job uploads;
+    # docs/handoff/TESTING.md, "Real backend".
+    name: e2e-real
+    runs-on: ubuntu-26.04
+    # Includes up to 15 minutes for the test-count step to wait for the base commit's master run.
+    timeout-minutes: 50
+    env: { CI: true, PREVIEW_HEALTH_TIMEOUT: "300" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: A pull request run is a merge commit (BASE_REF is its first parent)
+        if: github.event_name == 'pull_request'
+        run: |
+          [ "$(git rev-list --parents -n1 HEAD | wc -w)" -eq 3 ]
+      - name: Backend clone location (outside the workspace)
+        run: echo "CORE_DIR=$RUNNER_TEMP/backend-preview" >> "$GITHUB_ENV"
+      - id: images
+        uses: ./.github/actions/core-images
+        with: { core-ref: "${{ inputs.core_ref }}" }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --legacy-peer-deps
+      - name: The build job's webpack cache (restored only; the build job saves it)
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules/.cache
+          key: cra-preview-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: cra-preview-${{ hashFiles('package-lock.json') }}-
+      - id: pw
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with: { path: ~/.cache/ms-playwright, key: "playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}" }
+      - run: npx playwright install --with-deps chromium
+      # The bundle is built in the background (the build job's command, into build-real) while the backend starts in the
+      # foreground, so that the mask lines reach the runner as they are written and a failed start fails this step. preview.sh
+      # prints the logins: its output goes to the job log (masked) and to no file.
+      - name: Start the backend (migrate, seed, ENV=ci) and build the bundle under test
+        shell: bash
+        env: { NODE_OPTIONS: --max_old_space_size=4096 }
+        run: |
+          mkdir -p reports
+          # Descriptor 3 is this step's own stdout, opened before anything can print: every password is masked the moment
+          # it is generated. npm closes descriptors above 2 (K-94), so preview.sh is not run through it.
+          exec 3>&1
+          export ACCOUNTS_MASK_FD=3
+          BUILD_PATH=build-real npm run build:preview > reports/build-real.log 2>&1 3>&- &
+          build=$!
+          preview=0
+          scripts/preview.sh up --ci-env --no-frontend || preview=$?
+          built=0
+          wait "$build" || built=$?
+          cat reports/build-real.log
+          echo "preview.sh ended with $preview, the build with $built"
+          [ "$preview" = 0 ] && [ "$built" = 0 ]
+      - id: e2e
+        name: Playwright (contract, then real; the projects in package.json config.pwRealProjects)
+        shell: bash
+        run: |
+          # The passwords are masked again in the step whose failures can quote one (the same file, the same values).
+          exec 3>&1
+          export ACCOUNTS_MASK_FD=3
+          node scripts/seed/accounts-file.js ensure ops/preview/.state/accounts.local.json --source seed
+          PW_FLAGS=$(node scripts/ci/pw-projects.js flags real)
+          E2E_REAL=1 npx playwright test $PW_FLAGS
+      - name: Flaky tests
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        env: { FLAKY_FAIL: "${{ github.event_name == 'pull_request' && '--fail' || '' }}" }
+        run: node scripts/ci/flaky-report.js reports/pw-results.json --base "$BASE_REF" $FLAKY_FAIL
+      - id: list
+        name: Playwright's test list of the real-backend run (for the count ratchet)
+        if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+        run: |
+          mkdir -p reports
+          # Assigned on their own lines so that a failing helper (an empty project list) stops the step.
+          PW_FLAGS=$(node scripts/ci/pw-projects.js flags real)
+          PW_CSV=$(node scripts/ci/pw-projects.js csv real)
+          E2E_REAL=1 npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list-real.json
+          echo "projects=$PW_CSV" >> "$GITHUB_OUTPUT"
+      - name: Test counts (real backend) against what the base commit measured
+        if: ${{ !cancelled() && (steps.e2e.outcome != 'skipped' || github.event_name != 'pull_request') }}
+        uses: ./.github/actions/test-counts
+        with:
+          name: pw-real
+          list-key: pwRealProjects
+          measure: ${{ steps.list.outcome == 'success' && format('--project-list pwRealProjects --projects {0} --playwright reports/pw-list-real.json --playwright-results reports/pw-results.json', steps.list.outputs.projects) || '' }}
+          tests-passed: ${{ steps.e2e.outcome == 'success' && steps.list.outcome == 'success' }}
+      # Zipped traces stay as they are: they can hold this run's passwords, of a database that dies with the runner (P-70).
+      # No HTML report exists (playwright.config.js): its embedded data could not be redacted.
+      - id: redact
+        name: Backend logs and reports, redacted
+        if: failure()
+        run: |
+          mkdir -p reports test-results
+          docker compose -p shoonya-preview -f ops/preview/compose.preview.yml -f ops/ci/compose.ci.yml logs --no-color --timestamps > reports/backend-logs.txt 2>&1 || true
+          cp ops/preview/.state/seed.log reports/seed.log 2>/dev/null || true
+          if [ -f ops/preview/.state/accounts.local.json ]; then
+            files=(reports/backend-logs.txt reports/seed.log reports/pw-results.json)
+            find test-results -type f ! -name '*.zip' -print0 > reports/redact-list
+            while IFS= read -r -d '' file; do files+=("$file"); done < reports/redact-list
+            node scripts/seed/accounts-file.js redact ops/preview/.state/accounts.local.json "${files[@]}"
+            node scripts/seed/accounts-file.js scan ops/preview/.state/accounts.local.json "${files[@]}"
+          else
+            echo "no accounts file yet: no password exists to redact"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ failure() && steps.redact.outcome == 'success' }}
+        with:
+          name: e2e-real-report
+          path: |
+            test-results/
+            reports/pw-results.json
             reports/backend-logs.txt
             reports/seed.log
           if-no-files-found: ignore
