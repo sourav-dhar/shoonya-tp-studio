@@ -18,6 +18,15 @@ jest.mock("@heartexlabs/label-studio", () => {
       this.options = options;
       this.destroyed = 0;
       made.push(this);
+      // `late`: as 1.4.0, `destroy` does nothing until the screen is built, a few turns after `new`
+      if (Mock.late) {
+        this.destroy = () => {};
+        Promise.resolve().then(() => {
+          this.destroy = () => {
+            this.destroyed += 1;
+          };
+        });
+      }
     }
 
     destroy() {
@@ -38,6 +47,7 @@ let http;
 beforeEach(() => {
   jest.useFakeTimers();
   LabelStudio.made.length = 0;
+  LabelStudio.late = false;
   localStorage.setItem("shoonya_access_token", "tok");
 });
 afterEach(() => {
@@ -272,4 +282,41 @@ it.each([
   await someone.click(screen.getByRole("button", { name: "Try again" }));
   await settle();
   expect(LabelStudio.made).toHaveLength(1);
+});
+
+it("takes down a screen that was still being built", async () => {
+  LabelStudio.late = true;
+  serve({ body: SERVER });
+  const view = open();
+  const someone = user();
+  await someone.click(screen.getByRole("checkbox", { name: "Show preview" }));
+  await wait();
+  await wait(0);
+  // unmounted in the same turn as the screen is made, before its `destroy` is the real one
+  await act(async () => {
+    while (!LabelStudio.made.length) await Promise.resolve(); // eslint-disable-line no-await-in-loop
+    view.unmount();
+  });
+  await wait(0);
+  expect(LabelStudio.made[0].destroyed).toBe(1);
+});
+
+it.each([
+  [{ status: 429, body: { detail: "Request was throttled. Expected available in 60 seconds." } }],
+  [{ status: 500, body: {} }],
+])("shows the preview again when a refused change is undone (%#)", async (refusal) => {
+  let answer = { body: SERVER };
+  serve(() => answer);
+  const view = open();
+  await show(user());
+
+  answer = refusal;
+  view.change({ schema: titled("Changed") });
+  await settle();
+  answer = { body: SERVER };
+  view.change({ schema: DRAFT });
+  await settle();
+
+  expect(screen.queryByText("Updating the preview.")).not.toBeInTheDocument();
+  expect(view.onCheck).toHaveBeenLastCalledWith({ valid: true, schema: DRAFT });
 });

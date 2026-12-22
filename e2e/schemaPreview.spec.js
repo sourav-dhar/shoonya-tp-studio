@@ -59,6 +59,21 @@ test("shows the server's form, lets the owner try it and cannot submit", async (
   expect(errors).toEqual([]);
 });
 
+// Label Studio binds Enter for the whole document and stops its default, which would take it from every button and link.
+test("Enter still presses buttons while and after a preview is shown", async ({ page }) => {
+  await openPreview(page);
+  const enterOn = async (name) => {
+    await page.getByRole("button", { name, exact: true }).focus();
+    await page.keyboard.press("Enter");
+  };
+  await enterOn("Add question");
+  await expect(page.getByRole("group", { name: "Question 5", exact: true })).toBeVisible();
+  await pressAt(page, toggle(page));
+  await expect(region(page).locator(".ant-radio-wrapper")).toHaveCount(0);
+  await enterOn("Add question");
+  await expect(page.getByRole("group", { name: "Question 6", exact: true })).toBeVisible();
+});
+
 test("hostile sample text in the preview is shown as text", async ({ page }) => {
   const { sent } = await openPreview(page);
   const hostile = '<img src=x onerror="window.__pwned=1"><svg onload="window.__pwned=2"></svg> $f_url {{7*7}}';
