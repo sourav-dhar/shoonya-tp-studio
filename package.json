@@ -80,7 +80,7 @@
     "build:e2e": "PUBLIC_URL=/ REACT_APP_BASE_URL=http://api.test react-scripts build",
     "e2e": "playwright test",
     "e2e:csp": "playwright test --project=csp",
-    "test:scripts": "node --test \"scripts/**/*.test.js\" \"e2e/support/**/*.test.js\"",
+    "test:scripts": "node --test \"scripts/**/*.test.js\" \"e2e/support/**/*.test.js\" \"e2e-real/**/*.test.js\"",
     "fixtures:discover": "node scripts/fixtures/discover.js",
     "fixtures:record": "node scripts/fixtures/record.js",
     "fixtures:scan": "node scripts/fixtures/scan.js e2e/fixtures --require-files",
