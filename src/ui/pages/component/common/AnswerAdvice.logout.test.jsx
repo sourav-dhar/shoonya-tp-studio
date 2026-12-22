@@ -11,6 +11,7 @@ import { userForRole } from "../../../../test-utils/users";
 import configs from "../../../../config/config";
 import { keepAdvice, keptAdvice } from "../../../../utils/answerAdvice";
 import { handleUnauthorized } from "../../../../utils/sessionExpiry";
+import useLogin from "../../container/UserManagement/useLogin";
 
 jest.mock("../../container/Transliteration/Transliteration", () =>
   function MockTransliteration() {
@@ -66,6 +67,51 @@ it("is taken off the screen and out of the tab when the session expires", () => 
     handleUnauthorized(`${configs.BASE_URL}/projects/`, jest.fn());
   });
 
+  expect(screen.queryByText("Write it: much shorter.")).not.toBeInTheDocument();
+  expect(keptAdvice()).toBeNull();
+});
+
+it("is taken off when the session ended in another tab and this one then hears a 401", () => {
+  renderWithProviders(<AnswerAdvice />);
+  act(save);
+  localStorage.clear(); // what Logout in another tab leaves this one with: its own sessionStorage is untouched
+
+  act(() => {
+    handleUnauthorized(`${configs.BASE_URL}/projects/`, jest.fn());
+  });
+
+  expect(screen.queryByText("Write it: much shorter.")).not.toBeInTheDocument();
+  expect(keptAdvice()).toBeNull();
+});
+
+// the login sheet's own logic, without its page
+const SignIn = () => {
+  const { submit } = useLogin();
+  return (
+    <button type="button" onClick={submit}>
+      sign in
+    </button>
+  );
+};
+
+it("is not shown to whoever signs in next at this tab", async () => {
+  localStorage.clear();
+  http = mockHttp({
+    "POST /users/auth/jwt/create": { body: { access: "a", refresh: "r" } },
+    "GET /users/account/me/fetch/": { body: userForRole(1) },
+  });
+  save();
+  renderWithProviders(
+    <>
+      <SignIn />
+      <AnswerAdvice />
+    </>
+  );
+  expect(screen.getByText("Write it: much shorter.")).toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole("button", { name: "sign in" }));
+
+  await waitFor(() => expect(localStorage.getItem("shoonya_access_token")).toBe("a"));
   expect(screen.queryByText("Write it: much shorter.")).not.toBeInTheDocument();
   expect(keptAdvice()).toBeNull();
 });
