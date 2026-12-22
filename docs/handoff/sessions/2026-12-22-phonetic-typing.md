@@ -4,6 +4,7 @@
 |---|---|
 | Task | `phonetic-typing` (owner request, no card) |
 | Branch | `feat/phonetic-typing`, built on `fix/review-save-bugs` (pull request #51) |
+| PR | `#54` |
 | State at the end | `in-review` |
 | Models | execution and review Sonnet |
 

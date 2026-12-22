@@ -6,7 +6,7 @@ order: 240
 depends: []
 state: in-review
 branch: feat/phonetic-typing
-pr:
+pr: 54
 merged:
 released:
 repo: frontend
