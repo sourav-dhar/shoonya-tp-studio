@@ -43,6 +43,12 @@ export const cannotShow = (row, config) => {
 export const CANNOT_SHOW_REVIEW =
   "Some saved answers cannot be shown with this project's form. Auto-save is off; saving would remove them.";
 
+// What they say for a skipped or sent back row that holds answers of its own, while the screen shows those below it.
+export const KEPT_ANSWERS =
+  "Auto-save is off to keep the answers you saved on this task. Saving replaces them with the ones shown.";
+
+export const holdsAnswers = (row) => Array.isArray(row?.result) && row.result.length > 0;
+
 // The statuses of submitted work: of an annotator, a reviewer and a super checker.
 const SUBMITTED = [
   "labeled",

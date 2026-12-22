@@ -169,6 +169,7 @@ const AUDIO_PROJECT_SAVE_CHECK = [
 
 const LabelStudioWrapper = ({
   annotationNotesRef,
+  notesTaskId,
   loader,
   showLoader,
   hideLoader,
@@ -293,7 +294,17 @@ const LabelStudioWrapper = ({
       }));});
   }, []);
 
+  // The notes to send with a save. Nothing, so that the server keeps its own, while the box is empty only because the
+  // saved notes are not in it yet.
+  const notesToSend = () => {
+    const editor = annotationNotesRef.current.getEditor();
+    return notesTaskId.current !== urlTaskId.current && !editor.getText().trim()
+      ? undefined
+      : JSON.stringify(editor.getContents());
+  };
+
   const tasksComplete = (id) => {
+    shownTaskId.current = null; // the notes are about to be emptied: no auto-save from here
     if (id) {
       resetNotes();
       // navigate(`/projects/${projectId}/task/${id}`, {replace: true});
@@ -555,7 +566,7 @@ const LabelStudioWrapper = ({
               load_time.current,
               annotation.lead_time,
               "skipped",
-              JSON.stringify(annotationNotesRef.current.getEditor().getContents())
+              notesToSend()
             ).then(() => {
               getNextProject(projectId, taskData.id).then((res) => {
                 hideLoader();
@@ -636,7 +647,7 @@ const LabelStudioWrapper = ({
               }
               const status = annotation_status.current;
               // Read what is sent now: the user may be on another task when the stored row has been read.
-              const notes = JSON.stringify(annotationNotesRef.current.getEditor().getContents());
+              const notes = notesToSend();
               const loadedAt = load_time.current;
               const languages = { current: selectedLanguages.current };
               const domain = { current: ocrDomain.current };
@@ -906,6 +917,8 @@ const LabelStudioWrapper = ({
       autoSave &&
       lsfRef.current?.store?.annotationStore?.selected &&
       taskData?.id === shownTaskId.current && String(taskData?.id) === urlTaskId.current &&
+      // the saved notes are in the box: an empty one must not be written over them
+      notesTaskId.current === urlTaskId.current &&
       taskData.task_status.toLowerCase() !== "labeled"
     ) {
       if (taskData?.annotation_status !== "freezed") {
@@ -927,7 +940,7 @@ const LabelStudioWrapper = ({
             load_time.current,
             row.lead_time,
             row.annotation_status,
-            JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+            notesToSend(),
             true,
             selectedLanguages,
             ocrDomain
@@ -975,7 +988,7 @@ const LabelStudioWrapper = ({
             load_time.current,
             row.lead_time,
             row.annotation_status,
-            JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+            notesToSend(),
             true,
             selectedLanguages,
             ocrDomain
@@ -1759,6 +1772,8 @@ export default function LSF() {
   const [showGlossary, setShowGlossary] = useState(false);
   const annotationNotesRef = useRef(null);
   const reviewNotesRef = useRef(null);
+  // The task whose saved notes are in the notes boxes; null while they are empty only because they are not read yet.
+  const notesTaskId = useRef(null);
   const { taskId } = useParams();
   const [taskData, setTaskData] = useState([]);
   const [annotationtext,setannotationtext] = useState('')
@@ -1820,8 +1835,19 @@ export default function LSF() {
   };
 
   useEffect(() => {
+    // an answer for a task that has been left must not fill the next one's boxes
+    let left = false;
     fetchAnnotation(taskId).then((data) => {
-      if (data && Array.isArray(data) && data.length > 0) {
+      if (left) return;
+      if (!Array.isArray(data)) {
+        setAlertData({
+          open: true,
+          message: "The saved notes could not be loaded, so auto-save is off. Reload the page.",
+          variant: "error",
+        });
+        return;
+      }
+      if (data.length > 0) {
         console.log(annotationNotesRef);
         annotationNotesRef.current.value = data[0].annotation_notes ?? "";
         reviewNotesRef.current.value = data[0].review_notes ?? "";
@@ -1853,10 +1879,15 @@ export default function LSF() {
         setannotationtext(annotationNotesRef.current.getEditor().getText());
         setreviewtext(reviewNotesRef.current.getEditor().getText());
       }
+      notesTaskId.current = taskId;
     });
+    return () => {
+      left = true;
+    };
   }, [taskId]);
 
   const resetNotes = () => {
+    notesTaskId.current = null;
     setShowNotes(false);
     annotationNotesRef.current.getEditor().setContents([]);
     reviewNotesRef.current.getEditor().setContents([]);
@@ -2047,6 +2078,7 @@ export default function LSF() {
           getTaskData={getTaskData}
           resetNotes={() => resetNotes()}
           annotationNotesRef={annotationNotesRef}
+          notesTaskId={notesTaskId}
           loader={loader}
           showLoader={showLoader}
           hideLoader={hideLoader}
