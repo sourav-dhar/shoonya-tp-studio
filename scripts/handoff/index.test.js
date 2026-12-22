@@ -514,13 +514,11 @@ test("a Handoff-legacy-edit reason needs 10 characters", () => {
   });
 });
 
-test("--next falls back to the legacy NEXT line", () => {
+test("--next no longer reads the NEXT: line of the old table", () => {
   withRepo((dir) => {
     const r = run(dir, "--next");
-    assert.equal(r.code, 0, r.out);
-    assert.equal(r.stdout.trim(), "NEXT: do task x");
-    fs.rmSync(path.join(dir, "docs/handoff/PHASE3-STATUS.md"));
-    assert.equal(run(dir, "--next").code, 1);
+    assert.equal(r.code, 1, r.out);
+    assert.equal(r.stdout, "");
   });
 });
 
