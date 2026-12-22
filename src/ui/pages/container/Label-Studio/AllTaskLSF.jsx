@@ -37,6 +37,7 @@ import { translate } from '../../../../config/localisation';
 import { labelConfigJS } from './labelConfigJSX';
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
+import { entriesToSave, rowOf } from "./annotationSave";
 //used just in postAnnotation to support draft status update.
 
 const LabelStudioWrapper = ({annotationNotesRef, loader, showLoader, hideLoader, resetNotes}) => {
@@ -313,18 +314,24 @@ useEffect(() => {
 
         onSkipTask: function () {
         //   message.warning('Notes will not be saved for skipped tasks!');
-          let annotation = annotations.find((annotation) => !annotation.parentAnnotation);
-          console.log("onSkip", annotation)
+          // the row on screen, not the first of the task's rows
+          let annotation = rowOf(annotations, lsfRef.current?.store?.annotationStore?.selected);
           if (annotation) {
             showLoader();
             patchAnnotation(
+              taskId,
               null,
               annotation.id,
               load_time,
               annotation.lead_time,
               "skipped",
               annotationNotesRef.current.value
-            ).then(() => {
+            ).then((res) => {
+              if (res?.status !== 200) {
+                hideLoader();
+                setSnackbarInfo({ open: true, message: "Error in skipping the task", variant: "error" });
+                return;
+              }
               getNextProject(projectId, taskData.id).then((res) => {
                 hideLoader();
                 tasksComplete(res?.id || null);
@@ -354,40 +361,39 @@ useEffect(() => {
           }
           else {
             if (taskData.annotation_status !== "freezed") {
-              for (let i = 0; i < annotations.length; i++) {
-                if (!annotations[i].result?.length || annotation.serializeAnnotation()[0].id === annotations[i].result[0].id) {
-                  showLoader();
+              const row = rowOf(annotations, annotation);
+              if (row) {
+                showLoader();
 
-                  for (let i = 0; i < temp.length; i++) {
-                    if(temp[i].type === "relation"){
-                      continue;
-                    }else if (temp[i].value.text) {
-                      temp[i].value.text = [temp[i].value.text[0]]
-                    }
+                for (let i = 0; i < temp.length; i++) {
+                  if(temp[i].type === "relation"){
+                    continue;
+                  }else if (temp[i].value.text) {
+                    temp[i].value.text = entriesToSave(temp[i], labelConfig);
                   }
-                  patchAnnotation(
-                    temp,
-                    annotations[i].id,
-                    load_time,
-                    annotations[i].lead_time,
-                    annotation_status.current,
-                    annotationNotesRef.current.value,
-                    {},
-                    false,
-                    selectedLanguages,
-                    ocrDomain
-                    ).then(() => {
-                      if (localStorage.getItem("labelAll"))
-                        getNextProject(projectId, taskData.id).then((res) => {
-                          hideLoader();
-                          tasksComplete(res?.id || null);
-                        })
-                      else{
-                        hideLoader();
-                        window.location.reload();
-                      }
-                    });
                 }
+                patchAnnotation(
+                  taskId,
+                  temp,
+                  row.id,
+                  load_time,
+                  row.lead_time,
+                  annotation_status.current,
+                  annotationNotesRef.current.value,
+                  false,
+                  selectedLanguages,
+                  ocrDomain
+                  ).then(() => {
+                    if (localStorage.getItem("labelAll"))
+                      getNextProject(projectId, taskData.id).then((res) => {
+                        hideLoader();
+                        tasksComplete(res?.id || null);
+                      })
+                    else{
+                      hideLoader();
+                      window.location.reload();
+                    }
+                  });
               }
             } 
             else
@@ -399,16 +405,13 @@ useEffect(() => {
         }},
 
         onDeleteAnnotation: function (ls, annotation) {
-          for (let i = 0; i < annotations.length; i++) {
-            if (annotation.serializeAnnotation()[0].id === annotations[i].result[0].id) {
-              deleteAnnotation(
-                annotations[i].id
-              );
-              var c = ls.annotationStore.addAnnotation({
-                userGenerate: true,
-              });
-              ls.annotationStore.selectAnnotation(c.id);
-            }
+          const row = rowOf(annotations, annotation);
+          if (row) {
+            deleteAnnotation(row.id);
+            var c = ls.annotationStore.addAnnotation({
+              userGenerate: true,
+            });
+            ls.annotationStore.selectAnnotation(c.id);
           }
         }
       });

@@ -1,0 +1,39 @@
+// Which annotation row a Label Studio task screen may write.
+
+// The server row behind the annotation in Label Studio. Label Studio keeps the row's id as `pk`. The ids inside the
+// result cannot identify a row: they change when an answer is removed or ticked again, and a reviewer's copy of a row
+// carries the same ones.
+export const rowOf = (rows, selected) =>
+  selected && selected.type !== "prediction"
+    ? rows.find((row) => String(row.id) === String(selected.pk))
+    : undefined;
+
+// The same, but only the row remembered as this user's to write (null on a read-only screen).
+export const editableRow = (rows, rowId, selected) => {
+  const row = rowOf(rows, selected);
+  return row && row.id === rowId ? row : undefined;
+};
+
+// Is `name` a text box of the config with no `value` to start from? False when the config does not show it.
+const startsEmpty = (config, name) => {
+  const boxes = String(config).match(/<TextArea\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g) || [];
+  const box = boxes.find((tag) => /\sname\s*=\s*(["'])(.*?)\1/.exec(tag)?.[2] === name);
+  return Boolean(box) && !/\svalue\s*=/.test(box.replace(/"[^"]*"|'[^']*'/g, '""'));
+};
+
+// The entries of a text box to send. When Label Studio reopens a saved row it adds the box's configured `value` again
+// as one more entry, so such a box sends only its first entry, the saved one. A box without a `value` (audio
+// segments, OCR regions) sends every entry.
+export const entriesToSave = ({ from_name, value }, config) => {
+  const text = Array.isArray(value.text) ? value.text : [value.text];
+  return startsEmpty(config, from_name) ? text : text.slice(0, 1);
+};
+
+// Does the row hold an answer the config has no place for? Label Studio leaves it out without a word, so a save nobody
+// asked for (auto-save, Clear All) would delete it.
+export const cannotShow = (row, config) => {
+  const names = new Set(Array.from(String(config).matchAll(/\sname\s*=\s*(["'])(.*?)\1/g), (match) => match[2]));
+  return (row?.result || []).some(
+    ({ type, from_name, to_name }) => type !== "relation" && from_name && !(names.has(from_name) && names.has(to_name)),
+  );
+};

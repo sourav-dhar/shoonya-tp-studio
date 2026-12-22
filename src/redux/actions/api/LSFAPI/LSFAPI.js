@@ -135,7 +135,8 @@ const patchAnnotation = async (
 ) => {
   try {
     const res = await axiosInstance.patch(`/annotation/${annotationID}/`, {
-      ...(annotation_status !== "skipped" && {
+      // Skip sends no answers; auto-save of a skipped row does (the backend reads them on every auto-save)
+      ...((annotation_status !== "skipped" || autoSave) && {
         result: cleanOcrBidiIsolates(result),
       }),
       ...(annotation_status && {

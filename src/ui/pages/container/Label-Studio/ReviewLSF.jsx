@@ -59,6 +59,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
+import { entriesToSave } from "./annotationSave";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -660,7 +661,7 @@ useEffect(() => {
                 if(temp[i].type === "relation"){
                   continue;
                 }else if (temp[i].value.text) {
-                  temp[i].value.text = [temp[i].value.text[0]];
+                  temp[i].value.text = entriesToSave(temp[i], labelConfig);
                 }
               }
 
@@ -1051,12 +1052,14 @@ useEffect(() => {
     if (autoSave && lsfRef.current?.store?.annotationStore?.selected && taskData.task_status.toLowerCase() !== "accepted" && taskData.task_status.toLowerCase() !== "accepted_with_minor_changes" && taskData.task_status.toLowerCase() !== "accepted_with_major_changes") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
+        // a prediction on screen is not this user's work: never write it into their row unasked
+        if (annotation.type === "prediction") return;
         let temp = annotation.serializeAnnotation();
         for (let i = 0; i < temp.length; i++) {
           if(temp[i].type === "relation"){
             continue;
           }else if (temp[i].value.text) {
-            temp[i].value.text = [temp[i].value.text[0]];
+            temp[i].value.text = entriesToSave(temp[i], labelConfig);
           }
         }
         let review = annotations.filter(
@@ -1096,6 +1099,8 @@ useEffect(() => {
     if (lsfRef.current?.store?.annotationStore?.selected && taskData.task_status.toLowerCase() !== "accepted" && taskData.task_status.toLowerCase() !== "accepted_with_minor_changes" && taskData.task_status.toLowerCase() !== "accepted_with_major_changes") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
+        // a prediction on screen is not this user's work: never write it into their row unasked
+        if (annotation.type === "prediction") return;
         let temp = annotation.serializeAnnotation();
         for (let i = 0; i < temp.length; i++) {
           if (temp[i].parentID !== undefined){
@@ -1104,7 +1109,7 @@ useEffect(() => {
           if(temp[i].type === "relation"){
             continue;
           }else if (temp[i].value.text) {
-            temp[i].value.text = [temp[i].value.text[0]];
+            temp[i].value.text = entriesToSave(temp[i], labelConfig);
           }
         }
         let review = annotations.filter(
@@ -1300,7 +1305,10 @@ useEffect(() => {
   };
 
   // Keyboard shortcut handler - DIRECT INSERTION
+  // Formula marks belong to OCR; elsewhere Shift+D, V and F are capital letters.
+  const isOcrProject = Boolean(ProjectDetails?.project_type?.includes("OCR"));
   useEffect(() => {
+    if (!isOcrProject) return undefined;
     const handleGlobalKeyDown = (event) => {
       // Check if any editor is focused
       if (!isTextareaFocused) return;
@@ -1360,7 +1368,7 @@ useEffect(() => {
     return () => {
       document.removeEventListener('keydown', handleGlobalKeyDown, true);
     };
-  }, [isTextareaFocused]);
+  }, [isTextareaFocused, isOcrProject]);
 
   // Enhanced editor focus handler
   const handleEditorFocus = (event) => {
