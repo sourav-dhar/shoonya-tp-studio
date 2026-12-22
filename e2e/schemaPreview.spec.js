@@ -30,7 +30,7 @@ test("shows the server's form, lets the owner try it and cannot submit", async (
   await expect(region(page).locator(".lsf-richtext__container")).toHaveText("The first record of the dataset.");
   await expect(region(page).getByText("Why drop it?")).toBeHidden();
 
-  await page.locator("h1").click(); // the keyboard is on the page, not in a control
+  await page.getByRole("heading", { name: "Form builder" }).click(); // the keyboard is on the page, not in a control
   await page.keyboard.press("d");
   await expect(region(page).getByText("Why drop it?")).toBeVisible();
 
@@ -47,14 +47,14 @@ test("shows the server's form, lets the owner try it and cannot submit", async (
   await expect(region(page).getByRole("heading", { name: "Keep this document?" })).toHaveCount(0);
   await expect(radio(page, "Drop")).toHaveCount(1);
   await expect(region(page).getByText("Why drop it?")).toBeHidden();
-  await page.locator("h1").click();
+  await page.getByRole("heading", { name: "Form builder" }).click();
   await page.keyboard.press("d");
   await expect(region(page).getByText("Why drop it?")).toBeVisible();
 
   // hidden, the screen is taken down and its keys do nothing
   await pressAt(page, toggle(page));
   await expect(region(page).locator(".ant-radio-wrapper")).toHaveCount(0);
-  await page.locator("h1").click();
+  await page.getByRole("heading", { name: "Form builder" }).click();
   await page.keyboard.press("k");
   expect(errors).toEqual([]);
 });

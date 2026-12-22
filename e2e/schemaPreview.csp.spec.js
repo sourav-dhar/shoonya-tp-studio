@@ -22,7 +22,7 @@ test("the preview's annotation screen runs under the enforced policy", async ({ 
   await useKeepDrop(page);
   const region = page.getByRole("region", { name: "Preview (example, not saved)" });
   await expect(region.getByRole("heading", { name: "Keep this document?" })).toBeVisible();
-  await page.locator("h1").click();
+  await page.getByRole("heading", { name: "Form builder" }).click();
   await page.keyboard.press("d");
   await expect(region.getByText("Why drop it?")).toBeVisible();
 

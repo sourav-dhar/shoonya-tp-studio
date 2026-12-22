@@ -58,14 +58,19 @@ async function settle() {
   await wait(0);
 }
 
+// the preview under the app's providers, with its properties held here so that a test can change them
 function open(props = {}) {
   const onCheck = jest.fn();
-  const view = renderWithProviders(<SchemaPreview schema={DRAFT} datasetId="7" onCheck={onCheck} {...props} />, { role: 5 });
-  return { ...view, onCheck };
+  let set;
+  const Harness = () => {
+    const [current, setCurrent] = React.useState({ schema: DRAFT, datasetId: "7", onCheck, ...props });
+    set = setCurrent;
+    return <SchemaPreview {...current} />;
+  };
+  const view = renderWithProviders(<Harness />, { role: 5 });
+  const change = (changes) => act(() => set((current) => ({ ...current, ...changes })));
+  return { ...view, onCheck, change };
 }
-
-const again = (view, schema, props = {}) =>
-  view.rerender(<SchemaPreview schema={schema} datasetId="7" onCheck={view.onCheck} {...props} />);
 
 const show = async (someone) => {
   await someone.click(screen.getByRole("checkbox", { name: "Show preview" }));
@@ -122,7 +127,7 @@ it("destroys the old preview when the form changes, when it stops being valid an
   const [first] = LabelStudio.made;
 
   answer = { ...SERVER, label_config: "<View/>" };
-  again(view, titled("Changed"));
+  view.change({ schema: titled("Changed") });
   expect(view.onCheck).toHaveBeenLastCalledWith({ valid: false, schema: titled("Changed") });
   await settle();
   expect(first.destroyed).toBeGreaterThan(0);
@@ -133,13 +138,13 @@ it("destroys the old preview when the form changes, when it stops being valid an
   expect(first.node).not.toBeInTheDocument();
 
   answer = { message: "The questions are not valid.", problems: [{ path: "title", message: "Empty." }] };
-  again(view, titled(""));
+  view.change({ schema: titled("") });
   await settle();
   expect(second.destroyed).toBeGreaterThan(0);
   expect(LabelStudio.made).toHaveLength(2);
 
   answer = SERVER;
-  again(view, DRAFT);
+  view.change({ schema: DRAFT });
   await settle();
   const third = LabelStudio.made[2];
   view.unmount();
@@ -152,7 +157,7 @@ it("asks once, after the typing has stopped", async () => {
   await user().click(screen.getByRole("checkbox", { name: "Show preview" }));
   for (const title of ["a", "ab", "abc"]) {
     await wait(300);
-    again(view, titled(title));
+    view.change({ schema: titled(title) });
   }
   expect(http.calls).toEqual([]);
   await settle();
@@ -202,7 +207,7 @@ it("puts sample text in place of the record, and example text where there is no 
   expect(http.calls.at(-1).body).toEqual({ schema, sample_fields: { text: "<b>mine</b>" } });
 
   await someone.clear(screen.getByRole("textbox", { name: "Sample text (optional)" }));
-  view.rerender(<SchemaPreview schema={schema} datasetId={null} />);
+  view.change({ datasetId: null });
   await settle();
   expect(http.calls.at(-1).body).toEqual({
     schema,
@@ -217,7 +222,7 @@ it("does not show a late answer about an older draft", async () => {
   global.fetch = (...args) => new Promise((resolve) => waiting.push(() => real(...args).then(resolve)));
   const view = open();
   await show(user());
-  again(view, titled("Newer"));
+  view.change({ schema: titled("Newer") });
   await settle();
   expect(waiting).toHaveLength(2);
 
