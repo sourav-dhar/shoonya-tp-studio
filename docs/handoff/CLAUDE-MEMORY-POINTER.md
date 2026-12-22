@@ -7,7 +7,7 @@ that holds the `shoonya` folder with the repositories, `<repo>/../..`), so start
 controller writes them into the memory file, which is local. The controller of each session makes
 sure that memory holds exactly the entry below (file name `shoonya-phase3-handoff.md`) and the
 index line under it. Update this file and the memory together when the entry point or a rule changes. The entry
-carries no task state (that is `PHASE3-STATUS.md`) and no private facts.
+carries no task state (that is `docs/handoff/status/`) and no private facts.
 
 ## Memory file `shoonya-phase3-handoff.md`
 
@@ -21,9 +21,9 @@ Shoonya phase 3 restyles the logged-in frontend (fork sourav-dhar/shoonya-tp-stu
 design without changing behaviour; annotation screens are phases 4-5. Sessions start in <workspace>
 (this memory is keyed by that directory).
 
-Start every session at <repo>/docs/handoff/README.md, then
-PHASE3-STATUS.md (its NEXT: line) and the newest note in docs/handoff/sessions/; run scripts/handoff-check.sh
-(from task 3.0-1b on).
+Start every session at <repo>/docs/handoff/README.md, then run scripts/handoff-check.sh (it prints the NEXT: line,
+computed from docs/handoff/status/, and writes docs/handoff/generated/) and read the newest note in
+docs/handoff/sessions/.
 
 Rules:
 - One task = one fresh session = one branch phase3/<task-id>-<slug> = one PR. The task's own plan is written
@@ -32,8 +32,8 @@ Rules:
 - Opus at high effort for planning; Sonnet at high effort for reviews (scoped to the change) and for execution;
   Opus at extra-high effort only when the owner asks (for example the final whole-application review).
 - gh: always pass --repo sourav-dhar/shoonya-tp-studio (or shoonya-tp-core) and --base master.
-- Owner decisions D1-D19 are pending with defaults (PHASE3-STATUS.md); ask one at a time at the task that needs
-  them; merge only after the owner says "merge".
+- Owner decisions D1-D19 are pending with defaults (table in docs/handoff/generated/PHASE3-STATUS.md); ask one at a
+  time at the task that needs them; merge only after the owner says "merge".
 - Both repos are public: no server address, email, key path, cloud id or secret in any file, commit or PR.
   Private facts: <repo>/../PRIVATE-HANDOFF.md (outside git). Postponed questions:
   <repo>/../PARKED-ITEMS.md.
@@ -41,8 +41,9 @@ Rules:
   (ids P-<task>-<n>, D-<task>-<n>, K-<task>-<n>); DECISIONS.md and KNOWN-ISSUES.md are frozen; read the full tables
   with npm run handoff:index (docs/handoff/generated/, git-ignored, never committed). A change to an old row is an
   overlay file with its id. Details: docs/handoff/decisions/README.md.
-- End every session: update PHASE3-STATUS.md, record decisions and issues as files (above) and write a session note
-  from docs/handoff/sessions/TEMPLATE.md.
+- End every session: update only your task's docs/handoff/status/<task-id>.md (merged is derived; never edit
+  PHASE3-STATUS.md), record decisions and issues as files (above) and write a session note from
+  docs/handoff/sessions/TEMPLATE.md.
 ```
 
 ## Index line for `MEMORY.md`

@@ -87,8 +87,9 @@ that is not in `DECISIONS.md` fails the check, and so does an overlay with a tas
 `npm run handoff:check` (and the `unit` job, with `--against`) fails on: a file name that differs from its id, a
 duplicate id, a task that differs from the id's scope, a numeric id above the ceiling, a missing field or section, an
 unknown field or section, a bad date, status or kind, an overlay of an unknown row, a `<fill in>` left in a file, a
-file under `docs/handoff/generated/` that git tracks, and (with `--against <ref>`) a change to `DECISIONS.md` or
-`KNOWN-ISSUES.md` in a pull request none of whose commits has a line `Handoff-legacy-edit: <reason>` (a reason of at
+file under `docs/handoff/generated/` that git tracks, an invalid status file (`../status/README.md`), and (with
+`--against <ref>`) a change to `DECISIONS.md`, `KNOWN-ISSUES.md`, `PHASE3-STATUS.md` or `OWNER-SUMMARY.md` in a pull
+request none of whose commits has a line `Handoff-legacy-edit: <reason>` (a reason of at
 least 10 characters). When the entries are invalid, `npm run handoff:index` and the handoff check remove the old
 `docs/handoff/generated/` tables and write `generated/INVALID.txt`, so an outdated table is never read as current.
 
@@ -101,8 +102,9 @@ into it): a ref that HEAD already contains has no changes of its own to compare,
 git fetch origin
 git switch -c <new-branch> origin/master
 npm run handoff:convert -- --ref <the old branch> --task <task>   # its new rows become files, its changed cells overlays
+                                                                  # (status-table rows too: ../status/README.md)
 git merge <the old branch>                                        # the table files conflict:
-git checkout origin/master -- docs/handoff/DECISIONS.md docs/handoff/KNOWN-ISSUES.md   # take master's tables, commit
+git checkout origin/master -- docs/handoff/DECISIONS.md docs/handoff/KNOWN-ISSUES.md docs/handoff/PHASE3-STATUS.md   # master's, commit
 npm run handoff:check
 ```
 
