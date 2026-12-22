@@ -22,7 +22,9 @@ const COLUMNS = [
 ];
 const VALID = { label_config: "<View></View>", task_data: {}, problems: [] };
 
-// queries by role over a whole form of MUI controls are slow in jsdom
+// The form is large and jsdom is slow at queries by role over all of it (hundreds of ms each, seconds under
+// coverage in CI). Rows, boxes and buttons are therefore found by their text and label; "rows and controls are
+// named for assistive technology" below checks the roles and names once, on a small form.
 jest.setTimeout(30000);
 
 let http;
@@ -39,56 +41,75 @@ function open({ routes = {}, route = "/annotation-schema/new?dataset=7" } = {}) 
   return { user: userEvent.setup(), ...renderWithProviders(<SchemaBuilder />, { route, role: 5 }) };
 }
 
-const question = (n) => screen.getByRole("group", { name: `Question ${n}` });
-const field = (n) => screen.getByRole("group", { name: `Field ${n}` });
-const option = (q, n, noun = "Option") => within(question(q)).getByRole("group", { name: `${noun} ${n}` });
-const questionCount = () => screen.queryAllByRole("group", { name: /^Question \d+$/ }).length;
-const codeBox = (scope) => within(scope).getByRole("textbox", { name: /^Code/ });
-const labelBox = (scope) => within(scope).getByRole("textbox", { name: /^Label/ });
+/* eslint-disable testing-library/no-node-access -- finding by text, then stepping to the control, is what keeps
+   these tests fast (see the top of this block) */
+const row = (name, level, scope = document.body) =>
+  within(scope).getByText(name, { selector: level }).closest('[role="group"]');
+const question = (n) => row(`Question ${n}`, "h3");
+const field = (n) => row(`Field ${n}`, "h3");
+const option = (q, n, noun = "Option") => row(`${noun} ${n}`, "h4", question(q));
+const questionCount = () => screen.queryAllByText(/^Question \d+$/, { selector: "h3" }).length;
+const fieldCount = () => screen.queryAllByText(/^Field \d+$/, { selector: "h3" }).length;
+/** A text box by its label. */
+const box = (name, scope = document.body) => within(scope).getByText(name, { selector: "label" }).control;
+/** A list (MUI select) by its label. */
+const list = (name, scope = document.body) =>
+  within(scope).getByText(name, { selector: "label" }).parentElement.querySelector('[role="button"]');
+const button = (name, scope = document.body) => within(scope).getByText(name, { selector: "button" });
+const queryButton = (name, scope = document.body) => within(scope).queryByText(name, { selector: "button" });
+/** A button that shows an icon only. */
+const icon = (name) => document.querySelector(`button[aria-label="${name}"]`);
+const codeBox = (scope) => box(/^Code/, scope);
+const labelBox = (scope) => box(/^Label/, scope);
+/* eslint-enable testing-library/no-node-access */
 
 async function choose(user, scope, label, optionName) {
-  await user.click(within(scope).getByRole("button", { name: label }));
+  await user.click(list(label, scope));
   await user.click(screen.getByRole("option", { name: optionName }));
 }
 
-async function usePreset(user, title = keepDrop.title) {
-  await screen.findByRole("button", { name: "Use this form" });
+/** Puts `text` in place of what a box holds, as one input event: a key at a time re-renders the form each time. */
+async function replaceText(user, element, text) {
+  await user.clear(element);
+  await user.paste(text);
+}
+
+async function loadPreset(user, title = keepDrop.title) {
+  await screen.findByText("Use this form", { selector: "button" });
   await choose(user, document.body, /^Ready-made form/, title);
-  await user.click(screen.getByRole("button", { name: "Use this form" }));
+  await user.click(button("Use this form"));
 }
 
 /** Runs the server check and gives back the body that was sent. */
 async function check(user) {
   const before = http.calls.filter((c) => c.method === "POST").length;
-  // a dialog that is still fading out hides the page from queries by role
-  await user.click(await screen.findByRole("button", { name: "Check the form" }, { timeout: 10000 }));
+  // wait until a dialog that is still fading out is gone
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 10000 });
+  await user.click(button("Check the form"));
   await waitFor(() => expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(before + 1));
-  await screen.findByRole("button", { name: "Check the form" }, { timeout: 10000 });
+  await screen.findByText("Check the form", { selector: "button" }, { timeout: 10000 });
   return http.calls.filter((c) => c.method === "POST").pop().body;
 }
 
 describe("presets", () => {
   test("loading a preset fills the form", async () => {
     const { user } = open();
-    await usePreset(user);
-    expect(screen.getByRole("textbox", { name: /^Form title/ })).toHaveValue(keepDrop.title);
-    expect(screen.getAllByRole("group", { name: /^Field \d+$/ })).toHaveLength(3);
+    await loadPreset(user);
+    expect(box(/^Form title/)).toHaveValue(keepDrop.title);
+    expect(fieldCount()).toBe(3);
     expect(questionCount()).toBe(4);
-    expect(within(question(1)).getByRole("textbox", { name: /^Question/ })).toHaveValue("Keep this document?");
+    expect(box(/^Question$/, question(1))).toHaveValue("Keep this document?");
     expect(labelBox(option(1, 1))).toHaveValue("Keep");
     expect(codeBox(option(1, 1))).toHaveValue("keep");
   });
 
   test("a loaded preset can be edited, and the check sends only the schema", async () => {
     const { user } = open();
-    await usePreset(user);
-    const title = screen.getByRole("textbox", { name: /^Form title/ });
-    await user.clear(title);
-    await user.type(title, "My <View> form");
-    await user.clear(labelBox(option(1, 2)));
-    await user.type(labelBox(option(1, 2)), "Throw away");
-    await user.click(within(question(4)).getByRole("button", { name: "Remove question 4" }));
-    await user.click(screen.getByRole("button", { name: "Remove it" }));
+    await loadPreset(user);
+    await replaceText(user, box(/^Form title/), "My <View> form");
+    await replaceText(user, labelBox(option(1, 2)), "Throw away");
+    await user.click(icon("Remove question 4"));
+    await user.click(button("Remove it"));
     const body = await check(user);
     expect(Object.keys(body)).toEqual(["schema"]);
     expect(Object.keys(body.schema).sort()).toEqual(["fields", "format", "instructions", "questions", "title"]);
@@ -99,24 +120,35 @@ describe("presets", () => {
     expect(await screen.findByText("The server found no problems.")).toBeInTheDocument();
   });
 
-  test("replacing a form that was changed asks first", async () => {
+  /** Loads a preset, changes it and asks for another one: gives back the question. */
+  async function replaceAChangedForm(user) {
+    await loadPreset(user);
+    await user.click(box(/^Form title/));
+    await user.paste(" mine");
+    await loadPreset(user, spans.title);
+    return screen.getByRole("dialog");
+  }
+
+  test("replacing a form that was changed asks first, and the form can be kept", async () => {
     const { user } = open();
-    await usePreset(user);
-    await user.type(screen.getByRole("textbox", { name: /^Form title/ }), " mine");
-    await usePreset(user, spans.title);
-    const dialog = screen.getByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Keep my form" }));
+    const dialog = await replaceAChangedForm(user);
+    await user.click(button("Keep my form", dialog));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(questionCount()).toBe(4);
-    await usePreset(user, spans.title);
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Replace it" }));
+    expect(box(/^Form title/)).toHaveValue(`${keepDrop.title} mine`);
+  });
+
+  test("a changed form is replaced when the owner says so", async () => {
+    const { user } = open();
+    const dialog = await replaceAChangedForm(user);
+    await user.click(button("Replace it", dialog));
     await waitFor(() => expect(questionCount()).toBe(1));
   });
 
   test("an unchanged preset is replaced without asking", async () => {
     const { user } = open();
-    await usePreset(user);
-    await usePreset(user, spans.title);
+    await loadPreset(user);
+    await loadPreset(user, spans.title);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(questionCount()).toBe(1);
   });
@@ -126,14 +158,14 @@ describe("presets", () => {
     const { user } = open({
       routes: { [PRESETS_PATH]: () => (++calls === 1 ? { status: 500, body: {} } : { body: PRESETS }) },
     });
-    await user.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("button", { name: "Use this form" })).toBeInTheDocument();
+    await user.click(await screen.findByText("Try again", { selector: "button" }));
+    expect(await screen.findByText("Use this form", { selector: "button" })).toBeInTheDocument();
   });
 });
 
 describe("codes", () => {
   async function newOption(user) {
-    await user.click(screen.getByRole("button", { name: "Add question" }));
+    await user.click(button("Add question"));
     return option(1, 1);
   }
 
@@ -161,28 +193,36 @@ describe("codes", () => {
 });
 
 describe("long option lists", () => {
+  /** Loads a preset of one question that already has 12 options (building them by clicks takes seconds). */
+  async function openTwelve(type) {
+    const options = Array.from({ length: 12 }, (_, i) => ({ code: `c${i + 1}`, label: `Choice ${i + 1}` }));
+    const questions = [{ name: "pick", title: "Pick", type, options }];
+    const schema = { ...keepDrop, title: "Twelve options", questions };
+    const { user } = open({ routes: { [PRESETS_PATH]: { body: [presetRow("twelve", schema)] } } });
+    await loadPreset(user, schema.title);
+    return user;
+  }
+  const optionCount = () => within(question(1)).queryAllByText(/^Option \d+$/, { selector: "h4" }).length;
+
   test("a dropdown is suggested above 12 options, not at 12", async () => {
-    const { user } = open();
-    await usePreset(user);
-    const add = () => user.click(within(question(1)).getByRole("button", { name: "Add option" }));
-    for (let n = 2; n < 12; n += 1) await add(); // 12 in all
-    expect(within(question(1)).queryByRole("button", { name: "Use a dropdown" })).toBeNull();
-    await add();
+    const user = await openTwelve("single_choice");
+    expect(optionCount()).toBe(12);
+    expect(queryButton("Use a dropdown", question(1))).toBeNull();
+    await user.click(button("Add option", question(1)));
+    expect(optionCount()).toBe(13);
     expect(within(question(1)).getByText(/13 options/)).toBeInTheDocument();
-    await user.click(within(question(1)).getByRole("button", { name: "Use a dropdown" }));
-    expect(within(question(1)).queryByRole("button", { name: "Use a dropdown" })).toBeNull();
-    expect(within(question(1)).getByRole("button", { name: /^Shown as/ })).toHaveTextContent("Dropdown");
+    await user.click(button("Use a dropdown", question(1)));
+    expect(queryButton("Use a dropdown", question(1))).toBeNull();
+    expect(list(/^Shown as/, question(1))).toHaveTextContent("Dropdown");
     const body = await check(user);
     expect(body.schema.questions[0].layout).toBe("dropdown");
   });
 
   test("questions with several answers have no layout, so no suggestion", async () => {
-    const { user } = open();
-    await usePreset(user);
-    for (let n = 10; n < 13; n += 1) {
-      await user.click(within(question(2)).getByRole("button", { name: "Add option" }));
-    }
-    expect(within(question(2)).queryByRole("button", { name: "Use a dropdown" })).toBeNull();
+    const user = await openTwelve("multi_choice");
+    await user.click(button("Add option", question(1)));
+    expect(optionCount()).toBe(13);
+    expect(queryButton("Use a dropdown", question(1))).toBeNull();
   });
 });
 
@@ -198,7 +238,7 @@ describe("the server check", () => {
 
   test("problems are listed with the place they are in", async () => {
     const { user } = open({ routes: { [PREVIEW_PATH]: { status: 400, body: PROBLEMS } } });
-    await usePreset(user);
+    await loadPreset(user);
     await check(user);
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("The questions are not valid.");
@@ -206,7 +246,7 @@ describe("the server check", () => {
     expect(alert).toHaveTextContent("Fields: Add a text field.");
     expect(alert).toHaveTextContent("3 more");
     expect(screen.queryByText(/changed the form since/)).toBeNull();
-    await user.type(screen.getByRole("textbox", { name: /^Form title/ }), "!");
+    await user.type(box(/^Form title/), "!");
     expect(screen.getByText(/changed the form since this check/)).toBeInTheDocument();
   });
 
@@ -228,10 +268,10 @@ describe("the server check", () => {
   test("while a check runs the button keeps the focus and sends nothing more", async () => {
     const { user } = open();
     const releases = holdChecks();
-    await usePreset(user);
-    screen.getByRole("button", { name: "Check the form" }).focus();
+    await loadPreset(user);
+    button("Check the form").focus();
     await user.keyboard("{Enter}");
-    const busy = screen.getByRole("button", { name: /Checking/ });
+    const busy = screen.getByText(/Checking/, { selector: "button" });
     expect(busy).toHaveAttribute("aria-disabled", "true");
     expect(busy).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -243,10 +283,10 @@ describe("the server check", () => {
   test("the answer to a check of a form that was replaced is dropped", async () => {
     const { user } = open();
     const releases = holdChecks();
-    await usePreset(user);
-    await user.click(screen.getByRole("button", { name: "Check the form" }));
-    await usePreset(user, spans.title);
-    await user.click(screen.getByRole("button", { name: "Check the form" }));
+    await loadPreset(user);
+    await user.click(button("Check the form"));
+    await loadPreset(user, spans.title);
+    await user.click(button("Check the form"));
     expect(releases).toHaveLength(2);
     releases[1]({ body: VALID });
     expect(await screen.findByText("The server found no problems.")).toBeInTheDocument();
@@ -258,7 +298,7 @@ describe("the server check", () => {
 
   test("a failed request says so and nothing claims the form is valid", async () => {
     const { user } = open({ routes: { [PREVIEW_PATH]: { status: 500, body: {} } } });
-    await usePreset(user);
+    await loadPreset(user);
     await check(user);
     expect(await screen.findByRole("alert")).toHaveTextContent("The questions could not be checked.");
     expect(screen.queryByText("The server found no problems.")).toBeNull();
@@ -268,9 +308,9 @@ describe("the server check", () => {
 describe("conditions (read only until P2-1c)", () => {
   test("a condition is described and can be removed", async () => {
     const { user } = open();
-    await usePreset(user);
+    await loadPreset(user);
     expect(question(2)).toHaveTextContent("Shown only when “Keep this document?” is “Drop”.");
-    await user.click(within(question(2)).getByRole("button", { name: "Remove condition" }));
+    await user.click(button("Remove condition", question(2)));
     expect(question(2)).not.toHaveTextContent("Shown only when");
     const body = await check(user);
     expect(body.schema.questions[1]).not.toHaveProperty("visible_when");
@@ -278,13 +318,13 @@ describe("conditions (read only until P2-1c)", () => {
 
   test("a condition that became invalid stays, says why and can be cleared", async () => {
     const { user } = open();
-    await usePreset(user);
-    await user.click(screen.getByRole("button", { name: "Move question 1 down" }));
+    await loadPreset(user);
+    await user.click(icon("Move question 1 down"));
     const moved = question(1); // the drop reasons, now above the question it depends on
     expect(moved).toHaveTextContent("This condition no longer works");
     let body = await check(user);
     expect(body.schema.questions[0].visible_when).toEqual({ question: "decision", any_of: ["drop"] });
-    await user.click(within(moved).getByRole("button", { name: "Remove condition" }));
+    await user.click(button("Remove condition", moved));
     expect(question(1)).not.toHaveTextContent("This condition no longer works");
     body = await check(user);
     expect(body.schema.questions[0]).not.toHaveProperty("visible_when");
@@ -292,8 +332,8 @@ describe("conditions (read only until P2-1c)", () => {
 
   test("removing the last option a condition names is shown as broken", async () => {
     const { user } = open();
-    await usePreset(user);
-    await user.click(within(option(1, 2)).getByRole("button", { name: "Remove option 2" }));
+    await loadPreset(user);
+    await user.click(icon("Remove option 2"));
     expect(question(2)).toHaveTextContent("This condition no longer works");
   });
 });
@@ -301,31 +341,44 @@ describe("conditions (read only until P2-1c)", () => {
 describe("rows", () => {
   test("focus moves to the new row after Add, and stays with a moved row", async () => {
     const { user } = open();
-    await user.click(screen.getByRole("button", { name: "Add question" }));
-    expect(within(question(1)).getByRole("textbox", { name: /^Question/ })).toHaveFocus();
+    await user.click(button("Add question"));
+    expect(box(/^Question$/, question(1))).toHaveFocus();
     await user.keyboard("First");
-    await user.click(within(question(1)).getByRole("button", { name: "Add option" }));
+    await user.click(button("Add option", question(1)));
     expect(labelBox(option(1, 3))).toHaveFocus();
-    await user.click(screen.getByRole("button", { name: "Add question" }));
-    await user.click(screen.getByRole("button", { name: "Move question 2 up" }));
-    expect(within(question(2)).getByRole("textbox", { name: /^Question/ })).toHaveValue("First");
+    await user.click(button("Add question"));
+    await user.click(icon("Move question 2 up"));
+    expect(box(/^Question$/, question(2))).toHaveValue("First");
     // at the top: "up" is disabled, so the focus goes to "down" of the same row
-    expect(screen.getByRole("button", { name: "Move question 1 down" })).toHaveFocus();
+    expect(icon("Move question 1 down")).toHaveFocus();
   });
 
   test("a span question has labels", async () => {
     const { user } = open();
-    await user.click(screen.getByRole("button", { name: "Add question" }));
+    await user.click(button("Add question"));
     await choose(user, question(1), /^Answer type/, "Marking words");
-    expect(within(question(1)).getByRole("button", { name: "Add label" })).toBeInTheDocument();
+    expect(button("Add label", question(1))).toBeInTheDocument();
     expect(option(1, 1, "Label")).toBeInTheDocument();
+  });
+
+  test("rows and controls are named for assistive technology", async () => {
+    const { user } = open({ route: "/annotation-schema/new" });
+    await user.click(screen.getByRole("button", { name: "Add a field by hand" }));
+    await user.click(screen.getByRole("button", { name: "Add question" }));
+    const added = screen.getByRole("group", { name: "Question 1" });
+    expect(screen.getByRole("group", { name: "Field 1" })).toBeInTheDocument();
+    expect(within(added).getByRole("group", { name: "Option 1" })).toBeInTheDocument();
+    expect(within(added).getByRole("textbox", { name: /^Question/ })).toBeInTheDocument();
+    expect(within(added).getByRole("button", { name: /^Answer type/ })).toBeInTheDocument();
+    expect(within(added).getByRole("button", { name: "Add option" })).toBeInTheDocument();
+    expect(within(added).getByRole("button", { name: "Remove question 1" })).toBeInTheDocument();
   });
 });
 
 describe("question types that share limits", () => {
   test("a rating turned into a number does not keep the scale as hidden limits", async () => {
     const { user } = open();
-    await usePreset(user);
+    await loadPreset(user);
     await choose(user, question(3), /^Answer type/, "Number");
     const body = await check(user);
     expect(body.schema.questions[2]).toEqual({ name: "quality", title: "Content quality", type: "number" });
@@ -339,34 +392,34 @@ describe("fields", () => {
       questions: keepDrop.questions.map((q) => (q.type === "text" ? { ...q, prefill_field: "text" } : q)),
     };
     const { user } = open({ routes: { [PRESETS_PATH]: { body: [presetRow("p", pointing)] } } });
-    await usePreset(user);
-    await user.click(screen.getByRole("button", { name: "Remove field 1" }));
+    await loadPreset(user);
+    await user.click(icon("Remove field 1"));
     const dialog = screen.getByRole("dialog");
     expect(dialog).toHaveTextContent("question 4");
-    await user.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    await user.click(button("Keep it", dialog));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getAllByRole("group", { name: /^Field \d+$/ })).toHaveLength(3);
-    await user.click(screen.getByRole("button", { name: "Remove field 1" }));
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove it" }));
-    await waitFor(() => expect(screen.getAllByRole("group", { name: /^Field \d+$/ })).toHaveLength(2));
+    expect(fieldCount()).toBe(3);
+    await user.click(icon("Remove field 1"));
+    await user.click(button("Remove it", screen.getByRole("dialog")));
+    await waitFor(() => expect(fieldCount()).toBe(2));
   });
 
   test("a field no question points at is removed at once", async () => {
     const { user } = open();
-    await usePreset(user);
-    await user.click(screen.getByRole("button", { name: "Remove field 2" }));
+    await loadPreset(user);
+    await user.click(icon("Remove field 2"));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getAllByRole("group", { name: /^Field \d+$/ })).toHaveLength(2);
+    expect(fieldCount()).toBe(2);
   });
 
   test("a dataset column becomes a field", async () => {
     const { user } = open();
-    await screen.findByRole("button", { name: /^Add a dataset column/ });
+    await screen.findByText(/^Add a dataset column/, { selector: "label" });
     await choose(user, document.body, /^Add a dataset column/, /^text/);
     await choose(user, document.body, /^Add a dataset column/, /^language_score/);
-    expect(within(field(1)).getByRole("button", { name: /^Dataset column/ })).toHaveTextContent("text");
-    expect(within(field(1)).getByRole("button", { name: /^Shown as/ })).toHaveTextContent("Short text");
-    expect(within(field(2)).getByRole("button", { name: /^Shown as/ })).toHaveTextContent("Detail line");
+    expect(list(/^Dataset column/, field(1))).toHaveTextContent("text");
+    expect(list(/^Shown as/, field(1))).toHaveTextContent("Short text");
+    expect(list(/^Shown as/, field(2))).toHaveTextContent("Detail line");
     const body = await check(user);
     expect(body.schema.fields).toEqual([
       { name: "text", title: "text", type: "text", source: "text" },
@@ -377,15 +430,15 @@ describe("fields", () => {
   test("when the columns cannot be read, the column name is typed", async () => {
     const { user } = open({ routes: { [COLUMNS_PATH]: { status: 403, body: {} } } });
     expect(await screen.findByText(/columns of dataset 7 could not be read/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Add a field by hand" }));
-    await user.type(within(field(1)).getByRole("textbox", { name: /^Dataset column/ }), "text");
+    await user.click(button("Add a field by hand"));
+    await user.type(box(/^Dataset column/, field(1)), "text");
     const body = await check(user);
     expect(body.schema.fields[0].source).toBe("text");
   });
 
   test("without a dataset in the address nothing is asked for and the screen says so", async () => {
     open({ route: "/annotation-schema/new" });
-    expect(await screen.findByRole("button", { name: "Use this form" })).toBeInTheDocument();
+    expect(await screen.findByText("Use this form", { selector: "button" })).toBeInTheDocument();
     expect(screen.getByText(/No dataset is chosen/)).toBeInTheDocument();
     expect(http.calls.map((c) => c.key)).not.toContain(COLUMNS_PATH);
   });
@@ -393,7 +446,7 @@ describe("fields", () => {
 
 test("no element accepts XML", async () => {
   const { user } = open();
-  await usePreset(user);
+  await loadPreset(user);
   for (const box of screen.getAllByRole("textbox")) {
     expect(box.getAttribute("aria-label") || "").not.toMatch(/xml|config/i);
   }
