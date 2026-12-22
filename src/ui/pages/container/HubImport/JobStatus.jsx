@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useCallback, useLayoutEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import { Alert, AlertTitle, Box, Button, LinearProgress, Typography } from "@mui/material";
 
@@ -31,13 +31,15 @@ const WORDS = {
  */
 const CancelButton = ({ onClick, returnFocus, children }) => {
   const own = useRef(null);
+  // read when it is needed, not when the effect runs: the button to return to is the one on the page then
+  const giveBack = useCallback(() => returnFocus.current?.focus(), [returnFocus]);
   useLayoutEffect(() => {
     const element = own.current;
     // runs while the element is still in the page
     return () => {
-      if (document.activeElement === element) returnFocus.current?.focus();
+      if (document.activeElement === element) giveBack();
     };
-  }, [returnFocus]);
+  }, [giveBack]);
   return (
     <Button ref={own} variant="outlined" onClick={onClick}>
       {children}
