@@ -28,3 +28,12 @@ export const entriesToSave = ({ from_name, value }, config) => {
   const text = Array.isArray(value.text) ? value.text : [value.text];
   return startsEmpty(config, from_name) ? text : text.slice(0, 1);
 };
+
+// Does the row hold an answer the config has no place for? Label Studio leaves it out without a word, so a save nobody
+// asked for (auto-save, Clear All) would delete it.
+export const cannotShow = (row, config) => {
+  const names = new Set(Array.from(String(config).matchAll(/\sname\s*=\s*(["'])(.*?)\1/g), (match) => match[2]));
+  return (row?.result || []).some(
+    ({ type, from_name, to_name }) => type !== "relation" && from_name && !(names.has(from_name) && names.has(to_name)),
+  );
+};

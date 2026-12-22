@@ -31,6 +31,9 @@ test("annotator: Update and Draft of an unchanged first answer write the annotat
   await expect.poll(() => writes().length).toBe(1);
   expect(writes()[0]).toMatchObject({ method: "PATCH", path: "/annotation/21/", annotation_status: "draft", task_id: "5" });
   expect(answers(writes()[0]).corrected_text).toEqual(["new text"]);
+  await button(page, "Update").click();
+  await expect.poll(() => writes().length).toBe(2);
+  expect(writes()[1]).toMatchObject({ method: "PATCH", path: "/annotation/21/", annotation_status: "labeled" });
 });
 
 test("annotator: Skip writes the annotator's own row, without a result", async ({ page }) => {
@@ -96,3 +99,25 @@ test("annotator: a prediction on screen is never auto-saved into the row, even o
   await settle(page);
   expect(writes()).toEqual([]);
 });
+
+for (const [name, setup] of Object.entries({
+  reviewer: { screen: "review", role: 2, stage: 2, rows: () => [theirs(), reviewRow({ annotation_status: "draft" })] },
+  "super checker": {
+    screen: "SuperChecker",
+    role: 3,
+    stage: 3,
+    rows: () => [theirs(), reviewRow({ completed_by: 3, annotation_status: "accepted" }), superRow({ annotation_status: "draft" })],
+  },
+})) {
+  test(`${name}: a prediction on screen is not auto-saved into the ${name}'s row`, async ({ page }) => {
+    const predictions = [{ id: 90, model_version: "m", result: [textarea("corrected_text", "p1", ["PREDICTED"])] }];
+    const { screen, role, stage, rows } = setup;
+    const { writes } = await openScreen(page, { screen, role, stage, rows: rows(), predictions });
+    await page.locator(".lsf-annotations-list__toggle").click();
+    await page.getByLabel(/^prediction/).dispatchEvent("click");
+    await expect(page.getByText("PREDICTED")).toBeVisible();
+    await hideTab(page);
+    await settle(page);
+    expect(writes()).toEqual([]);
+  });
+}

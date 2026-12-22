@@ -1052,6 +1052,8 @@ useEffect(() => {
     if (autoSave && lsfRef.current?.store?.annotationStore?.selected && taskData.task_status.toLowerCase() !== "accepted" && taskData.task_status.toLowerCase() !== "accepted_with_minor_changes" && taskData.task_status.toLowerCase() !== "accepted_with_major_changes") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
+        // a prediction on screen is not this user's work: never write it into their row unasked
+        if (annotation.type === "prediction") return;
         let temp = annotation.serializeAnnotation();
         for (let i = 0; i < temp.length; i++) {
           if(temp[i].type === "relation"){
@@ -1097,6 +1099,8 @@ useEffect(() => {
     if (lsfRef.current?.store?.annotationStore?.selected && taskData.task_status.toLowerCase() !== "accepted" && taskData.task_status.toLowerCase() !== "accepted_with_minor_changes" && taskData.task_status.toLowerCase() !== "accepted_with_major_changes") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
+        // a prediction on screen is not this user's work: never write it into their row unasked
+        if (annotation.type === "prediction") return;
         let temp = annotation.serializeAnnotation();
         for (let i = 0; i < temp.length; i++) {
           if (temp[i].parentID !== undefined){

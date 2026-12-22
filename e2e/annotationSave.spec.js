@@ -10,6 +10,7 @@ const {
   hideTab,
   audited,
   choices,
+  textarea,
   annotationOf,
   TICKS,
 } = require("./support/annotationScreen");
@@ -112,4 +113,26 @@ test("every answer removed: auto-save and Update write an empty result to the an
   expect(writtenIds()).toEqual(["PATCH /annotation/21/", "PATCH /annotation/21/"]);
   expect(writes()[1].result).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+// Label Studio leaves out, without a word, a stored answer its config has no place for. Saving what is left on screen
+// without anybody asking would delete it.
+test("a row with an answer the screen cannot show is not auto-saved, and the annotator is told", async ({ page }) => {
+  const result = [...audited(), textarea("a_box_the_config_lost", "x1", ["kept"])];
+  const { writes, rows } = await openScreen(page, { rows: [mine({ annotation_status: "draft", result })] });
+  await expect(page.getByText("Some saved answers cannot be shown")).toBeVisible();
+  await expect(page.getByText("Auto-save enabled for this scenario.")).toHaveCount(0);
+  await hideTab(page);
+  await settle(page);
+  expect(writes()).toEqual([]);
+  expect(rows[0].result).toHaveLength(4);
+});
+
+test("auto-save of a skipped annotation sends the answers", async ({ page }) => {
+  const { writes } = await openScreen(page, { rows: [mine({ annotation_status: "skipped" })] });
+  await tick(page, "Other");
+  await hideTab(page);
+  await expect.poll(() => writes().length).toBe(1);
+  expect(writes()[0]).toMatchObject({ path: "/annotation/21/", annotation_status: "skipped", auto_save: true });
+  expect(answers(writes()[0])).toHaveProperty("corrected_text");
 });

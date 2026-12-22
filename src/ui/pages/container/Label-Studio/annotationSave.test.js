@@ -1,4 +1,4 @@
-import { editableRow, entriesToSave, rowOf } from "./annotationSave";
+import { editableRow, entriesToSave, rowOf, cannotShow } from "./annotationSave";
 
 const rows = [{ id: 21 }, { id: 22 }];
 
@@ -60,5 +60,25 @@ describe("entriesToSave", () => {
   it("wraps a bare string whole, not its first letter", () => {
     expect(entriesToSave(item("region_text", "word"), config)).toEqual(["word"]);
     expect(entriesToSave(item("prefilled", "word"), config)).toEqual(["word"]);
+  });
+});
+
+describe("cannotShow", () => {
+  const config = `<View><Text name="audio_url" value="$a"/><TextArea name='transcribed_json' toName="audio_url"/></View>`;
+  const answer = (from_name, to_name = "audio_url", type = "textarea") => ({ from_name, to_name, type });
+
+  it("is false when every answer has its box", () => {
+    expect(cannotShow({ result: [answer("transcribed_json")] }, config)).toBe(false);
+  });
+
+  it("is true for an answer to a box or an object the config does not have", () => {
+    expect(cannotShow({ result: [answer("transcribed_json"), answer("verbatim")] }, config)).toBe(true);
+    expect(cannotShow({ result: [answer("transcribed_json", "image_url")] }, config)).toBe(true);
+  });
+
+  it("passes over relations and rows without answers", () => {
+    expect(cannotShow({ result: [{ type: "relation", from_id: "a", to_id: "b" }] }, config)).toBe(false);
+    expect(cannotShow({ result: [] }, config)).toBe(false);
+    expect(cannotShow(undefined, config)).toBe(false);
   });
 });

@@ -59,7 +59,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { editableRow, entriesToSave } from "./annotationSave";
+import { cannotShow, editableRow, entriesToSave } from "./annotationSave";
 
 const filterAnnotations = (
   annotations,
@@ -398,6 +398,12 @@ const LabelStudioWrapper = ({
       !taskData?.annotation_users?.some((user) => user === userData.id)
     )
       setAutoSave(false);
+    if (editableRowId.current && cannotShow(shownRow, labelConfig)) {
+      setAutoSave(false);
+      setFilterMessage(
+        "Some saved answers cannot be shown with this project's form. Auto-save is off; Draft or Update would remove them."
+      );
+    }
 
     if (rootRef.current) {
       if (lsfRef.current) {
@@ -595,7 +601,7 @@ const LabelStudioWrapper = ({
               if (!row) {
                 setSnackbarInfo({
                   open: true,
-                  message: "Nothing was saved: this is not your annotation",
+                  message: "Nothing was saved: open your own annotation to save",
                   variant: "error",
                 });
                 return;
@@ -868,7 +874,7 @@ const LabelStudioWrapper = ({
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
         const row = editableRow(annotations, editableRowId.current, annotation);
-        if (row) {
+        if (row && !cannotShow(row, labelConfig)) {
           const temp = annotation.serializeAnnotation();
           for (let i = 0; i < temp.length; i++) {
             if(temp[i].type === "relation"){
@@ -913,7 +919,7 @@ const LabelStudioWrapper = ({
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
         const row = editableRow(annotations, editableRowId.current, annotation);
-        if (row) {
+        if (row && !cannotShow(row, labelConfig)) {
           const temp = annotation.serializeAnnotation();
           for (let i = 0; i < temp.length; i++) {
             if (temp[i].parentID !== undefined){
