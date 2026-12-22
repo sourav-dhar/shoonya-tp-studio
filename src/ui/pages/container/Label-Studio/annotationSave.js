@@ -25,6 +25,8 @@ const startsEmpty = (config, name) => {
 // as one more entry, so such a box sends only its first entry, the saved one. A box without a `value` (audio
 // segments, OCR regions) sends every entry.
 export const entriesToSave = ({ from_name, value }, config) => {
+  // A marked span's text is the marked words, not a list of entries: the server checks it against the shown text.
+  if (typeof value.text === "string" && value.start !== undefined) return value.text;
   const text = Array.isArray(value.text) ? value.text : [value.text];
   return startsEmpty(config, from_name) ? text : text.slice(0, 1);
 };

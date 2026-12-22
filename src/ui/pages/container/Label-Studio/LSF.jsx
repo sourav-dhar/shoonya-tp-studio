@@ -63,6 +63,7 @@ import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/Dataset
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
 import { cannotShow, draftRefusal, editableRow, entriesToSave } from "./annotationSave";
+import { refusalMessage, saveFailure } from "../../../../utils/annotationRefusal";
 
 const filterAnnotations = (
   annotations,
@@ -426,17 +427,33 @@ const LabelStudioWrapper = ({
         "edit-history",
       ];
     }
-    if (
-      disableLSFControls ||
-      !taskData?.annotation_users?.some((user) => user === userData.id)
-    )
-      setAutoSave(false);
+    const mayAutoSave =
+      !disableLSFControls &&
+      Boolean(taskData?.annotation_users?.some((user) => user === userData.id));
+    if (!mayAutoSave) setAutoSave(false);
     if (editableRowId.current && cannotShow(shownRow, labelConfig)) {
       setAutoSave(false);
       setFilterMessage(
         "Some saved answers cannot be shown with this project's form. Auto-save is off; Draft or Update would remove them."
       );
     }
+
+    // A save of a custom project that is not stored leaves the form and the answers on screen, with the server's
+    // message. The other project types go on as before.
+    const isCustom = projectType === "CustomAnnotation";
+    // True when that happened: the caller must then neither reload nor open another task.
+    const keptOnScreen = (res, fallback = "Error in saving annotation") => {
+      const failure = isCustom ? saveFailure(res, fallback) : null;
+      if (!failure) return false;
+      hideLoader();
+      annotation_status.current = "labeled"; // a refused Draft must not turn the next press into a draft
+      setSnackbarInfo({ open: true, message: failure, variant: "error" });
+      return true;
+    };
+    // The Label Studio annotation whose first save was not stored. There is no row for it, but Label Studio now
+    // calls its button Update: that press has to create the row.
+    let unsaved = null;
+    let submit;
 
     if (rootRef.current) {
       if (lsfRef.current) {
@@ -475,7 +492,8 @@ const LabelStudioWrapper = ({
           load_time.current = new Date();
         },
 
-        onSubmitAnnotation: function (ls, annotation) {
+        onSubmitAnnotation: (submit = function (ls, annotation) {
+          unsaved = null;
           let temp = annotation.serializeAnnotation();
           let ids = new Set();
           let countLables = 0;
@@ -535,6 +553,10 @@ const LabelStudioWrapper = ({
                   annotationNotesRef.current.getEditor().getContents()
                 )
               ).then((res) => {
+                if (keptOnScreen(res)) {
+                  unsaved = annotation.id;
+                  return;
+                }
                 if (localStorage.getItem("labelAll"))
                   getNextProject(projectId, taskData.id).then((res) => {
                     hideLoader();
@@ -553,7 +575,7 @@ const LabelStudioWrapper = ({
                 variant: "error",
               });
           }
-        },
+        }),
 
         onSkipTask: function () {
           //   message.warning('Notes will not be saved for skipped tasks!');
@@ -570,7 +592,8 @@ const LabelStudioWrapper = ({
               annotation.lead_time,
               "skipped",
               notesToSend()
-            ).then(() => {
+            ).then((res) => {
+              if (keptOnScreen(res, "Error in skipping the task")) return;
               getNextProject(projectId, taskData.id).then((res) => {
                 hideLoader();
                 tasksComplete(res?.id || null);
@@ -580,6 +603,10 @@ const LabelStudioWrapper = ({
         },
 
         onUpdateAnnotation: function (ls, annotation) {
+          if (unsaved !== null && unsaved === annotation.id) {
+            submit(ls, annotation);
+            return;
+          }
           let temp = annotation.serializeAnnotation();
           let ids = new Set();
           let countLables = 0;
@@ -677,7 +704,10 @@ const LabelStudioWrapper = ({
                   domain
                 ).then((res) => {
                   hideLoader();
-                  if (res.status !== 200) {
+                  if (keptOnScreen(res)) {
+                    // Update stopped auto-save; what is on screen is still not stored.
+                    setAutoSave(mayAutoSave && !cannotShow(row, labelConfig));
+                  } else if (res.status !== 200) {
                     setSnackbarInfo({
                       open: true,
                       message: "Error in saving annotation",
@@ -949,9 +979,10 @@ const LabelStudioWrapper = ({
             ocrDomain
           ).then((res) => {
             if (res.status !== 200) {
+              const refusal = ProjectDetails.project_type === "CustomAnnotation" && refusalMessage(res);
               setSnackbarInfo({
                 open: true,
-                message: "Error in autosaving annotation",
+                message: refusal || "Error in autosaving annotation",
                 variant: "error",
               });
             }
