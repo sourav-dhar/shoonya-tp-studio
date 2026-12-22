@@ -103,6 +103,8 @@ for (const [name, { screen, role, stage, status, task, accept, sendBack, rows }]
     await tick(page, "Wrong script");
     await accept(page);
     await expect(page.getByRole("alert").filter({ hasText: REFUSED })).toBeVisible();
+    // Label Studio ignores a second submit for half a second after the first.
+    await page.waitForTimeout(700);
     await accept(page);
     await expect.poll(() => sent.map((w) => w.annotation_status)).toEqual([status, status]);
     expect(sent[1].result[0].value.choices).toEqual(["Wrong script", "Other"]);

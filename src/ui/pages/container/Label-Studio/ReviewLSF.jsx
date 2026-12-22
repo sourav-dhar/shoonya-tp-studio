@@ -70,6 +70,7 @@ import {
   entriesToSave,
   holdsAnswers,
 } from "./annotationSave";
+import { saveErrorMessage } from "../../../../utils/annotationRefusal";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -472,7 +473,8 @@ useEffect(() => {
 
     const ownRow = annotations.find((annotation) => annotation.annotation_type === 2);
     // The server refuses to auto-save accepted work.
-    if (disableLSFControls || ownRow?.annotation_status?.startsWith("accepted")) setAutoSave(false);
+    let mayAutoSave = !(disableLSFControls || ownRow?.annotation_status?.startsWith("accepted"));
+    if (!mayAutoSave) setAutoSave(false);
     // A skipped or sent back row is not the one on screen: auto-saving that one would replace the answers saved in it.
     if (
       !disableLSFControls &&
@@ -480,10 +482,12 @@ useEffect(() => {
       holdsAnswers(ownRow) &&
       filteredAnnotations[0] !== ownRow
     ) {
+      mayAutoSave = false;
       setAutoSave(false);
       setFilterMessage(KEPT_ANSWERS);
     }
     if (!disableLSFControls && cannotShow(ownRow, labelConfig)) {
+      mayAutoSave = false;
       setAutoSave(false);
       setFilterMessage(CANNOT_SHOW_REVIEW);
     }
@@ -557,7 +561,7 @@ useEffect(() => {
               ).then((res) => {
               if (res.status !== 200) {
                 hideLoader();
-                setSnackbarInfo({ open: true, message: "Error in saving annotation", variant: "error" });
+                setSnackbarInfo({ open: true, message: saveErrorMessage(projectType, res, "Error in saving annotation"), variant: "error" });
                 return;
               }
               getNextProject(projectId, taskData.id, "review").then((res) => {
@@ -752,7 +756,9 @@ useEffect(() => {
                 ).then((res) => {
                   if (res.status !== 200) {
                     hideLoader();
-                    setSnackbarInfo({ open: true, message: "Error in saving annotation", variant: "error" });
+                    setSnackbarInfo({ open: true, message: saveErrorMessage(projectType, res, "Error in saving annotation"), variant: "error" });
+                    // Saving stopped auto-save; on a custom form what stays on screen is still not stored.
+                    if (projectType === "CustomAnnotation") setAutoSave(mayAutoSave);
                   } else if (localStorage.getItem("labelAll"))
                     getNextProject(projectId, taskData.id, "review").then(
                       (res) => {
@@ -1154,7 +1160,7 @@ useEffect(() => {
           if (res.status !== 200) {
             setSnackbarInfo({
               open: true,
-              message: "Error in autosaving annotation",
+              message: saveErrorMessage(ProjectDetails.project_type, res, "Error in autosaving annotation"),
               variant: "error",
             });
           }
