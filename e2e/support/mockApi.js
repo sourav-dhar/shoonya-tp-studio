@@ -1,11 +1,14 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const { fixClock } = require("./clock");
 const { baseKey, requestKey } = require("./requestKey");
 const { accountFor } = require("./roles");
 
 const API = "http://api.test";
-// The only third party a view calls on load (the Transliteration screen, K-122). Role mode aborts it, as the recorder's
-// discover run did; a test that needs its answer routes it itself (a later page.route wins).
-const XLIT = "https://xlit-api.ai4bharat.org";
+// Role mode lets a page reach only these hosts (the served bundle and the mocked API). Everything else is aborted: the
+// transliteration and glossary services are live, and a test must neither read nor write there (K-122).
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "api.test"]);
+const isForeign = (url) => /^https?:$/.test(url.protocol) && !LOCAL_HOSTS.has(url.hostname);
 
 const ME = {
   id: 1,
@@ -26,20 +29,38 @@ const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 
 const recordings = new Map();
 
-// The recorded answers of one role, read once per process.
+// The recorded answers of one role, read once per process into a cache of its own: a spec that requires the fixture
+// file and changes what it got cannot change what a later test is answered.
 function recording(role) {
-  if (!recordings.has(role)) recordings.set(role, require(`../fixtures/real/role-${role}.json`));
+  if (!recordings.has(role)) {
+    const file = path.join(__dirname, "..", "fixtures", "real", `role-${role}.json`);
+    recordings.set(role, JSON.parse(fs.readFileSync(file, "utf8")));
+  }
   return recordings.get(role);
 }
 
-// The override for a request: the exact key, then "METHOD /path", then the longest key ending in "*" that starts it.
-function findOverride(overrides, key, base) {
-  if (has(overrides, key)) return overrides[key];
-  if (has(overrides, base)) return overrides[base];
-  const prefix = Object.keys(overrides)
-    .filter((name) => name.endsWith("*") && key.startsWith(name.slice(0, -1)))
-    .sort((a, b) => b.length - a.length)[0];
-  return prefix === undefined ? undefined : overrides[prefix];
+// "GET /a/?q=1" and "GET /a?q=1" name the same override.
+const withoutSlash = (key) => key.replace(/^(\S+ [^ ?]*)\/(?=$|\?| #)/, "$1");
+
+// Returns the lookup over `overrides`: the exact key, then "METHOD /path", then the longest key ending in "*" that
+// starts the request's key. The first two ignore a trailing slash of the path; a "*" key is taken as written.
+function overrideLookup(overrides) {
+  const exact = new Map();
+  const prefixes = [];
+  for (const [name, override] of Object.entries(overrides)) {
+    if (name.endsWith("*")) {
+      prefixes.push([name.slice(0, -1), override]);
+      continue;
+    }
+    const plain = withoutSlash(name);
+    if (exact.has(plain)) throw new Error(`mockApi: two overrides for ${plain}`);
+    exact.set(plain, override);
+  }
+  prefixes.sort(([a], [b]) => b.length - a.length);
+  return (key, base) =>
+    exact.get(withoutSlash(key)) ??
+    exact.get(withoutSlash(base)) ??
+    prefixes.find(([prefix]) => key.startsWith(prefix))?.[1];
 }
 
 async function answerWithOverride(route, request, override) {
@@ -57,8 +78,9 @@ async function answerWithOverride(route, request, override) {
  *
  * Role mode (`role` 1-6): answers from e2e/fixtures/real/role-<role>.json, recorded from the seeded, pinned backend,
  * and fixes the page clock first (the screens put `new Date()` in request bodies). `overrides` maps a requestKey,
- * "METHOD /path" or a prefix ending in "*" to `{ status = 200, body, delayMs }` or `(request) => ({ status, body })`.
- * With `strict` (the default) a request with no answer gets 501 and is listed in `unmatched`.
+ * "METHOD /path" (trailing slash optional in both) or a prefix ending in "*" to `{ status = 200, body, delayMs }` or
+ * `(request) => ({ status, body })`. With `strict` (the default) a request with no answer gets 501 and is listed in
+ * `unmatched`. Requests to any other host are aborted; a test's own page.route for one wins.
  *
  * In both modes `login` picks the outcome of POST /users/auth/jwt/create and `session: "expired"` makes every other
  * call answer 401 like an expired access token. Returns `{ calls, unmatched, expectNoUnmatched() }`.
@@ -81,11 +103,14 @@ async function mockApi(page, { login = "ok", session = "valid", fixtures, role, 
   };
 
   let recorded;
+  let findOverride;
   if (roleMode) {
     accountFor(role); // throws `unknown role <n>`
     recorded = recording(role);
+    findOverride = overrideLookup(overrides || {});
     await fixClock(page);
-    await page.route(`${XLIT}/**`, (route) => route.abort());
+    // On the context, so that any page.route of the test wins over it, whenever it was added.
+    await page.context().route(isForeign, (route) => route.abort());
   }
 
   await page.route(`${API}/**`, async (route) => {
@@ -134,7 +159,7 @@ async function mockApi(page, { login = "ok", session = "valid", fixtures, role, 
     const fallback = method === "GET" ? [] : {};
 
     if (roleMode) {
-      const override = findOverride(overrides || {}, key, baseKey(sent));
+      const override = findOverride(key, baseKey(sent));
       if (override !== undefined) return answerWithOverride(route, request, override);
       if (has(recorded, key)) return json(route, recorded[key].status, recorded[key].body);
       if (strict === false) return json(route, 200, fallback);
