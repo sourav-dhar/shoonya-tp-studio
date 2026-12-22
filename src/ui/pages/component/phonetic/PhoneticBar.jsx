@@ -21,7 +21,20 @@ const PhoneticBar = ({ language, sx }) => {
       role="group"
       aria-label="Phonetic typing"
       data-testid="phonetic-bar"
-      sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", columnGap: 1.5, rowGap: 0.5, py: 0.5, ...sx }}
+      // Positioned, with a background: on a phone the screens' own buttons can overflow into the space below them,
+      // and a press on this toolbar must never reach one of those.
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        columnGap: 1.5,
+        rowGap: 0.5,
+        py: 0.5,
+        position: "relative",
+        zIndex: 1,
+        bgcolor: "background.paper",
+        ...sx,
+      }}
     >
       <FormControlLabel
         sx={{ mr: 0 }}
@@ -66,12 +79,12 @@ const PhoneticBar = ({ language, sx }) => {
         anchorEl={helpAt}
         onClose={() => setHelpAt(null)}
         anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-        PaperProps={{ role: "dialog", "aria-label": "How to spell", sx: { p: 2, maxWidth: 360 } }}
+        PaperProps={{ role: "dialog", "aria-label": "How to spell", sx: { p: 2, boxSizing: "border-box", maxWidth: "min(380px, calc(100% - 32px))" } }}
       >
         <Typography variant="subtitle2" component="h2" gutterBottom>
           How to spell
         </Typography>
-        <Box component="dl" sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "2px 16px", m: 0 }}>
+        <Box component="dl" sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: "2px 16px", m: 0 }}>
           {[...help.examples, ...help.keys].map(([typed, written]) => (
             <Box key={typed} sx={{ display: "flex", gap: 1, justifyContent: "space-between" }}>
               <Box component="dt" sx={{ fontFamily: "monospace" }}>
