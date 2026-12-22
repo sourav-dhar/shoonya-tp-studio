@@ -11,6 +11,8 @@ on:
         type: string
 permissions:
   contents: read
+  # Lists the Actions caches: the test-count ratchet waits for the base commit's counts (.github/actions/test-counts).
+  actions: read
 env:
   # What the ratchets compare with. On a pull request GitHub checks out a merge commit whose first parent is the base
   # the merge was made on, so a re-run compares with exactly that base; on a push to master it is origin/master.
@@ -29,9 +31,6 @@ jobs:
     runs-on: ubuntu-26.04
     # The test-count step may wait up to 15 minutes for the base commit's master run.
     timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
@@ -186,9 +185,6 @@ jobs:
     runs-on: ubuntu-26.04
     # The test-count step may wait up to 15 minutes for the base commit's master run.
     timeout-minutes: 35
-    permissions:
-      contents: read
-      actions: read
     env: { CI: true }
     steps:
       # Checked out before the guard: on a push the count step still carries the floor forward when there is no bundle.

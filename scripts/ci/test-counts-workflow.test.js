@@ -75,13 +75,15 @@ test("the jobs that count tests are unit (Jest) and e2e-mocked (Playwright), eac
 });
 
 test("every job that counts may read the caches, has the history, and has time to wait", () => {
+  // For the whole workflow, not per job: a job-level block would be one more thing a new counting job can forget.
+  const top = WORKFLOW.slice(WORKFLOW.indexOf("\npermissions:\n"), WORKFLOW.indexOf("\nenv:\n"));
+  assert.deepEqual(top.split("\n").filter((l) => l && !l.trimStart().startsWith("#")), ["permissions:", "  contents: read", "  actions: read"]);
   for (const [job, block] of USERS) {
-    assert.match(block, /^ {4}permissions:\n {6}contents: read\n {6}actions: read\n {4}(?!permissions)/m, job);
+    assert.doesNotMatch(block, /^ {4}permissions:/m, `${job} would replace the workflow's permissions`);
     assert.match(block, /fetch-depth: 0/, job);
     const minutes = Number(/^ {4}timeout-minutes: (\d+)$/m.exec(block)[1]);
     assert.ok(minutes >= 30, `${job}: ${minutes} minutes leave no room for the 15-minute wait`);
   }
-  assert.match(WORKFLOW, /^permissions:\n {2}contents: read$/m);
 });
 
 test("the count step runs after the tests, also when they failed, and on a push whatever happened before", () => {
