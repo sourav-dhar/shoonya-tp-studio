@@ -346,7 +346,8 @@ test("convert --ref keeps what master changed in the same cell, and warns", () =
     write(dir, "docs/handoff/PHASE3-STATUS.md", TABLE.replace("| 3.0-4b1 | todo | `phase3/3.0-4b2-role-mocks` | | |", "| 3.0-4b1 | in-progress | `phase3/3.0-4b2-role-mocks` | #46 | |"));
     commit(dir, "docs: row");
     git(dir, "switch", "-q", "-c", "fresh", "base");
-    write(dir, "docs/handoff/status/3.0-4b2.md", read(dir, "docs/handoff/status/3.0-4b2.md").replace("state: todo", "state: blocked"));
+    // ... master also changes the title, which the branch left alone: that is no conflict
+    write(dir, "docs/handoff/status/3.0-4b2.md", read(dir, "docs/handoff/status/3.0-4b2.md").replace("state: todo", "state: blocked").replace("title: Role mocks", "title: Role mocks, renamed"));
     commit(dir, "docs: master blocks it");
     const r = run(dir, "convert", "--ref", "old");
     assert.equal(r.code, 0, r.out);
@@ -354,11 +355,27 @@ test("convert --ref keeps what master changed in the same cell, and warns", () =
     const file = read(dir, "docs/handoff/status/3.0-4b2.md");
     assert.match(file, /^state: blocked$/m);
     assert.match(file, /^pr: 46$/m);
-    // a second run changes nothing
+    assert.match(file, /^title: Role mocks, renamed$/m);
+    assert.doesNotMatch(r.out, /WARN 3\.0-4b2 Title/);
+    // a second run changes nothing, and does not report the pull request number it already took over
     commit(dir, "docs: converted");
     const again = run(dir, "convert", "--ref", "old");
     assert.equal(again.code, 0, again.out);
     assert.match(again.out, /0 file\(s\) written/);
+    assert.doesNotMatch(again.out, /WARN 3\.0-4b2 PR/);
+  });
+});
+
+test("convert --ref refuses a new row whose status file master already has with other content", () => {
+  withRepo(convertedRepo, (dir) => {
+    lateBranch(dir);
+    git(dir, "switch", "-q", "-c", "fresh", "base");
+    write(dir, "docs/handoff/status/3.0-4c.md", "---\ntask: 3.0-4c\ntitle: Someone else's card\nstage: 3.0\norder: 90\ndepends: []\nstate: todo\n---\n");
+    commit(dir, "docs: master has its own 3.0-4c");
+    const r = run(dir, "convert", "--ref", "old", "--task", "3.0-4b2");
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /3\.0-4c\.md already exists with other content/);
+    assert.match(read(dir, "docs/handoff/status/3.0-4b2.md"), /^state: todo$/m, "nothing was written");
   });
 });
 

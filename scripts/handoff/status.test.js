@@ -133,8 +133,10 @@ test("nextLine groups and orders by stage, then order", () => {
     entry({ task: "3.0-1", stage: "3.0", order: 80, state: "planning" }),
     entry({ task: "plan-x", stage: "planning", order: 10, state: "in-progress" }),
     entry({ task: "3.0-0", stage: "3.0", order: 5 }),
+    // the stage comes first: a high order in an earlier stage is still before a later stage
+    entry({ task: "3.0-99", stage: "3.0", order: 99 }),
   ];
-  assert.equal(S.nextLine(more, new Map()), "NEXT: ready: 3.0-0, 3a-2b.2 | in review: 3.0-7b (#41) | in progress: plan-x, 3.0-1 | blocked: 3d-5");
+  assert.equal(S.nextLine(more, new Map()), "NEXT: ready: 3.0-0, 3.0-99, 3a-2b.2 | in review: 3.0-7b (#41) | in progress: plan-x, 3.0-1 | blocked: 3d-5");
 });
 
 test("a task is ready only when every dependency is merged or released; a stage name means all of its tasks", () => {
