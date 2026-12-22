@@ -1,4 +1,4 @@
-import { refusalMessage, saveFailure } from "./annotationRefusal";
+import { refusalMessage, saveErrorMessage, saveFailure } from "./annotationRefusal";
 
 const refused = { status: 400, data: { message: "Why drop it?: choose at least 1" } };
 
@@ -38,5 +38,19 @@ describe("saveFailure", () => {
     ["nothing", undefined],
   ])("is the fallback for %s", (_, value) => {
     expect(saveFailure(value, "Error in saving annotation")).toBe("Error in saving annotation");
+  });
+});
+
+describe("saveErrorMessage", () => {
+  it("is the server's message for a refusal on a custom project", () => {
+    expect(saveErrorMessage("CustomAnnotation", refused, "Error")).toBe("Why drop it?: choose at least 1");
+  });
+
+  it.each([
+    ["a fixed project type", "TextAuditing", refused],
+    ["no project type yet", undefined, refused],
+    ["a server error", "CustomAnnotation", { status: 500 }],
+  ])("is the fallback for %s", (_, type, res) => {
+    expect(saveErrorMessage(type, res, "Error")).toBe("Error");
   });
 });
