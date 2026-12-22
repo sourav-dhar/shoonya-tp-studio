@@ -38,7 +38,8 @@ function eachShared(a, b, pick, fn) {
   const [px, py] = [pick(a, "playwright"), pick(b, "playwright")];
   if (px && py) {
     for (const project of Object.keys(px)) {
-      if (Object.prototype.hasOwnProperty.call(py, project)) fn(`playwright ${project}`, px[project], py[project]);
+      // a saved skipped count may be null (never measured): nothing is compared with it
+      if (Object.prototype.hasOwnProperty.call(py, project) && typeof px[project] === "number") fn(`playwright ${project}`, px[project], py[project]);
     }
   }
 }
@@ -136,7 +137,7 @@ function compact(c) {
   for (const [p, n] of Object.entries(c.playwright || {})) parts.push(`${p} ${n}`);
   const s = c.skipped || {};
   if (typeof s.jest === "number") parts.push(`jest skipped ${s.jest}`);
-  for (const [p, n] of Object.entries(s.playwright || {})) parts.push(`${p} skipped ${n}`);
+  for (const [p, n] of Object.entries(s.playwright || {})) parts.push(`${p} skipped ${n === null ? "unknown" : n}`);
   return parts.join(", ");
 }
 

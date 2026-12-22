@@ -7,7 +7,7 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const { ESLint } = require("eslint");
-const { summarize, compareLint, baselineGrowth, totals } = require("./compare");
+const { summarize, compareLint, baselineGrowth, baselineFile, totals } = require("./compare");
 const lib = require("../ci/lib");
 
 const ROOT = lib.ROOT;
@@ -50,7 +50,7 @@ async function main() {
   const t = totals(current);
 
   if (opts.update) {
-    lib.writeJsonSorted(path.join(ROOT, BASELINE), { totals: t, files: current.files });
+    lib.writeJsonSorted(path.join(ROOT, BASELINE), baselineFile(current));
     console.log(
       `lint baseline written: ${t.files} files with problems, ${t.errors} errors, ${t.warnings} warnings, ${t.suppressedSecurity} security suppressions`
     );

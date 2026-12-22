@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { summarize, compareLint, baselineGrowth } = require("./compare");
+const { summarize, compareLint, baselineGrowth, baselineFile, totals } = require("./compare");
 
 const c = (e, w, s) => ({ errors: e, warnings: w, suppressed: s });
 const f = (files) => ({ files });
@@ -128,4 +128,21 @@ test("a non-security rule switched off inline is not counted", () => {
   const normal = [{ filePath: "/r/src/a.js", messages: [], suppressedMessages: [] }];
   const strict = [{ filePath: "/r/src/a.js", messages: [{ ruleId: "eqeqeq", severity: 2 }] }];
   assert.deepEqual(summarize(normal, "/r", strict), f({}));
+});
+
+test("baselineFile drops totals and keeps every file entry", () => {
+  const current = f({ "src/a.js": { r: c(1, 2, 0) }, "src/b.js": { q: c(0, 0, 1) } });
+  assert.deepEqual(baselineFile({ ...current, totals: totals(current) }), current);
+});
+
+test("compareLint ignores a legacy totals block", () => {
+  const entry = f({ "src/a.js": { r: c(0, 1, 0) } });
+  const legacy = { ...entry, totals: { files: 99, errors: 99, warnings: 99, suppressedSecurity: 99 } };
+  assert.deepEqual(compareLint(legacy, entry), { failures: [], improvements: [] });
+  assert.deepEqual(baselineGrowth(entry, legacy), []);
+});
+
+test("the committed baseline holds per-file entries only: no shared block that every rewrite would change", () => {
+  const committed = require("./eslint-baseline.json");
+  assert.deepEqual(Object.keys(committed), ["files"]);
 });
