@@ -126,6 +126,6 @@ hard-coded colours and fonts to the tokens, then DESIGN.md).
   `build-e2e` fails, retries once and reports flaky tests). The build jobs run with
   `CI: false` and without the CRA ESLint plugin for that step only: CRA treats ESLint warnings as errors when
   `CI=true`, and the inherited code base has many warnings. The ratchet baselines live in
-  `scripts/lint/eslint-baseline.json` and `docs/handoff/test-baseline.json` (`npm run lint:baseline`,
-  `npm run counts:update`); `docs/handoff/TESTING.md` has the rules.
+  `scripts/lint/eslint-baseline.json` (`npm run lint:baseline`); test counts are not committed, each
+  pull request is compared with what its base commit's `master` run measured. `docs/handoff/TESTING.md` has the rules.
 - The three upstream Azure deploy workflows (`build-release-*.yaml`) were deleted: they only ran on `AI4Bharat/Shoonya-Frontend`.

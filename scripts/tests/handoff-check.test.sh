@@ -12,7 +12,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { git -c user.name=handoff-test -c user.email=handoff-test@example.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=18
+TOTAL=17
 PASSED=0
 OUT=""
 CODE=0
@@ -33,13 +33,12 @@ fixture() {
     mkdir -p scripts docs/handoff/sessions
     cp "$SRC_ROOT/scripts/handoff-check.sh" scripts/handoff-check.sh
     mkdir -p scripts/ci
-    for f in lib.js pw-projects.js check-test-counts.js test-counts.js; do cp "$SRC_ROOT/scripts/ci/$f" scripts/ci/$f; done
+    for f in lib.js pw-projects.js check-test-counts.js test-counts.js counts-base.js; do cp "$SRC_ROOT/scripts/ci/$f" scripts/ci/$f; done
     mkdir -p scripts/handoff
     for f in entries.js status.js index.js; do cp "$SRC_ROOT/scripts/handoff/$f" scripts/handoff/$f; done
     printf '## Owner decisions\n\n| ID | Question | Default | Asked at | Status |\n|---|---|---|---|---|\n| D1 | q | d | 3a | pending |\n\n## Design decisions\n\n| Date | Decision | Why | Consequences |\n|---|---|---|---|\n| 2026-12-18 | a | b | c |\n\n## Planner decisions\n\n| ID | Date | Decision | Why | Consequences |\n|---|---|---|---|---|\n| P-1 | 2026-12-18 | a | b | c |\n' > docs/handoff/DECISIONS.md
     printf '## Issues\n\n| ID | Issue | Where | Handled by | Status |\n|---|---|---|---|---|\n| K-1 | i | w | 3a | open |\n' > docs/handoff/KNOWN-ISSUES.md
     printf '{"config":{"pwProjects":"desktop,mobile"}}\n' > package.json
-    printf '{"jest":530,"playwright":{"desktop":1,"mobile":1},"skipped":{"jest":0}}\n' > docs/handoff/test-baseline.json
     printf '# Phase 3 status\n\nGenerated: npm run handoff:index.\n' > docs/handoff/PHASE3-STATUS.md
     mkdir -p docs/handoff/status
     printf '<!-- generated-header -->\nHeader.\n<!-- /generated-header -->\n' > docs/handoff/status/README.md
@@ -85,6 +84,7 @@ for a in "$@"; do
   esac
 done
 printf '{"numTotalTests":%s,"numPendingTests":0,"numTodoTests":0}\n' "$STUB_JEST" > "$out"
+exit "${STUB_JEST_EXIT:-0}"
 STUB
 cat > "$STUBS/npx" <<'STUB'
 #!/usr/bin/env bash
@@ -92,8 +92,8 @@ printf '{"suites":[{"specs":[{"tests":[{"projectName":"desktop"},{"projectName":
 STUB
 chmod +x "$STUBS/npm" "$STUBS/npx"
 
-check_full() { # <measured Jest tests>
-  OUT="$(cd "$R" && PATH="$STUBS:$GHSTUB:$PATH" STUB_JEST="$1" bash scripts/handoff-check.sh 2>&1)"
+check_full() { # <measured Jest tests> [Jest exit code]
+  OUT="$(cd "$R" && PATH="$STUBS:$GHSTUB:$PATH" STUB_JEST="$1" STUB_JEST_EXIT="${2:-0}" bash scripts/handoff-check.sh 2>&1)"
   CODE=$?
 }
 
@@ -174,26 +174,18 @@ finish "missing node_modules fails" $ok
 fixture; check_full 530
 ok=0
 [ "$CODE" -eq 0 ] || { ok=1; MISSING="exit 0 (got $CODE)"; }
-printf '%s\n' "$OUT" | grep -q '^OK test counts equal the baseline file (jest 530' || { ok=1; MISSING="OK test counts equal the baseline file (jest 530 ...)"; }
-printf '%s\n' "$OUT" | grep -qE '^OK test counts: ' && { ok=1; MISSING="no doubled 'test counts:' prefix"; }
+expect_line "OK tests pass and were counted (jest 530, desktop 1, mobile 1, jest skipped 0)" || ok=1
 printf '%s\n' "$OUT" | tail -1 | grep -qE '^handoff-check: READY \([1-9][0-9]* warnings\)$' || { ok=1; MISSING="last line handoff-check: READY (<n> warnings)"; }
-finish "a full run with warnings ends READY (n warnings)" $ok
+finish "a full run counts the tests and ends READY (n warnings)" $ok
 
 # 8
-fixture; check_full 540
+fixture; check_full 530 1
 ok=0
 [ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
-printf '%s\n' "$OUT" | grep -q '^FAIL test counts: .*committed 530, measured 540' || { ok=1; MISSING="FAIL test counts: ... committed 530, measured 540"; }
-finish "a counts file that differs from the measurement fails" $ok
+expect_line "FAIL Jest has failing tests (see reports/handoff-jest.log)" || ok=1
+finish "failing Jest fails" $ok
 
 # 9
-fixture; check_full 520
-ok=0
-[ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
-printf '%s\n' "$OUT" | grep -q '^FAIL test counts: ' || { ok=1; MISSING="FAIL test counts: (a fall in the total)"; }
-finish "a falling Jest total fails" $ok
-
-# 10
 fixture; check
 ok=0
 [ "$CODE" -eq 0 ] || { ok=1; MISSING="exit 0 (got $CODE)"; }
@@ -202,7 +194,7 @@ expect_line "OK handoff index written to docs/handoff/generated/" || ok=1
 grep -qxF '| x | t | | | todo | | | | | |' "$R/docs/handoff/generated/PHASE3-STATUS.md" || { ok=1; MISSING="the row of task x in generated/PHASE3-STATUS.md"; }
 finish "the handoff index is written" $ok
 
-# 11
+# 10
 fixture
 mkdir -p "$R/docs/handoff/decisions"
 printf -- '---\nid: P-x-2\nkind: planner\ntitle: t\ndate: 2026-12-20\ntask: x\nstatus: decided\n---\n## Decision\na\n## Why\nb\n## Consequences\nc\n' > "$R/docs/handoff/decisions/P-x-1.md"
@@ -212,7 +204,7 @@ ok=0
 printf '%s\n' "$OUT" | grep -q '^FAIL handoff entries: ' || { ok=1; MISSING="FAIL handoff entries: <finding>"; }
 finish "an invalid entry fails" $ok
 
-# 12
+# 11
 fixture; check
 mkdir -p "$R/docs/handoff/decisions"
 printf -- '---\nid: P-x-2\nkind: planner\ntitle: t\ndate: 2026-12-20\ntask: x\nstatus: decided\n---\n## Decision\na\n## Why\nb\n## Consequences\nc\n' > "$R/docs/handoff/decisions/P-x-1.md"
@@ -223,7 +215,7 @@ ok=0
 [ -f "$R/docs/handoff/generated/INVALID.txt" ] || { ok=1; MISSING="generated/INVALID.txt written"; }
 finish "an invalid entry removes the old generated tables" $ok
 
-# 13
+# 12
 fixture
 (
   cd "$R" || exit 1
@@ -237,7 +229,7 @@ ok=0
 printf '%s\n' "$OUT" | grep -q '^FAIL handoff entries: .*DECISIONS.md is frozen' || { ok=1; MISSING="FAIL handoff entries: DECISIONS.md is frozen"; }
 finish "a frozen table edited on the branch fails locally" $ok
 
-# 14
+# 13
 fixture
 printf -- '---\ntask: x\ntitle: t\nstage: 3a\norder: 10\ndepends: [y]\nstate: todo\n---\n' > "$R/docs/handoff/status/x.md"
 check
@@ -247,28 +239,28 @@ printf '%s\n' "$OUT" | grep -q '^FAIL handoff entries: status/x.md: depends on y
 expect_line "FAIL no NEXT: line (npm run handoff:check says why)" || ok=1
 finish "an invalid status file fails and gives no NEXT line" $ok
 
-# 15
+# 14
 fixture; rm "$R/docs/handoff/status/x.md"; (cd "$R" && git add -A && G commit -q -m "no status files" && git push -q origin master 2> /dev/null); check
 ok=0
 [ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
 expect_line "FAIL no NEXT: line (npm run handoff:check says why)" || ok=1
 finish "a checkout without status files has no NEXT line and fails" $ok
 
-# 16
+# 15
 fixture; check
 ok=0
 [ "$CODE" -eq 0 ] || { ok=1; MISSING="exit 0 (got $CODE)"; }
 expect_line "OK open pull requests (their tasks are taken, even where NEXT says ready): #46 phase3/3.0-4b2-role-mocks, #12 voice/spike" || ok=1
 finish "the open pull requests are listed after NEXT" $ok
 
-# 17
+# 16
 fixture; STUB_GH_FAIL=1; export STUB_GH_FAIL; check; unset STUB_GH_FAIL
 ok=0
 [ "$CODE" -eq 0 ] || { ok=1; MISSING="exit 0 (got $CODE)"; }
 expect_line "WARN cannot list the open pull requests: before starting a task NEXT calls ready, check that none is open for it (gh pr list --repo sourav-dhar/shoonya-tp-studio)" || ok=1
 finish "without gh the session is told to check for open pull requests" $ok
 
-# 18
+# 17
 fixture
 git clone -q --depth 1 -b master "file://$D/origin.git" "$D/shallow" 2> /dev/null
 R="$D/shallow"; mkdir -p "$R/node_modules"; check

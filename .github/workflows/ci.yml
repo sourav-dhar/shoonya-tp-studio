@@ -11,6 +11,8 @@ on:
         type: string
 permissions:
   contents: read
+  # Lists the Actions caches: the test-count ratchet waits for the base commit's counts (.github/actions/test-counts).
+  actions: read
 env:
   # What the ratchets compare with. On a pull request GitHub checks out a merge commit whose first parent is the base
   # the merge was made on, so a re-run compares with exactly that base; on a push to master it is origin/master.
@@ -27,7 +29,8 @@ jobs:
   unit:
     name: unit
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    # The test-count step may wait up to 15 minutes for the base commit's master run.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
@@ -47,8 +50,6 @@ jobs:
         run: node scripts/handoff/index.js --check --against "$BASE_REF"
       - name: Fixtures are clean (every committed file under e2e/fixtures; fails on a finding, an unreadable deny list or no files)
         run: npm run fixtures:scan
-      - name: Test counts (Jest)
-        run: node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --jest reports/jest.json --exact docs/handoff/test-baseline.json
       - name: Base commit of this pull request
         id: base
         if: github.event_name == 'pull_request'
@@ -80,6 +81,15 @@ jobs:
         run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
       - name: Playwright's list of the real-backend specs parses (no backend is started)
         run: E2E_REAL=1 npx playwright test --list --reporter=json > reports/pw-list-real.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-real.json','utf8'))"
+      # Last, so that the wait for the base commit's counts starts as late as possible. Outside a pull request it also runs
+      # after a failed step: a commit of master must still hand a floor to the pull requests based on it.
+      - name: Test counts (Jest) against what the base commit measured
+        if: ${{ !cancelled() && (steps.jest.outcome != 'skipped' || github.event_name != 'pull_request') }}
+        uses: ./.github/actions/test-counts
+        with:
+          name: jest
+          measure: --jest reports/jest.json
+          tests-passed: ${{ steps.jest.outcome == 'success' }}
 
   lint:
     name: lint
@@ -175,14 +185,16 @@ jobs:
     # A job skipped by a failed `needs` reports "skipped", which branch protection treats as passing (P-39).
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    # The test-count step may wait up to 15 minutes for the base commit's master run.
+    timeout-minutes: 35
     env: { CI: true }
     steps:
+      # Checked out before the guard: on a push the count step still carries the floor forward when there is no bundle.
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
       - name: The e2e bundle was built
         if: needs.build-e2e.result != 'success'
         run: echo "build-e2e ended with '${{ needs.build-e2e.result }}'" && exit 1
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0, persist-credentials: false }
       - name: A pull request run is a merge commit (BASE_REF is its first parent)
         if: github.event_name == 'pull_request'
         run: |
@@ -205,7 +217,8 @@ jobs:
       - name: Flaky tests
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: node scripts/ci/flaky-report.js reports/pw-results.json --base "$BASE_REF" ${{ github.event_name == 'pull_request' && '--fail' || '' }}
-      - name: Test counts (Playwright)
+      - id: list
+        name: Playwright's test list (for the count ratchet)
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: |
           mkdir -p reports
@@ -213,7 +226,15 @@ jobs:
           PW_FLAGS=$(node scripts/ci/pw-projects.js flags)
           PW_CSV=$(node scripts/ci/pw-projects.js csv)
           npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list.json
-          node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --projects "$PW_CSV" --playwright reports/pw-list.json --playwright-results reports/pw-results.json --exact docs/handoff/test-baseline.json
+          echo "projects=$PW_CSV" >> "$GITHUB_OUTPUT"
+      - name: Test counts (Playwright) against what the base commit measured
+        if: ${{ !cancelled() && (steps.e2e.outcome != 'skipped' || github.event_name != 'pull_request') }}
+        uses: ./.github/actions/test-counts
+        with:
+          name: pw
+          list-key: pwProjects
+          measure: ${{ steps.list.outcome == 'success' && format('--projects {0} --playwright reports/pw-list.json --playwright-results reports/pw-results.json', steps.list.outputs.projects) || '' }}
+          tests-passed: ${{ steps.e2e.outcome == 'success' && steps.list.outcome == 'success' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -297,7 +318,8 @@ jobs:
     # docs/handoff/TESTING.md, "Real backend".
     name: e2e-real
     runs-on: ubuntu-26.04
-    timeout-minutes: 35
+    # Includes up to 15 minutes for the test-count step to wait for the base commit's master run.
+    timeout-minutes: 50
     env: { CI: true, PREVIEW_HEALTH_TIMEOUT: "300" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -360,14 +382,24 @@ jobs:
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         env: { FLAKY_FAIL: "${{ github.event_name == 'pull_request' && '--fail' || '' }}" }
         run: node scripts/ci/flaky-report.js reports/pw-results.json --base "$BASE_REF" $FLAKY_FAIL
-      - name: Test counts (real backend)
+      - id: list
+        name: Playwright's test list of the real-backend run (for the count ratchet)
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: |
           mkdir -p reports
+          # Assigned on their own lines so that a failing helper (an empty project list) stops the step.
           PW_FLAGS=$(node scripts/ci/pw-projects.js flags real)
           PW_CSV=$(node scripts/ci/pw-projects.js csv real)
           E2E_REAL=1 npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list-real.json
-          node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --project-list pwRealProjects --projects "$PW_CSV" --playwright reports/pw-list-real.json --playwright-results reports/pw-results.json --exact docs/handoff/test-baseline.json
+          echo "projects=$PW_CSV" >> "$GITHUB_OUTPUT"
+      - name: Test counts (real backend) against what the base commit measured
+        if: ${{ !cancelled() && (steps.e2e.outcome != 'skipped' || github.event_name != 'pull_request') }}
+        uses: ./.github/actions/test-counts
+        with:
+          name: pw-real
+          list-key: pwRealProjects
+          measure: ${{ steps.list.outcome == 'success' && format('--project-list pwRealProjects --projects {0} --playwright reports/pw-list-real.json --playwright-results reports/pw-results.json', steps.list.outputs.projects) || '' }}
+          tests-passed: ${{ steps.e2e.outcome == 'success' && steps.list.outcome == 'success' }}
       # Zipped traces stay as they are: they can hold this run's passwords, of a database that dies with the runner (P-70).
       # No HTML report exists (playwright.config.js): its embedded data could not be redacted.
       - id: redact

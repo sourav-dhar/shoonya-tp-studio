@@ -17,7 +17,7 @@
 
 ## Tests
 
-- Added: Jest in `annotationSave.test.js`; Playwright `desktop` specs `e2e/annotation*.spec.js`; `test-baseline.json` bumped: yes.
+- Added: Jest in `annotationSave.test.js`; Playwright `desktop` specs `e2e/annotation*.spec.js`; counts are not committed (3.0-10c).
 - Characterization tests changed: none.
 - Baselines changed: none.
 - Last local run of each layer: unit pass, lint pass, mocked e2e pass, visual not run, real not run.
