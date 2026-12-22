@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Waits for the test counts a commit's master run saves in the Actions cache, and says whether to restore them.
-//   node scripts/ci/wait-base-cache.js --key test-counts-jest-<sha> --ref <sha> [--list-key pwRealProjects]
+//   node scripts/ci/wait-base-cache.js --key test-counts-jest.<sha> --ref <sha> [--list-key pwRealProjects]
 //     [--timeout <seconds>]
-// An entry is `<key>-<run id>.<attempt>` on refs/heads/master. Writes restore=true|false to $GITHUB_OUTPUT.
+// The key is test-counts-<name>.<sha>; an entry is `<key>-<run id>.<attempt>` on refs/heads/master. Writes restore=true|false to $GITHUB_OUTPUT.
 // Exit 0: found, or nothing to wait for (the commit predates the counts cache, or does not run that Playwright list).
 // Exit 1: not found in time (check-test-counts.js --require-base then says to re-run).
-// Exit 2: usage, an unreadable ref, or (not on a push) an entry this run could restore that master did not write, or a
+// Exit 2: usage, an unreadable ref, or (not on master) an entry this run could restore that master did not write, or a
 // cache list that could not be read, so that this cannot be ruled out. Uses the Node built-ins only.
 const fs = require("node:fs");
 const lib = require("./lib");
@@ -101,8 +101,8 @@ async function main(argv, { env = process.env, cwd = lib.ROOT, log = console.log
   } catch (err) {
     log(err.message);
     restore(false);
-    // A push only saves counts: it does not gate anything on what it can restore.
-    return err instanceof Unlisted && env.GITHUB_EVENT_NAME === "push" ? 1 : 2;
+    // A run on master saves counts and restores whatever this says: an unreadable list does not stop it.
+    return err instanceof Unlisted && env.GITHUB_REF === MASTER ? 1 : 2;
   }
 }
 

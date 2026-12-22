@@ -337,10 +337,21 @@ test("--incomplete carries the base forward and judges nothing, even with a trai
   assert.equal(read(save).jest, 8);
 });
 
-test("--incomplete without a base saves nothing: a partial run does not start the chain", () => {
+test("--incomplete without any base starts the chain from what was listed, with no skip allowed", () => {
+  // Nothing saved here would fail every later pull request, the fix included (a new job whose first master run is red).
   const { dir } = repo2({ saves: true, committed: null });
   const save = path.join(dir, "save.json");
-  const r = run(dir, "--against", "base", "--jest", jest(dir, 3), "--incomplete", "--save", save);
+  const l = list(dir, { desktop: 2 });
+  const r = run(dir, "--against", "base", "--jest", jest(dir, 3, 1), "--projects", "desktop", "--playwright", l, "--incomplete", "--save", save);
+  assert.equal(r.status, 0, out(r));
+  assert.match(r.stdout, /::warning::/);
+  assert.deepEqual(read(save), { jest: 3, playwright: { desktop: 2 }, skipped: { jest: 0, playwright: { desktop: 0 } } });
+});
+
+test("--incomplete without a base and with nothing measured saves nothing", () => {
+  const { dir } = repo2({ saves: true, committed: null });
+  const save = path.join(dir, "save.json");
+  const r = run(dir, "--against", "base", "--jest", path.join(dir, "gone.json"), "--incomplete", "--save", save);
   assert.equal(r.status, 0, out(r));
   assert.equal(fs.existsSync(save), false);
 });

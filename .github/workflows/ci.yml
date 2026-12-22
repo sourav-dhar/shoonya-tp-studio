@@ -79,10 +79,10 @@ jobs:
         run: npm run test:release
       - name: Playwright's list parses (it loads no Node unit tests)
         run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
-      # Last, so that the wait for the base commit's counts starts as late as possible. On a push it also runs after a
-      # failed step: the commit must still hand a floor to the pull requests based on it.
+      # Last, so that the wait for the base commit's counts starts as late as possible. Outside a pull request it also runs
+      # after a failed step: a commit of master must still hand a floor to the pull requests based on it.
       - name: Test counts (Jest) against what the base commit measured
-        if: ${{ !cancelled() && (steps.jest.outcome != 'skipped' || github.event_name == 'push') }}
+        if: ${{ !cancelled() && (steps.jest.outcome != 'skipped' || github.event_name != 'pull_request') }}
         uses: ./.github/actions/test-counts
         with:
           name: jest
@@ -226,7 +226,7 @@ jobs:
           npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list.json
           echo "projects=$PW_CSV" >> "$GITHUB_OUTPUT"
       - name: Test counts (Playwright) against what the base commit measured
-        if: ${{ !cancelled() && (steps.e2e.outcome != 'skipped' || github.event_name == 'push') }}
+        if: ${{ !cancelled() && (steps.e2e.outcome != 'skipped' || github.event_name != 'pull_request') }}
         uses: ./.github/actions/test-counts
         with:
           name: pw

@@ -1,7 +1,7 @@
 name: test-counts
 description: >-
   The test-count ratchet (3.0-10c). A pull request is compared with the counts its base commit's own master run measured;
-  a push to master saves them for later pull requests. Nothing is committed. The job needs a checkout with fetch-depth 0,
+  a run on master (a push, or a dispatch) saves them for later pull requests. Nothing is committed. The job needs a checkout with fetch-depth 0,
   `actions: read` and a timeout that covers a 15-minute wait. docs/handoff/TESTING.md, "Test counts only grow".
 inputs:
   name:
@@ -11,7 +11,7 @@ inputs:
     description: "The measurement arguments of scripts/ci/check-test-counts.js"
     default: ""
   tests-passed:
-    description: "'true' only when the test step succeeded: a push lowers nothing otherwise"
+    description: "'true' only when the test step succeeded: a run on master lowers nothing otherwise"
     required: true
   list-key:
     description: "package.json config key of the Playwright list this job runs (empty for Jest)"
@@ -23,12 +23,26 @@ runs:
       shell: bash
       env:
         EVENT: ${{ github.event_name }}
+        REF: ${{ github.ref }}
+        BASE_BRANCH: ${{ github.base_ref }}
+        BEFORE: ${{ github.event.before }}
       run: |
-        # A pull request run is a merge commit whose first parent is the base it was made on; a push of a merge commit has
-        # the previous master there. A dispatch (never a push) compares with origin/master.
-        if [ "$EVENT" = workflow_dispatch ]; then ref=origin/master; else ref=HEAD^1; fi
+        saving=false
+        if [ "$EVENT" = pull_request ]; then
+          # The merge commit's first parent is the base it was made on. Only master's commits have saved counts: a pull
+          # request into another branch is compared with the newest master commit it contains.
+          if [ "$BASE_BRANCH" = master ]; then ref=HEAD^1; else ref=$(git merge-base origin/master HEAD); fi
+        elif [ "$REF" = refs/heads/master ]; then
+          # A push, or a dispatch on master (the way to save counts again): the previous tip of master.
+          saving=true
+          ref=HEAD^1
+          if [ "$EVENT" = push ] && git rev-parse --verify --quiet "$BEFORE^{commit}" > /dev/null; then ref=$BEFORE; fi
+        else
+          ref=origin/master
+        fi
         sha=$(git rev-parse --verify "$ref^{commit}")
         echo "sha=$sha" >> "$GITHUB_OUTPUT"
+        echo "saving=$saving" >> "$GITHUB_OUTPUT"
     # Right before the check, at the end of the job: the latest moment the base's master run can be waited for.
     - id: wait
       shell: bash
@@ -39,24 +53,29 @@ runs:
         LIST_KEY: ${{ inputs.list-key }}
       run: |
         rc=0
-        node scripts/ci/wait-base-cache.js --key "test-counts-$NAME-$SHA" --ref "$SHA" --timeout 900 ${LIST_KEY:+--list-key "$LIST_KEY"} || rc=$?
+        node scripts/ci/wait-base-cache.js --key "test-counts-$NAME.$SHA" --ref "$SHA" --timeout 900 ${LIST_KEY:+--list-key "$LIST_KEY"} || rc=$?
         # 1 (not found) goes on: the check below fails without a base. 2 stops here.
         [ "$rc" -le 1 ]
     # Nothing this run wrote may pass for the base: the directory is emptied, then only the cache fills it.
     - shell: bash
       run: rm -rf reports/base-counts
+    # A run on master restores even when the wait found nothing for the base commit: its floor must not restart from its
+    # own measurement while an older entry of this name exists (the last line of restore-keys).
     - id: restore
-      if: steps.wait.outputs.restore == 'true'
+      if: steps.wait.outputs.restore == 'true' || steps.base.outputs.saving == 'true'
       uses: actions/cache/restore@v4
       with:
         path: reports/base-counts/test-counts-${{ inputs.name }}.json
         # The primary key is never saved, so restore-keys picks the newest run attempt of the base commit.
-        key: test-counts-${{ inputs.name }}-${{ steps.base.outputs.sha }}-latest
-        restore-keys: test-counts-${{ inputs.name }}-${{ steps.base.outputs.sha }}-
+        key: test-counts-${{ inputs.name }}.${{ steps.base.outputs.sha }}-latest
+        restore-keys: |
+          test-counts-${{ inputs.name }}.${{ steps.base.outputs.sha }}-
+          ${{ steps.base.outputs.saving == 'true' && format('test-counts-{0}.', inputs.name) || format('test-counts-{0}.{1}-', inputs.name, steps.base.outputs.sha) }}
     - id: check
       shell: bash
       env:
-        EVENT: ${{ github.event_name }}
+        SAVING: ${{ steps.base.outputs.saving }}
+        FOUND: ${{ steps.wait.outputs.restore }}
         NAME: ${{ inputs.name }}
         SHA: ${{ steps.base.outputs.sha }}
         PASSED: ${{ inputs.tests-passed }}
@@ -65,9 +84,16 @@ runs:
       run: |
         # The committed file is read from the base commit only, and only while that commit predates the cache.
         args=(--baseline "$SHA:docs/handoff/test-baseline.json" --against "$SHA")
-        if [ -n "$MATCHED" ]; then args+=(--base-counts "reports/base-counts/test-counts-$NAME.json"); fi
+        if [ -n "$MATCHED" ]; then
+          echo "restored $MATCHED"
+          args+=(--base-counts "reports/base-counts/test-counts-$NAME.json")
+        fi
         rm -f "reports/test-counts-$NAME.json"
-        if [ "$EVENT" = push ]; then
+        if [ "$SAVING" = true ]; then
+          if [ "$FOUND" = true ] && [ -z "$MATCHED" ]; then
+            echo "the base commit's counts exist but were not restored: nothing is saved, re-run this job"
+            exit 1
+          fi
           mkdir -p reports
           args+=(--save "reports/test-counts-$NAME.json")
           if [ "$PASSED" != true ]; then args+=(--incomplete); fi
@@ -76,10 +102,10 @@ runs:
         fi
         # shellcheck disable=SC2086 # MEASURE is a list of arguments
         node scripts/ci/check-test-counts.js "${args[@]}" $MEASURE
-    # A push saves even when the check failed: the saved floor never falls without a trailer (--save), and without it
+    # A run on master saves even when the check failed: the saved floor never falls without a trailer (--save), and without it
     # every pull request based on this commit, the fix included, would fail.
     - id: floor
-      if: ${{ !cancelled() && github.event_name == 'push' }}
+      if: ${{ !cancelled() && steps.base.outputs.saving == 'true' }}
       shell: bash
       env:
         NAME: ${{ inputs.name }}
@@ -94,4 +120,4 @@ runs:
       uses: actions/cache/save@v4
       with:
         path: reports/base-counts/test-counts-${{ inputs.name }}.json
-        key: test-counts-${{ inputs.name }}-${{ github.sha }}-${{ github.run_id }}.${{ github.run_attempt }}
+        key: test-counts-${{ inputs.name }}.${{ github.sha }}-${{ github.run_id }}.${{ github.run_attempt }}

@@ -7,7 +7,7 @@ const { spawnSync, execFileSync } = require("node:child_process");
 const { waitForKey, main } = require("./wait-base-cache");
 
 const CLI = path.join(__dirname, "wait-base-cache.js");
-const KEY = "test-counts-jest-abc";
+const KEY = "test-counts-jest.abc";
 const entry = (key, ref = "refs/heads/master") => ({ key, ref });
 const answer = (entries) => ({ ok: true, status: 200, json: async () => ({ actions_caches: entries }) });
 
@@ -57,7 +57,7 @@ test("times out when nothing appears", async () => {
 });
 
 test("neither a longer sha nor another branch's entry counts", async () => {
-  const s = stub([answer([entry(`${KEY}d-55.1`), entry(`${KEY}-55.1`, "refs/pull/8/merge"), entry("test-counts-pw-abc-1.1")])]);
+  const s = stub([answer([entry(`${KEY}d-55.1`), entry(`${KEY}-55.1`, "refs/pull/8/merge"), entry("test-counts-pw.abc-1.1")])]);
   assert.equal(await waitForKey(s.opts), false);
 });
 
@@ -123,7 +123,7 @@ const ARGS = ["--key", KEY, "--ref", "HEAD", "--timeout", "60"];
 test("a found entry says restore=true", async () => {
   const r = await command(repo(), ARGS, [answer([entry(`${KEY}-1.1`)])]);
   assert.deepEqual([r.code, r.output], [0, "restore=true\n"]);
-  assert.match(r.logs, /base cache test-counts-jest-abc: found/);
+  assert.match(r.logs, /base cache test-counts-jest\.abc: found/);
 });
 
 test("not found is exit 1 and restore=false", async () => {
@@ -144,7 +144,7 @@ test("a list the base does not run is not waited for", async () => {
   assert.equal(has.output, "restore=true\n");
 });
 
-test("a planted entry is exit 2; so is a list that cannot be read on a pull request, but not on a push", async () => {
+test("a planted entry is exit 2; so is a list that cannot be read on a pull request, but not on master", async () => {
   const planted = await command(repo(), ARGS, [answer([entry(`${KEY}-9.1`, "refs/pull/7/merge")])]);
   assert.equal(planted.code, 2);
   assert.doesNotMatch(planted.output, /restore=true/);
@@ -152,6 +152,8 @@ test("a planted entry is exit 2; so is a list that cannot be read on a pull requ
   assert.equal(blind.code, 2);
   const push = await command(repo(), ARGS, [{ ok: false, status: 403 }], { GITHUB_EVENT_NAME: "push", GITHUB_REF: "refs/heads/master" });
   assert.deepEqual([push.code, push.output], [1, "restore=false\n"]);
+  const dispatch = await command(repo(), ARGS, [{ ok: false, status: 403 }], { GITHUB_EVENT_NAME: "workflow_dispatch", GITHUB_REF: "refs/heads/master" });
+  assert.equal(dispatch.code, 1);
 });
 
 test("a ref that cannot be read is exit 2", async () => {

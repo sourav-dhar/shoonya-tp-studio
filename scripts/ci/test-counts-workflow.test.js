@@ -91,7 +91,7 @@ test("the count step runs after the tests, also when they failed, and on a push 
     const list = steps(jobBlocks()[job] || "", 6);
     const count = list.findIndex((s) => s.includes(USES));
     assert.ok(count > list.findIndex((s) => s.includes(`id: ${id}\n`)), `${job}: after the ${id} step`);
-    const condition = `if: \${{ !cancelled() && (steps.${id}.outcome != 'skipped' || github.event_name == 'push') }}`;
+    const condition = `if: \${{ !cancelled() && (steps.${id}.outcome != 'skipped' || github.event_name != 'pull_request') }}`;
     assert.ok(list[count].includes(condition), `${job}: ${condition}`);
     assert.match(list[count], new RegExp(`tests-passed: \\$\\{\\{ steps\\.${id}\\.outcome == 'success'`), job);
   }
@@ -106,26 +106,30 @@ test("e2e-mocked checks out before its build guard, so a master run without a bu
   assert.match(list[guard], /if: needs\.build-e2e\.result != 'success'/);
 });
 
-test("the base is the merge's first parent, or origin/master for a dispatch", () => {
-  const s = stepWith("id: base");
-  assert.match(script(s), /if \[ "\$EVENT" = workflow_dispatch \]; then ref=origin\/master; else ref=HEAD\^1; fi/);
-});
-
 test("the restore directory is emptied right before the restore, which runs only when the wait found master's entry", () => {
   const rm = actionSteps.findIndex((s) => /run: rm -rf reports\/base-counts$/.test(s));
   const restore = indexOfStep("actions/cache/restore@v4");
   assert.ok(indexOfStep("wait-base-cache.js") < rm && rm >= 0);
   assert.equal(restore, rm + 1);
-  assert.match(actionSteps[restore], /if: steps\.wait\.outputs\.restore == 'true'/);
-  assert.match(actionSteps[restore], /restore-keys: test-counts-\$\{\{ inputs\.name \}\}-\$\{\{ steps\.base\.outputs\.sha \}\}-$/m);
+  // a run that saves always restores: a floor must never restart from its own measurement while an older one exists
+  assert.match(actionSteps[restore], /if: steps\.wait\.outputs\.restore == 'true' \|\| steps\.base\.outputs\.saving == 'true'$/m);
+  assert.match(actionSteps[restore], /key: test-counts-\$\{\{ inputs\.name \}\}\.\$\{\{ steps\.base\.outputs\.sha \}\}-latest$/m);
+  assert.ok(
+    actionSteps[restore].includes(
+      "restore-keys: |\n" +
+        "          test-counts-${{ inputs.name }}.${{ steps.base.outputs.sha }}-\n" +
+        "          ${{ steps.base.outputs.saving == 'true' && format('test-counts-{0}.', inputs.name) || format('test-counts-{0}.{1}-', inputs.name, steps.base.outputs.sha) }}",
+    ),
+    "the base commit's entries first; only a saving run falls back to the newest entry of this name",
+  );
 });
 
-test("counts are saved by a push only, under the commit's own sha and the run attempt", () => {
+test("counts are saved by runs on master only, under the commit's own sha and the run attempt", () => {
   const save = stepWith("actions/cache/save@v4");
   assert.match(save, /if: \$\{\{ !cancelled\(\) && steps\.floor\.outputs\.saved == 'true' \}\}/);
-  assert.match(save, /key: test-counts-\$\{\{ inputs\.name \}\}-\$\{\{ github\.sha \}\}-\$\{\{ github\.run_id \}\}\.\$\{\{ github\.run_attempt \}\}$/m);
-  assert.match(stepWith("id: floor"), /if: \$\{\{ !cancelled\(\) && github\.event_name == 'push' \}\}/);
-  const paths = [...ACTION.matchAll(/path: (\S+.*)$/gm)].map((m) => m[1]);
+  assert.match(save, /key: test-counts-\$\{\{ inputs\.name \}\}\.\$\{\{ github\.sha \}\}-\$\{\{ github\.run_id \}\}\.\$\{\{ github\.run_attempt \}\}$/m);
+  assert.match(stepWith("id: floor"), /if: \$\{\{ !cancelled\(\) && steps\.base\.outputs\.saving == 'true' \}\}/);
+  const paths = [...ACTION.matchAll(/^ +path: (\S+.*)$/gm)].map((m) => m[1]);
   assert.equal(paths.length, 2);
   assert.equal(paths[0], paths[1], "a cache entry is found only under the path it was saved from");
 });
@@ -168,10 +172,10 @@ function bash(dir, text, env) {
 const jestReport = (n) => ({ numTotalTests: n, numPendingTests: 0, numTodoTests: 0 });
 const counts = (n) => ({ jest: n, skipped: { jest: 0 } });
 
-function check(dir, { event, passed = "true", matched = "", measured }) {
+function check(dir, { saving = "false", passed = "true", matched = "", found = matched ? "true" : "false", measured }) {
   if (measured !== undefined) put(dir, "reports/jest.json", jestReport(measured));
   const sha = execFileSync("git", ["rev-parse", "HEAD^1"], { cwd: dir, encoding: "utf8" }).trim();
-  return bash(dir, script(stepWith("id: check")), { EVENT: event, NAME: "jest", SHA: sha, PASSED: passed, MATCHED: matched, MEASURE: "--jest reports/jest.json" });
+  return bash(dir, script(stepWith("id: check")), { SAVING: saving, NAME: "jest", SHA: sha, PASSED: passed, FOUND: found, MATCHED: matched, MEASURE: "--jest reports/jest.json" });
 }
 
 const saved = (dir) => JSON.parse(fs.readFileSync(path.join(dir, "reports/test-counts-jest.json"), "utf8"));
@@ -180,7 +184,7 @@ const RESTORED = "reports/base-counts/test-counts-jest.json";
 test("a pull request run fails closed without a restored entry, even with a counts file lying in its place", () => {
   const dir = checkout();
   put(dir, RESTORED, counts(1));
-  const r = check(dir, { event: "pull_request", measured: 4 });
+  const r = check(dir, { measured: 4 });
   assert.equal(r.status, 1, r.stdout + r.stderr);
   assert.match(r.stdout, /re-run this job/);
 });
@@ -188,31 +192,34 @@ test("a pull request run fails closed without a restored entry, even with a coun
 test("a pull request run compares with the restored entry and saves nothing", () => {
   const dir = checkout();
   put(dir, RESTORED, counts(5));
-  assert.equal(check(dir, { event: "pull_request", matched: "k", measured: 5 }).status, 0);
-  const low = check(dir, { event: "pull_request", matched: "k", measured: 4 });
+  assert.equal(check(dir, { matched: "k", measured: 5 }).status, 0);
+  const low = check(dir, { matched: "k", measured: 4 });
   assert.equal(low.status, 1, low.stdout + low.stderr);
   assert.match(low.stdout, /jest: 5 -> 4/);
   assert.equal(fs.existsSync(path.join(dir, "reports/test-counts-jest.json")), false);
 });
 
-test("a dispatch run needs its base too", () => {
-  const r = check(checkout(), { event: "workflow_dispatch", measured: 4 });
+test("a saving run whose found entry was not restored saves nothing", () => {
+  const dir = checkout();
+  const r = check(dir, { saving: "true", found: "true", measured: 4 });
   assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.equal(fs.existsSync(path.join(dir, "reports/test-counts-jest.json")), false);
 });
 
 test("a push run saves the floor, and never one that was lying there before", () => {
   const dir = checkout();
   put(dir, RESTORED, counts(5));
   put(dir, "reports/test-counts-jest.json", counts(1));
-  const red = check(dir, { event: "push", matched: "k", measured: 4 });
+  const red = check(dir, { saving: "true", matched: "k", measured: 4 });
   assert.equal(red.status, 1, red.stdout + red.stderr);
   assert.deepEqual(saved(dir), counts(5));
-  const carried = check(dir, { event: "push", passed: "false", matched: "k", measured: 2 });
+  const carried = check(dir, { saving: "true", passed: "false", matched: "k", measured: 2 });
   assert.equal(carried.status, 0, carried.stdout + carried.stderr);
   assert.deepEqual(saved(dir), counts(5));
   put(dir, "reports/test-counts-jest.json", counts(1));
   put(dir, "reports/jest.json", "not a report");
-  const first = check(dir, { event: "push", passed: "false" });
+  fs.rmSync(path.join(dir, RESTORED));
+  const first = check(dir, { saving: "true", passed: "false" });
   assert.equal(first.status, 0, first.stdout + first.stderr);
   assert.equal(fs.existsSync(path.join(dir, "reports/test-counts-jest.json")), false);
 });
@@ -241,4 +248,36 @@ test("the wait step goes on when nothing was found, and fails on exit 2", () => 
   assert.equal(stubbed(0).status, 0);
   assert.equal(stubbed(1).status, 0);
   assert.notEqual(stubbed(2).status, 0);
+});
+
+test("the base commit per event, and which runs save", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "counts-base-step-"));
+  const git = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...a], { cwd: dir, encoding: "utf8" }).trim();
+  git("init", "-q", "-b", "master");
+  const commit = (m) => {
+    git("commit", "-q", "--allow-empty", "-m", m);
+    return git("rev-parse", "HEAD");
+  };
+  const root = commit("root");
+  const tip = commit("master tip");
+  git("update-ref", "refs/remotes/origin/master", tip);
+  git("checkout", "-q", "-b", "stack", root);
+  const stacked = commit("a stacked branch");
+  commit("on top of it"); // HEAD^1 = stacked, as in a merge ref of a pull request into that branch
+  const at = (env) => {
+    const output = path.join(dir, "..", `${path.basename(dir)}.out`);
+    fs.writeFileSync(output, "");
+    const r = bash(dir, script(stepWith("id: base")), { BEFORE: "", BASE_BRANCH: "", REF: "", GITHUB_OUTPUT: output, ...env });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    return Object.fromEntries(fs.readFileSync(output, "utf8").trim().split("\n").map((l) => l.split("=")));
+  };
+  const master = { REF: "refs/heads/master" };
+  // a push compares with the previous tip (also right for a rebase merge of several commits), else the first parent
+  assert.deepEqual(at({ EVENT: "push", ...master, BEFORE: root }), { sha: root, saving: "true" });
+  assert.deepEqual(at({ EVENT: "push", ...master, BEFORE: "0".repeat(40) }), { sha: stacked, saving: "true" });
+  assert.deepEqual(at({ EVENT: "workflow_dispatch", ...master }), { sha: stacked, saving: "true" });
+  assert.deepEqual(at({ EVENT: "workflow_dispatch", REF: "refs/heads/x" }), { sha: tip, saving: "false" });
+  assert.deepEqual(at({ EVENT: "pull_request", BASE_BRANCH: "master" }), { sha: stacked, saving: "false" });
+  // no master run ever saved a stacked branch's commit: the newest master commit the run contains
+  assert.deepEqual(at({ EVENT: "pull_request", BASE_BRANCH: "stack" }), { sha: root, saving: "false" });
 });
