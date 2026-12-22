@@ -6,7 +6,7 @@ order: 250
 depends: []
 state: in-review
 branch: fix/glossary-source-text-leak
-pr:
+pr: 56
 merged:
 released:
 repo: frontend
