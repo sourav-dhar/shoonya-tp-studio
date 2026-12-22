@@ -1,7 +1,9 @@
 const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { pwnedAnywhere, countAnywhere } = require("./support/frames");
-const { mockBuilder, useKeepDrop, expectNoSideScroll, pressAt } = require("./support/schemaBuilder");
+const F = require("./support/customSchemaFixtures");
+const { projectOf, taskOf } = require("./support/lsfFixtures");
+const { keepDrop, previewAnswer, mockBuilder, useKeepDrop, expectNoSideScroll, pressAt } = require("./support/schemaBuilder");
 
 // The live preview (pipeline card P2-2a) on the production build: the real Label Studio 1.4.0 with the form the server
 // generated (mocked here with the backend's golden file), on the desktop and the 360 px phone.
@@ -72,6 +74,37 @@ test("Enter still presses buttons while and after a preview is shown", async ({ 
   await expect(region(page).locator(".ant-radio-wrapper")).toHaveCount(0);
   await enterOn("Add question");
   await expect(page.getByRole("group", { name: "Question 6", exact: true })).toBeVisible();
+});
+
+// The annotation screens also load the vendored build, which takes window.HtxHotkeys over from the preview's copy.
+test("Enter still presses buttons after a preview, an annotation screen and a preview again", async ({ page }) => {
+  const project = projectOf("CustomAnnotation", { label_config: F.KEEP_DROP_GOLDEN_XML, tgt_language: "en" });
+  await openPreview(page, {
+    fixtures: {
+      "GET /projects/1": project,
+      "GET /task/5": taskOf(previewAnswer({ schema: keepDrop }).task_data, { revision_loop_count: {} }),
+      "GET /task/5/annotations": [],
+      "GET /task/5/predictions": [],
+    },
+  });
+  // in the same application, without a reload
+  await page.evaluate(() => {
+    window.__sameApp = true;
+    window.location.hash = "#/projects/1/task/5";
+  });
+  await page.getByRole("button", { name: "Back to Project" }).waitFor({ timeout: 20000 });
+  await expect(page.getByRole("heading", { name: "Keep this document?" })).toBeVisible();
+  await page.evaluate(() => {
+    window.location.hash = "#/annotation-schema/new?dataset=7";
+  });
+  await useKeepDrop(page);
+  if (page.viewportSize().width < 900) await pressAt(page, toggle(page));
+  await expect(radio(page, "Drop")).toBeVisible();
+  expect(await page.evaluate(() => window.__sameApp)).toBe(true);
+
+  await page.getByRole("button", { name: "Add question", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("group", { name: "Question 5", exact: true })).toBeVisible();
 });
 
 test("hostile sample text in the preview is shown as text", async ({ page }) => {

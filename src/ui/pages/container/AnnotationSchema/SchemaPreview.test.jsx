@@ -34,6 +34,9 @@ jest.mock("@heartexlabs/label-studio", () => {
     }
   }
   Mock.made = made;
+  // as the real module: it puts its key registry on the window when it is first imported
+  Mock.hotkeys = { released: 0, unbindAll: () => (Mock.hotkeys.released += 1) };
+  global.HtxHotkeys = Mock.hotkeys;
   return { __esModule: true, default: Mock };
 });
 
@@ -319,4 +322,22 @@ it.each([
 
   expect(screen.queryByText("Updating the preview.")).not.toBeInTheDocument();
   expect(view.onCheck).toHaveBeenLastCalledWith({ valid: true, schema: DRAFT });
+});
+
+it("releases its own keys also after another screen has put a registry of its own on the window", async () => {
+  serve({ body: SERVER });
+  const first = open();
+  await show(user());
+  first.unmount();
+
+  // an annotation screen loads the vendored build, which assigns window.HtxHotkeys again
+  const other = { unbindAll: jest.fn() };
+  window.HtxHotkeys = other;
+  const released = LabelStudio.hotkeys.released;
+  const second = open();
+  await show(user());
+  second.unmount();
+
+  expect(LabelStudio.hotkeys.released).toBeGreaterThan(released);
+  expect(other.unbindAll).not.toHaveBeenCalled();
 });
