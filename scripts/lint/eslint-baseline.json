@@ -2351,11 +2351,5 @@
         "warnings": 1
       }
     }
-  },
-  "totals": {
-    "errors": 30,
-    "files": 203,
-    "suppressedSecurity": 8,
-    "warnings": 1142
   }
 }

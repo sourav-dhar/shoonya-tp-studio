@@ -111,6 +111,12 @@ function baselineGrowth(masterBaseline, branchBaseline, renames = {}) {
   return growth;
 }
 
+// What --update writes: per-file entries only. A totals block would be one shared line set that every rewrite changes,
+// so two branches that each lock in an improvement would conflict there; totals are computed for the printed summary.
+function baselineFile(current) {
+  return { files: current.files };
+}
+
 function totals(baseline) {
   const t = { files: 0, errors: 0, warnings: 0, suppressedSecurity: 0 };
   for (const rules of Object.values(baseline.files)) {
@@ -124,4 +130,4 @@ function totals(baseline) {
   return t;
 }
 
-module.exports = { SECURITY_RULES, KINDS, summarize, compareLint, baselineGrowth, totals };
+module.exports = { SECURITY_RULES, KINDS, summarize, compareLint, baselineGrowth, baselineFile, totals };
