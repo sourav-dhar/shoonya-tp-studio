@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
 import { Alert, Box, Button, Typography } from "@mui/material";
+import CreateFromDataset from "../AnnotationSchema/CreateFromDataset";
 import { Fact, Facts } from "./Facts";
 import JobStatus from "./JobStatus";
 import { count } from "./hubModel";
@@ -112,22 +113,12 @@ const ImportProgress = ({ datasetId, title, task }) => {
       )}
       {ended && saved > 0 && (
         <>
-          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, mt: 2 }}>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 2, alignItems: "flex-start" }}>
             <Button component={Link} to={`/datasets/${datasetId}`} variant="contained">
               Open the dataset's items
             </Button>
-            <Button
-              component={Link}
-              to={`/annotation-schema/new?dataset=${datasetId}`}
-              variant="outlined"
-              aria-describedby="hub-project-note"
-            >
-              Create a project from this dataset
-            </Button>
+            <CreateFromDataset datasetId={datasetId} />
           </Box>
-          <Typography id="hub-project-note" variant="body2" sx={{ mt: 1, maxWidth: "70ch" }}>
-            This opens the form builder with this dataset's columns. Saving the form as a project is not built yet.
-          </Typography>
         </>
       )}
     </Box>
