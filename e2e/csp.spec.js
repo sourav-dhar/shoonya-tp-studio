@@ -215,6 +215,7 @@ test.describe("signed-in pages", () => {
     "/#/Change-Password",
     "/#/transliteration/",
     "/#/admin",
+    "/#/annotation-schema/new?dataset=1",
     "/#/no-such-page",
   ]) {
     test(`${route} loads`, async ({ page }) => {
