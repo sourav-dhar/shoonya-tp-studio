@@ -125,7 +125,7 @@ else
   fail "node_modules missing: npm ci --legacy-peer-deps"
 fi
 
-# 7. tests and their counts (the counts file must equal the measurement, like CI's --exact check)
+# 7. tests and their counts (printed only: CI compares them with what the base commit's master run measured)
 if [ "$QUICK" -eq 1 ]; then
   warn "tests and counts skipped (--quick)"
 elif [ -d node_modules ]; then
@@ -135,11 +135,10 @@ elif [ -d node_modules ]; then
     PW_CSV="$(node scripts/ci/pw-projects.js csv)"
     # shellcheck disable=SC2086
     if npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list.json 2> reports/handoff-pw.log; then
-      COUNTS="$(node scripts/ci/check-test-counts.js --baseline docs/handoff/test-baseline.json --projects "$PW_CSV" --jest reports/jest.json --playwright reports/pw-list.json --exact docs/handoff/test-baseline.json 2>&1)"
-      if [ $? -eq 0 ]; then
-        ok "test counts equal the baseline file ($(printf '%s\n' "$COUNTS" | tail -1 | sed 's/^[^(]*(//; s/)$//'))"
+      if COUNTS="$(node scripts/ci/check-test-counts.js --projects "$PW_CSV" --jest reports/jest.json --playwright reports/pw-list.json 2>&1)"; then
+        ok "tests pass and were counted ($(printf '%s\n' "$COUNTS" | tail -1 | sed 's/^test counts: no base (counts only): //'))"
       else
-        fail "test counts: $(printf '%s\n' "$COUNTS" | sed '$d' | tr '\n' ';' | sed 's/;$//') ($(printf '%s\n' "$COUNTS" | tail -1))"
+        fail "test counts: $(printf '%s\n' "$COUNTS" | tr '\n' ';' | sed 's/;$//')"
       fi
     else
       fail "test counts: Playwright could not list its tests (see reports/handoff-pw.log)"
