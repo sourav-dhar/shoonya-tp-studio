@@ -20,16 +20,16 @@ describe("isBlockedUrl", () => {
     expect(isBlockedUrl("https://shoonya.ai4bharat.org/x")).toBe(true);
   });
 
-  it("blocks the glossary calls that carry text typed by the annotator", () => {
-    const base = "https://glossary-api.ai4bharat.org/glossary-explorer";
-    expect(isBlockedUrl(`${base}/v1/glossary/create`)).toBe(true);
-    expect(isBlockedUrl(`${base}/v1/suggest`)).toBe(true);
+  it("blocks every glossary call: the task's source text, the domain list, votes and edits", () => {
+    const base = "https://glossary-api.ai4bharat.org/glossary-explorer/v1";
+    ["sentence/phrases/search", "domain", "review", "glossary/create", "suggest"].forEach((path) => {
+      expect([path, isBlockedUrl(`${base}/${path}`)]).toEqual([path, true]);
+    });
   });
 
   it("leaves everything else alone", () => {
     expect(isBlockedUrl("https://xlit-api.ai4bharat.org/tl/hi/namaste")).toBe(false);
     expect(isBlockedUrl("https://api.example.org/projects/")).toBe(false);
-    expect(isBlockedUrl("https://glossary-api.ai4bharat.org/glossary-explorer/v1/domain")).toBe(false);
     expect(isBlockedUrl(undefined)).toBe(false);
     expect(isBlockedUrl("not a url")).toBe(false);
   });
@@ -72,7 +72,15 @@ describe("installed guard", () => {
       axios.post("https://glossary-api.ai4bharat.org/glossary-explorer/v1/suggest", { glossary: [] }, { adapter })
     ).rejects.toMatchObject({ response: { status: 403, data: { why: BLOCKED_MESSAGE } } });
     expect(adapter).not.toHaveBeenCalled();
-    await axios.get("https://glossary-api.ai4bharat.org/glossary-explorer/v1/domain", { adapter });
+    await expect(
+      axios.post(
+        "https://glossary-api.ai4bharat.org/glossary-explorer/v1/sentence/phrases/search",
+        { inputs: ["The river is very wide."] },
+        { adapter }
+      )
+    ).rejects.toMatchObject({ isPrivacyBlock: true });
+    expect(adapter).not.toHaveBeenCalled();
+    await axios.get("https://api.example.org/projects/", { adapter });
     expect(adapter).toHaveBeenCalledTimes(1);
   });
 
