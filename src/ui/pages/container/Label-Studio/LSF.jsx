@@ -209,9 +209,14 @@ const LabelStudioWrapper = ({
   const [autoSave, setAutoSave] = useState(true);
   let isAudioProject = useRef();
   const { projectId, taskId } = useParams();
-  // While another task loads, the last one is still on screen with its notes already emptied: auto-save nothing then.
+  // The task Label Studio holds: null from the moment the URL names another one, because the last task stays on screen
+  // while the next loads, with its notes already emptied, and nothing may be auto-saved then.
   const urlTaskId = useRef();
-  urlTaskId.current = taskId;
+  const shownTaskId = useRef(null);
+  if (urlTaskId.current !== taskId) {
+    urlTaskId.current = taskId;
+    shownTaskId.current = null;
+  }
   const userData = useSelector((state) => state.fetchLoggedInUserData.data);
   let loaded = useRef();
 
@@ -324,6 +329,7 @@ const LabelStudioWrapper = ({
     let interfaces = [];
 
     if (predictions == null) predictions = [];
+    shownTaskId.current = taskData.id;
     // Left over from the task before this one.
     setAutoSave(true);
     setDisableBtns(false);
@@ -629,6 +635,11 @@ const LabelStudioWrapper = ({
                 }
               }
               const status = annotation_status.current;
+              // Read what is sent now: the user may be on another task when the stored row has been read.
+              const notes = JSON.stringify(annotationNotesRef.current.getEditor().getContents());
+              const loadedAt = load_time.current;
+              const languages = { current: selectedLanguages.current };
+              const domain = { current: ocrDomain.current };
               const check =
                 status === "draft"
                   ? fetchAnnotation(taskId).then((stored) => draftRefusal(row, stored))
@@ -643,13 +654,13 @@ const LabelStudioWrapper = ({
                   taskId,
                   temp,
                   row.id,
-                  load_time.current,
+                  loadedAt,
                   row.lead_time,
                   status,
-                  JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+                  notes,
                   false,
-                  selectedLanguages,
-                  ocrDomain
+                  languages,
+                  domain
                 ).then((res) => {
                   hideLoader();
                   if (res.status !== 200) {
@@ -894,7 +905,7 @@ const LabelStudioWrapper = ({
     if (
       autoSave &&
       lsfRef.current?.store?.annotationStore?.selected &&
-      String(taskData?.id) === urlTaskId.current &&
+      taskData?.id === shownTaskId.current && String(taskData?.id) === urlTaskId.current &&
       taskData.task_status.toLowerCase() !== "labeled"
     ) {
       if (taskData?.annotation_status !== "freezed") {

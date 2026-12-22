@@ -259,9 +259,14 @@ const LabelStudioWrapper = ({
   const load_time = useRef();
   const [autoSave, setAutoSave] = useState(true);
   const { projectId, taskId } = useParams();
-  // While another task loads, the last one is still on screen with its notes already emptied: auto-save nothing then.
+  // The task Label Studio holds: null from the moment the URL names another one, because the last task stays on screen
+  // while the next loads, with its notes already emptied, and nothing may be auto-saved then.
   const urlTaskId = useRef();
-  urlTaskId.current = taskId;
+  const shownTaskId = useRef(null);
+  if (urlTaskId.current !== taskId) {
+    urlTaskId.current = taskId;
+    shownTaskId.current = null;
+  }
   const userData = useSelector((state) => state.fetchLoggedInUserData.data);
   const ProjectDetails = useSelector((state) => state.getProjectDetails.data);
   const filterdataitemsList = useSelector(
@@ -378,6 +383,7 @@ useEffect(() => {
   ) {
     let interfaces = [];
     if (predictions == null) predictions = [];
+    shownTaskId.current = taskData.id;
     // Left over from the task before this one.
     setAutoSave(true);
     setDisableBtns(false);
@@ -695,6 +701,11 @@ useEffect(() => {
                 (annotation) => annotation.annotation_type === 2
               )[0];
               const status = review_status.current;
+              // Read what is sent now: the user may be on another task when the stored row has been read.
+              const notes = JSON.stringify(reviewNotesRef.current.getEditor().getContents());
+              const loadedAt = load_time.current;
+              const languages = { current: selectedLanguages.current };
+              const domain = { current: ocrDomain.current };
               const check =
                 status === "draft"
                   ? fetchAnnotation(taskId).then((stored) => draftRefusal(review, stored))
@@ -708,15 +719,15 @@ useEffect(() => {
                 patchReview(
                   taskId,
                   review.id,
-                  load_time.current,
+                  loadedAt,
                   review.lead_time,
                   status,
                   temp,
                   review.parent_annotation,
-                  JSON.stringify(reviewNotesRef.current.getEditor().getContents()),
+                  notes,
                   false,
-                  selectedLanguages,
-                  ocrDomain
+                  languages,
+                  domain
                 ).then((res) => {
                   if (res.status !== 200) {
                     hideLoader();
@@ -1090,7 +1101,7 @@ useEffect(() => {
   }, [taskId]);
 
   const autoSaveReview = () => {
-    if (autoSave && lsfRef.current?.store?.annotationStore?.selected && String(taskData?.id) === urlTaskId.current && taskData.task_status.toLowerCase() !== "accepted" && taskData.task_status.toLowerCase() !== "accepted_with_minor_changes" && taskData.task_status.toLowerCase() !== "accepted_with_major_changes") {
+    if (autoSave && lsfRef.current?.store?.annotationStore?.selected && taskData?.id === shownTaskId.current && String(taskData?.id) === urlTaskId.current && taskData.task_status.toLowerCase() !== "accepted" && taskData.task_status.toLowerCase() !== "accepted_with_minor_changes" && taskData.task_status.toLowerCase() !== "accepted_with_major_changes") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
         // a prediction on screen is not this user's work: never write it into their row unasked

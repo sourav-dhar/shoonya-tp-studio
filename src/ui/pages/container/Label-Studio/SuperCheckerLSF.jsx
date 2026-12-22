@@ -186,9 +186,14 @@ const LabelStudioWrapper = ({
   const [autoSave, setAutoSave] = useState(true);
   const [filterMessage, setFilterMessage] = useState(null);
   const { projectId, taskId } = useParams();
-  // While another task loads, the last one is still on screen with its notes already emptied: auto-save nothing then.
+  // The task Label Studio holds: null from the moment the URL names another one, because the last task stays on screen
+  // while the next loads, with its notes already emptied, and nothing may be auto-saved then.
   const urlTaskId = useRef();
-  urlTaskId.current = taskId;
+  const shownTaskId = useRef(null);
+  if (urlTaskId.current !== taskId) {
+    urlTaskId.current = taskId;
+    shownTaskId.current = null;
+  }
   const userData = useSelector((state) => state.fetchLoggedInUserData.data);
   const ProjectDetails = useSelector((state) => state.getProjectDetails.data);
   const filterdataitemsList = useSelector(
@@ -301,6 +306,7 @@ useEffect(() => {
   ) {
     let interfaces = [];
     if (predictions == null) predictions = [];
+    shownTaskId.current = taskData.id;
     const [filteredAnnotations, disableSkip, disableAutoSave] = filterAnnotations(annotations, userData);
     const ownRow = annotations.find((annotation) => annotation.annotation_type === 3);
     // The server refuses to auto-save validated work.
@@ -518,6 +524,11 @@ useEffect(() => {
               )[0];
 
               const status = review_status.current;
+              // Read what is sent now: the user may be on another task when the stored row has been read.
+              const notes = JSON.stringify(superCheckerNotesRef.current.getEditor().getContents());
+              const loadedAt = load_time.current;
+              const languages = { current: selectedLanguages.current };
+              const domain = { current: ocrDomain.current };
               const check =
                 status === "draft"
                   ? fetchAnnotation(taskId).then((stored) => draftRefusal(superChecker, stored))
@@ -531,15 +542,15 @@ useEffect(() => {
                 patchSuperChecker(
                   taskId,
                   superChecker.id,
-                  load_time.current,
+                  loadedAt,
                   superChecker.lead_time,
                   status,
                   temp,
                   superChecker.parent_annotation,
-                  JSON.stringify(superCheckerNotesRef.current.getEditor().getContents()),
+                  notes,
                   false,
-                  selectedLanguages,
-                  ocrDomain
+                  languages,
+                  domain
                 ).then((res) => {
                   if (res.status !== 200) {
                     hideLoader();
@@ -805,7 +816,7 @@ useEffect(() => {
   }, [taskData]);
 
   const autoSaveSuperCheck = () => {
-    if (autoSave && lsfRef.current?.store?.annotationStore?.selected && String(taskData?.id) === urlTaskId.current && taskData.task_status.toLowerCase() !== "validated" && taskData.task_status.toLowerCase() !== "validated_with_changes") {
+    if (autoSave && lsfRef.current?.store?.annotationStore?.selected && taskData?.id === shownTaskId.current && String(taskData?.id) === urlTaskId.current && taskData.task_status.toLowerCase() !== "validated" && taskData.task_status.toLowerCase() !== "validated_with_changes") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
         // a prediction on screen is not this user's work: never write it into their row unasked

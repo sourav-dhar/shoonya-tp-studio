@@ -275,6 +275,50 @@ for (const name of Object.keys(SCREENS)) {
   }
 }
 
+// Draft reads the stored row first. What it sends must be what was on screen at the click, wherever the user went since.
+for (const name of Object.keys(SCREENS)) {
+  const { screen, own, notes } = SCREENS[name];
+
+  test(`${name}: leaving the task during a Draft does not change what is saved`, async ({ page }) => {
+    const second = secondTask(name);
+    const { writes } = await open(page, name, { [notes]: NOTES }, { fixtures: second.fixtures });
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    await page.route("http://api.test/task/5/annotations/", async (route) => {
+      await held;
+      return route.fallback();
+    });
+    await button(page, "Draft").click();
+    await page.evaluate((hash) => (window.location.hash = hash), `#/projects/1/${screen}/6`);
+    await expect(page.getByText("Task six.").first()).toBeVisible();
+    release();
+    await expect.poll(() => writes().length).toBe(1);
+    expect(writes()[0]).toMatchObject({ path: `/annotation/${20 + own}/`, task_id: "5", annotation_status: "draft" });
+    expect(JSON.parse(writes()[0][notes]).ops[0].insert).toContain("please check line two");
+  });
+
+  test(`${name}: Next then Back before the next task loads auto-saves nothing`, async ({ page }) => {
+    const second = secondTask(name);
+    const { writes } = await open(page, name, { [notes]: NOTES }, { fixtures: second.fixtures });
+    let release;
+    const held = new Promise((resolve) => (release = resolve));
+    for (const task of [5, 6]) {
+      await page.route(`http://api.test/task/${task}/annotations/`, async (route) => {
+        await held;
+        return route.fallback();
+      });
+    }
+    await button(page, "Next").click();
+    await expect(page).toHaveURL(/\/6$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/5$/);
+    await hideTab(page);
+    await settle(page);
+    expect(writes()).toEqual([]);
+    release();
+  });
+}
+
 // The server refuses to auto-save finished work. Now that a refusal is shown, do not ask.
 for (const [name, finished, taskStatus] of [
   ["reviewer", "accepted", "reviewed"],
