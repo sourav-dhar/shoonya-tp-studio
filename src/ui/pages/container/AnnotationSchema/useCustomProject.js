@@ -17,10 +17,32 @@ export default function useCustomProject(projectType) {
   const [step, setStep] = useState(null); // {schema, valid, presetId} from the builder
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState(null);
+  const [discard, setDiscard] = useState(null); // the change that waits for "Discard it"
   const sending = useRef(false);
+  const here = useRef(true);
   const active = projectType === CUSTOM_TYPE;
+  const { title, instructions, fields, questions } = step?.schema || {};
+  const built = active && Boolean(title || instructions || fields?.length || questions?.length);
 
   useEffect(() => setRefusal(null), [projectType]);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  /** Makes a change that takes the builder off the page, after asking if something was built in it. */
+  const guard = (change) => (built ? setDiscard(() => change) : change());
+  const ask = {
+    open: Boolean(discard),
+    onYes: () => {
+      discard();
+      setDiscard(null);
+      setStep(null);
+    },
+    onNo: () => setDiscard(null),
+  };
 
   const create = async (request) => {
     if (sending.current) return;
@@ -34,6 +56,8 @@ export default function useCustomProject(projectType) {
     );
     if (step.presetId) body.preset_id = step.presetId;
     const { status, ok, data } = await callApi(new CreateProjectAPI(body));
+    // the person has gone elsewhere: nothing may pull them back
+    if (!here.current) return;
     if (ok && data?.id) {
       // as for the other types: open the new project with a fresh page
       navigate(`/projects/${data.id}`, { replace: true });
@@ -52,7 +76,7 @@ export default function useCustomProject(projectType) {
     });
   };
 
-  return { active, ready: active && Boolean(step?.valid) && !busy, busy, refusal, setStep, create };
+  return { active, ready: active && Boolean(step?.valid) && !busy, busy, refusal, setStep, create, guard, ask };
 }
 
 /**

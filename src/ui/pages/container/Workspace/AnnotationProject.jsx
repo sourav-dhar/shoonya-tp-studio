@@ -574,15 +574,15 @@ const AnnotationProject = (props) => {
     }
   }, [batchSize, batchNumber]);
 
-  const onSelectDomain = (value) => {
-    setSelectedDomain(value);
-  };
+  // a change of category or type takes a custom form off the page: it asks first if one was built
+  const onSelectDomain = (value) => custom.guard(() => setSelectedDomain(value));
 
-  const onSelectProjectType = (value) => {
-    setSelectedType(value);
-    const instancesObj = new GetDatasetsByTypeAPI(datasetTypes[value]);
-    dispatch(APITransport(instancesObj));
-  };
+  const onSelectProjectType = (value) =>
+    custom.guard(() => {
+      setSelectedType(value);
+      const instancesObj = new GetDatasetsByTypeAPI(datasetTypes[value]);
+      dispatch(APITransport(instancesObj));
+    });
 
   const onSelectInstances = (e) => {
     setSelectedInstances(e.target.value);
@@ -1534,7 +1534,12 @@ const AnnotationProject = (props) => {
             
             {custom.active && (
               <Grid item xs={12}>
-                <CustomQuestionsStep datasetId={selectedInstances[0]} refusal={custom.refusal} onCheck={custom.setStep} />
+                <CustomQuestionsStep
+                  datasetId={selectedInstances[0]}
+                  refusal={custom.refusal}
+                  onCheck={custom.setStep}
+                  ask={custom.ask}
+                />
               </Grid>
             )}
 

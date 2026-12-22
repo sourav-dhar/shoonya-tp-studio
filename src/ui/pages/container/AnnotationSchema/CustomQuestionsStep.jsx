@@ -1,10 +1,11 @@
 import React from "react";
 import PropTypes from "prop-types";
 import { Alert, Box, Typography } from "@mui/material";
+import AskDialog from "./AskDialog";
 import SchemaBuilder from "./SchemaBuilder";
 
 /** The step of the create-project page for custom questions (card P2-2b): the builder and its live preview. */
-const CustomQuestionsStep = ({ datasetId, refusal, onCheck }) => (
+const CustomQuestionsStep = ({ datasetId, refusal, onCheck, ask }) => (
   <Box data-testid="custom-questions" sx={{ mt: 3, textAlign: "left" }}>
     <Typography component="h2" variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
       Custom questions
@@ -14,6 +15,13 @@ const CustomQuestionsStep = ({ datasetId, refusal, onCheck }) => (
       saved until you create the project.
     </Typography>
     <SchemaBuilder embedded datasetId={datasetId} refusal={refusal} onCheck={onCheck} />
+    <AskDialog
+      {...ask}
+      title="Discard your questions?"
+      text="The form you built is not saved anywhere, and this change takes it off the page."
+      yes="Discard it"
+      no="Keep my form"
+    />
   </Box>
 );
 
@@ -21,6 +29,7 @@ CustomQuestionsStep.propTypes = {
   datasetId: PropTypes.string,
   refusal: PropTypes.object,
   onCheck: PropTypes.func.isRequired,
+  ask: PropTypes.shape({ open: PropTypes.bool, onYes: PropTypes.func, onNo: PropTypes.func }).isRequired,
 };
 
 /** Beside the Create button: what it waits for, and why the server did not create the project. */
