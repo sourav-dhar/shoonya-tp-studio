@@ -143,14 +143,14 @@ test.each([
   expect(downloads[0].headers.Authorization).toBe("JWT token");
   expect(saved).toHaveLength(1);
   expect(saved[0].name).toBe(name);
-  expect(saved[0].blob.size).toBe(new TextEncoder().encode(text).length);
+  expect(saved[0].blob.size).toBe(Buffer.byteLength(text));
 });
 
 test("the tasks left out of the file are counted", async () => {
   await open({ answer: () => file(JSONL, { finalMissing: 3, withdrawn: 1, noRecord: 2 }) });
   await userEvent.click(jsonl());
 
-  const list = await screen.findByRole("list", { name: "Left out of the file" });
+  const list = await screen.findByRole("list", { name: /Left out of the file/ });
   expect(within(list).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "3 finished tasks with no final answer",
     "1 task of a withdrawn record",
