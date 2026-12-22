@@ -27,7 +27,11 @@ jobs:
   unit:
     name: unit
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    # The test-count step may wait up to 15 minutes for the base commit's master run.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, persist-credentials: false }
@@ -47,8 +51,6 @@ jobs:
         run: node scripts/handoff/index.js --check --against "$BASE_REF"
       - name: Fixtures are clean (every committed file under e2e/fixtures; fails on a finding, an unreadable deny list or no files)
         run: npm run fixtures:scan
-      - name: Test counts (Jest)
-        run: node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --jest reports/jest.json --exact docs/handoff/test-baseline.json
       - name: Base commit of this pull request
         id: base
         if: github.event_name == 'pull_request'
@@ -78,6 +80,15 @@ jobs:
         run: npm run test:release
       - name: Playwright's list parses (it loads no Node unit tests)
         run: npx playwright test --list --reporter=json > reports/pw-list-all.json && node -e "JSON.parse(require('fs').readFileSync('reports/pw-list-all.json','utf8'))"
+      # Last, so that the wait for the base commit's counts starts as late as possible. On a push it also runs after a
+      # failed step: the commit must still hand a floor to the pull requests based on it.
+      - name: Test counts (Jest) against what the base commit measured
+        if: ${{ !cancelled() && (steps.jest.outcome != 'skipped' || github.event_name == 'push') }}
+        uses: ./.github/actions/test-counts
+        with:
+          name: jest
+          measure: --jest reports/jest.json
+          tests-passed: ${{ steps.jest.outcome == 'success' }}
 
   lint:
     name: lint
@@ -173,14 +184,19 @@ jobs:
     # A job skipped by a failed `needs` reports "skipped", which branch protection treats as passing (P-39).
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    # The test-count step may wait up to 15 minutes for the base commit's master run.
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
     env: { CI: true }
     steps:
+      # Checked out before the guard: on a push the count step still carries the floor forward when there is no bundle.
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
       - name: The e2e bundle was built
         if: needs.build-e2e.result != 'success'
         run: echo "build-e2e ended with '${{ needs.build-e2e.result }}'" && exit 1
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0, persist-credentials: false }
       - name: A pull request run is a merge commit (BASE_REF is its first parent)
         if: github.event_name == 'pull_request'
         run: |
@@ -203,7 +219,8 @@ jobs:
       - name: Flaky tests
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: node scripts/ci/flaky-report.js reports/pw-results.json --base "$BASE_REF" ${{ github.event_name == 'pull_request' && '--fail' || '' }}
-      - name: Test counts (Playwright)
+      - id: list
+        name: Playwright's test list (for the count ratchet)
         if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
         run: |
           mkdir -p reports
@@ -211,7 +228,15 @@ jobs:
           PW_FLAGS=$(node scripts/ci/pw-projects.js flags)
           PW_CSV=$(node scripts/ci/pw-projects.js csv)
           npx playwright test --list --reporter=json $PW_FLAGS > reports/pw-list.json
-          node scripts/ci/check-test-counts.js --baseline "$BASE_REF:docs/handoff/test-baseline.json" --projects "$PW_CSV" --playwright reports/pw-list.json --playwright-results reports/pw-results.json --exact docs/handoff/test-baseline.json
+          echo "projects=$PW_CSV" >> "$GITHUB_OUTPUT"
+      - name: Test counts (Playwright) against what the base commit measured
+        if: ${{ !cancelled() && (steps.e2e.outcome != 'skipped' || github.event_name == 'push') }}
+        uses: ./.github/actions/test-counts
+        with:
+          name: pw
+          list-key: pwProjects
+          measure: ${{ steps.list.outcome == 'success' && format('--projects {0} --playwright reports/pw-list.json --playwright-results reports/pw-results.json', steps.list.outputs.projects) || '' }}
+          tests-passed: ${{ steps.e2e.outcome == 'success' && steps.list.outcome == 'success' }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
