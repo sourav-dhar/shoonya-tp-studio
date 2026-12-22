@@ -5,7 +5,7 @@
 | Task | `fix-annotation-loss` (outside the phase 3 cards) |
 | Task plan | none: a defect fix |
 | Branch | `fix/annotation-data-loss` |
-| PR | see `status/fix-annotation-loss.md` |
+| PR | `#50` |
 | State at the end | `in-review` |
 | Models | work and review Sonnet |
 

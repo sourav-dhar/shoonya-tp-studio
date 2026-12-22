@@ -4,9 +4,9 @@ title: Two data-loss bugs on the Label Studio task screens: Save skipped, Shift+
 stage: 3.0
 order: 220
 depends: []
-state: in-progress
+state: in-review
 branch: fix/annotation-data-loss
-pr:
+pr: 50
 merged:
 released:
 repo: frontend
