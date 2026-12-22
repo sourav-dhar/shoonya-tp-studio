@@ -238,13 +238,15 @@ it("says why the server did not create the project, and lets the person try agai
     // the Admin role: the server creates projects for owners and workspace managers only
     [{ status: 403, body: { message: "You do not have enough permissions to access this view!" } }, /enough permissions/],
     [{ status: 400, body: { message: "batch_size must be a whole number of at least 1." } }, /batch_size must be/],
-    [{ status: 500, body: {} }, /^The project was not created\.$/],
+    // the server stores the project before it queues the tasks: a failure there does not say that nothing was made
+    [{ status: 500, body: {} }, /^The server did not answer properly, so the project may or may not exist\./],
   ]) {
     refusal = answer;
     await enabled();
     await user.click(createButton());
     expect(await within(await screen.findByTestId("custom-create-refusal")).findByText(message)).toBeInTheDocument();
   }
+  expect(screen.queryByText(/was not created/)).not.toBeInTheDocument();
   expect(created()).toHaveLength(3);
 });
 
