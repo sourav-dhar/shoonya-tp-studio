@@ -22,6 +22,8 @@ export const ROUTE_ACCESS = Object.freeze([
   row("/datasets", [4, 5, 6]),
   row("/datasets/:datasetId", [4, 5, 6]),
   row("/datasets/:datasetId/datasetsetting", [4, 5, 6]),
+  // Import from Hugging Face (P4-3a): the backend lets only the organisation's owner and Admins import (D6).
+  row("/datasets/:datasetId/import-from-hub", [5, 6]),
   row("/create-Dataset-Instance-Button", [4, 5, 6]),
   // Static rows next to `/datasets/:datasetId`: the match below ranks them first (K-23). Only role 6 can click the
   // buttons that lead here (`DatasetList.jsx` disables them for any other role), but the dataset APIs these pages

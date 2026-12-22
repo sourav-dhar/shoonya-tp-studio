@@ -56,6 +56,9 @@ const DatasetList = React.lazy(() =>
 const DatasetDetails = React.lazy(() =>
   import("./ui/pages/container/Dataset/DatasetDetails")
 );
+const HubImportWizard = React.lazy(() =>
+  import("./ui/pages/container/HubImport/HubImportWizard")
+);
 const AutomateDatasets = React.lazy(() =>
   import("./ui/pages/container/Dataset/AutomateDatasets")
 );
@@ -254,6 +257,12 @@ const App = () => {
             path="datasets/:datasetId/datasetsetting"
             element={ProtectedRouteWrapper(
               <Layout component={<RoleRoute><DatasetSettingTabs /></RoleRoute>} Backbutton={true} />
+            )}
+          />
+          <Route
+            path="datasets/:datasetId/import-from-hub"
+            element={ProtectedRouteWrapper(
+              <Layout component={<RoleRoute><HubImportWizard /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route

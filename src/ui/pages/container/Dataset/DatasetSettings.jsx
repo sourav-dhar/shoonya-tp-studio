@@ -16,6 +16,7 @@ import DownloadDatasetButton from "./DownloadDataSetButton";
 import DeleteDataItems from "./DeleteDataItems";
 import CustomizedSnackbars from "../../component/common/Snackbar";
 import DeduplicateDataItems from "../../container/Dataset/DeduplicateDataItems";
+import ImportFromHubButton from "../HubImport/ImportFromHubButton";
 
 
 const style = {
@@ -189,6 +190,7 @@ export default function DatasetSettings() {
               <Grid item xs={12} sm={5} lg={3}>
                 <DeduplicateDataItems />
               </Grid>
+              <ImportFromHubButton datasetId={datasetId} />
 
               <div>
                 <Modal

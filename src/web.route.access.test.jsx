@@ -48,6 +48,7 @@ jest.mock("./ui/pages/container/Organization/MyOrganization", () => mockPage("my
 jest.mock("./ui/pages/container/Dataset/DatasetList", () => mockPage("datasets"));
 jest.mock("./ui/pages/container/Dataset/DatasetDetails", () => mockPage("dataset-details"));
 jest.mock("./ui/pages/container/Dataset/DatasetSettingTabs", () => mockPage("dataset-settings"));
+jest.mock("./ui/pages/container/HubImport/HubImportWizard", () => mockPage("hub-import"));
 jest.mock("./ui/pages/container/Dataset/CreateNewDatasetInstance", () => mockPage("create-dataset-instance"));
 jest.mock("./ui/pages/container/Dataset/AutomateDatasets", () => mockPage("datasets-automate"));
 jest.mock("./ui/pages/container/Dataset/CreateDatasetAndProject", () => mockPage("create-dataset-and-project"));
@@ -80,6 +81,7 @@ const ROUTES = [
   ["/datasets", "datasets", [4, 5, 6]],
   ["/datasets/4", "dataset-details", [4, 5, 6]],
   ["/datasets/4/datasetsetting", "dataset-settings", [4, 5, 6]],
+  ["/datasets/4/import-from-hub", "hub-import", [5, 6]],
   ["/create-Dataset-Instance-Button", "create-dataset-instance", [4, 5, 6]],
   ["/datasets/automate", "datasets-automate", [5, 6]],
   ["/datasets/create-dataset-and-project", "create-dataset-and-project", [5, 6]],

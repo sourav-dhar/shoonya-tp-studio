@@ -17,7 +17,11 @@ beforeEach(() => {
   // DeleteDataItems and DeduplicateDataItems read these two lists from localStorage on every render and fail on null.
   localStorage.setItem("DataitemsList", "[]");
   localStorage.setItem("Dataitem", "{}");
-  http = mockHttp({ "GET /data/instances/accepted_filetypes/": { body: ["csv", "json"] } });
+  http = mockHttp({
+    "GET /data/instances/accepted_filetypes/": { body: ["csv", "json"] },
+    // the settings read the dataset's type to decide whether to offer the import from Hugging Face
+    "GET /data/instances/5": { body: { instance_id: 5, dataset_type: "SentenceText" } },
+  });
 });
 afterEach(() => {
   http.restore();
