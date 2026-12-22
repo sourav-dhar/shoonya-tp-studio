@@ -305,7 +305,7 @@ describe("the server check", () => {
   });
 });
 
-describe("conditions (read only until P2-1c)", () => {
+describe("conditions that stopped working", () => {
   test("a condition is described and can be removed", async () => {
     const { user } = open();
     await loadPreset(user);
@@ -334,7 +334,7 @@ describe("conditions (read only until P2-1c)", () => {
     const { user } = open();
     await loadPreset(user);
     await user.click(icon("Remove option 2"));
-    expect(question(2)).toHaveTextContent("This condition no longer works");
+    expect(question(2)).toHaveTextContent("Choose at least one answer");
   });
 });
 

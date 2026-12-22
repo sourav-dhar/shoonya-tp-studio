@@ -329,6 +329,20 @@ describe("question types", () => {
     expect(run(emptySchema(), { type: "addQuestion" }).questions[0].type).toBe("single_choice");
   });
 
+  it("does not carry a number's limits into a rating, also by way of another type", () => {
+    let state = emptySchema();
+    let q;
+    [state, q] = addQuestion(state, "Q", "number");
+    state = set(state, q, { min: -5, max: 1000 });
+    state = run(state, { type: "setQuestionType", id: q, questionType: "text" });
+    state = run(state, { type: "setQuestionType", id: q, questionType: "number" });
+    expect(toSchema(state).questions[0]).toMatchObject({ min: -5, max: 1000 });
+    state = run(state, { type: "setQuestionType", id: q, questionType: "text" });
+    state = run(state, { type: "setQuestionType", id: q, questionType: "rating" });
+    expect(toSchema(state).questions[0]).not.toHaveProperty("min");
+    expect(toSchema(state).questions[0]).not.toHaveProperty("max");
+  });
+
   it("leaves out scale labels the form cannot show", () => {
     let state = load(keepDrop);
     const quality = state.questions[2];
