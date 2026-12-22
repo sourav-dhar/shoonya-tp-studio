@@ -1,0 +1,316 @@
+import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import PropTypes from "prop-types";
+import { useSearchParams } from "react-router-dom";
+import { Alert, Box, Button, Card, TextField, Typography } from "@mui/material";
+import AddIcon from "@mui/icons-material/Add";
+import GetDatasetColumnsAPI from "../../../../redux/actions/api/AnnotationSchema/GetDatasetColumns";
+import GetSchemaPresetsAPI from "../../../../redux/actions/api/AnnotationSchema/GetSchemaPresets";
+import ValidateSchemaAPI from "../../../../redux/actions/api/AnnotationSchema/ValidateSchema";
+import AskDialog from "./AskDialog";
+import FieldListEditor from "./FieldListEditor";
+import PresetPicker from "./PresetPicker";
+import ProblemSummary from "./ProblemSummary";
+import QuestionEditor from "./QuestionEditor";
+import callApi from "./callApi";
+import { inputId, sectionTitle, tooLong } from "./layout";
+import { emptySchema, schemaReducer, toSchema } from "./schemaModel";
+
+const ADD_QUESTION = "schema-add-question";
+
+const pageStyle = {
+  // a stacking level of its own, below the header's: the fields' floating labels scroll under it, not over it
+  position: "relative",
+  zIndex: 0,
+  boxSizing: "border-box",
+  maxWidth: "calc(100vw - 40px)",
+  p: { xs: 2, md: 5 },
+  // one size in text boxes and lists (the theme gives them 20px and 14px); 16px also keeps a phone from zooming in
+  "& .MuiInputBase-input, & .MuiSelect-select.MuiSelect-select": { fontSize: "1rem" },
+};
+
+/** Focus a control after the next change of the form: the first of the ids that exists and is enabled. */
+function useFocusAfterChange(state) {
+  const pending = useRef(null);
+  useEffect(() => {
+    if (!pending.current) return;
+    const found = pending.current.map((id) => document.getElementById(id)).find((el) => el && !el.disabled);
+    pending.current = null;
+    found?.focus();
+  }, [state]);
+  return useCallback((...ids) => {
+    pending.current = ids;
+  }, []);
+}
+
+/** The ready-made forms, and a way to ask again when the request failed. */
+function usePresets() {
+  const [presets, setPresets] = useState({ status: "loading", rows: [] });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setPresets({ status: "loading", rows: [] });
+    callApi(new GetSchemaPresetsAPI()).then(({ ok, data }) => {
+      if (!live) return;
+      setPresets(ok && Array.isArray(data) ? { status: "ready", rows: data } : { status: "failed", rows: [] });
+    });
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  return [presets, () => setAttempt((n) => n + 1)];
+}
+
+/** The columns of the dataset named in the address. Without them the column names are typed. */
+function useColumns(datasetId) {
+  const [columns, setColumns] = useState({ rows: [], notice: "" });
+  useEffect(() => {
+    if (!datasetId) {
+      setColumns({
+        rows: [],
+        notice: "No dataset is chosen (add ?dataset= and its number to the address), so type the column names by hand.",
+      });
+      return undefined;
+    }
+    let live = true;
+    setColumns({ rows: [], notice: "Reading the dataset's columns." });
+    callApi(new GetDatasetColumnsAPI(datasetId)).then(({ ok, data }) => {
+      if (!live) return;
+      if (ok && Array.isArray(data)) {
+        setColumns({ rows: data, notice: data.length ? "" : `Dataset ${datasetId} has no records yet.` });
+      } else {
+        const why = data?.message ? ` ${data.message}` : "";
+        setColumns({
+          rows: [],
+          notice: `The columns of dataset ${datasetId} could not be read.${why} You can type the column names by hand.`,
+        });
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [datasetId]);
+  return columns;
+}
+
+const Section = ({ id, title, children }) => (
+  <Box component="section" aria-labelledby={id} sx={{ borderTop: 1, borderColor: "divider", pt: 3, mt: 4 }}>
+    <Typography id={id} component="h2" variant="h5" sx={sectionTitle}>
+      {title}
+    </Typography>
+    {children}
+  </Box>
+);
+
+Section.propTypes = { id: PropTypes.string.isRequired, title: PropTypes.string.isRequired, children: PropTypes.node };
+
+/**
+ * The form builder (card P2-1b): what annotators see and what they answer, edited with form controls only. Nothing is
+ * stored: the server checks the draft, and creating a project from it is card P2-2b.
+ */
+const SchemaBuilder = () => {
+  const [params] = useSearchParams();
+  const datasetId = params.get("dataset");
+  const [state, dispatch] = useReducer(schemaReducer, undefined, emptySchema);
+  const focus = useFocusAfterChange(state);
+  const [presets, retryPresets] = usePresets();
+  const columns = useColumns(datasetId);
+  const [check, setCheck] = useState({ busy: false, result: null, schema: null, of: null });
+  const [ask, setAsk] = useState(null);
+  const [loaded, setLoaded] = useState(null); // the preset just loaded, before any change
+  const loading = useRef(false);
+
+  useEffect(() => {
+    if (loading.current) {
+      loading.current = false;
+      setLoaded(state);
+    }
+  }, [state]);
+
+  const changed =
+    state !== loaded && Boolean(state.title || state.instructions || state.fields.length || state.questions.length);
+
+  const loadPreset = (preset) => {
+    loading.current = true;
+    setAsk(null);
+    setCheck({ busy: false, result: null, schema: null, of: null });
+    dispatch({ type: "loadPreset", schema: preset.schema });
+  };
+
+  const choosePreset = (preset) => {
+    if (!changed) return loadPreset(preset);
+    return setAsk({
+      title: "Replace your form?",
+      text: `“${preset.title}” takes the place of the form you have. Your changes are not saved anywhere.`,
+      yes: "Replace it",
+      no: "Keep my form",
+      onYes: () => loadPreset(preset),
+    });
+  };
+
+  const removeQuestion = (question, index) => {
+    const remove = () => {
+      setAsk(null);
+      focus(ADD_QUESTION);
+      dispatch({ type: "removeQuestion", id: question.id });
+    };
+    const typed = question.title || (question.options || question.labels || []).some((o) => o.label);
+    if (!typed) return remove();
+    return setAsk({
+      title: `Remove question ${index + 1}?`,
+      text: `${question.title ? `“${question.title}”` : "This question"} and its answers are removed from the form.`,
+      yes: "Remove it",
+      no: "Keep it",
+      onYes: remove,
+    });
+  };
+
+  const runCheck = async () => {
+    const schema = toSchema(state);
+    const of = state;
+    setCheck({ busy: true, result: null, schema: null, of: null });
+    const { status, data } = await callApi(new ValidateSchemaAPI(schema));
+    setCheck({ busy: false, result: ValidateSchemaAPI.readResult(status, data), schema, of });
+  };
+
+  const titleError = tooLong(state.title, 120);
+  const instructionsError = tooLong(state.instructions, 4000);
+
+  return (
+    // the shell's container is 40px wider than the window (content-box padding), so the card is held to the window
+    <Card component="main" sx={pageStyle}>
+      <Box sx={{ maxWidth: 960 }}>
+        <Typography component="h1" variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
+          Form builder
+        </Typography>
+        <Typography variant="body2" sx={{ maxWidth: "70ch" }}>
+          Choose what annotators see and what they answer, then let the server check it. Nothing is saved yet: leaving
+          or reloading this page loses the form.
+        </Typography>
+
+        <Section id="schema-presets" title="Start from a ready-made form">
+          {presets.status === "loading" && (
+            <Typography variant="body2" role="status">
+              Loading the ready-made forms.
+            </Typography>
+          )}
+          {presets.status === "failed" && (
+            <Alert
+              severity="warning"
+              role="status"
+              action={
+                <Button color="inherit" onClick={retryPresets}>
+                  Try again
+                </Button>
+              }
+            >
+              The ready-made forms could not be loaded.
+            </Alert>
+          )}
+          {presets.status === "ready" && <PresetPicker presets={presets.rows} onUse={choosePreset} />}
+        </Section>
+
+        <Section id="schema-about" title="About the form">
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 1 }}>
+            <TextField
+              id="schema-title"
+              label="Form title"
+              required
+              size="small"
+              value={state.title}
+              error={Boolean(titleError)}
+              helperText={titleError || undefined}
+              onChange={(e) => dispatch({ type: "setDetails", changes: { title: e.target.value } })}
+            />
+            <TextField
+              id="schema-instructions"
+              label="Instructions (optional)"
+              size="small"
+              multiline
+              minRows={3}
+              value={state.instructions}
+              error={Boolean(instructionsError)}
+              helperText={instructionsError || undefined}
+              onChange={(e) => dispatch({ type: "setDetails", changes: { instructions: e.target.value } })}
+            />
+          </Box>
+        </Section>
+
+        <Section id="schema-fields" title="What annotators see">
+          {columns.notice && (
+            <Typography variant="body2" role="status" sx={{ mb: 2 }}>
+              {columns.notice}
+            </Typography>
+          )}
+          <FieldListEditor state={state} columns={columns.rows} dispatch={dispatch} focus={focus} />
+        </Section>
+
+        <Section id="schema-questions" title="Questions">
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mb: 2 }}>
+            {state.questions.map((question, index) => (
+              <QuestionEditor
+                key={question.id}
+                state={state}
+                question={question}
+                index={index}
+                dispatch={dispatch}
+                focus={focus}
+                onRemove={() => removeQuestion(question, index)}
+              />
+            ))}
+          </Box>
+          {!state.questions.length && (
+            <Typography variant="body2" sx={{ mb: 2 }}>
+              No questions yet. A form needs at least one.
+            </Typography>
+          )}
+          <Button
+            id={ADD_QUESTION}
+            variant="outlined"
+            startIcon={<AddIcon />}
+            onClick={() => {
+              focus(inputId({ id: `r${state.nextId}` }));
+              dispatch({ type: "addQuestion" });
+            }}
+          >
+            Add question
+          </Button>
+        </Section>
+
+        <Section id="schema-check" title="Check the form">
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-start" }}>
+            {/* always there, so that what appears in it is announced; problems announce themselves (role alert) */}
+            <Box role="status" sx={{ alignSelf: "stretch", "&:empty": { display: "none" } }}>
+              {check.result && check.of !== state && (
+                <Typography variant="body2" sx={{ mb: 1 }}>
+                  You have changed the form since this check. Check it again.
+                </Typography>
+              )}
+              {check.result?.valid && (
+                <Alert severity="success" role="presentation">
+                  The server found no problems.
+                </Alert>
+              )}
+            </Box>
+            {check.result && !check.result.valid && <ProblemSummary result={check.result} schema={check.schema} />}
+            {/* not `disabled` while busy: that would drop the keyboard focus */}
+            <Button variant="contained" aria-disabled={check.busy} onClick={check.busy ? undefined : runCheck}>
+              {check.busy ? "Checking…" : "Check the form"}
+            </Button>
+          </Box>
+        </Section>
+      </Box>
+
+      <AskDialog
+        open={Boolean(ask)}
+        title={ask?.title || ""}
+        text={ask?.text || ""}
+        yes={ask?.yes || ""}
+        no={ask?.no || ""}
+        onYes={ask?.onYes || (() => {})}
+        onNo={() => setAsk(null)}
+      />
+    </Card>
+  );
+};
+
+export default SchemaBuilder;

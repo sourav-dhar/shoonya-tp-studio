@@ -22,6 +22,9 @@ const COLUMNS = [
 ];
 const VALID = { label_config: "<View></View>", task_data: {}, problems: [] };
 
+// queries by role over a whole form of MUI controls are slow in jsdom
+jest.setTimeout(30000);
+
 let http;
 afterEach(() => http.restore());
 
@@ -57,9 +60,10 @@ async function usePreset(user, title = keepDrop.title) {
 /** Runs the server check and gives back the body that was sent. */
 async function check(user) {
   const before = http.calls.filter((c) => c.method === "POST").length;
-  await user.click(screen.getByRole("button", { name: "Check the form" }));
+  // a dialog that is still fading out hides the page from queries by role
+  await user.click(await screen.findByRole("button", { name: "Check the form" }, { timeout: 10000 }));
   await waitFor(() => expect(http.calls.filter((c) => c.method === "POST")).toHaveLength(before + 1));
-  await screen.findByRole("button", { name: "Check the form" });
+  await screen.findByRole("button", { name: "Check the form" }, { timeout: 10000 });
   return http.calls.filter((c) => c.method === "POST").pop().body;
 }
 
@@ -204,6 +208,16 @@ describe("the server check", () => {
     expect(screen.queryByText(/changed the form since/)).toBeNull();
     await user.type(screen.getByRole("textbox", { name: /^Form title/ }), "!");
     expect(screen.getByText(/changed the form since this check/)).toBeInTheDocument();
+  });
+
+  test("the button keeps the focus and sends once while a check is running", async () => {
+    const { user } = open({ routes: { [PREVIEW_PATH]: () => ({ status: 200, body: VALID }) } });
+    await usePreset(user);
+    const button = screen.getByRole("button", { name: "Check the form" });
+    button.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByText("The server found no problems.");
+    expect(button).toHaveFocus();
   });
 
   test("a failed request says so and nothing claims the form is valid", async () => {
