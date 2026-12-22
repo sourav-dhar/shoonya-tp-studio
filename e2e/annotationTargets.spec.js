@@ -8,6 +8,7 @@ const {
   tick,
   hideTab,
   audited,
+  textarea,
   annotationOf,
 } = require("./support/annotationScreen");
 
@@ -83,4 +84,15 @@ test("super checker: Draft and auto-save write the super check row after the fir
   expect(writtenIds()).toEqual(["PATCH /annotation/23/", "PATCH /annotation/23/"]);
   expect(writes()[1].annotation_status).toBe("draft");
   for (const write of writes()) expect(answers(write)).not.toHaveProperty("issues");
+});
+
+test("annotator: a prediction on screen is never auto-saved into the row, even one with the row's number", async ({ page }) => {
+  const predictions = [{ id: 21, model_version: "m", result: [textarea("corrected_text", "p1", ["PREDICTED"])] }];
+  const { writes } = await openScreen(page, { rows: [mine({ annotation_status: "draft" })], predictions });
+  await page.locator(".lsf-annotations-list__toggle").click();
+  await page.getByLabel("prediction 1").dispatchEvent("click");
+  await expect(page.getByText("PREDICTED")).toBeVisible();
+  await hideTab(page);
+  await settle(page);
+  expect(writes()).toEqual([]);
 });
