@@ -76,3 +76,45 @@ export const previewed = (over = {}) =>
     preview: { columns: HOSTILE_COLUMNS, rows: HOSTILE_ROWS },
     ...over,
   });
+
+// A preview a person would really map: scalar columns, a list, a label and a column called `__proto__`.
+export const MAPPABLE_COLUMNS = [
+  { name: "url", type: "string" },
+  { name: "text", type: "string" },
+  { name: "language_score", type: "float64" },
+  { name: "tags", type: "list" },
+  { name: "Top Label", type: "class_label" },
+  { name: "__proto__", type: "string" },
+];
+
+export const MAPPABLE_ROWS = JSON.parse(
+  '[{"url":"https://example.invalid/a","text":"বাংলা লেখা এক","language_score":0.97,"tags":"[1,2]",' +
+    '"Top Label":"news","__proto__":"p"},{"url":"https://example.invalid/b","text":"two","language_score":0.5,' +
+    '"tags":"[]","Top Label":null,"__proto__":"q"}]'
+);
+
+export const mappable = (over = {}) => previewed({ preview: { columns: MAPPABLE_COLUMNS, rows: MAPPABLE_ROWS }, ...over });
+
+export const LANGUAGES = [
+  ["English", "English"],
+  ["Bengali", "Bengali"],
+  ["Kokborok", "Kokborok"],
+];
+
+export const imported = (over = {}) =>
+  jobOf({ id: 13, kind: "import", revision_sha: SHA, config: "trp_Latn", split: "train", ...over });
+
+// As `progress_json` of a finished import (backend hub/import_tasks.py).
+export const PROGRESS = {
+  requested: 1000,
+  found: 900,
+  fetched: 900,
+  accepted: 500,
+  filtered: 120,
+  already_imported: 40,
+  duplicates_exact: 3,
+  duplicates_near: 2,
+  errors: 1,
+  cut_long: 4,
+  replaced_characters: 6,
+};

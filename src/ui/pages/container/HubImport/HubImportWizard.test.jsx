@@ -34,6 +34,9 @@ const inTurn = (...answers) => {
 function open({ routes = {}, dataset = DATASET } = {}) {
   http = mockHttp({
     "GET /data/instances/7": { body: dataset },
+    // since P4-3b: the page looks for a running import, and the preview is followed by the mapping
+    "GET /hub/imports/": { body: { count: 0, results: [] } },
+    "GET /projects/language_choices/": { body: [["Kokborok", "Kokborok"]] },
     "POST /hub/imports/": ({ body }) => ({
       status: 201,
       body: body.kind === "inspect" ? jobOf() : jobOf({ id: 12, kind: "preview" }),
@@ -267,7 +270,7 @@ it("previews the chosen config and split of the checked commit, only after the c
   });
   expect(screen.getByRole("heading", { level: 2, name: "3. Preview" })).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "First rows of trp_Latn, train" })).toBeInTheDocument();
-  expect(screen.getByText(/Nothing has been imported/)).toBeInTheDocument();
+  expect(screen.getByRole("heading", { level: 2, name: "4. Columns" })).toBeInTheDocument();
 });
 
 it("says how much of a partly converted split can be read", async () => {

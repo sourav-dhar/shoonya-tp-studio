@@ -1,6 +1,8 @@
 import CancelHubJobAPI from "./CancelHubJob";
 import CreateHubJobAPI from "./CreateHubJob";
 import GetHubJobAPI from "./GetHubJob";
+import ListHubJobsAPI from "./ListHubJobs";
+import CopyToDocumentRecordsAPI from "../Dataset/CopyToDocumentRecords";
 
 // Contract: backend hub/views.py (cards P4-1a and P4-2a).
 
@@ -37,4 +39,19 @@ it("cancels a job", () => {
 it("keeps an id from an answer inside its own path segment", () => {
   expect(new GetHubJobAPI("1/../../users").apiEndPoint()).toMatch(/\/hub\/imports\/1%2F..%2F..%2Fusers\/$/);
   expect(new CancelHubJobAPI("1?x").apiEndPoint()).toMatch(/\/hub\/imports\/1%3Fx\/cancel\/$/);
+});
+
+it("lists a dataset's jobs, newest first", () => {
+  const api = new ListHubJobsAPI("7&records=1");
+  expect(api.method).toBe("GET");
+  expect(api.apiEndPoint()).toMatch(/\/hub\/imports\/\?dataset_instance_id=7%26records%3D1&records=50$/);
+  expect(api.getBody()).toBeUndefined();
+});
+
+it("copies a dataset into document records under a name", () => {
+  const api = new CopyToDocumentRecordsAPI("7/../8", "A name");
+  expect(api.method).toBe("POST");
+  expect(api.apiEndPoint()).toMatch(/\/data\/instances\/7%2F..%2F8\/copy_to_document_records\/$/);
+  expect(api.getBody()).toEqual({ instance_name: "A name" });
+  expect(api.getHeaders().headers).toEqual(headers);
 });
