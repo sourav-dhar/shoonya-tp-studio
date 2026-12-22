@@ -8,6 +8,8 @@ import Menu from "@mui/material/Menu";
 import { useDispatch, useSelector } from "react-redux";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { styled, alpha } from "@mui/material/styles";
+import { useParams } from "react-router-dom";
+import { revisionLimit } from "../../../../utils/revisionLimit";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -67,9 +69,13 @@ const SuperCheckerStageButtons = ({
 
   const user = useSelector((state) => state.fetchLoggedInUserData?.data);
   const getNextTask = useSelector((state) => state.getnextProject?.data);
-  const ProjectsData = localStorage.getItem("projectData");
-  const ProjectData = JSON.parse(ProjectsData);
   const taskData = useSelector((state) => state.getTaskDetails?.data);
+  const { projectId } = useParams();
+  const revisions = revisionLimit(
+    useSelector((state) => state.getProjectDetails?.data),
+    projectId,
+    taskData,
+  );
 
 
   const open = Boolean(anchorEl);
@@ -88,36 +94,28 @@ const SuperCheckerStageButtons = ({
   return (
     <>
       <div>
-        {ProjectData.revision_loop_count >
-        taskData?.revision_loop_count?.super_check_count
-          ? false
-          : true && (
-              <div
-                style={{
-                  textAlign: "left",
-                  marginBottom: "5px",
-                  marginLeft: "40px",
-                  marginTop: "5px",
-                }}
-              >
-                <Typography variant="body" color="#f5222d">
-                  Note: The 'Revision Loop Count' limit has been reached for
-                  this task.
-                </Typography>
-              </div>
-            )}
+        {revisions.known && !revisions.canReject && (
+          <div
+            style={{
+              textAlign: "left",
+              marginBottom: "5px",
+              marginLeft: "40px",
+              marginTop: "5px",
+            }}
+          >
+            <Typography variant="body" color="#f5222d">
+              Note: The 'Revision Loop Count' limit has been reached for this
+              task.
+            </Typography>
+          </div>
+        )}
 
-        {ProjectData.revision_loop_count -
-          taskData?.revision_loop_count?.super_check_count !==
-          0 && (
+        {revisions.canReject && (
           <div
             style={{ textAlign: "left", marginLeft: "40px", marginTop: "8px" }}
           >
             <Typography variant="body" color="#f5222d">
-              Note: This task can be rejected{" "}
-              {ProjectData.revision_loop_count -
-                taskData?.revision_loop_count?.super_check_count}{" "}
-              more times.
+              Note: This task can be rejected {revisions.left} more times.
             </Typography>
           </div>
         )}
@@ -215,23 +213,11 @@ const SuperCheckerStageButtons = ({
                     SuperChecker.parent_annotation
                   )
                 }
-                disabled={
-                  ProjectData.revision_loop_count >
-                  taskData?.revision_loop_count?.super_check_count
-                    ? false
-                    : true
-                }
+                disabled={!revisions.canReject}
                 style={{
                   minWidth: "120px",
                   border: "1px solid gray",
-                  color: (
-                    ProjectData.revision_loop_count >
-                    taskData?.revision_loop_count?.super_check_count
-                      ? false
-                      : true
-                  )
-                    ? "#B2BABB"
-                    : "#f5222d",
+                  color: revisions.canReject ? "#f5222d" : "#B2BABB",
                   pt: 2,
                   pb: 2,
                 }}
