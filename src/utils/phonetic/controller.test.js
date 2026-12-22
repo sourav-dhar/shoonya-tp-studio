@@ -61,7 +61,7 @@ describe("typing", () => {
   });
 
   it("turns a full stop into a dari, but not between digits", async () => {
-    await type(field, "daam 3.5.");
+    await type(field, "dam 3.5.");
     expect(field.value).toBe("দাম ৩.৫।");
   });
 

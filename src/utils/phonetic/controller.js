@@ -1,0 +1,314 @@
+// Phonetic typing on the text fields under one element, whoever draws them (React, or Label Studio's own React).
+//
+// It watches the typing and rewrites the word being typed in the field itself, so the field always shows what will be
+// saved; there is no hidden buffer and no suggestion list. Only keys typed one at a time, and words a phone keyboard
+// commits, are converted: never a paste, never text that was already there.
+//
+// Engines answer asynchronously (see ./scripts.js). An answer is used only if its word is still unchanged in the field
+// that still has the focus: a Label Studio committed line saves on blur, so a later change would be shown and not saved.
+import { setNativeValue } from "./nativeValue";
+
+const FIELD = 'textarea, input:not([type]), input[type="text"]';
+const OWN = "phoneticOwn";
+const REMEMBERED_WORDS = 100;
+const PHONE_ATTRIBUTES = [["autocapitalize", "none"], ["autocorrect", "off"]];
+
+// Words that are not prose: LaTeX commands, tags, names after "@", and whatever continues an English word or number.
+const isLiteral = (value, start, end) => {
+  const previous = value[start - 1] || "";
+  return (
+    /[A-Za-z0-9\\<@#]/.test(previous) ||
+    (previous === "/" && value[start - 2] === "<") ||
+    /[A-Za-z]/.test(value[end] || "")
+  );
+};
+
+// Moves the remembered words past an edit that turned `before` into `after`; words the edit touched are forgotten.
+const shift = (state, before, after, keep) => {
+  if (before === after) return;
+  const max = Math.min(before.length, after.length);
+  let head = 0;
+  while (head < max && before[head] === after[head]) head += 1;
+  let tail = 0;
+  while (tail < max - head && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail += 1;
+  const oldEnd = before.length - tail;
+  const delta = after.length - before.length;
+  state.words = state.words.filter((word) => {
+    if (word === keep || word.start + word.shown.length <= head) return true;
+    if (word.start < oldEnd) return false;
+    word.start += delta;
+    return true;
+  });
+};
+
+/**
+ * @param {Element} root            listens here (capture phase, so before a React inside it sees the event)
+ * @param {object} options
+ * @param {() => string|null} options.getScript  the script to write now, null while off
+ * @param {(script) => Promise<{candidates}>} options.load
+ * @param {(script, ch) => boolean} options.isWordChar
+ * @param {() => void} options.onToggle          Ctrl+M
+ * @param {(error) => void} options.onError      an engine could not be loaded or failed
+ * @param {(undo) => void} [options.onUse]       a field here is being used; `undo()` is for a button outside
+ * @returns {{ undo: () => boolean, detach: () => void }}
+ */
+export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, onError, onUse }) {
+  const states = new WeakMap();
+  let lastField = null;
+
+  const stateOf = (el) => {
+    let state = states.get(el);
+    if (!state) {
+      state = { before: el.value, words: [], open: null, composing: null };
+      states.set(el, state);
+    }
+    return state;
+  };
+
+  const fieldOf = (event) => {
+    const el = event.target;
+    if (!el?.matches?.(FIELD) || el.readOnly || el.disabled || el.closest('[data-phonetic="off"]')) return null;
+    // A scope inside this one looks after its own fields.
+    const scope = el.closest("[data-phonetic-scope]");
+    return scope && scope !== root ? null : el;
+  };
+
+  // Puts `text` where the word is shown, keeping the caret where the person left it.
+  const replace = (el, state, word, text) => {
+    const value = el.value;
+    const end = word.start + word.shown.length;
+    if (value.slice(word.start, end) !== word.shown) return false;
+    if (text === word.shown) return true;
+    const next = value.slice(0, word.start) + text + value.slice(end);
+    const moved = (position) => {
+      if (position >= end) return position + text.length - word.shown.length;
+      return position > word.start ? word.start + text.length : position;
+    };
+    const selection = [moved(el.selectionStart), moved(el.selectionEnd)];
+    shift(state, value, next, word);
+    word.shown = text;
+    state.before = next;
+    setNativeValue(el, next, { [OWN]: true });
+    el.setSelectionRange(...selection);
+    return true;
+  };
+
+  const usable = (el, state, word, id) =>
+    word.seq === id && el.isConnected && el.ownerDocument.activeElement === el && !state.composing &&
+    state.words.includes(word);
+
+  const convert = (el, state, word) => {
+    const id = (word.seq += 1);
+    load(word.script)
+      .then((engine) => engine.candidates(word.roman, { previous: word.previous, k: 1 }))
+      .then(([best]) => {
+        if (typeof best === "string" && usable(el, state, word, id)) replace(el, state, word, best);
+      })
+      .catch(onError);
+  };
+
+  const remember = (el, state, start, roman, script) => {
+    const word = { start, roman, shown: roman, previous: el.value[start - 1] || "", script, seq: 0 };
+    state.words.push(word);
+    if (state.words.length > REMEMBERED_WORDS) state.words.shift();
+    return word;
+  };
+
+  const onBeforeInput = (event) => {
+    const el = fieldOf(event);
+    if (!el || event[OWN]) return;
+    const state = stateOf(el);
+    if (!state.composing) state.before = el.value;
+  };
+
+  const onInput = (event) => {
+    const el = fieldOf(event);
+    if (!el || event[OWN]) return;
+    const state = stateOf(el);
+    lastField = el;
+    if (state.composing || event.isComposing) return;
+    const value = el.value;
+    shift(state, state.before, value);
+    state.before = value;
+
+    const script = getScript();
+    const ch = event.data;
+    if (!script || event.inputType !== "insertText" || typeof ch !== "string" || ch.length !== 1) {
+      state.open = null;
+      return;
+    }
+    const caret = el.selectionStart;
+    const at = caret - 1;
+    const word = state.open;
+    const continues =
+      word && word.script === script && state.words.includes(word) && at === word.start + word.shown.length &&
+      value.slice(word.start, at) === word.shown && isWordChar(script, ch);
+    if (continues) {
+      word.roman += ch;
+      word.shown += ch;
+      convert(el, state, word);
+      return;
+    }
+    state.open = null;
+    if (!isWordChar(script, ch) || value[at] !== ch || isLiteral(value, at, caret)) return;
+    state.open = remember(el, state, at, ch, script);
+    convert(el, state, state.open);
+  };
+
+  const onCompositionStart = (event) => {
+    const el = fieldOf(event);
+    if (!el) return;
+    const state = stateOf(el);
+    state.composing = { value: el.value, start: el.selectionStart, end: el.selectionEnd };
+    state.open = null;
+  };
+
+  const onCompositionEnd = (event) => {
+    const el = fieldOf(event);
+    if (!el) return;
+    const state = stateOf(el);
+    const snapshot = state.composing;
+    state.composing = null;
+    if (!snapshot) return;
+    const value = el.value;
+    state.before = value;
+    shift(state, snapshot.value, value);
+    const script = getScript();
+    if (!script) return;
+
+    // What the composition added: normally at the caret; otherwise (the keyboard reworked a word) where it differs.
+    const head = snapshot.value.slice(0, snapshot.start);
+    const tail = snapshot.value.slice(snapshot.end);
+    let from = head.length;
+    let to = value.length - tail.length;
+    if (!(value.startsWith(head) && value.endsWith(tail) && to >= from)) {
+      const before = snapshot.value;
+      const max = Math.min(before.length, value.length);
+      from = 0;
+      while (from < max && before[from] === value[from]) from += 1;
+      let same = 0;
+      while (same < max - from && before[before.length - 1 - same] === value[value.length - 1 - same]) same += 1;
+      to = value.length - same;
+    }
+    const words = Array.from(value.slice(from, to).matchAll(/\S+/g))
+      .map((match) => ({ start: from + match.index, roman: match[0] }))
+      .filter(
+        ({ start, roman }) =>
+          Array.from(roman).every((ch) => isWordChar(script, ch)) && !isLiteral(value, start, start + roman.length),
+      )
+      .map(({ start, roman }) => remember(el, state, start, roman, script));
+    const last = words[words.length - 1];
+    state.open = last && last.start + last.shown.length === el.selectionStart ? last : null;
+    words.forEach((word) => convert(el, state, word));
+  };
+
+  // Gives the newest converted word of the field back in Roman letters.
+  const undoIn = (el) => {
+    const state = el && states.get(el);
+    if (!state) return false;
+    for (let i = state.words.length - 1; i >= 0; i -= 1) {
+      const word = state.words[i];
+      if (word.shown !== word.roman && el.value.slice(word.start, word.start + word.shown.length) === word.shown) {
+        word.seq += 1;
+        state.open = null;
+        replace(el, state, word, word.roman);
+        state.words.splice(state.words.indexOf(word), 1);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // Backspace inside the word being typed takes back keys, not parts of letters.
+  const backspace = (event, el) => {
+    const state = states.get(el);
+    const word = state?.open;
+    if (!word || word.shown === word.roman || el.selectionStart !== el.selectionEnd) return;
+    const end = word.start + word.shown.length;
+    if (el.selectionStart !== end || el.value.slice(word.start, end) !== word.shown) return;
+    event.preventDefault();
+    const id = (word.seq += 1);
+    const shown = word.shown;
+    word.roman = word.roman.slice(0, -1);
+    load(word.script)
+      .then(async (engine) => {
+        let roman = word.roman;
+        let out = "";
+        // Some keys show nothing (the inherent vowel): take back until something changes.
+        while (roman) {
+          [out] = await engine.candidates(roman, { previous: word.previous, k: 1 });
+          if (out !== shown) break;
+          roman = roman.slice(0, -1);
+          out = "";
+        }
+        if (!usable(el, state, word, id)) return;
+        word.roman = roman;
+        replace(el, state, word, out);
+        if (!roman) {
+          state.words.splice(state.words.indexOf(word), 1);
+          state.open = null;
+        }
+      })
+      .catch(onError);
+  };
+
+  const onKeyDown = (event) => {
+    const el = fieldOf(event);
+    if (!el) return;
+    const { ctrlKey, metaKey, altKey, shiftKey, code, key } = event;
+    if (ctrlKey && !metaKey && !altKey && !shiftKey && code === "KeyM") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (states.has(el)) states.get(el).open = null;
+      onToggle();
+      return;
+    }
+    if (!getScript() || event.isComposing) return;
+    if ((ctrlKey || metaKey) && !altKey && !shiftKey && key.toLowerCase() === "z") {
+      if (undoIn(el)) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    if (key === "Backspace" && !ctrlKey && !metaKey && !altKey) backspace(event, el);
+  };
+
+  const onFocusIn = (event) => {
+    const el = fieldOf(event);
+    if (!el) return;
+    stateOf(el).before = el.value;
+    lastField = el;
+    onUse?.(controller.undo);
+    // A phone would capitalise the first letter ("tumi" -> "Tumi", another word) or "correct" the Roman spelling.
+    if (getScript()) {
+      PHONE_ATTRIBUTES.forEach(([name, value]) => el.setAttribute(name, value));
+      el.dataset.phoneticOn = "";
+    } else if (el.dataset.phoneticOn !== undefined) {
+      PHONE_ATTRIBUTES.forEach(([name]) => el.removeAttribute(name));
+      delete el.dataset.phoneticOn;
+    }
+  };
+
+  const onFocusOut = (event) => {
+    const state = states.get(event.target);
+    if (state) state.open = null;
+  };
+
+  const listeners = [
+    ["beforeinput", onBeforeInput],
+    ["input", onInput],
+    ["compositionstart", onCompositionStart],
+    ["compositionend", onCompositionEnd],
+    ["keydown", onKeyDown],
+    ["focusin", onFocusIn],
+    ["focusout", onFocusOut],
+  ];
+  listeners.forEach(([type, listener]) => root.addEventListener(type, listener, true));
+
+  const controller = {
+    undo: () => Boolean(lastField?.isConnected) && undoIn(lastField),
+    detach: () => listeners.forEach(([type, listener]) => root.removeEventListener(type, listener, true)),
+  };
+  return controller;
+}

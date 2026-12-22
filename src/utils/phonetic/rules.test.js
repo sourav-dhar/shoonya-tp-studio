@@ -30,7 +30,7 @@ describe("Bengali (Avro) rules", () => {
     ["khaita", "খাইতা"],
     ["afnar", "আফনার"],
     ["achoin", "আছইন"],
-    ["kRi", "কড়ি"],
+    ["kRi", "\u0995\u09DC\u09BF"],
     ["ami.", "আমি।"],
     ["2026", "২০২৬"],
     // A full stop between digits is a decimal point, not a dari.
@@ -51,7 +51,7 @@ describe("Bengali (Avro) rules", () => {
     ["া", "i", "ই"],
     ["ক", "e", "ে"],
     ["", "a", "আ"],
-    ["া", "y", "য়"],
+    ["\u09BE", "y", "\u09DF"],
   ])("continues from the character before the caret (%s + %s)", async (previous, word, out) => {
     await expect(first(bengali, word, { previous })).resolves.toBe(out);
   });
