@@ -2,6 +2,20 @@ import { editableRow, entriesToSave, rowOf, cannotShow, draftRefusal } from "./a
 
 const rows = [{ id: 21 }, { id: 22 }];
 
+describe("entriesToSave, a marked span", () => {
+  const config = `<View><Text name="f_text" value="$f_text"/><Labels name="q_entities" toName="f_text"/></View>`;
+
+  // The server checks the text of a mark against the shown text: a list, or its first letter, is refused.
+  it("keeps its text as it is", () => {
+    const span = { from_name: "q_entities", type: "labels", value: { start: 6, end: 11, text: "world", labels: ["place"] } };
+    expect(entriesToSave(span, config)).toBe("world");
+  });
+
+  it("a string that is not a span's is still sent as one entry", () => {
+    expect(entriesToSave({ from_name: "x", type: "rectangle", value: { text: "ab" } }, config)).toEqual(["ab"]);
+  });
+});
+
 describe("rowOf", () => {
   it("is the row Label Studio built the annotation from, whatever its answers are", () => {
     expect(rowOf(rows, { type: "annotation", pk: 22 })).toBe(rows[1]);

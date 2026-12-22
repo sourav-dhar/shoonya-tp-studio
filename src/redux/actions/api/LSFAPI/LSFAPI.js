@@ -69,22 +69,15 @@ const postAnnotation = async (
   annotation_status,
   notes
 ) => {
-  try { 
-    
-    await axiosInstance
-      .post(`/annotation/`, {
-        result: cleanOcrBidiIsolates(result),
-        task: task,
-        completed_by: completed_by,
-        lead_time: (new Date() - load_time) / 1000 + Number(lead_time ?? 0),
-        annotation_status: annotation_status,
-        annotation_notes: notes,
-      })
-      .then((res) => {
-        if (res.status !== 201) {
-          // message.error("Error creating annotation.");
-        }
-      });
+  try {
+    return await axiosInstance.post(`/annotation/`, {
+      result: cleanOcrBidiIsolates(result),
+      task: task,
+      completed_by: completed_by,
+      lead_time: (new Date() - load_time) / 1000 + Number(lead_time ?? 0),
+      annotation_status: annotation_status,
+      annotation_notes: notes,
+    });
   } catch (err) {
     return err;
   }

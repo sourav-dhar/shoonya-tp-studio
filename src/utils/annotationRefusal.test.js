@@ -1,0 +1,42 @@
+import { refusalMessage, saveFailure } from "./annotationRefusal";
+
+const refused = { status: 400, data: { message: "Why drop it?: choose at least 1" } };
+
+describe("refusalMessage", () => {
+  // The API instance resolves every status (validateStatus), so a refusal usually arrives as a response.
+  it("reads a 400 message from a response or an error", () => {
+    expect(refusalMessage(refused)).toBe("Why drop it?: choose at least 1");
+    expect(refusalMessage({ response: refused })).toBe("Why drop it?: choose at least 1");
+  });
+
+  it.each([
+    ["a saved row", { status: 200, data: { message: "Saved" } }],
+    ["a server error", { status: 500, data: { message: "oops" } }],
+    ["a 400 without a message", { status: 400, data: { result: ["bad"] } }],
+    ["a 400 with an empty message", { status: 400, data: { message: "" } }],
+    ["a message that is not text", { status: 400, data: { message: { a: 1 } } }],
+    ["a network error", new Error("Network Error")],
+    ["nothing", undefined],
+  ])("is null for %s", (_, value) => {
+    expect(refusalMessage(value)).toBeNull();
+  });
+});
+
+describe("saveFailure", () => {
+  it.each([200, 201])("is null for a %s", (status) => {
+    expect(saveFailure({ status }, "Error")).toBeNull();
+  });
+
+  it("is the server's message for a refusal", () => {
+    expect(saveFailure(refused, "Error")).toBe("Why drop it?: choose at least 1");
+  });
+
+  it.each([
+    ["a server error", { status: 500 }],
+    ["a 400 without a message", { status: 400, data: {} }],
+    ["a network error", new Error("Network Error")],
+    ["nothing", undefined],
+  ])("is the fallback for %s", (_, value) => {
+    expect(saveFailure(value, "Error in saving annotation")).toBe("Error in saving annotation");
+  });
+});

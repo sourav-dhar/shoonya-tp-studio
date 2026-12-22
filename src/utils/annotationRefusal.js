@@ -1,0 +1,13 @@
+// Reading the answer to a save. The API instance resolves every status (validateStatus), so a refusal arrives as a
+// response; an error that carries one is read the same way.
+
+// The server's words for a result it refuses (400 with `message`), otherwise null.
+export const refusalMessage = (resOrErr) => {
+  const res = resOrErr?.response ?? resOrErr;
+  const message = res?.status === 400 ? res.data?.message : null;
+  return typeof message === "string" && message ? message : null;
+};
+
+// What to say for a save that was not stored (the server's words, or `fallback`), and null for a stored one.
+export const saveFailure = (resOrErr, fallback) =>
+  resOrErr?.status >= 200 && resOrErr.status < 300 ? null : refusalMessage(resOrErr) ?? fallback;

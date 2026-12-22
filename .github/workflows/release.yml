@@ -99,6 +99,8 @@ jobs:
         with: { node-version: 22 }
       # --ignore-scripts: the build needs no install script (only core-js, core-js-pure and fsevents have one in the lockfile)
       - run: npm ci --legacy-peer-deps --ignore-scripts
+      # the one thing the install would have run for this repository: the Label Studio offsets fix (card P3-2a)
+      - run: node scripts/patch-label-studio.js
       - name: Production build
         run: npx react-scripts build
         env:

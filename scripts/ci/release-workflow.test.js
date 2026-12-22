@@ -134,6 +134,13 @@ test("I-2b: the release build installs with --ignore-scripts (only core-js, core
   assert.deepEqual(installs, ["npm ci --legacy-peer-deps --ignore-scripts"]);
 });
 
+test("I-2c: the install runs no script, so the release patches Label Studio itself, between install and build", () => {
+  const steps = stepsOf(BUILD);
+  const patch = stepIndex(steps, /run: node scripts\/patch-label-studio\.js/);
+  assert.ok(patch > stepIndex(steps, /npm ci/), "after the install");
+  assert.ok(patch < stepIndex(steps, /npx react-scripts build/), "before the build");
+});
+
 test("M-6: the release group is keyed on the ref, so a dispatch from another branch never queues behind or ahead of master's; ci.yml's group also holds the event name", () => {
   assert.match(RELEASE, /^concurrency:\n(?: {2}#.*\n)* {2}group: release-\$\{\{ github\.ref \}\}\n {2}cancel-in-progress: false\n/m);
   assert.match(CI, /^concurrency:\n(?: {2}#.*\n)* {2}group: ci-\$\{\{ github\.event\.pull_request\.number \|\| format\('\{0\}-\{1\}', github\.event_name, github\.sha\) \}\}\n/m);
