@@ -14,7 +14,7 @@ file: D15 (screenshot and axe roles, default 5 and 1); see `DECISIONS.md`.
 | Script tests (Node test runner) | `npm run test:scripts` | CI helpers, fixture tools, ratchets, the Node tests under `e2e/support/` | 3.0-1a |
 | Lint against the baseline | `npm run lint:check` (`npm run lint:baseline` locks in improvements) | no new ESLint problem in any file, per rule; no new `eslint-disable` of a security rule; new files clean | 3.0-1a |
 | Test counts | `npm run counts:update` (Jest total and skipped, Playwright totals per project) and, after a Playwright run, `npm run counts:update-skipped` (Playwright skipped per project) | `docs/handoff/test-baseline.json` equals the measurement | 3.0-1a |
-| Mocked e2e (Playwright `desktop`, `mobile`, `csp`) | `npm run build:e2e && npx playwright test --project=desktop --project=mobile --project=csp` | flows against recorded fixtures, axe and layout ratchets | exists; role fixtures 3.0-4b, ratchets 3.0-6a |
+| Mocked e2e (Playwright `desktop`, `mobile`, `csp`) | `npm run build:e2e && npx playwright test --project=desktop --project=mobile --project=csp` | flows against recorded fixtures, axe and layout ratchets | exists; role fixtures 3.0-4b2, ratchets 3.0-6a |
 | Visual | the CI job `visual` (authoritative); locally only `scripts/visual-update.sh --check --platform linux/amd64` for debugging | screenshots equal the committed baselines | 3.0-6b |
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | login per role, critical flows, fixture contract | 3.0-5 |
 | Bundle budget | `npm run build:preview && npm run bundle:check` (advisory on a laptop: CI's Node 22 decides; `npm run bundle:update -- <sizes.json>` records the budget from the `bundle-sizes` artifact of a CI `build` run) | gzip of the main script, all scripts and all styles within `scripts/bundle/budget.json` | 3.0-1b |
@@ -224,13 +224,37 @@ bundle, anyone can change the JavaScript or call the API directly, and the backe
 
 ## Mocked e2e
 
-`mockApi(page, { role, strict, overrides })` (3.0-4b) answers from `e2e/fixtures/real/role-<n>.json`; in strict mode an
-unknown request answers 501 and `api.expectNoUnmatched()` fails the test. In role mode it first fixes the page clock
-at `FIXED_NOW` (`2026-12-15T10:00:00+05:30`, `e2e/support/clock.js`), because screens build request bodies from
-`new Date()`. Mutations are answered per test with `overrides` keyed by `requestKey`
-(`"<METHOD> <path>?<sorted query> #<body hash>"`, or `"<METHOD> <path>"`, or a prefix ending in `*`).
+`mockApi(page, options)` (`e2e/support/mockApi.js`) intercepts `http://api.test`, has two modes, and returns
+`{ calls, unmatched, expectNoUnmatched() }` in both (`calls` is `{ method, key, url, body }` per request, without the
+CORS preflight). In both, `login` picks the answer of `POST /users/auth/jwt/create` and `session: "expired"` makes every
+other call answer 401; neither an override nor a recording changes those two.
+
+**Legacy mode** (no `role`): `fixtures` maps `"METHOD /path"` (trailing slash optional) to a body or to a function of the
+request; then a role-5 `me`, `[]` for a GET and `{}` for anything else. `overrides` or `strict` without `role` throws.
+
+**Role mode** (3.0-4b2, `mockApi(page, { role, strict, overrides })`): answers from `e2e/fixtures/real/role-<role>.json`
+with the recorded status and body. It first fixes the page clock at `FIXED_NOW` (`2026-12-15T10:00:00+05:30`,
+`e2e/support/clock.js`), because screens build request bodies from `new Date()`: call it before the first navigation.
+`fixtures` with `role` throws.
+
+- **Keys** are `requestKey`: `"<METHOD> <path>"`, then `?` and the sorted query, then ` #` and a hash of the body.
+- **Lookup order:** `overrides[key]`, `overrides["<METHOD> <path>"]`, the longest `overrides` key ending in `*` that
+  starts the key, the recording. An override is `{ status = 200, body, delayMs }` or `(request) => ({ status, body })`,
+  which may be async.
+- **Mutations** are never recorded: each test answers them with `overrides`.
+- **Strict** (the default): a request with no answer gets 501 `{ "mockApi": "no fixture", "key" }` and is listed in
+  `unmatched`; end the test with `api.expectNoUnmatched()`. `strict: false` answers like the legacy mode.
+- **No fixture exists** for `GET /data/instances/<id>/pipeline_dataset_stats/` (the pinned backend answers HTML 404,
+  K-121): a dataset-details test overrides it with `{ status: 404, body: {} }`.
+- **Third parties:** role mode aborts `https://xlit-api.ai4bharat.org` (K-122); a test that needs its answer adds its own
+  `page.route` after `mockApi`, which wins.
+- **Route guard (D3):** a role that may not open a page sees "Not available for your role" and the page makes none of
+  its requests; open a view as a role `src/ui/navigation/routeAccess.js` admits (K-3.0-4b2-1).
+
 `signInAs(page, role, { route })` plants the tokens and opens the route. Roles map to accounts: 1 `annotator`,
 2 `reviewer`, 3 `superchecker`, 4 `manager`, 5 `owner` (a superuser, like the live owner), 6 `admin`.
+`e2e/roles-smoke.spec.js` shows both modes; `e2e/support/mockApi.test.js` pins the lookup order and the refusals without
+a browser.
 
 ## Fixtures (3.0-4b)
 
