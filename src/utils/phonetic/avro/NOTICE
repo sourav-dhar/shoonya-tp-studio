@@ -3,7 +3,7 @@ jsAvroPhonetic (Bengali phonetic rules)
 Package:   avro-phonetic 1.1.5 (npm), file dist/avro-lib-v1.1.4.js
 Source:    https://github.com/dipu-bd/jsAvroPhonetic (originally https://github.com/torifat/jsAvroPhonetic)
 Licence:   Mozilla Public License 1.1, full text in MPL-1.1.txt
-Initial developer: Rifat Nabi <to.rifat@gmail.com>. Copyright (C) OmicronLab (http://www.omicronlab.com).
+Initial developer: Rifat Nabi. Copyright (C) OmicronLab (http://www.omicronlab.com).
 sha256 of the published file: 312ed3438ebf0a69f6de38036572ec39cdbafe3ef53f500caa402aaa704c2b32
 
 The rest of this repository is under its own licence (LICENSE at the repository root); the files in this directory
