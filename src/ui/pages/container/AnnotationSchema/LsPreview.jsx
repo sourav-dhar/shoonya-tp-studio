@@ -7,6 +7,13 @@ import "../Label-Studio/lsf.css";
 import keymap from "../Label-Studio/keymap";
 
 /**
+ * Label Studio binds its own keys (Enter among them) on the whole document and stops their default, so Enter would no
+ * longer press a button or follow a link; `destroy` leaves them bound. They are dropped here. The keys of the form's
+ * options are bound after that, when the screen is drawn.
+ */
+const releaseKeys = () => window.HtxHotkeys?.unbindAll?.();
+
+/**
  * Takes a screen down. Label Studio 1.4.0 builds its screen a few promise turns after `new`, and until then its
  * `destroy` does nothing, so it is called once more when those turns are over. It also keeps every instance in a set.
  */
@@ -38,11 +45,14 @@ const LsPreview = ({ config, data }) => {
       user: { pk: 0, firstName: "Preview", lastName: "" },
       task: { id: 1, data: JSON.parse(dataJson), annotations: [], predictions: [] },
       onLabelStudioLoad: (store) => {
+        releaseKeys();
         const annotation = store.annotationStore.addAnnotation({ userGenerate: true });
         store.annotationStore.selectAnnotation(annotation.id);
       },
     });
     return () => {
+      // now, and not after `retire`'s turn: by then the next screen may have bound its options' keys
+      releaseKeys();
       retire(studio);
       node.remove();
     };

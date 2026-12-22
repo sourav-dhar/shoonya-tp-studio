@@ -54,7 +54,8 @@ export default function useSchemaPreview(body) {
       if (!live) return;
       const result = read(status, data);
       if (result.kind === "throttled") again = setTimeout(() => setAttempt((n) => n + 1), result.seconds * 1000);
-      if (result.kind === "ready" || result.kind === "invalid") settled.current = key;
+      // only while the answer on screen is that body's: a later refusal of another one replaces it
+      settled.current = result.kind === "ready" || result.kind === "invalid" ? key : null;
       setAnswer({ ...result, key, schema });
     }, QUIET_MS);
     return () => {
