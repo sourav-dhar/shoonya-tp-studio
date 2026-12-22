@@ -65,12 +65,25 @@ const PROJECT_ROW = {
 // live service: what gets past the spec's own answers is caught here, aborted, and fails the test.
 const XLIT = "https://xlit-api.ai4bharat.org";
 let reachedXlit;
+let answeredXlit;
 
 test.beforeEach(async ({ page }) => {
   reachedXlit = [];
+  answeredXlit = 0;
   await page.context().route(`${XLIT}/**`, (route) => {
     reachedXlit.push(route.request().url());
     return route.abort();
+  });
+  // The answer: an empty language list. The policy still applies (the browser checks connect-src before a request
+  // can be intercepted), so a policy without this origin fails the screen as before.
+  await page.route(`${XLIT}/**`, (route) => {
+    answeredXlit += 1;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: "[]",
+    });
   });
 });
 
@@ -208,10 +221,7 @@ test.describe("signed-in pages", () => {
       await mockApi(page, { fixtures: { "GET /projects/1": projectOf("ConversationTranslation") } });
       const csp = await watchCsp(page);
       await signIn(page);
-      // The transliteration screen asks for the language list: wait for it, so the guard above is not idle.
-      const languages = route === "/#/transliteration/" ? page.waitForRequest(`${XLIT}/**`) : null;
       await page.goto(route);
-      await languages;
       await expect(page.locator("header, nav, [role=banner], .MuiAppBar-root").first()).toBeVisible();
       // The page itself must be the one the CSP is proven for, not a "Not available" or "not found" page.
       if (route === "/#/no-such-page") {
@@ -221,6 +231,8 @@ test.describe("signed-in pages", () => {
       }
       await page.waitForTimeout(1200);
       expect(await csp.problems()).toEqual([]);
+      // The transliteration screen asks for the language list and the spec answered it: the guard above is not idle.
+      if (route === "/#/transliteration/") expect(answeredXlit).toBeGreaterThan(0);
     });
   }
 
