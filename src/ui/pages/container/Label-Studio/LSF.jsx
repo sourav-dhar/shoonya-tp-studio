@@ -59,6 +59,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
+import { editableRow } from "./annotationSave";
 
 const filterAnnotations = (
   annotations,
@@ -186,6 +187,8 @@ const LabelStudioWrapper = ({
   );
   // this reference will be populated when LSF initialized and can be used somewhere else
   const lsfRef = useRef();
+  // the row Label Studio was given, when this user may write it
+  const editableRowId = useRef(null);
   const LabelStudio = useRef();
   const navigate = useNavigate();
   const [labelConfig, setLabelConfig] = useState();
@@ -326,6 +329,11 @@ const LabelStudioWrapper = ({
         setFilterMessage,
         setDisableButton
       );
+    const shownRow = filteredAnnotations[0];
+    editableRowId.current =
+      !disableLSFControls && shownRow?.completed_by === userData.id
+        ? shownRow.id
+        : null;
     isAudioProject.current = AUDIO_PROJECT_SAVE_CHECK.includes(projectType);
     //console.log("labelConfig", labelConfig);
     LabelStudio.current = projectType?.includes("OCR") ? LabelStudio1 : LabelStudio2;
@@ -579,51 +587,55 @@ const LabelStudioWrapper = ({
               }
             }
             if (taskData.annotation_status !== "freezed") {
-              for (let i = 0; i < annotations.length; i++) {
-                if (
-                  !annotations[i].result?.length ||
-                  !temp.length ||
-                  temp[0].id ===
-                    annotations[i].result[0].id
-                ) {
-                  setAutoSave(false);
-                  showLoader();
-                  for (let i = 0; i < temp.length; i++) {
-                    if(temp[i].type === "relation"){
-                      continue;
-                    }else if (temp[i].value.text) {
-                      temp[i].value.text = [temp[i].value.text[0]];
-                    }
-                  }
-                  patchAnnotation(
-                    taskId,
-                    temp,
-                    annotations[i].id,
-                    load_time.current,
-                    annotations[i].lead_time,
-                    annotation_status.current,
-                    JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
-                    false,
-                    selectedLanguages,
-                    ocrDomain
-                  ).then((res) => {
-                    hideLoader();
-                    if (res.status !== 200) {
-                      setSnackbarInfo({
-                        open: true,
-                        message: "Error in saving annotation",
-                        variant: "error",
-                      });
-                    } else if (localStorage.getItem("labelAll"))
-                      getNextProject(projectId, taskData.id).then((res) => {
-                        tasksComplete(res?.id || null);
-                      });
-                    else {
-                      window.location.reload();
-                    }
-                  });
+              const row = editableRow(
+                annotations,
+                editableRowId.current,
+                annotation
+              );
+              if (!row) {
+                setSnackbarInfo({
+                  open: true,
+                  message: "Nothing was saved: this is not your annotation",
+                  variant: "error",
+                });
+                return;
+              }
+              setAutoSave(false);
+              showLoader();
+              for (let i = 0; i < temp.length; i++) {
+                if(temp[i].type === "relation"){
+                  continue;
+                }else if (temp[i].value.text) {
+                  temp[i].value.text = [temp[i].value.text[0]];
                 }
               }
+              patchAnnotation(
+                taskId,
+                temp,
+                row.id,
+                load_time.current,
+                row.lead_time,
+                annotation_status.current,
+                JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+                false,
+                selectedLanguages,
+                ocrDomain
+              ).then((res) => {
+                hideLoader();
+                if (res.status !== 200) {
+                  setSnackbarInfo({
+                    open: true,
+                    message: "Error in saving annotation",
+                    variant: "error",
+                  });
+                } else if (localStorage.getItem("labelAll"))
+                  getNextProject(projectId, taskData.id).then((res) => {
+                    tasksComplete(res?.id || null);
+                  });
+                else {
+                  window.location.reload();
+                }
+              });
             } else
               setSnackbarInfo({
                 open: true,
@@ -855,43 +867,36 @@ const LabelStudioWrapper = ({
     ) {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
-        let temp;
-        for (let i = 0; i < annotations.length; i++) {
-          if (
-            !annotations[i].result?.length ||
-            annotation.serializeAnnotation()[0].id ===
-              annotations[i].result[0].id
-          ) {
-            temp = annotation.serializeAnnotation();
-            if (annotations[i].annotation_type !== 1) continue;
-            for (let i = 0; i < temp.length; i++) {
-              if(temp[i].type === "relation"){
-                continue;
-              }else if (temp[i].value.text) {
-                temp[i].value.text = [temp[i].value.text[0]];
-              }
+        const row = editableRow(annotations, editableRowId.current, annotation);
+        if (row) {
+          const temp = annotation.serializeAnnotation();
+          for (let i = 0; i < temp.length; i++) {
+            if(temp[i].type === "relation"){
+              continue;
+            }else if (temp[i].value.text) {
+              temp[i].value.text = [temp[i].value.text[0]];
             }
-            patchAnnotation(
-              taskId,
-              temp,
-              annotations[i].id,
-              load_time.current,
-              annotations[i].lead_time,
-              annotations[i].annotation_status,
-              JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
-              true,
-              selectedLanguages,
-              ocrDomain
-            ).then((res) => {
-              if (res.status !== 200) {
-                setSnackbarInfo({
-                  open: true,
-                  message: "Error in autosaving annotation",
-                  variant: "error",
-                });
-              }
-            });
           }
+          patchAnnotation(
+            taskId,
+            temp,
+            row.id,
+            load_time.current,
+            row.lead_time,
+            row.annotation_status,
+            JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+            true,
+            selectedLanguages,
+            ocrDomain
+          ).then((res) => {
+            if (res.status !== 200) {
+              setSnackbarInfo({
+                open: true,
+                message: "Error in autosaving annotation",
+                variant: "error",
+              });
+            }
+          });
         }
       } else
         setSnackbarInfo({
@@ -907,48 +912,41 @@ const LabelStudioWrapper = ({
       taskData.task_status.toLowerCase() !== "labeled") {
       if (taskData?.annotation_status !== "freezed") {
         let annotation = lsfRef.current.store.annotationStore.selected;
-        let temp;
-        for (let i = 0; i < annotations.length; i++) {
-          if (
-            !annotations[i].result?.length ||
-            annotation.serializeAnnotation()[0].id ===
-              annotations[i].result[0].id
-          ) {
-            temp = annotation.serializeAnnotation();
-            if (annotations[i].annotation_type !== 1) continue;
-            for (let i = 0; i < temp.length; i++) {
-              if (temp[i].parentID !== undefined){
-                delete temp[i].parentID;
-              }
-              if(temp[i].type === "relation"){
-                continue;
-              }else if (temp[i].value.text) {
-                temp[i].value.text = [temp[i].value.text[0]];
-              }
+        const row = editableRow(annotations, editableRowId.current, annotation);
+        if (row) {
+          const temp = annotation.serializeAnnotation();
+          for (let i = 0; i < temp.length; i++) {
+            if (temp[i].parentID !== undefined){
+              delete temp[i].parentID;
             }
-            patchAnnotation(
-              taskId,
-              temp,
-              annotations[i].id,
-              load_time.current,
-              annotations[i].lead_time,
-              annotations[i].annotation_status,
-              JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
-              true,
-              selectedLanguages,
-              ocrDomain
-            ).then((res) => {
-              if (res.status !== 200) {
-                setSnackbarInfo({
-                  open: true,
-              message: "Error in clearing children bboxes",
-                  variant: "error",
-                });
-              }else{
-                window.location.reload();
-              }
-            });
+            if(temp[i].type === "relation"){
+              continue;
+            }else if (temp[i].value.text) {
+              temp[i].value.text = [temp[i].value.text[0]];
+            }
           }
+          patchAnnotation(
+            taskId,
+            temp,
+            row.id,
+            load_time.current,
+            row.lead_time,
+            row.annotation_status,
+            JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+            true,
+            selectedLanguages,
+            ocrDomain
+          ).then((res) => {
+            if (res.status !== 200) {
+              setSnackbarInfo({
+                open: true,
+            message: "Error in clearing children bboxes",
+                variant: "error",
+              });
+            }else{
+              window.location.reload();
+            }
+          });
         }
       }else
       setSnackbarInfo({
