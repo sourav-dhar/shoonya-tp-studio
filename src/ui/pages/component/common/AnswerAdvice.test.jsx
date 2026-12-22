@@ -45,9 +45,9 @@ it("is gone once closed, and stays gone", async () => {
 
 it("shows words from the server as text", () => {
   save(5, "<img src=x onerror=alert(1)>: odd");
-  const { container } = render(<AnswerAdvice />);
+  render(<AnswerAdvice />);
   expect(screen.getByRole("alert")).toHaveTextContent("<img src=x onerror=alert(1)>: odd");
-  expect(container.querySelector("img")).toBeNull();
+  expect(screen.queryByRole("img", { hidden: true })).not.toBeInTheDocument();
 });
 
 it("leaves the page alone when a click lands elsewhere", async () => {

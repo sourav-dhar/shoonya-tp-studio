@@ -5,6 +5,7 @@ import ReactDOM from 'react-dom/client';
 import './ui/theme/fonts';
 import './index.css';
 import App from './web.route';
+import AnswerAdvice from './ui/pages/component/common/AnswerAdvice';
 import reportWebVitals from './reportWebVitals';
 import { ThemeProvider } from '@mui/material';
 import themeDefault from './ui/theme/theme';
@@ -28,6 +29,7 @@ root.render(
     <Provider store={store}>
     <ThemeProvider theme={themeDefault}>
       <App />
+      <AnswerAdvice />
     </ThemeProvider>
     </Provider>
   </React.StrictMode>
