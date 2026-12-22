@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import Alert from "@mui/material/Alert";
 import Skeleton from "@mui/material/Skeleton";
 import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
@@ -32,8 +33,33 @@ import { translate } from "../../../../config/localisation";
 import UpVoteAndDownVoteAPI from "../../../../redux/actions/api/Glossary/UpVoteAndDownVote";
 import SuggestAnEdit from "./SuggestAnEdit";
 import SuggestAnEditAPI from "../../../../redux/actions/api/Glossary/SuggestAnEdit";
+import GetDomainsAPI from "../../../../redux/actions/api/Glossary/GetDomains";
+import AddGlossaryAPI from "../../../../redux/actions/api/Glossary/AddGlossary";
+import { isBlockedUrl } from "../../../../utils/privacyGuard";
+
+// Every address the panel and its two dialogs call. The task screens mount the panel, hidden, for every task, and it
+// searched with the task's source text as soon as it was mounted.
+const GLOSSARY_CALLS = [
+  GlossarysentenceAPI,
+  GetDomainsAPI,
+  UpVoteAndDownVoteAPI,
+  AddGlossaryAPI,
+  SuggestAnEditAPI,
+];
 
 export default function Glossary(props) {
+  // off for as long as the privacy guard blocks any of them
+  if (GLOSSARY_CALLS.some((Api) => isBlockedUrl(new Api().apiEndPoint()))) {
+    return (
+      <Alert severity="info" role="status" sx={{ mt: 1, mx: "10px" }}>
+        The glossary is turned off on this deployment: it would send the text of your task to AI4Bharat's servers.
+      </Alert>
+    );
+  }
+  return <GlossaryPanel {...props} />;
+}
+
+function GlossaryPanel(props) {
   const { taskData } = props;
   const dispatch = useDispatch();
   const Glossarysentence = useSelector((state) => state.glossarysentence.data);

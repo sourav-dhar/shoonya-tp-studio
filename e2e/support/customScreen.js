@@ -2,6 +2,7 @@
 // proof that the page was not reloaded.
 const { openScreen } = require("./annotationScreen");
 const { expect } = require("@playwright/test");
+const { taskOf } = require("./lsfFixtures");
 
 /**
  * Opens a task screen of a CustomAnnotation project. `refuse` holds the answers still to be refused, one per write:
@@ -107,4 +108,46 @@ function at(text, word, from = 0) {
   return { start, end: start + [...word].length, text: word };
 }
 
-module.exports = { openCustom, refusal, selectWord, mark, highlighted, flagPage, expectNotReloaded, expectReloaded, at };
+
+/** The next task (6), whose saved row holds an answer the form cannot show: auto-save is off on it from the start. */
+function unshowableNext(rows) {
+  const fixtures = {
+    "GET /task/6": taskOf({ text: "Task six." }, { id: 6, revision_loop_count: { super_check_count: 0 } }),
+    "GET /task/6/annotations": () => rows,
+    "GET /task/6/predictions": [],
+  };
+  return fixtures;
+}
+
+/** Holds the next PATCH of `rowId` back until `release()`, then refuses it. */
+async function lateRefusal(page, rowId, message) {
+  let release;
+  const released = new Promise((resolve) => (release = resolve));
+  const held = [];
+  await page.route(`http://api.test/annotation/${rowId}/`, async (route) => {
+    if (route.request().method() !== "PATCH" || held.length) return route.fallback();
+    held.push(route.request().postDataJSON());
+    await released;
+    return route.fulfill({
+      status: 400,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ message }),
+    });
+  });
+  return { held, release };
+}
+
+module.exports = {
+  openCustom,
+  refusal,
+  selectWord,
+  mark,
+  highlighted,
+  flagPage,
+  expectNotReloaded,
+  expectReloaded,
+  at,
+  unshowableNext,
+  lateRefusal,
+};

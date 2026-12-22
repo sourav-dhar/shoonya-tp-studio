@@ -2,7 +2,18 @@
 // save the server refuses leaves the form and the answers on screen.
 const { test, expect } = require("@playwright/test");
 const { button, hideTab, tick, annotationOf, choices, textarea } = require("./support/annotationScreen");
-const { openCustom, refusal, mark, highlighted, flagPage, expectNotReloaded, expectReloaded, at } = require("./support/customScreen");
+const {
+  openCustom,
+  refusal,
+  mark,
+  highlighted,
+  flagPage,
+  expectNotReloaded,
+  expectReloaded,
+  at,
+  unshowableNext,
+  lateRefusal,
+} = require("./support/customScreen");
 
 // Emoji and Chakma letters are two UTF-16 code units and one code point each.
 const CHAKMA = "\u{11103}\u{11107}\u{11134}\u{1111F}";
@@ -209,6 +220,23 @@ test.describe("a refused save", () => {
     await button(page, "Update").click();
     await expectKept(page);
     expect(next).toEqual([]);
+  });
+
+  test("a refusal that arrives on the next task does not turn its auto-save on", async ({ page }) => {
+    const next = [annotationOf(31, { task: 6, completed_by: 1, annotation_status: "draft", result: [textarea("a_box_the_form_lost", "x1", ["kept"])] })];
+    const { sent } = await ticks(page, [own()], { fixtures: unshowableNext(next) });
+    const late = await lateRefusal(page, 21, REFUSED);
+    await tick(page, "Wrong script");
+    await button(page, "Update").click();
+    await expect.poll(() => late.held.length).toBe(1);
+    await page.evaluate(() => (location.hash = "#/projects/1/task/6"));
+    await expect(page.getByText("Some saved answers cannot be shown")).toBeVisible();
+    late.release();
+    await expect(page.getByRole("alert").filter({ hasText: REFUSED })).toBeVisible();
+    await expect(page.getByText(/Auto-save (is )?enabled for this scenario/)).toHaveCount(0);
+    await hideTab(page);
+    await page.waitForTimeout(1500);
+    expect(sent).toEqual([]);
   });
 
   test("skip: the next task is not opened", async ({ page }) => {

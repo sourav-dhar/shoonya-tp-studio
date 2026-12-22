@@ -705,8 +705,11 @@ const LabelStudioWrapper = ({
                 ).then((res) => {
                   hideLoader();
                   if (keptOnScreen(res)) {
-                    // Update stopped auto-save; what is on screen is still not stored.
-                    setAutoSave(mayAutoSave && !cannotShow(row, labelConfig));
+                    // Update stopped auto-save; what is on screen is still not stored. A late answer must not turn
+                    // it on for another task, which may have it off for its own reasons.
+                    if (urlTaskId.current === String(taskData.id)) {
+                      setAutoSave(mayAutoSave && !cannotShow(row, labelConfig));
+                    }
                   } else if (res.status !== 200) {
                     setSnackbarInfo({
                       open: true,
