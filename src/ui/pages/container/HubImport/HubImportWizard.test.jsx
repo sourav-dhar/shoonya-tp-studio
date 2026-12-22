@@ -363,3 +363,140 @@ it("offers no form for a dataset of another type", async () => {
   expect(await screen.findByText(/only for datasets of the DocumentRecord type/)).toBeInTheDocument();
   expect(screen.queryByRole("textbox", { name: /^Repository/ })).toBeNull();
 });
+
+/**
+ * Holds the next request that `wanted` picks until `release()`; an aborted one rejects, as `fetch` does.
+ * `release` answers it from the mocked routes.
+ */
+function hold(wanted) {
+  const answer = global.fetch;
+  let release = null;
+  let held = false;
+  global.fetch = (input, init = {}) => {
+    if (held || !wanted(String(input), init.method || "GET")) return answer(input, init);
+    held = true;
+    return new Promise((resolve, reject) => {
+      release = () => resolve(answer(input, init));
+      init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+    });
+  };
+  return async () => {
+    await act(async () => release());
+    for (let turn = 0; turn < 6; turn += 1) await tick(10);
+  };
+}
+const askFor = (id) => (url, method) => method === "GET" && url.endsWith(`/hub/imports/${id}/`);
+const creation = (url, method) => method === "POST" && url.endsWith("/hub/imports/");
+
+describe("answers that come too late are not used", () => {
+  it("a check's answer, after the repository was changed", async () => {
+    const { user } = open({
+      routes: { "POST /hub/imports/11/cancel/": { body: jobOf({ state: "cancel_requested" }) } },
+    });
+    const release = hold(askFor(11));
+    await check(user);
+    await press(screen.getByRole("button", { name: "Cancel the check" }));
+    await user.type(repoBox(), "x");
+    await release();
+    await tick(60000);
+    expect(screen.queryByRole("heading", { name: "2. Subset" })).toBeNull();
+    expect(screen.queryByText("odc-by")).toBeNull();
+  });
+
+  it("a preview that was still being asked for when the repository was changed", async () => {
+    const { user } = open();
+    await check(user);
+    await chooseConfig(user, "trp_Latn");
+    const release = hold(creation);
+    await press(previewButton());
+    await user.type(repoBox(), "x");
+    await release();
+    await tick(60000);
+    expect(screen.queryByRole("heading", { name: "3. Preview" })).toBeNull();
+    expect(gets("/hub/imports/12/")).toHaveLength(0);
+  });
+
+  it("a preview's state, after the repository was changed", async () => {
+    const { user } = open();
+    await check(user);
+    await chooseConfig(user, "trp_Latn");
+    const release = hold(askFor(12));
+    await press(previewButton());
+    await tick();
+    await user.type(repoBox(), "x");
+    await release();
+    expect(screen.queryByRole("heading", { name: "3. Preview" })).toBeNull();
+  });
+
+  it.each([
+    ["cancel_requested", "Cancelling the check."],
+    ["cancelled", "The check was cancelled. Nothing was kept."],
+  ])("an older `running`, after the cancellation answered %s", async (state, line) => {
+    const { user } = open({
+      routes: {
+        "GET /hub/imports/11/": inTurn(jobOf({ state: "running" })),
+        "POST /hub/imports/11/cancel/": { body: jobOf({ state }) },
+      },
+    });
+    const release = hold(askFor(11));
+    await check(user);
+    await press(screen.getByRole("button", { name: "Cancel the check" }));
+    await release();
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancel the check" })).toBeNull();
+  });
+});
+
+it("makes one job when Enter is pressed twice", async () => {
+  const { user } = open();
+  await user.type(repoBox(), "a/b");
+  await user.type(repoBox(), "{Enter}{Enter}");
+  await tick();
+  expect(posts()).toHaveLength(1);
+});
+
+describe("a request that never answers", () => {
+  it("to make the job: given up after 30 seconds, and the form is usable again", async () => {
+    const { user } = open();
+    hold(creation);
+    await check(user);
+    expect(repoBox()).toHaveAttribute("readonly");
+    await tick(31000);
+    expect(screen.getByRole("alert")).toHaveTextContent("The server could not be reached.");
+    expect(repoBox()).not.toHaveAttribute("readonly");
+  });
+
+  it("for the job's state: given up after 30 seconds, and asked again", async () => {
+    const { user } = open();
+    hold(askFor(11));
+    await check(user);
+    await tick(31000);
+    expect(screen.getByText(/The state of the job could not be read/)).toBeInTheDocument();
+    await tick(5000);
+    expect(screen.getByRole("heading", { name: "2. Subset" })).toBeInTheDocument();
+  });
+});
+
+it.each([
+  ["repository", "not a repository", "", /^Repository/],
+  ["revision", "a/b", "a..b", /^Revision/],
+])("puts the focus on a %s that is refused, so that its message is read", async (_, repo, revision, name) => {
+  const { user } = open();
+  if (revision) await user.type(screen.getByRole("textbox", { name: /^Revision/ }), revision);
+  await user.type(repoBox(), repo);
+  await user.click(checkButton());
+  expect(screen.getByRole("textbox", { name })).toHaveFocus();
+});
+
+it.each([
+  ["finishes", checked()],
+  ["fails", jobOf({ state: "failed", error_message: "No." })],
+])("does not drop the focus when the job %s while Cancel has it", async (_, end) => {
+  const { user } = open({ routes: { "GET /hub/imports/11/": inTurn(jobOf({ state: "running" }), end) } });
+  await check(user);
+  act(() => screen.getByRole("button", { name: "Cancel the check" }).focus());
+  await tick(3000);
+  for (let turn = 0; turn < 6; turn += 1) await tick(10);
+  expect(screen.queryByRole("button", { name: "Cancel the check" })).toBeNull();
+  expect(checkButton()).toHaveFocus();
+});
