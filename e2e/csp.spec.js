@@ -61,6 +61,36 @@ const PROJECT_ROW = {
   is_published: true,
 };
 
+// The transliteration library asks AI4Bharat for its language list (K-122). No request of this file may reach the
+// live service: what gets past the spec's own answers is caught here, aborted, and fails the test.
+const XLIT = "https://xlit-api.ai4bharat.org";
+let reachedXlit;
+let answeredXlit;
+
+test.beforeEach(async ({ page }) => {
+  reachedXlit = [];
+  answeredXlit = 0;
+  await page.context().route(`${XLIT}/**`, (route) => {
+    reachedXlit.push(route.request().url());
+    return route.abort();
+  });
+  // The answer: an empty language list. The policy still applies (the browser checks connect-src before a request
+  // can be intercepted), so a policy without this origin fails the screen as before.
+  await page.route(`${XLIT}/**`, (route) => {
+    answeredXlit += 1;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: "[]",
+    });
+  });
+});
+
+test.afterEach(() => {
+  expect(reachedXlit, "requests that would have left for the live transliteration service").toEqual([]);
+});
+
 // ---- controls: the harness must be able to see a violation ------------------------------------------------
 
 test.describe("controls", () => {
@@ -201,6 +231,8 @@ test.describe("signed-in pages", () => {
       }
       await page.waitForTimeout(1200);
       expect(await csp.problems()).toEqual([]);
+      // The transliteration screen asks for the language list and the spec answered it: the guard above is not idle.
+      if (route === "/#/transliteration/") expect(answeredXlit).toBeGreaterThan(0);
     });
   }
 
