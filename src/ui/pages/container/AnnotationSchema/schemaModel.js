@@ -7,8 +7,9 @@
  *  - every field, question and option has an `id` (a stable row key);
  *  - references (`target`, `prefill_field`, `visible_when`) hold ids, so a rename cannot break or mix them up;
  *  - `nameTyped` / `codeTyped`: until the owner types a name or code, it follows the title or label.
- * A reference whose row is removed is dropped. Anything else the server would refuse (say a condition whose source
- * was moved below it) stays, so that the server's problem appears beside it.
+ * A question whose type changes keeps what the old type had (only `toSchema` leaves it out), so changing back loses
+ * nothing. A reference is dropped only when its row is removed. Anything else the server would refuse (say a condition
+ * whose source was moved below it, or is no longer a choice question) stays, so that its problem appears beside it.
  */
 
 const HOTKEYS = "abcdefghijklmnopqrstvwxyz0123456789".split(""); // no "u": Label Studio uses it
@@ -23,7 +24,6 @@ const TYPE_KEYS = {
   text: ["rows", "max_chars", "prefill_field", "placeholder"],
   span_labels: ["labels", "multiple_labels_per_span", "max_spans"],
 };
-const ALL_TYPE_KEYS = [].concat(...Object.values(TYPE_KEYS));
 const FEWEST_OPTIONS = { single_choice: 2, multi_choice: 1, span_labels: 1 };
 
 const TOP_KEYS = ["title", "instructions"];
@@ -57,12 +57,15 @@ export function suggestCode(label) {
 }
 
 const optionsKey = (question) => (question.type === "span_labels" ? "labels" : "options");
+/** The options or span labels, under whichever key the question's type (now or before) put them. */
+const optionsOf = (question) => question.options || question.labels || [];
 
 /** The keys no option in the form has. Works on the state and on a schema document. */
 export function freeHotkeys(schema) {
   const used = new Set();
   for (const question of schema.questions) {
-    for (const option of question[optionsKey(question)] || []) used.add(option.hotkey);
+    if (!FEWEST_OPTIONS[question.type]) continue; // options kept from an earlier type are not in the form
+    for (const option of optionsOf(question)) used.add(option.hotkey);
   }
   return HOTKEYS.filter((key) => !used.has(key));
 }
@@ -148,27 +151,19 @@ function idMaker(state) {
 
 const blankOption = (makeId) => ({ id: makeId(), code: "", label: "" });
 
-/** `question` as a question of `type`: the other types' keys go, the options and their ids are kept. */
+/** `question` as a question of `type`. Option rows move to the key the type uses, with their ids. */
 function asType(question, type, makeId) {
-  const options = question[optionsKey(question)] || [];
   const next = { ...question, type };
-  for (const key of ALL_TYPE_KEYS) {
-    if (!TYPE_KEYS[type].includes(key)) delete next[key];
-  }
   const fewest = FEWEST_OPTIONS[type];
   if (fewest) {
+    const rows = [...optionsOf(question)];
+    while (rows.length < fewest) rows.push(blankOption(makeId));
     delete next.options;
     delete next.labels;
-    const rows = [...options];
-    while (rows.length < fewest) rows.push(blankOption(makeId));
     next[optionsKey(next)] = rows;
   }
   return next;
 }
-
-/** Drops the conditions that name one of `gone` (question ids). */
-const dropConditionsOn = (questions, gone) =>
-  questions.map((q) => (q.visible_when && gone === q.visible_when.question ? without(q, "visible_when") : q));
 
 function mapQuestion(state, id, change) {
   return { ...state, questions: state.questions.map((q) => (q.id === id ? change(q) : q)) };
@@ -256,7 +251,7 @@ export function schemaReducer(state, action) {
         row.nameTyped = true;
         row.title = column.key;
         row.source = column.key;
-        if (!(column.kinds || []).includes("text")) row.type = "metadata";
+        if (!(column.kinds || []).includes("str")) row.type = "metadata";
       } else {
         row.name = autoName(state.fields, row, "field");
       }
@@ -304,10 +299,7 @@ export function schemaReducer(state, action) {
     case "setQuestionType": {
       const makeId = idMaker(state);
       const next = mapQuestion(state, action.id, (q) => asType(q, action.questionType, makeId));
-      const questions = CHOICE_TYPES.includes(action.questionType)
-        ? next.questions
-        : dropConditionsOn(next.questions, action.id);
-      return { ...next, nextId: makeId.next(), questions };
+      return { ...next, nextId: makeId.next() };
     }
 
     case "moveQuestion":
@@ -316,10 +308,9 @@ export function schemaReducer(state, action) {
     case "removeQuestion":
       return {
         ...state,
-        questions: dropConditionsOn(
-          state.questions.filter((q) => q.id !== action.id),
-          action.id,
-        ),
+        questions: state.questions
+          .filter((q) => q.id !== action.id)
+          .map((q) => (q.visible_when?.question === action.id ? without(q, "visible_when") : q)),
       };
 
     case "addOption": {
@@ -362,9 +353,13 @@ export function schemaReducer(state, action) {
     case "setCondition": {
       const { condition } = action;
       if (!condition) return mapQuestion(state, action.questionId, (q) => without(q, "visible_when"));
-      const source = conditionSources(state, action.questionId).find((q) => q.id === condition.question);
+      // a new source must be allowed; the one already named stays editable after a move or a type change
+      const current = state.questions.find((q) => q.id === action.questionId)?.visible_when?.question;
+      const candidates =
+        condition.question === current ? state.questions : conditionSources(state, action.questionId);
+      const source = candidates.find((q) => q.id === condition.question);
       if (!source) return state;
-      const ids = new Set(source.options.map((o) => o.id));
+      const ids = new Set(optionsOf(source).map((o) => o.id));
       const anyOf = [...new Set(condition.any_of)].filter((id) => ids.has(id));
       return mapQuestion(state, action.questionId, (q) => ({
         ...q,
@@ -391,7 +386,9 @@ function filled(row, keys, always) {
 }
 
 /** The scale labels the form has inputs for: inside the scale, none for stars. */
-function scaleLabels({ scale_labels: labels, min = 1, max = 5, widget }) {
+function scaleLabels(question) {
+  const { scale_labels: labels, widget } = question;
+  const { min = 1, max = 5 } = filled(question, ["min", "max"], []);
   const shown = Object.entries(labels || {}).filter(
     ([level, text]) => /^\d+$/.test(level) && Number(level) >= min && Number(level) <= max && text,
   );
@@ -423,7 +420,7 @@ export function toSchema(state) {
     };
     if (question.visible_when) {
       const source = byId.get(question.visible_when.question);
-      const codes = new Map((source.options || []).map((o) => [o.id, o.code]));
+      const codes = new Map(optionsOf(source).map((o) => [o.id, o.code]));
       row.visible_when = { question: source.name, any_of: question.visible_when.any_of.map((id) => codes.get(id)) };
     }
     const list = optionsKey(question);
