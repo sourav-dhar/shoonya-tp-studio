@@ -1,5 +1,5 @@
 import React from "react";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AnnotationProject from "./AnnotationProject";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
@@ -266,4 +266,51 @@ it("opens with the custom type and the dataset named in the address", async () =
 
   await waitFor(() => expect(created()).toHaveLength(1));
   expect(created()[0].body.dataset_id).toEqual(["7"]);
+});
+
+it("asks before a change of category throws the built form away", async () => {
+  serve();
+  const { user } = open();
+  await fillCustom(user);
+  const formTitle = () => screen.queryByText("Form title", { selector: "label" })?.control;
+
+  await pick(user, "Select a Category to Work in:", "Monolingual");
+  expect(screen.getByText("Discard your questions?")).toBeInTheDocument();
+  await user.click(button("Keep my form"));
+  await waitFor(() => expect(screen.queryByText("Discard your questions?")).not.toBeInTheDocument());
+  expect(formTitle()).toHaveValue(keepDrop.title);
+
+  await pick(user, "Select a Category to Work in:", "Monolingual");
+  await user.click(button("Discard it"));
+  await waitFor(() => expect(formTitle()).toBeUndefined());
+  await pick(user, "Select a Project Type:", "MonolingualTranscription");
+});
+
+it("changes the category without asking while nothing is built", async () => {
+  serve();
+  const { user } = open();
+  await fillIn(user, "Custom", "CustomAnnotation");
+  await pick(user, "Select a Category to Work in:", "Monolingual");
+  expect(screen.queryByText("Discard your questions?")).not.toBeInTheDocument();
+  await pick(user, "Select a Project Type:", "MonolingualTranscription");
+});
+
+it("does not take the person to the new project if they left while it was being created", async () => {
+  serve({ "POST /projects/": { status: 201, body: { id: 42 } } });
+  const answer = global.fetch;
+  let release;
+  global.fetch = (input, init) =>
+    init?.method === "POST" && /\/projects\/$/.test(String(input))
+      ? new Promise((resolve) => (release = () => resolve(answer(input, init))))
+      : answer(input, init);
+  const { user, getLocation } = open();
+  await fillCustom(user);
+  await enabled();
+  await user.click(createButton());
+  await user.click(button("Cancel"));
+  await act(async () => release());
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
+
+  expect(getLocation().pathname).toBe("/workspaces/3");
+  global.fetch = answer;
 });
