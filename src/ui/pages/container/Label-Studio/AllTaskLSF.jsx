@@ -314,8 +314,8 @@ useEffect(() => {
 
         onSkipTask: function () {
         //   message.warning('Notes will not be saved for skipped tasks!');
-          let annotation = annotations.find((annotation) => !annotation.parentAnnotation);
-          console.log("onSkip", annotation)
+          // the row on screen, not the first of the task's rows
+          let annotation = rowOf(annotations, lsfRef.current?.store?.annotationStore?.selected);
           if (annotation) {
             showLoader();
             patchAnnotation(
@@ -326,7 +326,12 @@ useEffect(() => {
               annotation.lead_time,
               "skipped",
               annotationNotesRef.current.value
-            ).then(() => {
+            ).then((res) => {
+              if (res?.status !== 200) {
+                hideLoader();
+                setSnackbarInfo({ open: true, message: "Error in skipping the task", variant: "error" });
+                return;
+              }
               getNextProject(projectId, taskData.id).then((res) => {
                 hideLoader();
                 tasksComplete(res?.id || null);
