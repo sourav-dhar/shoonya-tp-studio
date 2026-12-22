@@ -39,9 +39,11 @@ import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/Dataset
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
 import { entriesToSave, rowOf } from "./annotationSave";
 import { saveErrorMessage, saveFailure } from "../../../../utils/annotationRefusal";
+import Guidelines from "../../component/guidelines/Guidelines";
+import { customProjectId } from "../../../../utils/guidelines";
 //used just in postAnnotation to support draft status update.
 
-const LabelStudioWrapper = ({annotationNotesRef, loader, showLoader, hideLoader, resetNotes}) => {
+const LabelStudioWrapper = ({onProject, annotationNotesRef, loader, showLoader, hideLoader, resetNotes}) => {
   // we need a reference to a DOM node here so LSF knows where to render
   const LabelStudio = useRef();
   const rootRef = useRef();
@@ -483,6 +485,7 @@ useEffect(() => {
 
             setLabelConfig(tempLabelConfig);
             setTaskData(taskData);
+            onProject(customProjectId(labelConfig));
             LSFRoot(
               rootRef,
               lsfRef,
@@ -773,6 +776,8 @@ useEffect(() => {
 
 export default function LSF() {
   const [showNotes, setShowNotes] = useState(false);
+  // The project's id when it has custom questions, as this screen's own load says it.
+  const [guidedProject, setGuidedProject] = useState(null);
   const annotationNotesRef = useRef(null);
   const reviewNotesRef = useRef(null);
   const {taskId} = useParams()
@@ -838,6 +843,7 @@ export default function LSF() {
         >
           Notes {reviewNotesRef.current?.value !== "" && "*"}
         </Button>}
+        <Guidelines guidedProject={guidedProject} projectId={projectId} screen="all" sx={{ mb: "20px" }} />
         <div className={styles.collapse} style={{display: showNotes? "block" : "none",paddingBottom: "16px"}}>
           <Alert severity="warning" showIcon style={{marginBottom: '1%'}}>
               {translate("alert.notes")}
@@ -872,7 +878,7 @@ export default function LSF() {
             style={{width: '99%', marginTop: '1%'}}
           />
         </div>
-        <LabelStudioWrapper resetNotes={()=>resetNotes()} annotationNotesRef={annotationNotesRef} loader={loader} showLoader={showLoader} hideLoader={hideLoader}/>
+        <LabelStudioWrapper onProject={setGuidedProject} resetNotes={()=>resetNotes()} annotationNotesRef={annotationNotesRef} loader={loader} showLoader={showLoader} hideLoader={hideLoader}/>
       </Card>
     </div>
   );
