@@ -16,6 +16,8 @@
   auto-save leave unshowable and finished rows alone; Draft refuses a row submitted elsewhere; audio review Draft saves
 - `fix:` the next task no longer inherits the last task's language and OCR domain
 - `fix:` (from review) Draft sends what was on screen at the click; Next then Back auto-saves nothing
+- `fix:` (from the review of #51) no auto-save after the last task or before the notes box is filled; a reopened
+  skipped or sent back review row keeps its own answers
 
 ## Tests
 

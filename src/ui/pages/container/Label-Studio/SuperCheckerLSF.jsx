@@ -61,7 +61,14 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { CANNOT_SHOW_REVIEW, cannotShow, draftRefusal, entriesToSave } from "./annotationSave";
+import {
+  CANNOT_SHOW_REVIEW,
+  KEPT_ANSWERS,
+  cannotShow,
+  draftRefusal,
+  entriesToSave,
+  holdsAnswers,
+} from "./annotationSave";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -273,6 +280,7 @@ useEffect(() => {
     );});},[]);
 
   const tasksComplete = (id) => {
+    shownTaskId.current = null; // the notes are about to be emptied: no auto-save from here
     if (id) {
       resetNotes();
       navigate(`/projects/${projectId}/SuperChecker/${id}`);
@@ -319,6 +327,11 @@ useEffect(() => {
     ocrDomain.current = undefined;
     setSelectedL([]);
     setOcrD("");
+    // A skipped row is not the one on screen: auto-saving that one would replace the answers saved in it.
+    if (!disableSkip && ownRow?.annotation_status === "skipped" && holdsAnswers(ownRow) && filteredAnnotations[0] !== ownRow) {
+      setAutoSave(false);
+      setFilterMessage(KEPT_ANSWERS);
+    }
     if (!disableSkip && cannotShow(ownRow, labelConfig)) {
       setAutoSave(false);
       setFilterMessage(CANNOT_SHOW_REVIEW);

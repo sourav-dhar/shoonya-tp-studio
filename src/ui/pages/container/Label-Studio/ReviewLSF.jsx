@@ -61,7 +61,14 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { CANNOT_SHOW_REVIEW, cannotShow, draftRefusal, entriesToSave } from "./annotationSave";
+import {
+  CANNOT_SHOW_REVIEW,
+  KEPT_ANSWERS,
+  cannotShow,
+  draftRefusal,
+  entriesToSave,
+  holdsAnswers,
+} from "./annotationSave";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -350,6 +357,7 @@ useEffect(() => {
     );});}, []);
 
   const tasksComplete = (id) => {
+    shownTaskId.current = null; // the notes are about to be emptied: no auto-save from here
     if (id) {
       resetNotes();
       navigate(`/projects/${projectId}/review/${id}`);
@@ -464,6 +472,16 @@ useEffect(() => {
     const ownRow = annotations.find((annotation) => annotation.annotation_type === 2);
     // The server refuses to auto-save accepted work.
     if (disableLSFControls || ownRow?.annotation_status?.startsWith("accepted")) setAutoSave(false);
+    // A skipped or sent back row is not the one on screen: auto-saving that one would replace the answers saved in it.
+    if (
+      !disableLSFControls &&
+      ["skipped", "to_be_revised"].includes(ownRow?.annotation_status) &&
+      holdsAnswers(ownRow) &&
+      filteredAnnotations[0] !== ownRow
+    ) {
+      setAutoSave(false);
+      setFilterMessage(KEPT_ANSWERS);
+    }
     if (!disableLSFControls && cannotShow(ownRow, labelConfig)) {
       setAutoSave(false);
       setFilterMessage(CANNOT_SHOW_REVIEW);

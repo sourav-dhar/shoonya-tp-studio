@@ -89,8 +89,8 @@ const open = (page, name, own, more = {}) => {
 };
 
 // Task 6, which "next task" hands out after task 5.
-function secondTask(name) {
-  const rows = SCREENS[name].rows(30);
+function secondTask(name, own = {}) {
+  const rows = SCREENS[name].rows(30, own);
   const fixtures = {
     "POST /projects/1/next": { id: 6 },
     "GET /task/6": taskOf({ text: "Task six." }, { id: 6, revision_loop_count: {} }),
@@ -143,7 +143,7 @@ for (const name of ["reviewer", "super checker"]) {
   });
 
   test(`${name}: auto-save of a skipped row still sends the answers`, async ({ page }) => {
-    const { writes } = await open(page, name, { annotation_status: "skipped" });
+    const { writes } = await open(page, name, { annotation_status: "skipped", result: [] });
     await hideTab(page);
     await expect.poll(() => writes().length).toBe(1);
     expect(writes()[0]).toMatchObject({ annotation_status: "skipped", auto_save: true });
@@ -318,6 +318,102 @@ for (const name of Object.keys(SCREENS)) {
     release();
   });
 }
+
+// After the last task, the notes are emptied a second before the screen is left.
+for (const name of Object.keys(SCREENS)) {
+  const { notes } = SCREENS[name];
+
+  for (const [action, act] of [
+    ["Next", (page) => button(page, "Next").click()],
+    ["Skip", skip],
+  ]) {
+    test(`${name}: ${action} on the last task, then leaving the tab, auto-saves no empty note`, async ({ page }) => {
+      const { writes } = await open(page, name, { [notes]: NOTES });
+      await page.evaluate(() => localStorage.setItem("labelAll", "true"));
+      await act(page);
+      await expect(page.getByText("No more tasks to label")).toBeVisible();
+      const before = writes().length;
+      await hideTab(page);
+      await page.waitForTimeout(700);
+      expect(writes().slice(before)).toEqual([]);
+    });
+  }
+}
+
+// A skipped or sent back row keeps the user's own answers while the screen shows the ones below it.
+for (const [name, status] of [
+  ["reviewer", "skipped"],
+  ["reviewer", "to_be_revised"],
+  ["super checker", "skipped"],
+]) {
+  const { own } = SCREENS[name];
+
+  test(`${name}: reopening a ${status} row does not auto-save the other answers over its own`, async ({ page }) => {
+    const mine = [...audited().slice(0, 2), textarea("corrected_text", "t1", ["my own draft"])];
+    const { writes, rows } = await open(page, name, { annotation_status: status, result: mine });
+    await expect(page.getByText("Auto-save is off to keep the answers you saved")).toBeVisible();
+    await expect(autoSaveNotice(page)).toHaveCount(0);
+    await hideTab(page);
+    await settle(page);
+    expect(writes()).toEqual([]);
+    expect(rows[own - 1].result).toEqual(mine);
+  });
+}
+
+// The annotator screen fills the notes box with a request of its own, which can be slow or fail.
+async function openSecondTaskWithSlowNotes(page, answer) {
+  const second = secondTask("annotator", { annotation_notes: NOTES });
+  const { writes, rows } = await open(page, "annotator", {}, { fixtures: second.fixtures });
+  let asked = 0;
+  await page.route("http://api.test/task/6/annotations/", async (route) => {
+    asked += 1;
+    // the first request loads the screen, the second fills the notes box
+    if (asked === 2) return answer(route);
+    return route.fallback();
+  });
+  await button(page, "Next").click();
+  await expect(page.getByText("Task six.").first()).toBeVisible();
+  await expect.poll(() => asked).toBeGreaterThan(1);
+  await settle(page);
+  return { writes, rows: second.rows };
+}
+
+test("annotator: nothing is auto-saved before the notes box is filled", async ({ page }) => {
+  let release;
+  const held = new Promise((resolve) => (release = resolve));
+  const { writes } = await openSecondTaskWithSlowNotes(page, async (route) => {
+    await held;
+    return route.fallback();
+  });
+  await hideTab(page);
+  await settle(page);
+  expect(writes()).toEqual([]);
+  release();
+  await settle(page);
+  await showTab(page);
+  await settle(page);
+  await hideTab(page);
+  await expect.poll(() => writes().length).toBe(1);
+  expect(JSON.parse(writes()[0].annotation_notes).ops[0].insert).toContain("please check line two");
+});
+
+test("annotator: a Draft before the notes box is filled leaves the stored notes alone", async ({ page }) => {
+  const { writes } = await openSecondTaskWithSlowNotes(page, () => new Promise(() => {}));
+  await button(page, "Draft").click();
+  await expect.poll(() => writes().length).toBe(1);
+  expect(writes()[0]).toMatchObject({ path: "/annotation/31/", annotation_status: "draft" });
+  expect(writes()[0]).not.toHaveProperty("annotation_notes");
+});
+
+test("annotator: when the notes cannot be read, the screen says so and auto-saves nothing", async ({ page }) => {
+  const { writes } = await openSecondTaskWithSlowNotes(page, (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: "{}" })
+  );
+  await expect(page.getByText("The saved notes could not be loaded")).toBeVisible();
+  await hideTab(page);
+  await settle(page);
+  expect(writes()).toEqual([]);
+});
 
 // The server refuses to auto-save finished work. Now that a refusal is shown, do not ask.
 for (const [name, finished, taskStatus] of [
