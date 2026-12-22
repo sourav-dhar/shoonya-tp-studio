@@ -6,8 +6,8 @@ import axios from "axios";
  * The bundled @ai4bharat/indic-transliterate library posts a log of what people type to AI4Bharat's own Shoonya
  * backend (https://backend.shoonya.ai4bharat.org/logs/transliteration_selection/): the whole text of the
  * input box, the language and the selection steps. There is no switch for it in the library, so every request
- * to that host is stopped here, in the one place all of the app's transports pass through (fetch, axios,
- * beacons). The same goes for every call to AI4Bharat's glossary service: the panel on the task screens searched it
+ * to that host is stopped here, in the one place all of the app's transports pass through (fetch,
+ * XMLHttpRequest, axios, beacons). The same goes for every call to AI4Bharat's glossary service: the panel on the task screens searched it
  * with the task's source text as soon as a task was opened, and its add and suggest calls publish typed text.
  * Transliteration suggestion lookups are untouched.
  */
@@ -22,11 +22,13 @@ export const isBlockedUrl = (url) => {
   if (typeof url !== "string") return false;
   let parsed;
   try {
-    parsed = new URL(url);
+    // against the page's address, so that "//host/path" is read as the browser reads it
+    parsed = new URL(url, window.location.href);
   } catch (error) {
     return false;
   }
-  const host = parsed.hostname.toLowerCase();
+  // "host." is the same host as "host"
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
   if (host === BLOCKED_HOST_SUFFIX || host.endsWith(`.${BLOCKED_HOST_SUFFIX}`)) return true;
   return host === GLOSSARY_HOST;
 };
@@ -37,14 +39,43 @@ const blockedResponse = () =>
     : { ok: true, status: 200, json: async () => ({}), text: async () => "{}" };
 
 const fullUrl = (config) => {
-  const url = (config && config.url) || "";
+  const url = String((config && config.url) || "");
   const base = (config && config.baseURL) || "";
-  return /^https?:\/\//i.test(url) ? url : `${base.replace(/\/$/, "")}/${url.replace(/^\//, "")}`;
+  // as axios does: an address with a scheme or starting with "//" does not take the base address
+  return /^(https?:)?\/\//i.test(url) ? url : `${base.replace(/\/$/, "")}/${url.replace(/^\//, "")}`;
+};
+
+/**
+ * Wraps XMLHttpRequest.open and send: a blocked request is opened (which sends nothing) but never sent, and ends
+ * with an "error" event. Returns the undo.
+ */
+const guardXhr = () => {
+  const proto = window.XMLHttpRequest && window.XMLHttpRequest.prototype;
+  if (!proto) return () => {};
+  const { open, send } = proto;
+  const blocked = new WeakSet();
+  proto.open = function guardedOpen(method, url, ...rest) {
+    if (isBlockedUrl(String(url))) blocked.add(this);
+    else blocked.delete(this);
+    return open.call(this, method, url, ...rest);
+  };
+  proto.send = function guardedSend(body) {
+    if (!blocked.has(this)) return send.call(this, body);
+    setTimeout(() => {
+      this.dispatchEvent(new ProgressEvent("error"));
+      this.dispatchEvent(new ProgressEvent("loadend"));
+    }, 0);
+    return undefined;
+  };
+  return () => {
+    proto.open = open;
+    proto.send = send;
+  };
 };
 
 let installed = null;
 
-/** Installs the guard on fetch, sendBeacon, the default axios and the given axios instances. */
+/** Installs the guard on fetch, XMLHttpRequest, sendBeacon, the default axios and the given axios instances. */
 export const installPrivacyGuard = ({ axiosInstances = [] } = {}) => {
   if (installed) installed();
   const restore = [];
@@ -73,7 +104,8 @@ export const installPrivacyGuard = ({ axiosInstances = [] } = {}) => {
   const originalFetch = window.fetch;
   if (typeof originalFetch === "function") {
     window.fetch = function guardedFetch(input, init) {
-      const url = typeof input === "string" ? input : input && input.url;
+      // a string, a Request (it has a url) or a URL object
+      const url = input && input.url !== undefined ? input.url : String(input);
       if (isBlockedUrl(url)) return Promise.resolve(blockedResponse());
       return originalFetch.call(this, input, init);
     };
@@ -92,6 +124,8 @@ export const installPrivacyGuard = ({ axiosInstances = [] } = {}) => {
       navigator.sendBeacon = originalBeacon;
     });
   }
+
+  restore.push(guardXhr());
 
   installed = () => {
     restore.forEach((undo) => undo());
