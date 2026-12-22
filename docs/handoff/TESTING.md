@@ -48,31 +48,33 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
 ## Rules
 
 - **Test counts only grow, and skipped tests may not.** Nothing is committed (3.0-10c): the base of a pull request is
-  what its base commit's own `master` run measured, kept in the Actions cache (`test-counts-jest-<sha>-<run>.<attempt>`
-  and `test-counts-pw-...`: Jest's total and skipped counts and, per Playwright project, total and skipped). The action
-  `.github/actions/test-counts` does it, as the last step of `unit` and `e2e-mocked`:
+  what its base commit's own `master` run measured, kept in the Actions cache (`test-counts-jest.<sha>-<run>.<attempt>`
+  and `test-counts-pw.<sha>-...`: Jest's total and skipped counts and, per Playwright project, total and skipped). The
+  action `.github/actions/test-counts` does it, as the last step of `unit` and `e2e-mocked`:
   - *Pull request.* It waits up to 15 minutes for the entry of `HEAD^1` (that `master` run is often still running),
     restores it and compares. Without a base it **fails**: `no test counts measured on <sha> yet ...: re-run this job
     when master's CI for <sha> is green`. The summary table shows `base` beside `measured`. Only a base commit from
     before 3.0-10c is compared with its committed `docs/handoff/test-baseline.json` (read with `git show`, never from the
     branch). A counts file the branch wrote or committed is never a base, and an entry on the pull request's own cache
-    ref (only `master` may write them) fails the job: delete it with `gh cache delete`.
-  - *Push to `master`.* It compares with the previous `master` commit and saves a floor: the measurement, except that a
-    fall or a new skip which no trailer of the merged commits acknowledges keeps the previous value (the job goes red:
-    this happens when a pull request was checked against an older base). When the tests did not succeed, the previous
-    floor is carried forward (raised if more tests were listed), so a red `master` never blocks the pull request that
-    fixes it. With no previous floor, a successful measurement starts one (a `::warning::`).
-  - *Recovery.* "No test counts measured": wait for `master`'s CI, then re-run the failed job. If `master`'s run was
-    cancelled or never saved (runner failure), or the entry was evicted (7 days without use), re-run the latest
-    `master` CI run (`gh run rerun <id> --repo sourav-dhar/shoonya-tp-studio`), then the pull request's job. A re-run
-    of a `master` job saves a newer entry, which wins.
+    ref (only `master` may write them) fails the job: delete it with `gh cache delete`. A pull request into another
+    branch is compared with the newest `master` commit it contains.
+  - *Run on `master`* (a push, or a dispatch). It compares with the previous tip of `master` (a dispatch: `HEAD^1`) and
+    saves a floor: the measurement, except that a fall or a new skip which no trailer of the new commits acknowledges
+    keeps the previous value (the job goes red: this happens when a pull request was checked against an older base).
+    When the tests did not succeed, the previous floor is carried forward (raised if more tests were listed), so a red
+    `master` never blocks the pull request that fixes it. When the previous commit has no entry, the newest `master`
+    entry of the same name is the floor; only when there is none at all does a measurement start one (a `::warning::`).
+  - *Recovery from "no test counts measured".* Wait for `master`'s CI, then re-run the failed job. If `master`'s run is
+    done and there is still no entry (cancelled, runner failure, `[skip ci]` in the merge title, or evicted after 7 days
+    without use), run CI on `master`: `gh workflow run ci.yml --repo sourav-dhar/shoonya-tp-studio --ref master`, wait,
+    then re-run the pull request's job. The newest entry of a commit wins.
   - *Escape hatches* are commit trailers in the pull request's own commits (`<base>..HEAD` without merge commits),
     visible in the PR: `Test-count-decrease: <reason>` (a total falls), `Test-skip: <reason>` (a skipped count rises);
     with the trailer the finding becomes a `::warning::`.
   - The Playwright projects CI runs and counts are `package.json` `config.pwProjects` (one list for the run, the
     `--list` and the count check); adding a project means adding it there. Dropping a project the base runs needs
     `Test-count-decrease:`; `PW_PROJECTS` is ignored in Actions. A new job that counts adds a step `uses:
-    ./.github/actions/test-counts` with its own `name`, `list-key` and a timeout that covers the wait.
+    ./.github/actions/test-counts` with its own `name` (no `.` in it), `list-key` and a timeout that covers the wait.
 - **Floors are raised in ratchet-tighten pull requests.** Feature pull requests do not run `npm run coverage:update`
   (lint lock-ins of the files they changed stay fine). The coverage floor and other lint lock-ins are raised in a pull
   request `phase3/ratchet-tighten-<YYYY-MM-DD>` at each stage close, or when the `unit` summary's notice asks for it
