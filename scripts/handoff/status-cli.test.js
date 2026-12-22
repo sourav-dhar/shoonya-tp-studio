@@ -365,7 +365,7 @@ test("convert --ref keeps what master changed in the same cell, and warns", () =
 test("convert --ref writes nothing when a status row cannot be kept", () => {
   withRepo(convertedRepo, (dir) => {
     git(dir, "switch", "-q", "-c", "old", "before");
-    write(dir, "docs/handoff/PHASE3-STATUS.md", TABLE.replace("| 3.0-4b1 | in-review |", "| 3.0-4b1 | done |").replace("| 3.0-4b2 | todo |", "| 3.0-4b2 | in-review |"));
+    write(dir, "docs/handoff/PHASE3-STATUS.md", TABLE.replace("| plan (#5) | in-review |", "| plan (#5) | done |").replace("| 3.0-4b2 | todo |", "| 3.0-4b2 | in-review |"));
     commit(dir, "docs: rows");
     git(dir, "switch", "-q", "-c", "fresh", "base");
     const original = read(dir, "docs/handoff/status/3.0-5b.md");
