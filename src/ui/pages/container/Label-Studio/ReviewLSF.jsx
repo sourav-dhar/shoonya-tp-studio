@@ -383,6 +383,11 @@ useEffect(() => {
     setDisableBtns(false);
     setDisableButton(false);
     setFilterMessage(null);
+    // The last task's language and domain choice must not be saved into this one.
+    selectedLanguages.current = [];
+    ocrDomain.current = undefined;
+    setSelectedL([]);
+    setOcrD("");
     LabelStudio.current = projectType?.includes("OCR") ? LabelStudio1 : LabelStudio2;
 
     const [filteredAnnotations, disableLSFControls, disableSkip] = filterAnnotations(

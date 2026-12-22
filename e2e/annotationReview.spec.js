@@ -226,6 +226,23 @@ for (const name of Object.keys(SCREENS)) {
     expect(writes()[0]).toMatchObject({ path: `/annotation/${30 + own}/`, task_id: "6" });
   });
 
+  // The backend writes these into the task's data for OCR categorisation projects.
+  test(`${name}: the next task's save does not carry the last task's language and domain`, async ({ page }) => {
+    const second = secondTask(name);
+    const { writes } = await open(page, name, {}, { fixtures: second.fixtures, data: { ocr_domain: "news" } });
+    await hideTab(page);
+    await expect.poll(() => writes().length).toBe(1);
+    expect(writes()[0]).toMatchObject({ languages: ["Kokborok"], ocr_domain: "news" });
+    await showTab(page);
+    await button(page, "Next").click();
+    await expect(page.getByText("Task six.").first()).toBeVisible();
+    await settle(page);
+    await hideTab(page);
+    await expect.poll(() => writes().length).toBe(2);
+    expect(writes()[1]).toMatchObject({ task_id: "6", languages: [] });
+    expect(writes()[1]).not.toHaveProperty("ocr_domain");
+  });
+
   // While the next task loads, the last one is still on screen but its notes box has been emptied.
   for (const [when, fire] of [
     ["the tab is hidden", hideTab],

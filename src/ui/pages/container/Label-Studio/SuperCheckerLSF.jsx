@@ -306,6 +306,11 @@ useEffect(() => {
     // The server refuses to auto-save validated work.
     setAutoSave(!(disableSkip || disableAutoSave || ownRow?.annotation_status?.startsWith("validated")));
     setFilterMessage(null);
+    // The last task's language and domain choice must not be saved into this one.
+    selectedLanguages.current = [];
+    ocrDomain.current = undefined;
+    setSelectedL([]);
+    setOcrD("");
     if (!disableSkip && cannotShow(ownRow, labelConfig)) {
       setAutoSave(false);
       setFilterMessage(CANNOT_SHOW_REVIEW);

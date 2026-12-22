@@ -329,6 +329,11 @@ const LabelStudioWrapper = ({
     setDisableBtns(false);
     setDisableButton(false);
     setFilterMessage(null);
+    // The last task's language and domain choice must not be saved into this one.
+    selectedLanguages.current = [];
+    ocrDomain.current = undefined;
+    setSelectedL([]);
+    setOcrD("");
     const [filteredAnnotations, disableLSFControls, disableSkip] =
       filterAnnotations(
         annotations,
