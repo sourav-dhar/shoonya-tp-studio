@@ -62,7 +62,8 @@ files may use a bare number only up to the ceiling D 19, P 199, K 149 (numbers h
 1. `cd <repo> && git checkout master && git pull --ff-only origin master`
 2. Run `npm run handoff:index` and read `generated/PHASE3-STATUS.md`: the `NEXT:` line lists the tasks that are ready,
    in review, in progress and blocked. Ready does not see conditions written only in a row (an owner decision, another
-   pull request): read the row and its card.
+   pull request), nor a pull request that is already open for the task (its `in-review` is on that branch only): read
+   the row and its card, and check the open pull requests (the handoff check lists them).
 3. Read the newest session note. If its task is not `merged`, resume that task's branch instead of starting a new one.
 4. Run `scripts/handoff-check.sh` (exists from task 3.0-1b; before that run `git status` and `npm run test:ci`).
    Expected last line: `handoff-check: READY`. Any `FAIL` line is fixed before work starts. It also checks the decision
