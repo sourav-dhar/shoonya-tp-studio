@@ -139,6 +139,8 @@ for (const [who, role] of [
   });
 }
 
+// The real backend also refuses this role the dataset list, so an Admin does not get this far there; the list is mocked
+// to show what the page does with the create route's refusal.
 test("the Admin role is told why the server does not create the project", async ({ page }) => {
   const { posted } = await openCreate(page, {
     role: 6,
