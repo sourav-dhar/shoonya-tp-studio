@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import { Link } from "react-router-dom";
-import { Box, Button, Typography } from "@mui/material";
+import { Alert, Box, Button, Typography } from "@mui/material";
 import { Fact, Facts } from "./Facts";
 import JobStatus from "./JobStatus";
 import { count } from "./hubModel";
@@ -15,7 +15,7 @@ const Counts = ({ job }) => {
   const rows = [
     ["Rows saved", "accepted"],
     ["Rows fetched", "fetched"],
-    ["Left out by your filters", "filtered"],
+    ["Left out by the filters", "filtered"],
     ["Already imported before", "already_imported"],
     ["Duplicates: the same text", "duplicates_exact"],
     nearly && ["Duplicates: nearly the same text", "duplicates_near"],
@@ -38,6 +38,28 @@ Counts.propTypes = {
   job: PropTypes.shape({ progress: PropTypes.object, options: PropTypes.object }).isRequired,
 };
 
+/** Whose rows these are: an import that is followed may be a colleague's. Text from Hugging Face. */
+const Reading = ({ job }) => {
+  const started = job.created_at ? new Date(job.created_at) : null;
+  return (
+    <Facts>
+      <Fact name="Reading from">
+        <bdi>{job.repo_id}</bdi>: <bdi>{job.config}</bdi>, <bdi>{job.split}</bdi>
+      </Fact>
+      {started && !Number.isNaN(started.getTime()) && <Fact name="Started">{started.toLocaleString("en-GB")}</Fact>}
+    </Facts>
+  );
+};
+
+Reading.propTypes = {
+  job: PropTypes.shape({
+    repo_id: PropTypes.string,
+    config: PropTypes.string,
+    split: PropTypes.string,
+    created_at: PropTypes.string,
+  }).isRequired,
+};
+
 /** Step 7: where the import stands, what it did, and what to do with the dataset now. */
 const ImportProgress = ({ datasetId, title, task }) => {
   const heading = useRef(null);
@@ -57,6 +79,16 @@ const ImportProgress = ({ datasetId, title, task }) => {
       <Typography ref={heading} id="hub-import" tabIndex={-1} component="h2" variant="h5" sx={{ fontWeight: 700, mb: 2 }}>
         {title}
       </Typography>
+      {task.note && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          <bdi>{task.note}</bdi> It may not be yours: check what it reads before you cancel it.
+        </Alert>
+      )}
+      {job && (
+        <Box sx={{ mb: 1 }}>
+          <Reading job={job} />
+        </Box>
+      )}
       <JobStatus kind="import" task={task} returnFocus={heading} />
       {phase === "failed" && saved > 0 && (
         <Typography variant="body2" sx={{ mt: 1 }}>
@@ -105,7 +137,8 @@ const ImportProgress = ({ datasetId, title, task }) => {
 ImportProgress.propTypes = {
   datasetId: PropTypes.string.isRequired,
   title: PropTypes.string.isRequired,
-  task: PropTypes.shape({ phase: PropTypes.string.isRequired, job: PropTypes.object }).isRequired,
+  task: PropTypes.shape({ phase: PropTypes.string.isRequired, job: PropTypes.object, note: PropTypes.string })
+    .isRequired,
 };
 
 export default ImportProgress;

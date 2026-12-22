@@ -202,7 +202,7 @@ it("progress shows counts and Cancel sends the cancel request", async () => {
   expect(screen.getByText("Importing.")).toBeInTheDocument();
   expect(count("Rows saved")).toHaveTextContent("120");
   expect(count("Rows fetched")).toHaveTextContent("200");
-  expect(count("Left out by your filters")).toHaveTextContent("80");
+  expect(count("Left out by the filters")).toHaveTextContent("80");
   await press(screen.getByRole("button", { name: "Cancel the import" }));
   expect(posts().map((call) => call.url)).toContainEqual(expect.stringMatching(/\/hub\/imports\/13\/cancel\/$/));
   expect(screen.getByText(/Cancelling the import/)).toBeInTheDocument();
@@ -226,7 +226,7 @@ it("shows the result counts and leads on to the items and to a project", async (
   expect(screen.getByText("The import is finished.")).toBeInTheDocument();
   expect(count("Rows saved")).toHaveTextContent("500");
   expect(count("Rows fetched")).toHaveTextContent("900");
-  expect(count("Left out by your filters")).toHaveTextContent("120");
+  expect(count("Left out by the filters")).toHaveTextContent("120");
   expect(count("Already imported before")).toHaveTextContent("40");
   expect(count("Duplicates: the same text")).toHaveTextContent("3");
   expect(count("Duplicates: nearly the same text")).toHaveTextContent("2");

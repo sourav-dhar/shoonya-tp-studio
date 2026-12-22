@@ -15,6 +15,9 @@ const ENDED = ["done", "failed", "cancelled"];
 export const ACTIVE = ["queued", "running", "cancel_requested"];
 const IDLE = { phase: "idle", job: null };
 
+/** No answer, or a gateway's instead of the server's: what was asked for may have been done. */
+export const UNANSWERED = [0, 502, 504];
+
 const NOT_ON = {
   title: "Import from Hugging Face is not switched on",
   message:
@@ -24,7 +27,9 @@ const NOT_ON = {
 
 function refusalOf({ status, data }) {
   if (status === 503) return NOT_ON;
-  if (status === 0) return { message: "The server could not be reached. Check your connection and try again." };
+  if (UNANSWERED.includes(status)) {
+    return { message: "The server could not be reached. Check your connection and try again." };
+  }
   const message = data?.message || data?.detail || "The server refused the request.";
   // the daily limit of rows says when it lifts
   const retry = status === 429 && data?.retry_at ? new Date(data.retry_at) : null;
@@ -117,12 +122,15 @@ export default function useHubJob() {
     return answer;
   };
 
-  /** Show a job the server already has and ask about it, unless another is on the screen's way. */
-  const follow = (job) => {
+  /**
+   * Show a job the server already has and ask about it, unless another is on the screen's way. `note` is why it is
+   * shown instead of what was asked for; it stays beside the job.
+   */
+  const follow = (job, note) => {
     if (watching.current) return;
     stop();
     watching.current = true;
-    setView(next(IDLE, job));
+    setView({ ...next(IDLE, job), note });
     ask(run.current, job.id, FIRST_DELAY, 0);
   };
 

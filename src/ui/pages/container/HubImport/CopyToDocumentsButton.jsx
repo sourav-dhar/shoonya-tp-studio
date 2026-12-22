@@ -5,6 +5,7 @@ import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, 
 import CopyToDocumentRecordsAPI from "../../../../redux/actions/api/Dataset/CopyToDocumentRecords";
 import CustomButton from "../../component/common/Button";
 import callApi from "../AnnotationSchema/callApi";
+import { UNANSWERED } from "./useHubJob";
 
 const PATIENCE = { timeoutMs: 30000 };
 const NAME_PROBLEM = "Give the new dataset a name of 1 to 200 characters.";
@@ -20,8 +21,11 @@ const CopyToDocumentsButton = ({ datasetId, datasetName }) => {
   const sending = useRef(false);
 
   const show = () => {
-    setName(`${datasetName} (documents)`.slice(0, 200));
-    setState({});
+    // a copy that is being made, or was made, is still said after a close: asking again would make a second dataset
+    if (!state.busy && !state.made) {
+      setName(`${datasetName} (documents)`.slice(0, 200));
+      setState({});
+    }
     setOpen(true);
   };
 
@@ -42,7 +46,7 @@ const CopyToDocumentsButton = ({ datasetId, datasetName }) => {
       return;
     }
     const unreached = "The server could not be reached. Look in the list of datasets before trying again.";
-    setState({ refusal: status === 0 ? unreached : data?.message || data?.detail || "The server refused the request." });
+    setState({ refusal: UNANSWERED.includes(status) ? unreached : data?.message || data?.detail || "The server refused the request." });
   };
 
   return (
@@ -75,7 +79,7 @@ const CopyToDocumentsButton = ({ datasetId, datasetName }) => {
               <>
                 <Typography variant="body2" sx={{ mb: 2 }}>
                   Every item is copied into a new dataset of the DocumentRecord type, for custom questions. This dataset
-                  is not changed.
+                  is not changed. An item over 512 KB is left out.
                 </Typography>
                 <TextField
                   id="hub-copy-name"
