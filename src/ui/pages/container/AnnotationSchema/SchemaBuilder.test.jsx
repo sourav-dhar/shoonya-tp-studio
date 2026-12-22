@@ -447,8 +447,11 @@ describe("fields", () => {
 test("no element accepts XML", async () => {
   const { user } = open();
   await loadPreset(user);
-  for (const box of screen.getAllByRole("textbox")) {
-    expect(box.getAttribute("aria-label") || "").not.toMatch(/xml|config/i);
-  }
-  expect(screen.queryByRole("textbox", { name: /xml|label config/i })).toBeNull();
+  // every text box is named by a label: none of them is one for XML or a config
+  // eslint-disable-next-line testing-library/no-node-access -- a role query over the whole form takes seconds
+  const names = [...document.querySelectorAll("label, textarea, input")].map(
+    (el) => `${el.textContent} ${el.getAttribute("aria-label") || ""}`
+  );
+  expect(names.length).toBeGreaterThan(20);
+  expect(names.filter((name) => /\bxml\b|\bconfig/i.test(name))).toEqual([]);
 });
