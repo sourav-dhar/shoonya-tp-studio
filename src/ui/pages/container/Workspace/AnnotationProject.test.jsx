@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import AnnotationProject from "./AnnotationProject";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
 import { mockHttp } from "../../../../test-utils/http";
+import { choose } from "../../../../test-utils/schemaBuilder";
 import keepDrop from "../AnnotationSchema/__fixtures__/presets/web_text_keep_drop.json";
 
 // The create-project page. A fixed project type's request is pinned here as it was before custom questions (P2-2b),
@@ -80,7 +81,9 @@ const textBox = (heading) =>
 /* eslint-enable testing-library/no-node-access */
 
 const created = () => http.calls.filter((call) => call.method === "POST" && /\/projects\/$/.test(call.url));
-const createButton = () => screen.getByRole("button", { name: "Create Project" });
+// by text, not by role: a query by role over the whole page with the form builder takes hundreds of ms
+const button = (name) => screen.getByText(name, { selector: "button" });
+const createButton = () => button("Create Project");
 
 /** Title, description, category, type, one dataset confirmed, the whole of it. */
 async function fillIn(user, category, type) {
@@ -90,7 +93,7 @@ async function fillIn(user, category, type) {
   await pick(user, "Select a Project Type:", type);
   await pick(user, "Select sources to fetch data from:", "Seven");
   await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("button", { name: "Confirm Selections" }));
+  await user.click(button("Confirm Selections"));
   await pick(user, "Select Sampling Type:", "Full");
 }
 
@@ -126,8 +129,8 @@ it("sends the same request for a fixed type as before", async () => {
 });
 
 const usePreset = async (user) => {
-  await pick(user, /^Ready-made form/, keepDrop.title);
-  await user.click(screen.getByText("Use this form", { selector: "button" }));
+  await choose(user, document.body, /^Ready-made form/, keepDrop.title);
+  await user.click(await screen.findByText("Use this form", { selector: "button" }));
 };
 
 const customRequest = () => ({
@@ -226,19 +229,23 @@ it("shows the server's problems on a 400, beside their controls too", async () =
   await enabled();
 });
 
-it.each([
-  [{ status: 403, body: { message: "You do not have enough permissions to access this view!" } }, /enough permissions/],
-  [{ status: 400, body: { message: "batch_size must be a whole number of at least 1." } }, /batch_size must be/],
-  [{ status: 500, body: {} }, /The project was not created\./],
-])("says why the server did not create the project (%#)", async (refusal, message) => {
-  serve({ "POST /projects/": refusal });
+it("says why the server did not create the project, and lets the person try again", async () => {
+  let refusal;
+  serve({ "POST /projects/": () => refusal });
   const { user } = open();
   await fillCustom(user);
-  await enabled();
-  await user.click(createButton());
-
-  const alert = await screen.findByTestId("custom-create-refusal");
-  expect(within(alert).getByText(message)).toBeInTheDocument();
+  for (const [answer, message] of [
+    // the Admin role: the server creates projects for owners and workspace managers only
+    [{ status: 403, body: { message: "You do not have enough permissions to access this view!" } }, /enough permissions/],
+    [{ status: 400, body: { message: "batch_size must be a whole number of at least 1." } }, /batch_size must be/],
+    [{ status: 500, body: {} }, /^The project was not created\.$/],
+  ]) {
+    refusal = answer;
+    await enabled();
+    await user.click(createButton());
+    expect(await within(await screen.findByTestId("custom-create-refusal")).findByText(message)).toBeInTheDocument();
+  }
+  expect(created()).toHaveLength(3);
 });
 
 it("opens with the custom type and the dataset named in the address", async () => {
@@ -249,7 +256,7 @@ it("opens with the custom type and the dataset named in the address", async () =
   expect(await screen.findByText("Seven")).toBeInTheDocument();
   await user.type(textBox("Title:"), "A title");
   await user.type(textBox("Description:"), "Words");
-  await user.click(screen.getByRole("button", { name: "Confirm Selections" }));
+  await user.click(button("Confirm Selections"));
   await pick(user, "Select Sampling Type:", "Full");
   await usePreset(user);
   await enabled();

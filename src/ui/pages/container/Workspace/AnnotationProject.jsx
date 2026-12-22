@@ -38,6 +38,8 @@ import { MenuProps } from "../../../../utils/utils";
 import { parseBatchNumbers } from "../../../../utils/batchNumbers";
 import BatchNumberField from "../../component/Project/BatchNumberField";
 import { FormControlLabel, Switch } from "@mui/material";
+import CustomQuestionsStep, { CustomCreateNotes } from "../AnnotationSchema/CustomQuestionsStep";
+import useCustomProject, { useDatasetFromAddress } from "../AnnotationSchema/useCustomProject";
 
 const isNum = (str) => {
   var reg = new RegExp("^[0-9]*$");
@@ -114,6 +116,7 @@ const AnnotationProject = (props) => {
   const [createannotationsAutomatically, setsCreateannotationsAutomatically] =
     useState("none");
   const [acousticEnabledStage, setAcousticEnabledStage] = useState(null);
+  const custom = useCustomProject(selectedType); // projects with custom questions (card P2-2b)
 
   const searchOpen = Boolean(searchAnchor);
   const excludeKeys = [
@@ -366,7 +369,7 @@ const AnnotationProject = (props) => {
   };
 
   useEffect(() => {
-    const domainObj = new GetProjectDomainsAPI();
+    const domainObj = new GetProjectDomainsAPI(2000, { includeHidden: true });
     dispatch(APITransport(domainObj));
   }, []);
 
@@ -699,9 +702,21 @@ const AnnotationProject = (props) => {
 
     if (sourceLanguage) newProject["src_language"] = sourceLanguage;
     if (targetLanguage) newProject["tgt_language"] = targetLanguage;
+    if (custom.active) return custom.create(newProject);
     const projectObj = new CreateProjectAPI(newProject);
     dispatch(APITransport(projectObj));
   };
+
+  // after the effects that clear the type and the datasets when the category or type changes
+  useDatasetFromAddress({
+    types: projectTypes,
+    domain: selectedDomain,
+    type: selectedType,
+    datasets: instanceIds,
+    setDomain: setSelectedDomain,
+    selectType: onSelectProjectType,
+    selectDatasets: setSelectedInstances,
+  });
 
   const handleSearchClose = () => {
     setSearchAnchor(null);
@@ -1415,6 +1430,7 @@ const AnnotationProject = (props) => {
                     </Select>
                   </FormControl>
                 </Grid>
+                {!custom.active && (<>
                 <Grid
                   xs={12}
                   sm={12}
@@ -1443,6 +1459,7 @@ const AnnotationProject = (props) => {
                     </Select>
                   </FormControl>
                 </Grid>
+                </>)}
                 {(selectedType === "AcousticNormalisedTranscriptionEditing" ||
                   selectedType === "VerbatimTranscriptionCharacterTagging") && (<>
                     <Grid
@@ -1515,6 +1532,11 @@ const AnnotationProject = (props) => {
               </>
             )}
             
+            {custom.active && (
+              <Grid item xs={12}>
+                <CustomQuestionsStep datasetId={selectedInstances[0]} refusal={custom.refusal} onCheck={custom.setStep} />
+              </Grid>
+            )}
 
             <Grid
               className={classes.projectsettingGrid}
@@ -1539,6 +1561,7 @@ const AnnotationProject = (props) => {
               xl={12}
               sm={12}
             >
+              {custom.active && <CustomCreateNotes busy={custom.busy} refusal={custom.refusal} />}
               {/* {title !== "" && selectedType !== "" && ( */}
               <Button
                 style={{ margin: "0px 20px 0px 0px" }}
@@ -1552,7 +1575,8 @@ const AnnotationProject = (props) => {
                   selectedInstances &&
                   domains &&
                   samplingMode &&
-                  selectedVariableParameters
+                  selectedVariableParameters &&
+                  (!custom.active || (custom.ready && selectedInstances.length > 0))
                     ? false
                     : true
                 }

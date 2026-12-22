@@ -18,15 +18,19 @@ import { ADD_FIELD, ADD_QUESTION, inputId, sectionTitle, tooLong } from "./layou
 import { messageAt, placeProblems, stillThere } from "./problems";
 import { emptySchema, schemaReducer, toSchema } from "./schemaModel";
 
-const pageStyle = {
+const embeddedStyle = {
   // a stacking level of its own, below the header's: the fields' floating labels scroll under it, not over it
   position: "relative",
   zIndex: 0,
+  minWidth: 0,
+  // one size in text boxes and lists (the theme gives them 20px and 14px); 16px also keeps a phone from zooming in
+  "& .MuiInputBase-input, & .MuiSelect-select.MuiSelect-select": { fontSize: "1rem" },
+};
+const pageStyle = {
+  ...embeddedStyle,
   boxSizing: "border-box",
   maxWidth: "calc(100vw - 40px)",
   p: { xs: 2, md: 5 },
-  // one size in text boxes and lists (the theme gives them 20px and 14px); 16px also keeps a phone from zooming in
-  "& .MuiInputBase-input, & .MuiSelect-select.MuiSelect-select": { fontSize: "1rem" },
 };
 
 /** Focus a control after the next change of the form: the first of the ids that exists and is enabled. */
@@ -61,15 +65,26 @@ function usePresets() {
   return [presets, () => setAttempt((n) => n + 1)];
 }
 
-/** The columns of the dataset named in the address. Without them the column names are typed. */
-function useColumns(datasetId) {
+const NO_DATASET = {
+  page: "No dataset is chosen (add ?dataset= and its number to the address), so type the column names by hand.",
+  step: "Choose a dataset above to pick its columns. Until then you can type the column names by hand.",
+};
+
+/** The same document, whatever the order of its keys. */
+const sameDocument = (a, b) => {
+  const sorted = (key, value) =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map((name) => [name, value[name]]))
+      : value;
+  return JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+};
+
+/** The columns of the chosen dataset. Without them the column names are typed. */
+function useColumns(datasetId, noDataset) {
   const [columns, setColumns] = useState({ rows: [], notice: "" });
   useEffect(() => {
     if (!datasetId) {
-      setColumns({
-        rows: [],
-        notice: "No dataset is chosen (add ?dataset= and its number to the address), so type the column names by hand.",
-      });
+      setColumns({ rows: [], notice: noDataset });
       return undefined;
     }
     let live = true;
@@ -106,18 +121,21 @@ Section.propTypes = { id: PropTypes.string.isRequired, title: PropTypes.string.i
 
 /**
  * The form builder (card P2-1b): what annotators see and what they answer, edited with form controls only. Nothing is
- * stored: the server checks the draft, and creating a project from it is card P2-2b.
+ * stored here: the server checks the draft. On its own page the dataset is named in the address. `embedded` in the
+ * create-project page (card P2-2b) it takes `datasetId`, tells `onCheck` whether the server takes the draft
+ * (`{schema, valid, presetId}`), and shows the problems of a refused create (`refusal`).
  */
-const SchemaBuilder = () => {
+const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }) => {
   const [params] = useSearchParams();
-  const datasetId = params.get("dataset");
+  const datasetId = embedded ? chosen || null : params.get("dataset");
   const [state, dispatch] = useReducer(schemaReducer, undefined, emptySchema);
   const focus = useFocusAfterChange(state);
   const [presets, retryPresets] = usePresets();
-  const columns = useColumns(datasetId);
+  const columns = useColumns(datasetId, embedded ? NO_DATASET.step : NO_DATASET.page);
   const [check, setCheck] = useState({ busy: false, result: null, schema: null, of: null });
   const [ask, setAsk] = useState(null);
   const [loaded, setLoaded] = useState(null); // the preset just loaded, before any change
+  const [used, setUsed] = useState(null); // the ready-made form the draft started from
   const loading = useRef(false);
   const checks = useRef(0); // only the answer to the latest check of the form on screen is shown
 
@@ -127,6 +145,16 @@ const SchemaBuilder = () => {
       setLoaded(state);
     }
   }, [state]);
+
+  // the problems of a refused create go beside their controls, if the form is still the one that was sent
+  useEffect(() => {
+    if (!refusal?.problems.length) return;
+    const schema = toSchema(state);
+    if (JSON.stringify(schema) !== refusal.sent) return;
+    checks.current += 1;
+    const result = { valid: false, problems: refusal.problems, more: refusal.more, message: refusal.message };
+    setCheck({ busy: false, result, schema, of: state });
+  }, [refusal]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // tied to the rows of the form that was checked, so that they stay with them when rows move
   const placed = useMemo(() => (check.result ? placeProblems(check.result.problems, check.of) : []), [check]);
@@ -140,6 +168,7 @@ const SchemaBuilder = () => {
     checks.current += 1;
     setAsk(null);
     setCheck({ busy: false, result: null, schema: null, of: null });
+    setUsed(preset);
     dispatch({ type: "loadPreset", schema: preset.schema });
   };
 
@@ -214,19 +243,26 @@ const SchemaBuilder = () => {
 
   const titleError = tooLong(state.title, 120);
   const instructionsError = tooLong(state.instructions, 4000);
+  const schema = toSchema(state);
+  // the server records a preset's id only for a form that is that preset
+  const presetId = used && sameDocument(schema, used.schema) ? used.id : undefined;
 
-  return (
-    // the shell's container is 40px wider than the window (content-box padding), so the card is held to the window
-    <Card component="main" sx={pageStyle}>
+  const builder = (
+    <>
       <ProblemsContext.Provider value={problemAt}>
       <Box sx={{ maxWidth: 960 }}>
-        <Typography component="h1" variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
-          Form builder
-        </Typography>
-        <Typography variant="body2" sx={{ maxWidth: "70ch" }}>
-          Choose what annotators see and what they answer, then let the server check it. Nothing is saved yet: leaving
-          or reloading this page loses the form.
-        </Typography>
+        {!embedded && (
+          <>
+            <Typography component="h1" variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
+              Form builder
+            </Typography>
+            <Typography variant="body2" sx={{ maxWidth: "70ch" }}>
+              Choose what annotators see and what they answer, then let the server check it. Nothing is saved on this
+              page: to make a project with your form, open a workspace, choose “Add New Annotation Project” and the
+              category “Custom”.
+            </Typography>
+          </>
+        )}
 
         <Section id="schema-presets" title="Start from a ready-made form">
           {presets.status === "loading" && (
@@ -349,7 +385,12 @@ const SchemaBuilder = () => {
           </Box>
         </Section>
 
-        <SchemaPreview schema={toSchema(state)} datasetId={datasetId} />
+        <SchemaPreview
+          schema={schema}
+          datasetId={datasetId}
+          alwaysCheck={embedded}
+          onCheck={onCheck && ((checked) => onCheck({ ...checked, presetId }))}
+        />
       </Box>
       </ProblemsContext.Provider>
 
@@ -362,8 +403,28 @@ const SchemaBuilder = () => {
         onYes={ask?.onYes || (() => {})}
         onNo={() => setAsk(null)}
       />
+    </>
+  );
+
+  if (embedded) return <Box sx={embeddedStyle}>{builder}</Box>;
+  return (
+    // the shell's container is 40px wider than the window (content-box padding), so the card is held to the window
+    <Card component="main" sx={pageStyle}>
+      {builder}
     </Card>
   );
+};
+
+SchemaBuilder.propTypes = {
+  embedded: PropTypes.bool,
+  datasetId: PropTypes.string,
+  onCheck: PropTypes.func,
+  refusal: PropTypes.shape({
+    message: PropTypes.string,
+    problems: PropTypes.array,
+    more: PropTypes.number,
+    sent: PropTypes.string,
+  }),
 };
 
 export default SchemaBuilder;

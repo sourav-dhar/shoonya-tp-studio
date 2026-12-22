@@ -1,0 +1,76 @@
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import CreateProjectAPI from "../../../../redux/actions/api/ProjectDetails/CreateProject";
+import callApi from "./callApi";
+
+const CUSTOM_TYPE = "CustomAnnotation";
+const NO_ANSWER =
+  "The server did not answer, so the project may or may not exist. Look in the workspace before you try again.";
+
+/**
+ * Creating a project with custom questions. The request is the page's own, plus the form as `annotation_schema`. It is
+ * sent with `callApi`, because APITransport drops the server's problems of a refusal (K-p2-1a-1).
+ */
+export default function useCustomProject(projectType) {
+  const navigate = useNavigate();
+  const [step, setStep] = useState(null); // {schema, valid, presetId} from the builder
+  const [busy, setBusy] = useState(false);
+  const [refusal, setRefusal] = useState(null);
+  const sending = useRef(false);
+  const active = projectType === CUSTOM_TYPE;
+
+  useEffect(() => setRefusal(null), [projectType]);
+
+  const create = async (request) => {
+    if (sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setRefusal(null);
+    const body = { ...request, annotation_schema: step.schema };
+    // the server makes the form itself, and the page has no control for the rest in a custom project
+    ["label_config", "automatic_annotation_creation_mode", "src_language", "tgt_language"].forEach(
+      (key) => delete body[key]
+    );
+    if (step.presetId) body.preset_id = step.presetId;
+    const { status, ok, data } = await callApi(new CreateProjectAPI(body));
+    if (ok && data?.id) {
+      // as for the other types: open the new project with a fresh page
+      navigate(`/projects/${data.id}`, { replace: true });
+      window.location.reload();
+      return;
+    }
+    sending.current = false;
+    setBusy(false);
+    setRefusal({
+      message: status === 0 ? NO_ANSWER : data?.message || data?.detail || "",
+      problems: Array.isArray(data?.problems) ? data.problems : [],
+      more: data?.more || 0,
+      sent: JSON.stringify(step.schema),
+    });
+  };
+
+  return { active, ready: active && Boolean(step?.valid) && !busy, busy, refusal, setStep, create };
+}
+
+/**
+ * `?dataset=<id>` on the create page (the link after an import): choose the category, the custom type and that dataset,
+ * one after the other, as the lists become known. Each is done once, so the person can change them.
+ */
+export function useDatasetFromAddress({ types, domain, type, datasets, setDomain, selectType, selectDatasets }) {
+  const [params] = useSearchParams();
+  const wanted = params.get("dataset");
+  const done = useRef(0);
+  useEffect(() => {
+    if (!wanted || !types?.Custom?.includes(CUSTOM_TYPE)) return;
+    if (done.current === 0) {
+      done.current = 1;
+      setDomain("Custom");
+    } else if (done.current === 1 && domain === "Custom") {
+      done.current = 2;
+      selectType(CUSTOM_TYPE);
+    } else if (done.current === 2 && type === CUSTOM_TYPE && datasets?.[wanted]) {
+      done.current = 3;
+      selectDatasets([wanted]);
+    }
+  }, [types, domain, type, datasets]); // eslint-disable-line react-hooks/exhaustive-deps
+}
