@@ -16,7 +16,7 @@ public file.
 | # | File | Why |
 |---|---|---|
 | 1 | `docs/handoff/README.md` (this file) | rules and procedure |
-| 2 | `docs/handoff/PHASE3-STATUS.md` | the `NEXT` pointer, the state of every task, open owner decisions |
+| 2 | run `npm run handoff:index`, then read `docs/handoff/generated/PHASE3-STATUS.md` | the `NEXT:` line, the state of every task, open owner decisions (`scripts/handoff-check.sh` writes it and prints `NEXT:`) |
 | 3 | the newest file in `docs/handoff/sessions/` | what the last session did and how to resume it |
 | 4 | the task's card: `docs/superpowers/plans/phase3/stage-3.0-pipeline.md` (stage 3.0) or `stage-3a.md` ... `stage-3d.md` | scope, tests to write first, acceptance |
 | 5 | run `npm run handoff:index`, then read `docs/handoff/generated/KNOWN-ISSUES.md` and `docs/handoff/generated/DECISIONS.md` (the frozen tables plus every entry file; `scripts/handoff-check.sh` writes them too) | traps and decisions that apply to the task |
@@ -30,12 +30,14 @@ public file.
 | File | Holds | Updated |
 |---|---|---|
 | `README.md` | this entry point: rules, procedure, commands | when a rule changes |
-| `PHASE3-STATUS.md` | one row per task, the `NEXT:` line, open owner decisions | every state change |
+| `status/<task>.md` | one task's state, branch, PR, dependencies and notes; format: `status/README.md` | by that task's branch only, at every state change |
+| `PHASE3-STATUS.md` | a **frozen** stub (3.0-10b): the status table is generated into `generated/PHASE3-STATUS.md` | only by a commit with `Handoff-legacy-edit: <reason>` |
+| `OWNER-SUMMARY.md` | **frozen** (3.0-10b): the short owner-decision rows of the status table; answers and changes are overlay files | only by a commit with `Handoff-legacy-edit: <reason>` |
 | `DECISIONS.md` | **frozen** (3.0-10a): owner decisions `D<n>`, design decisions, planner decisions `P-<n>` up to P-157 | only by a commit with `Handoff-legacy-edit: <reason>` |
 | `decisions/<id>.md` | one new decision per file (`P-<task>-<n>`, `D-<task>-<n>`), or an overlay of a legacy row; format: `decisions/README.md` | `npm run handoff:new -- decision --task <task>` |
 | `KNOWN-ISSUES.md` | **frozen** (3.0-10a): issues `K-<n>` up to K-133 and the design trap list | only by a commit with `Handoff-legacy-edit: <reason>` |
 | `issues/<id>.md` | one new issue per file (`K-<task>-<n>`), or an overlay of a legacy row; format: `issues/README.md` | `npm run handoff:new -- issue --task <task>` |
-| `generated/` | the full decision and issue tables (legacy rows, overlays applied, plus every entry), same columns as the legacy tables; **git-ignored, never committed** (CI fails if a file in it is tracked) | `npm run handoff:index`, and every `scripts/handoff-check.sh` |
+| `generated/` | the full decision and issue tables (legacy rows, overlays applied, plus every entry) and the status table with its computed `NEXT:` line, same columns as the legacy tables; **git-ignored, never committed** (CI fails if a file in it is tracked) | `npm run handoff:index`, and every `scripts/handoff-check.sh` |
 | `TESTING.md` | layers, CI jobs, ratchets, fixtures, views, real-backend rules and reserved entities | when the pipeline changes |
 | `PREVIEW.md` | preview commands, accounts, seeded data, troubleshooting | when the stack or seed changes |
 | `RELEASE.md` | releases, signing, the owner's one-time setup, rotation, compromise, the dry run (3.0-7b) | when release handling changes |
@@ -58,7 +60,10 @@ files may use a bare number only up to the ceiling D 19, P 199, K 149 (numbers h
 ## Five-minute resume
 
 1. `cd <repo> && git checkout master && git pull --ff-only origin master`
-2. Read `PHASE3-STATUS.md`: the `NEXT` line names the task id and its card.
+2. Run `npm run handoff:index` and read `generated/PHASE3-STATUS.md`: the `NEXT:` line lists the tasks that are ready,
+   in review, in progress and blocked. Ready does not see conditions written only in a row (an owner decision, another
+   pull request), nor a pull request that is already open for the task (its `in-review` is on that branch only): read
+   the row and its card, and check the open pull requests (the handoff check lists them).
 3. Read the newest session note. If its task is not `merged`, resume that task's branch instead of starting a new one.
 4. Run `scripts/handoff-check.sh` (exists from task 3.0-1b; before that run `git status` and `npm run test:ci`).
    Expected last line: `handoff-check: READY`. Any `FAIL` line is fixed before work starts. It also checks the decision
@@ -72,17 +77,17 @@ One task = one fresh session = one branch = one pull request.
 
 1. **Fresh session.** Start a new conversation in the directory that holds the `shoonya` folder (`<repo>/../..`;
    Claude's memory for this project is keyed by that directory: `CLAUDE-MEMORY-POINTER.md`). Paste: "Resume Shoonya
-   phase 3. Read `docs/handoff/README.md` in the frontend repository (`<repo>`) and do the NEXT task." Do not continue a long conversation from an
+   phase 3. Read `docs/handoff/README.md` in the frontend repository (`<repo>`) and do the next task of the NEXT line." Do not continue a long conversation from an
    earlier task: context from it is stale by design; the handoff files carry what matters.
 2. **Check the repo.** Run the five-minute resume above.
 3. **Branch.** `git checkout -b phase3/<task-id>-<slug> master`, for example `phase3/3a-5-feedback` or
    `phase3/3.0-1-ci-hardening`. Backend tasks use the same name in the backend repo.
-4. **Write the task's own plan.** Set the task's row to `planning`. An Opus subagent at high effort writes
+4. **Write the task's own plan.** Set `state: planning` in `status/<task-id>.md`. An Opus subagent at high effort writes
    `docs/superpowers/plans/phase3/tasks/<task-id>.md` from the card with the `superpowers:writing-plans` skill,
    against the code as it is now (earlier tasks will have changed it): it re-checks every file, line number and
    request the card names, and says where the code disagrees with the card. Stage 3.0 tasks are already planned step
    by step in `stage-3.0-pipeline.md`: no extra plan is written for them. Commit the plan as the branch's first commit
-   (`docs(<task-id>): task plan`), then set the row to `in-progress`. If an owner decision the card lists is still
+   (`docs(<task-id>): task plan`), then set `state: in-progress`. If an owner decision the card lists is still
    open, ask it now (one at a time).
 5. **Characterize first (P1).** Commit the characterization tests listed on the card. They must pass on the
    unchanged code. Commit message `test(<task-id>): pin <screen> behaviour`.
@@ -104,8 +109,8 @@ One task = one fresh session = one branch = one pull request.
     view). Session estimates already include this overhead (about 1.5 hours); if the task's plan exceeds 6 hours,
     split the card before coding and record the split.
 11. **Owner go.** Ask the owner (template below). Merge only after "merge" (or a standing instruction for the stage).
-12. **End of session** (always, even when the task is not finished): update `PHASE3-STATUS.md` (state, branch, PR,
-    merged sha, `NEXT`), record decisions with `npm run handoff:new -- decision --task <task-id>` (owner decisions:
+12. **End of session** (always, even when the task is not finished): update `status/<task-id>.md` (state, branch, PR;
+    never a merged sha), record decisions with `npm run handoff:new -- decision --task <task-id>` (owner decisions:
     `owner`) and new traps with `npm run handoff:new -- issue --task <task-id>`, then fill in the files (never add rows
     to `DECISIONS.md` or `KNOWN-ISSUES.md`: they are frozen, see "Decisions and issues are files"), write
     `docs/handoff/sessions/YYYY-MM-DD-<task-id>.md` from `sessions/TEMPLATE.md`, bump
@@ -128,7 +133,7 @@ One task = one fresh session = one branch = one pull request.
 A new conversation finds this project through one memory entry. Its exact text is in `CLAUDE-MEMORY-POINTER.md`;
 the controller stores it (or checks it is current) at the start of a session and updates both when the entry point
 or a rule here changes. The memory holds only the pointer and rules, never task state (that lives in
-`PHASE3-STATUS.md`) and never private facts.
+`status/`) and never private facts.
 
 ## Branches and commits
 
@@ -138,7 +143,7 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
   with its test), `ci(<id>): ...`, `docs(<id>): ...`, `chore(<id>): ...`.
 - A commit that edits a characterization test carries a body line `Characterization-change: <reason>` (for example
   `Characterization-change: D4 unifies desktop and mobile navigation`).
-- A commit that edits a frozen table (`DECISIONS.md`, `KNOWN-ISSUES.md`) carries `Handoff-legacy-edit: <reason, 10+ characters>`; without
+- A commit that edits a frozen table (`DECISIONS.md`, `KNOWN-ISSUES.md`, `PHASE3-STATUS.md`, `OWNER-SUMMARY.md`) carries `Handoff-legacy-edit: <reason, 10+ characters>`; without
   it the `unit` job fails and names `npm run handoff:new` and `npm run handoff:convert`.
 - A commit that touches `.github/`, `scripts/ci/`, `scripts/lint/`, `scripts/handoff-check.sh`, `scripts/tests/`,
   `package.json` or `docs/handoff/coverage-baseline.json` carries `Gate-change: <reason, 10+ characters>` (enforced from
@@ -167,7 +172,7 @@ or a rule here changes. The memory holds only the pointer and rules, never task 
 | Release smoke (no network, enforced CSP, port 4176; after a production build) | `npx playwright test --config e2e-release/playwright.config.js` | 3.0-7a |
 | Release workflow structure (`release.yml`) | `npm run test:scripts` (`scripts/ci/release-workflow.test.js`) | 3.0-7b |
 | Repo state | `scripts/handoff-check.sh` | 3.0-1b |
-| Decision and issue entries, frozen tables, no tracked generated files | `npm run handoff:check` (CI adds `--against "$BASE_REF"`); the CLI's own tests run in `npm run test:scripts` (`scripts/handoff/*.test.js`) | 3.0-10a |
+| Decision, issue and status files, frozen tables, no tracked generated files | `npm run handoff:check` (CI adds `--against "$BASE_REF"`); the CLI's own tests run in `npm run test:scripts` (`scripts/handoff/*.test.js`) | 3.0-10a |
 | Preview script test (and the seed's no-Docker tests) | `npm run test:preview` | 3.0-2a, 3.0-3a |
 | Seed against Docker (local; CI job `seed-real`) | `npm run test:seed-real` | 3.0-3a, 3.0-3a2; CI 3.0-5a |
 
@@ -194,7 +199,7 @@ Keep it short and concrete. Template:
 > log in as <account> and <what to click>; you should see <what>. Reply "merge" to merge, or tell me what to change.
 
 Open decisions (D-numbers) are asked one at a time, with the default and its consequence, at the task that needs
-them (see `PHASE3-STATUS.md`).
+them (see the owner-decision table of `generated/PHASE3-STATUS.md`).
 
 ## Decisions and issues are files (3.0-10a)
 
@@ -216,19 +221,19 @@ with `Handoff-legacy-edit: <reason>`.
 
 ## Updating status
 
-`PHASE3-STATUS.md` is the single status table. States: `todo`, `planning`, `in-progress`, `in-review`, `merged`,
-`released`, `blocked`. Update the row when the state changes (branch, PR number, merged short sha) and move the
-`NEXT:` line when a task merges: it stays one line starting with `NEXT:` because `scripts/handoff-check.sh` prints it.
-At the end of a stage, after the release is pulled by the server and the live smoke check passes, set the stage's rows
-to `released` with the release tag. Status edits go in the task's own branch (last commit before the PR). Do not open
-status-only PRs (each runs the full pipeline, about 20 minutes): the next task's branch records the previous task's
-merged sha and state in its first commit (`docs(<task-id>): status after <previous id>`).
+Each task edits only `status/<its task>.md` (state, branch, PR) in its own branch; the format is in `status/README.md`.
+States: `todo`, `planning`, `in-progress`, `in-review`, `merged`, `released`, `blocked`. Set `branch` and `pr` as soon
+as the pull request is open (one small commit): the merged state and sha are then derived from the merge commit on
+`master`, so no branch edits another task's file, nobody moves a `NEXT:` line and status-only PRs stay unnecessary. A
+backend task sets `repo: backend`, `state: merged` and `merged:` itself. `depends` decides when a task is ready. A new
+task (a split card) is a new file. Status edits go in the task's own branch (last commit before the PR); do not open
+status-only PRs (each runs the full pipeline, about 20 minutes).
 
 ## Closing a stage (3a, 3b, 3c, 3d)
 
 After the last card of a stage merges (definition of done, item 9):
 
-1. Every row of the stage is `merged`.
+1. Every row of the stage shows `merged` in `generated/PHASE3-STATUS.md`.
 2. `e2e/a11y-baseline.json` and `e2e/layout-baseline.json` hold no entry for the stage's views (goal 3: axe clean on
    every in-scope route, 360 px and large text).
 3. The literal scan of `stage-3b.md` ("Literals gone") over all of the stage's files prints only exceptions named in
@@ -240,7 +245,8 @@ After the last card of a stage merges (definition of done, item 9):
 5. Live smoke check: the owner logs in on the live app and opens one screen per card of the stage from a short list the
    controller gives (agents do not hold live passwords). Anything wrong: roll back with the puller and open a
    `KNOWN-ISSUES.md` row.
-6. Set the stage's rows to `released` with the tag, write `sessions/<date>-<stage>-close.md`, move `NEXT:`.
+6. Set `state: released` and `released:` in the stage's status files (the one time a branch edits other tasks' files),
+   write `sessions/<date>-<stage>-close.md`.
 
 ## Public and private: what never goes into this repository
 
@@ -279,5 +285,5 @@ only at its task. Do not re-ask a parked item early; if a task is blocked by one
 - Previews and tests invite only `@preview.shoonya.invalid` addresses; anything else makes the next seed refuse
   (`scripts/preview.sh up --reset` recovers).
 - Never commit `docs/handoff/generated/` (it is git-ignored; `git add -f` makes the `unit` job fail).
-- Pending owner decisions (all D-numbers) are applied with their defaults until answered: check `PHASE3-STATUS.md`
-  before a task that names one.
+- Pending owner decisions (all D-numbers) are applied with their defaults until answered: check the owner-decision
+  table of `generated/PHASE3-STATUS.md` before a task that names one.

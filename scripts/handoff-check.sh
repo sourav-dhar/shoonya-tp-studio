@@ -99,6 +99,10 @@ else
   warn "cannot fetch origin (offline?): behind check skipped"
 fi
 
+if [ "$(git rev-parse --is-shallow-repository 2> /dev/null)" = "true" ]; then
+  warn "shallow clone: merged pull requests may not be seen (git fetch --unshallow)"
+fi
+
 # 5. Node
 if command -v node > /dev/null 2>&1; then
   NODE_V="$(node -p 'process.versions.node')"
@@ -160,7 +164,7 @@ else
   warn "private handoff file not found (needed only for the server, secrets or accounts; set SHOONYA_PRIVATE_HANDOFF)"
 fi
 
-# 10. decision and issue entries (docs/handoff/decisions, issues) are valid; then the full tables are written to
+# 10. decision, issue and status files (docs/handoff/decisions, issues, status) are valid; then the full tables are written to
 # docs/handoff/generated/ (git-ignored, never committed): read them with grep '^| P-' docs/handoff/generated/DECISIONS.md
 if command -v node > /dev/null 2>&1 && [ -f scripts/handoff/index.js ]; then
   # with origin/master known, a change to a frozen table fails here, as it does in CI
@@ -184,20 +188,36 @@ if command -v node > /dev/null 2>&1 && [ -f scripts/handoff/index.js ]; then
     fail "handoff entries: $(printf '%s\n' "$ENTRIES" | head -1)$ENTRIES_MORE"
   fi
 else
-  warn "scripts/handoff/index.js missing or no node: decision and issue entries not checked (branch older than 3.0-10a?)"
+  warn "scripts/handoff/index.js missing or no node: decision, issue and status files not checked (branch older than 3.0-10a?)"
 fi
 
-# 11. the NEXT: pointer
+# 11. the NEXT: line, computed from the task status files (docs/handoff/status) and the merge commits on origin/master
+NEXT_LINE=""
 if [ -f scripts/handoff/index.js ] && command -v node > /dev/null 2>&1; then
   NEXT_LINE="$(node scripts/handoff/index.js --next 2> /dev/null || true)"
-else
-  NEXT_LINE="$(grep -m1 '^NEXT:' docs/handoff/PHASE3-STATUS.md 2> /dev/null || true)"
 fi
 if [ -n "$NEXT_LINE" ]; then
   ok "$NEXT_LINE"
 else
-  fail "no NEXT: line in docs/handoff/PHASE3-STATUS.md"
+  fail "no NEXT: line (npm run handoff:check says why)"
 fi
+
+# The status files of master do not yet say that a pull request is open (its branch records that), so NEXT can call
+# such a task ready: list the open ones.
+PRS_FILE="$(mktemp)"
+# shellcheck disable=SC2016
+if command -v gh > /dev/null 2>&1 &&
+  with_timeout 15 sh -c 'GH_PROMPT_DISABLED=1 exec gh pr list --repo sourav-dhar/shoonya-tp-studio --state open --json number,headRefName --jq ".[] | \"#\" + (.number | tostring) + \" \" + .headRefName" > "$0"' "$PRS_FILE"; then
+  PRS="$(awk 'NR > 1 { printf ", " } { printf "%s", $0 }' "$PRS_FILE")"
+  if [ -n "$PRS" ]; then
+    ok "open pull requests (their tasks are taken, even where NEXT says ready): $PRS"
+  else
+    ok "no open pull requests"
+  fi
+else
+  warn "cannot list the open pull requests: before starting a task NEXT calls ready, check that none is open for it (gh pr list --repo sourav-dhar/shoonya-tp-studio)"
+fi
+rm -f "$PRS_FILE"
 
 # 12. the newest session note is the one added last in git (file names do not sort by time)
 NOTE="$(git log --diff-filter=A --format= --name-only -- 'docs/handoff/sessions/20*.md' 2> /dev/null | head -1)"

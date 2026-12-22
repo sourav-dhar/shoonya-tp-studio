@@ -20,7 +20,8 @@ const PLACEHOLDER = "<fill in>";
 // ---------------------------------------------------------------------------------------------------------------
 // frontmatter
 
-// Splits an entry file into its frontmatter fields and its `## Heading` sections. Throws Error("<file>: ...").
+// Splits an entry file into its frontmatter fields, its `## Heading` sections and the whole text after the
+// frontmatter (the notes of a status file). Throws Error("<file>: ...").
 function parseFrontmatter(text, file) {
   const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
   if (lines[0] !== "---") throw new Error(`${file}: the file must start with a --- line (frontmatter)`);
@@ -59,7 +60,7 @@ function parseFrontmatter(text, file) {
     }
   }
   flush();
-  return { meta, sections };
+  return { meta, sections, body: lines.slice(close + 1).join("\n").trim() };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -319,7 +320,8 @@ function validate({ legacy, decisions = [], issues = [], ceiling = CEILING }) {
 function loadEntries(dir) {
   let names;
   try {
-    names = fs.readdirSync(dir).filter((n) => n !== "README.md").sort();
+    // dotfiles (.DS_Store, editor swap files) are not entries
+    names = fs.readdirSync(dir).filter((n) => n !== "README.md" && !n.startsWith(".")).sort();
   } catch (err) {
     if (err.code === "ENOENT") return [];
     throw err;

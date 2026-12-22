@@ -9,7 +9,7 @@ Keep it short and exact: the next session starts from this note and the status t
 | Task plan | `docs/superpowers/plans/phase3/tasks/<task-id>.md` |
 | Branch | `phase3/<task-id>-<slug>` at `<short sha>` |
 | PR | `#<n>` or "not opened" |
-| State at the end | `in-progress` / `in-review` / `merged` / `blocked` (same as `PHASE3-STATUS.md`) |
+| State at the end | `in-progress` / `in-review` / `merged` / `blocked` (same as `status/<task id>.md`) |
 | Models | controller `<model>`; planning Opus high; review and execution Sonnet high |
 
 ## Done
