@@ -24,7 +24,9 @@ const userOf = (role) => ({
  * Every POST /annotation/ body is pushed on `posts`.
  */
 async function openScreen(page, { xml, data, posts = [], route = "/#/projects/1/task/5", role = 1, annotations = [], ready }) {
-  const project = projectOf("CustomAnnotation", { label_config: xml, revision_loop_count: 3 });
+  // These tests type Latin text (and hotkey letters) into the boxes: an English target, so that phonetic typing, which
+  // follows the target language, stays out of the way. annotationPhonetic.spec.js covers a Bengali custom form.
+  const project = projectOf("CustomAnnotation", { label_config: xml, revision_loop_count: 3, tgt_language: "en" });
   await mockApi(page, {
     fixtures: {
       "GET /projects/1": project,

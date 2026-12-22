@@ -1,8 +1,7 @@
 // Updated components/DataTable.js - Add drag-and-drop functionality
 import React, { useState, useRef, useEffect, useCallback, forwardRef, useImperativeHandle } from 'react';
-import { IndicTransliterate } from "@ai4bharat/indic-transliterate";
+import PhoneticScope from '../../component/phonetic/PhoneticScope';
 import './DataTable.css';
-import configs from '../../../../config/config';
 
 const DataTable = ({ 
   data, 
@@ -20,7 +19,6 @@ const DataTable = ({
   enableRTL = false,
   showGrid = true,
   alternateRowColor = true,
-  enableTransliteration = false,
   ProjectDetails,
   mergedCells,
   onMergedCellsChange,
@@ -446,79 +444,33 @@ setSelectedHeaders([]);
   };
 
   const renderEditableCell = (rowIndex, columnId, value) => {
-    if (enableTransliteration) {
-      return (
-        <IndicTransliterate
-          customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-          apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
-          lang={ProjectDetails?.tgt_language}
+    return (
+      <PhoneticScope language={ProjectDetails?.tgt_language}>
+        <textarea
+          ref={editInputRef}
           value={editValue}
           onChange={(e) => setEditValue(e.target.value)}
-          onChangeText={() => {}}
-          enabled={true}
-          enableSuggestion={true}
-          suggestionLimit={5}
-          suggestionPosition="bottom"
-          containerStyles={{
-            width: "100%",
+          onBlur={handleCellBlur}
+          onKeyDown={handleKeyDown}
+          className="cell-edit-textarea"
+          dir={enableRTL ? 'rtl' : 'ltr'}
+          style={{
+            fontSize: `${fontSize}px`,
             height: "100%",
-            position: "relative",
-            display: "block",
+            width: "100%",
+            resize: "both",
+            outline: "none",
+            padding: "8px",
+            background: "white",
+            color: "#333",
+            fontFamily: "inherit",
+            lineHeight: "1.5",
+            boxSizing: "border-box",
+            border: "2px solid #667eea",
+            borderRadius: "4px",
           }}
-          renderComponent={(props) => (
-            <textarea
-              ref={editInputRef}
-              className="cell-edit-textarea"
-              dir={enableRTL ? "rtl" : "ltr"}
-              style={{ 
-                fontSize: `${fontSize}px`,
-                height: "100%",
-                width: "100%",
-                resize: "both",
-                outline: "none",
-                padding: "8px",
-                background: "white",
-                color: "#333",
-                fontFamily: "inherit",
-                lineHeight: "1.5",
-                boxSizing: "border-box",
-              }}
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onBlur={handleCellBlur}
-              onKeyDown={handleKeyDown}
-              {...props}
-            />
-          )}
         />
-      );
-    }
-
-    return (
-      <textarea
-        ref={editInputRef}
-        value={editValue}
-        onChange={(e) => setEditValue(e.target.value)}
-        onBlur={handleCellBlur}
-        onKeyDown={handleKeyDown}
-        className="cell-edit-textarea"
-        dir={enableRTL ? 'rtl' : 'ltr'}
-        style={{
-          fontSize: `${fontSize}px`,
-          height: "100%",
-          width: "100%",
-          resize: "both",
-          outline: "none",
-          padding: "8px",
-          background: "white",
-          color: "#333",
-          fontFamily: "inherit",
-          lineHeight: "1.5",
-          boxSizing: "border-box",
-          border: "2px solid #667eea",
-          borderRadius: "4px",
-        }}
-      />
+      </PhoneticScope>
     );
   };
 
@@ -554,48 +506,7 @@ setSelectedHeaders([]);
 
     return (
       <div className="top-textarea-container">
-        {enableTransliteration ? (
-          <IndicTransliterate
-            customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-            apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
-            lang={ProjectDetails?.tgt_language}
-            value={activeValue}
-            onChange={(e) => handleChange(e.target.value)}
-            onChangeText={() => {}}
-            enabled={true}
-            enableSuggestion={true}
-            suggestionLimit={5}
-            suggestionPosition="bottom"
-            containerStyles={{ width: "100%", position: "relative" }}
-            renderComponent={(props) => (
-              <textarea
-                ref={topTextareaRef}
-                className="top-editor-textarea"
-                dir={enableRTL ? "rtl" : "ltr"}
-                style={{ 
-                  fontSize: `${fontSize}px`,
-                  width: "100%",
-                  minHeight: "80px",
-                  resize: "vertical",
-                  outline: "none",
-                  padding: "12px",
-                  background: "white",
-                  color: "#333",
-                  fontFamily: "inherit",
-                  lineHeight: "1.5",
-                  boxSizing: "border-box",
-                  border: "2px solid #e0e0e0",
-                  borderRadius: "8px",
-                  marginBottom: "10px",
-                }}
-               value={activeValue}
-               onChange={(e) => handleChange(e.target.value)}
-               onBlur={handleBlur}
-                {...props}
-              />
-            )}
-          />
-        ) : (
+        <PhoneticScope language={ProjectDetails?.tgt_language}>
           <textarea
             ref={topTextareaRef}
             className="top-editor-textarea"
@@ -620,7 +531,8 @@ setSelectedHeaders([]);
             onChange={(e) => handleChange(e.target.value)}
             onBlur={handleBlur}
           />
-        )}
+        </PhoneticScope>
+
         <div className="top-textarea-info">
          <button className="clear-selection-btn" onClick={() => {
           setActiveRowIndex(null);

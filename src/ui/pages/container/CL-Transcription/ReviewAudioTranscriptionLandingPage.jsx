@@ -10,7 +10,7 @@ import React, {
   useState,
   useRef,
 } from "react";
-import { IndicTransliterate } from "@ai4bharat/indic-transliterate";
+import PhoneticScope from "../../component/phonetic/PhoneticScope";
 import TranscriptionRightPanel from "./TranscriptionRightPanel";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -50,7 +50,6 @@ import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
 import LightTooltip from "../../component/common/Tooltip"
-import configs from '../../../../config/config';
 import { resolveAudioRequest } from '../../../../utils/audioUrlMappings';
 import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
@@ -1447,33 +1446,7 @@ useEffect(() => {
                 height: "max-content"
               }}
             >
-              {stdTranscriptionSettings.enableTransliteration ? (
-                <IndicTransliterate
-                  customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                  apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
-                  lang={stdTranscriptionSettings.targetlang}
-                  value={stdTranscription}
-                  onChange={(e) => {
-                    setStdTranscription(e.target.value);
-                  }}
-                  onChangeText={() => { }}
-                  enabled={stdTranscriptionSettings.enableTransliterationSuggestion}
-                  containerStyles={{
-                    width: "100%",
-                  }}
-                  renderComponent={(props) => (
-                    <div className={classes.relative} style={{ width: "100%" }}>
-                      <textarea
-                        className={classes.customTextarea}
-                        dir={stdTranscriptionSettings.rtl ? "rtl" : "ltr"}
-                        rows={4}
-                        style={{ fontSize: stdTranscriptionSettings.fontSize, height: "120px" }}
-                        {...props}
-                      />
-                    </div>
-                  )}
-                />
-              ) : (
+              <PhoneticScope language={stdTranscriptionSettings.targetlang}>
                 <div className={classes.relative} style={{ width: "100%" }}>
                   <textarea
                     onChange={(e) => {
@@ -1489,7 +1462,8 @@ useEffect(() => {
                     rows={4}
                   />
                 </div>
-              )}
+              </PhoneticScope>
+
             </div>
             <div
               className={classes.collapse}

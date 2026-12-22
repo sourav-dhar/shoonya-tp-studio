@@ -21,12 +21,9 @@ import APITransport from "../../../../redux/actions/apitransport/apitransport";
 import CustomizedSnackbars from "../../../pages/component/common/Snackbar";
 import SuggestAnEditAPI from "../../../../redux/actions/api/Glossary/SuggestAnEdit";
 import { MenuProps } from "../../../../utils/utils";
-import {
-  IndicTransliterate,
-  getTransliterationLanguages,
-} from "@ai4bharat/indic-transliterate";
-import "../../../../IndicTransliterate/index.css";
-import configs from "../../../../config/config";
+import PhoneticBar from "../../component/phonetic/PhoneticBar";
+import PhoneticInput from "../../component/phonetic/PhoneticInput";
+import { scriptFor } from "../../../../utils/phonetic/languages";
 
 const SuggestAnEdit = ({
   openDialog,
@@ -43,7 +40,7 @@ const SuggestAnEdit = ({
   const classes = DatasetStyle();
   const dispatch = useDispatch();
 
-const [Targetlanguage, setTargetlanguage] = useState([]);
+  const phoneticTarget = Boolean(targetlang) && scriptFor(targetlang).available;
   const [snackbar, setSnackbarInfo] = useState({
     open: false,
     message: "",
@@ -64,19 +61,6 @@ const [Targetlanguage, setTargetlanguage] = useState([]);
   const handleDomainChange = (e) => {
     setDomainValue(e.target.value);
   };
-
-  useEffect(() => {
-
-    getTransliterationLanguages()
-      .then(langs => {
-        setTargetlanguage(langs)
-      })
-      .catch(err => {
-        console.log(err);
-      })
-  }, [])
-
-  var targetData = Targetlanguage?.filter((e)=>e.LangCode.includes(targetlang))
 
   const renderTargetText = (props) => {
     return (
@@ -146,11 +130,15 @@ const [Targetlanguage, setTargetlanguage] = useState([]);
                   value={sourceText}
                 />
 
-                { targetData.length > 0 && targetlang !== "en" ? (
-                 <IndicTransliterate
-                  customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                  apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
-                  lang={Targetlanguage.LangCode ? Targetlanguage.LangCode : (targetData.length > 0  ?  targetData[0]?.LangCode : "en" )}
+                {phoneticTarget && (
+                  <Grid item xs={12}>
+                    <PhoneticBar language={targetlang} />
+                  </Grid>
+                )}
+
+                { phoneticTarget ? (
+                 <PhoneticInput
+                  lang={targetlang}
                   value={targetText}
                   onChangeText={(targetText) => {
                     settargetText(targetText);

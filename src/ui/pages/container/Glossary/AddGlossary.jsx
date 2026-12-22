@@ -22,13 +22,10 @@ import getDomains from "../../../../redux/actions/api/Glossary/GetDomains";
 import APITransport from "../../../../redux/actions/apitransport/apitransport";
 import AddGlossaryAPI from "../../../../redux/actions/api/Glossary/AddGlossary";
 import CustomizedSnackbars from "../../..//pages/component/common/Snackbar";
-import {
-  IndicTransliterate,
-  getTransliterationLanguages,
-} from "@ai4bharat/indic-transliterate";
-import "../../../../IndicTransliterate/index.css";
+import PhoneticBar from "../../component/phonetic/PhoneticBar";
+import PhoneticInput from "../../component/phonetic/PhoneticInput";
+import { scriptFor } from "../../../../utils/phonetic/languages";
 import { MenuProps } from "../../../../utils/utils";
-import configs from "../../../../config/config";
 
 const AddGlossary = ({
   openDialog,
@@ -52,13 +49,8 @@ const AddGlossary = ({
     message: "",
     variant: "success",
   });
-  const [Sourcelanguage, setSourcelanguage] = useState([]);
-  const [Targetlanguage, setTargetlanguage] = useState([]);
-
-  var data = Targetlanguage?.filter((e)=>e.LangCode.includes(selectedTargetLang))
-  var Sourcedata = Sourcelanguage?.filter((e)=>e.LangCode.includes(selectedSourceLang))
-
-  console.log(Sourcedata,"SourcedataSourcedata" ,selectedSourceLang ==="en",Sourcelanguage )
+  const phoneticSource = Boolean(selectedSourceLang) && scriptFor(selectedSourceLang).available;
+  const phoneticTarget = Boolean(selectedTargetLang) && scriptFor(selectedTargetLang).available;
 
   const allDomains = useSelector((state) => state.getDomains);
 
@@ -145,21 +137,6 @@ const AddGlossary = ({
   const handleLevelChange = (e) => {
     setlevel(e.target.value);
   };
-
-  useEffect(() => {
-  
-    getTransliterationLanguages()
-    .then(langs => {
-      setSourcelanguage(langs);
-      setTargetlanguage(langs)
-    })
-    .catch(err => {
-      console.log(err);
-    }) 
-   
-   
-  }, [])
-
 
   const renderTargetText = (props) => {
     return (
@@ -275,13 +252,14 @@ const AddGlossary = ({
                   marginTop: 4,
                 }}
               >
-
-               
-                { Sourcedata.length > 0 && selectedSourceLang !== "en" ? (
-                 <IndicTransliterate
-                  customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                  apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
-                  lang={Sourcelanguage.LangCode  ? Sourcelanguage.LangCode  : (Sourcedata.length > 0   ?   Sourcedata[0]?.LangCode  : "hi" )}
+                {phoneticTarget && (
+                  <Grid item xs={12}>
+                    <PhoneticBar language={selectedTargetLang} />
+                  </Grid>
+                )}
+                { phoneticSource ? (
+                 <PhoneticInput
+                  lang={selectedSourceLang}
                   value={SourceText}
                   onChangeText={(SourceText) => {
                     setSourceText(SourceText);
@@ -294,11 +272,9 @@ const AddGlossary = ({
                 value={SourceText}
                 onChange={handleSourceTextChange}
               />)}
-               { data.length > 0 && selectedTargetLang !== "en" ? (
-                <IndicTransliterate
-                  customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                  apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
-                  lang={Targetlanguage.LangCode  ? Targetlanguage.LangCode : (data.length > 0  ?  data[0]?.LangCode : "hi")}
+               { phoneticTarget ? (
+                <PhoneticInput
+                  lang={selectedTargetLang}
                   value={targetText}
                   onChangeText={(targetText) => {
                     settargetText(targetText);

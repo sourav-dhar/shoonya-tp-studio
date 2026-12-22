@@ -126,7 +126,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 - The app is a Create React App build: static files that any file server can host. Routes use `HashRouter`, so they look like `/#/projects`.
 - The API address is fixed at build time by `REACT_APP_BASE_URL` (default `http://localhost:8000`, `src/config/config.js`). Requests carry the access token in an `Authorization: JWT …` header.
 - Task screens embed a vendored Label Studio build (`src/ui/pages/container/Label-Studio/lsf-build`). The label configurations come from the backend; this repo supplies the surrounding screens and a few config generators (`src/utils/LabelConfig/`).
-- One thing still leaves the browser for AI4Bharat's servers by design: transliteration suggestions. The glossary (it would send a task's source text) and the logging of typing sessions are blocked (`src/utils/privacyGuard.js`; details in `FORK_NOTES.md`).
+- Nothing an annotator types and no task text goes to AI4Bharat's servers. Phonetic typing (Roman letters to Bengali or Hindi) runs in the browser (`src/utils/phonetic/`; Bengali rules: jsAvroPhonetic, MPL 1.1). The glossary (it would send a task's source text) and the logging of typing sessions are blocked (`src/utils/privacyGuard.js`; details in `FORK_NOTES.md`).
 
 ## Tech stack
 
@@ -134,7 +134,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 |---|---|
 | UI | React 18, MUI 5 (MUI 4 icons remain only in the CL-transcription screen until phase 4-5), `mui-datatables`, Recharts and Chart.js |
 | State and routing | Redux with `redux-thunk` and `redux-persist`, React Router 6 (`HashRouter`), axios |
-| Annotation | `@heartexlabs/label-studio` and a vendored Label Studio build, wavesurfer.js for audio, `@ai4bharat/indic-transliterate` |
+| Annotation | `@heartexlabs/label-studio` and a vendored Label Studio build, wavesurfer.js for audio |
 | Fonts | Fontsource, self-hosted: Bricolage Grotesque, Anek Bangla, Noto Sans Chakma, Roboto |
 | Build | Create React App (`react-scripts` 5) |
 | Tests | Jest and Testing Library, Playwright, `@axe-core/playwright` |
@@ -221,7 +221,6 @@ src/
 ├── config/                API base URL and endpoints, dropdown values, localisation
 ├── redux/                 store, reducers, actions/api (one class per endpoint)
 ├── utils/                 LanguageCode, privacyGuard, sessionExpiry, safeUrl, LabelConfig/ …
-├── IndicTransliterate/    transliteration input
 └── ui/
     ├── Layout.js          shell for the logged-in pages
     ├── theme/             tokens.js (Atlas), theme.js, fonts.js

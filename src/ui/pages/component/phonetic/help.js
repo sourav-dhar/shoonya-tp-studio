@@ -1,0 +1,68 @@
+// The spelling help. Every example is checked against the engine (phonetic.test.jsx).
+export const HELP = {
+  bengali: {
+    examples: [
+      ["ami", "আমি"],
+      ["tumi", "তুমি"],
+      ["bangla", "বাংলা"],
+      ["bhalO", "ভালো"],
+      ["kemon", "কেমন"],
+      ["khaita", "খাইতা"],
+      ["ca^d", "চাঁদ"],
+      ["koRi", "ক\u09DCি"],
+      ["shikkha", "শিক্ষা"],
+    ],
+    keys: [
+      ["a", "আ া"],
+      ["o / O", "অ / ও ো"],
+      ["t d n", "ত দ ন"],
+      ["T D N", "ট ড ণ"],
+      ["sh / Sh", "শ / ষ"],
+      ["R", "\u09DC"],
+      [".", "। (.` for a full stop)"],
+      [":  ^", "ঃ  ঁ"],
+      [",,", "্ (hasanta)"],
+      ["t``", "ৎ"],
+      ["rr", "র্ (reph)"],
+      ["Z", "্য"],
+    ],
+    credit: "Bengali rules: Avro Phonetic (jsAvroPhonetic, Mozilla Public License 1.1).",
+  },
+  devanagari: {
+    examples: [
+      ["namaste", "नमस्ते"],
+      ["mera", "मेरा"],
+      ["naam", "नाम"],
+      ["hindI", "हिंदी"],
+      ["nahIM", "नहीं"],
+      ["karanaa", "करना"],
+      ["baRaa", "बड़ा"],
+      ["jnaan", "ज्ञान"],
+      ["DOkTar", "डॉक्टर"],
+    ],
+    keys: [
+      ["a / aa A", "अ / आ ा"],
+      ["i / ii I", "इ / ई"],
+      ["u / uu U", "उ / ऊ"],
+      ["t d n", "त द न"],
+      ["T D N", "ट ड ण"],
+      ["sh / Sh", "श / ष"],
+      ["R / Rh", "ड़ / ढ़"],
+      ["z f q", "ज़ फ़ क़"],
+      ["M / MM", "ं / ँ"],
+      ["H", "ः"],
+      [".", "। (.` for a full stop)"],
+      ["^", "् (virama)"],
+    ],
+    credit: "Write every \"a\" you hear inside a word: two consonants in a row are joined.",
+  },
+};
+
+export const TIPS = [
+  "Ctrl+M switches phonetic typing off and on, for English words.",
+  "Ctrl+Z gives the last word back in Roman letters; press again to go further back.",
+  "Backspace inside a word takes back one key.",
+  "On a phone keyboard the word changes when you finish it (space).",
+  "Pasted text, <tags>, [notes], $maths$, \\commands and web or e-mail addresses are left as typed.",
+  "OCR projects: while phonetic typing is on, Shift+D, V and F are letters. Use the formula menu for marks.",
+];

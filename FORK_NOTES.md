@@ -21,20 +21,19 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 ## Privacy: what leaves the browser for AI4Bharat's servers
 - **Blocked** (`src/utils/privacyGuard.js`, installed in `src/index.js`; tests in `privacyGuard.test.js` and
   `e2e/privacy.spec.js`):
-  - Anything sent to `*.shoonya.ai4bharat.org`. The bundled `@ai4bharat/indic-transliterate` library POSTs a log of
+  - Anything sent to `*.shoonya.ai4bharat.org`. The `@ai4bharat/indic-transliterate` library (no longer imported) POSTs a log of
     the typing session (the whole text of the input box, the language, the selection steps) to
     `https://backend.shoonya.ai4bharat.org/logs/transliteration_selection/`, with no switch to turn it off. The call
-    is answered locally with an empty success, so the suggestion UI behaves exactly as before. The vendored Label Studio
+    is answered locally with an empty success. The vendored Label Studio
     page no longer preconnects to that host either.
   - Every call to `glossary-api.ai4bharat.org`. The task screens mount the glossary panel, hidden, as soon as a task
     is loaded, and it searched that service with the task's **source text**, whether or not anyone opened the panel.
     The panel now says the glossary is turned off and asks for nothing (`Glossary.jsx`, `Glossary.test.jsx`,
     `e2e/annotationPrivacy.spec.js`); adding, suggesting and voting are gone with it.
-- **Still sent** (by design, owner decision): transliteration suggestion lookups send the Latin text of the word being
-  typed to `https://xlit-api.ai4bharat.org/tl/<lang>/<word>` when a component uses the library's default API
-  (and the supported-language list is fetched from `xlit-api.ai4bharat.org/languages`). Components that pass
-  `customApiURL={BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/` call our own backend, which has no such
-  route, so they get no suggestions; point `customApiURL` at `https://xlit-api.ai4bharat.org/tl/` to use AI4Bharat's service.
+- **Phonetic typing stays in the browser.** Roman typing is turned into Bengali or Devanagari by rules that run on the
+  page (`src/utils/phonetic/`); no screen uses the `@ai4bharat/indic-transliterate` library any more, so no typed text
+  and no language list is asked of or sent to a server. (The package is still listed in `package.json`, and the guard
+  above stays.)
 - Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) are still requested by the vendored Label Studio build
   and by `@ai4bharat/indic-transliterate` (the visitor's IP address and browser only).
 
