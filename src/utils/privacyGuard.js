@@ -7,16 +7,16 @@ import axios from "axios";
  * backend (https://backend.shoonya.ai4bharat.org/logs/transliteration_selection/): the whole text of the
  * input box, the language and the selection steps. There is no switch for it in the library, so every request
  * to that host is stopped here, in the one place all of the app's transports pass through (fetch, axios,
- * beacons). The same goes for the glossary calls that publish text an annotator typed (add and suggest).
+ * beacons). The same goes for every call to AI4Bharat's glossary service: the panel on the task screens searched it
+ * with the task's source text as soon as a task was opened, and its add and suggest calls publish typed text.
  * Transliteration suggestion lookups are untouched.
  */
 
 export const BLOCKED_MESSAGE =
-  "This is turned off on this deployment: it would send text you typed to AI4Bharat's servers.";
+  "This is turned off on this deployment: it would send your work to AI4Bharat's servers.";
 
 const BLOCKED_HOST_SUFFIX = "shoonya.ai4bharat.org";
 const GLOSSARY_HOST = "glossary-api.ai4bharat.org";
-const GLOSSARY_WRITE_PATH = /\/(?:glossary\/create|suggest)\/?$/;
 
 export const isBlockedUrl = (url) => {
   if (typeof url !== "string") return false;
@@ -28,7 +28,7 @@ export const isBlockedUrl = (url) => {
   }
   const host = parsed.hostname.toLowerCase();
   if (host === BLOCKED_HOST_SUFFIX || host.endsWith(`.${BLOCKED_HOST_SUFFIX}`)) return true;
-  return host === GLOSSARY_HOST && GLOSSARY_WRITE_PATH.test(parsed.pathname);
+  return host === GLOSSARY_HOST;
 };
 
 const blockedResponse = () =>
