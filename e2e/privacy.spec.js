@@ -46,3 +46,35 @@ test("a signed-in page load sends nothing to AI4Bharat's Shoonya backend either"
 
   expect(hosts.filter((host) => FORBIDDEN.test(host))).toEqual([]);
 });
+
+// The guard is installed by the app's entry point: without this, deleting that line would pass every other test.
+test("the built app stops a request to a blocked host, by fetch and by XMLHttpRequest", async ({ page }) => {
+  const reached = [];
+  // aborted here: the live services must not get a test's request (K-122)
+  await page.context().route(/^https:\/\/[^/]*ai4bharat\.org\//, (route) => {
+    reached.push(route.request().url());
+    return route.abort();
+  });
+  await mockApi(page);
+  await page.goto("/#/");
+  await expect(page.getByRole("button", { name: "Log in" })).toBeVisible();
+
+  const outcome = await page.evaluate(async () => {
+    const url = "https://glossary-api.ai4bharat.org/glossary-explorer/v1/sentence/phrases/search";
+    const byFetch = await fetch(url, { method: "POST", body: "{}" }).then(
+      (response) => response.status,
+      () => "failed"
+    );
+    const byXhr = await new Promise((resolve) => {
+      const request = new XMLHttpRequest();
+      request.onload = () => resolve("sent");
+      request.onerror = () => resolve("failed");
+      request.open("POST", url);
+      request.send("{}");
+    });
+    return { byFetch, byXhr };
+  });
+
+  expect(reached).toEqual([]);
+  expect(outcome).toEqual({ byFetch: 200, byXhr: "failed" });
+});
