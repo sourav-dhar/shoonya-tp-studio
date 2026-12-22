@@ -4,8 +4,9 @@ import CreateProjectAPI from "../../../../redux/actions/api/ProjectDetails/Creat
 import callApi from "./callApi";
 
 const CUSTOM_TYPE = "CustomAnnotation";
-const NO_ANSWER =
-  "The server did not answer, so the project may or may not exist. Look in the workspace before you try again.";
+// only a 4xx says that nothing was made: the server stores the project before it queues the tasks
+const UNKNOWN =
+  "The server did not answer properly, so the project may or may not exist. Look in the workspace before you try again.";
 
 /**
  * Creating a project with custom questions. The request is the page's own, plus the form as `annotation_schema`. It is
@@ -41,8 +42,10 @@ export default function useCustomProject(projectType) {
     }
     sending.current = false;
     setBusy(false);
+    const refused = status >= 400 && status < 500;
+    const said = data?.message || data?.detail;
     setRefusal({
-      message: status === 0 ? NO_ANSWER : data?.message || data?.detail || "",
+      message: refused ? `The project was not created.${said ? ` ${said}` : ""}` : UNKNOWN,
       problems: Array.isArray(data?.problems) ? data.problems : [],
       more: data?.more || 0,
       sent: JSON.stringify(step.schema),

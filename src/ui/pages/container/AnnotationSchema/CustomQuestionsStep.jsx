@@ -28,7 +28,7 @@ export const CustomCreateNotes = ({ busy, refusal }) => (
   <Box sx={{ mb: 1.5, textAlign: "left", overflowWrap: "anywhere" }}>
     {refusal && (
       <Alert severity="error" data-testid="custom-create-refusal" sx={{ mb: 1, "& .MuiAlert-message": { minWidth: 0 } }}>
-        {`The project was not created.${refusal.message ? ` ${refusal.message}` : ""}`}
+        {refusal.message}
         {refusal.problems.length > 0 && " The problems are listed under “Check the form” and beside their controls."}
       </Alert>
     )}
