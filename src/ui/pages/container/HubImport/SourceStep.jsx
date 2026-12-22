@@ -86,6 +86,8 @@ Found.propTypes = { repo: PropTypes.string.isRequired, inspect: PropTypes.object
 const SourceStep = ({ source, onEdit, onCheck, task }) => {
   const [tried, setTried] = useState(false);
   const button = useRef(null);
+  const repoInput = useRef(null);
+  const revisionInput = useRef(null);
   const repoId = source.repoId.trim();
   const revision = source.revision.trim();
   const repoError = tried && !repoIdOk(repoId);
@@ -96,12 +98,10 @@ const SourceStep = ({ source, onEdit, onCheck, task }) => {
     event.preventDefault();
     if (task.busy) return;
     setTried(true);
-    if (repoIdOk(repoId) && (!revision || revisionOk(revision))) onCheck({ repoId, revision });
-  };
-
-  const cancel = () => {
-    button.current.focus();
-    task.cancel();
+    // the focus goes to the first field that is refused, so that its message is read out
+    if (!repoIdOk(repoId)) repoInput.current.focus();
+    else if (revision && !revisionOk(revision)) revisionInput.current.focus();
+    else onCheck({ repoId, revision });
   };
 
   const field = (name, extra) => ({
@@ -119,6 +119,7 @@ const SourceStep = ({ source, onEdit, onCheck, task }) => {
       <Box component="form" noValidate onSubmit={submit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
         <TextField
           {...field("repoId")}
+          inputRef={repoInput}
           id="hub-repo"
           label="Repository (owner/name)"
           required
@@ -132,6 +133,7 @@ const SourceStep = ({ source, onEdit, onCheck, task }) => {
         />
         <TextField
           {...field("revision")}
+          inputRef={revisionInput}
           id="hub-revision"
           label="Revision (optional)"
           error={revisionError}
@@ -150,7 +152,7 @@ const SourceStep = ({ source, onEdit, onCheck, task }) => {
         kind="check"
         task={task}
         doneLine={inspect && !inspect.viewer ? "The repository is checked, but it cannot be imported." : undefined}
-        onCancel={cancel}
+        returnFocus={button}
       />
       {inspect && (
         <Box sx={{ mt: 2 }}>

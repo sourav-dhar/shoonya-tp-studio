@@ -8,6 +8,8 @@ const FIRST_DELAY = 2000;
 const LONGEST_DELAY = 10000;
 /** After this long without an end, the person is told that waiting longer is a choice. */
 const SLOW_AFTER = 60000;
+/** A request with no answer by then is given up: the screen must not wait for it for ever. */
+const PATIENCE = { timeoutMs: 30000 };
 const ENDED = ["done", "failed", "cancelled"];
 const IDLE = { phase: "idle", job: null };
 
@@ -64,7 +66,7 @@ export default function useHubJob() {
 
   const ask = (mine, id, delay, waited) => {
     timer.current = setTimeout(async () => {
-      const { status, data } = await callApi(new GetHubJobAPI(id));
+      const { status, data } = await callApi(new GetHubJobAPI(id), PATIENCE);
       if (mine !== run.current) return;
       const since = waited + delay;
       const slow = since >= SLOW_AFTER;
@@ -90,7 +92,7 @@ export default function useHubJob() {
     const mine = run.current;
     sending.current = true;
     setView({ phase: "sending", job: null });
-    const answer = await callApi(new CreateHubJobAPI(body));
+    const answer = await callApi(new CreateHubJobAPI(body), PATIENCE);
     if (mine !== run.current) return;
     sending.current = false;
     if (answer.status !== 201 || !answer.data?.id) {
@@ -106,7 +108,7 @@ export default function useHubJob() {
     if (!id) return;
     const mine = run.current;
     setView((view) => ({ ...view, cancelError: "" }));
-    const { status, data } = await callApi(new CancelHubJobAPI(id));
+    const { status, data } = await callApi(new CancelHubJobAPI(id), PATIENCE);
     if (mine !== run.current) return;
     if (status === 200 && data?.state) {
       if (ENDED.includes(data.state)) clearTimeout(timer.current);

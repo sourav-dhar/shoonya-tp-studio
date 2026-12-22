@@ -20,11 +20,6 @@ const SubsetStep = ({ configs, choice, onChoose, onPreview, task }) => {
     if (ready && !task.busy) onPreview();
   };
 
-  const cancel = () => {
-    button.current.focus();
-    task.cancel();
-  };
-
   return (
     <Section id="hub-subset" title="2. Subset">
       <Box component="form" noValidate onSubmit={submit} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
@@ -79,7 +74,7 @@ const SubsetStep = ({ configs, choice, onChoose, onPreview, task }) => {
           </Button>
         </Box>
       </Box>
-      <JobStatus kind="preview" task={task} onCancel={cancel} />
+      <JobStatus kind="preview" task={task} returnFocus={button} />
     </Section>
   );
 };

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import PropTypes from "prop-types";
 import { Alert, AlertTitle, Box, Button, LinearProgress, Typography } from "@mui/material";
 
@@ -26,10 +26,36 @@ const WORDS = {
 };
 
 /**
+ * Cancel goes away when the job ends. If it had the focus then, the focus goes to the button that started the job
+ * and does not fall back to the top of the page.
+ */
+const CancelButton = ({ onClick, returnFocus, children }) => {
+  const own = useRef(null);
+  useLayoutEffect(() => {
+    const element = own.current;
+    // runs while the element is still in the page
+    return () => {
+      if (document.activeElement === element) returnFocus.current?.focus();
+    };
+  }, [returnFocus]);
+  return (
+    <Button ref={own} variant="outlined" onClick={onClick}>
+      {children}
+    </Button>
+  );
+};
+
+CancelButton.propTypes = {
+  onClick: PropTypes.func.isRequired,
+  returnFocus: PropTypes.shape({ current: PropTypes.object }).isRequired,
+  children: PropTypes.node.isRequired,
+};
+
+/**
  * Where a job stands: a live line that is always there (so that what appears in it is announced), what went wrong,
  * and Cancel while there is something to cancel.
  */
-const JobStatus = ({ kind, task, doneLine, onCancel }) => {
+const JobStatus = ({ kind, task, doneLine, returnFocus }) => {
   const words = { ...WORDS[kind], ...(doneLine && { done: doneLine }) };
   const { phase, job, refusal, cancelError, unreachable, slow } = task;
   const waiting = phase === "sending" || phase === "active";
@@ -47,9 +73,9 @@ const JobStatus = ({ kind, task, doneLine, onCancel }) => {
       </Box>
       {waiting && <LinearProgress aria-label={line} sx={{ my: 1 }} />}
       {task.busy && job && (
-        <Button variant="outlined" onClick={onCancel}>
+        <CancelButton onClick={task.cancel} returnFocus={returnFocus}>
           {words.cancel}
-        </Button>
+        </CancelButton>
       )}
       {cancelError && waiting && (
         <Alert severity="warning" sx={{ mt: 1 }}>
@@ -85,7 +111,8 @@ JobStatus.propTypes = {
   }).isRequired,
   /** what to say of a finished job, when the usual line would promise what is not there */
   doneLine: PropTypes.string,
-  onCancel: PropTypes.func.isRequired,
+  /** the button that started the job */
+  returnFocus: PropTypes.shape({ current: PropTypes.object }).isRequired,
 };
 
 export default JobStatus;
