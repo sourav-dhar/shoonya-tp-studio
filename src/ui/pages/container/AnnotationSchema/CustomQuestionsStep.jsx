@@ -5,7 +5,7 @@ import SchemaBuilder from "./SchemaBuilder";
 
 /** The step of the create-project page for custom questions (card P2-2b): the builder and its live preview. */
 const CustomQuestionsStep = ({ datasetId, refusal, onCheck }) => (
-  <Box sx={{ mt: 3, textAlign: "left" }}>
+  <Box data-testid="custom-questions" sx={{ mt: 3, textAlign: "left" }}>
     <Typography component="h2" variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
       Custom questions
     </Typography>

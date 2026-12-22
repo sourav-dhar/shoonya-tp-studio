@@ -128,7 +128,7 @@ it("sends the same request for a fixed type as before", async () => {
   });
 });
 
-const usePreset = async (user) => {
+const loadPreset = async (user) => {
   await choose(user, document.body, /^Ready-made form/, keepDrop.title);
   await user.click(await screen.findByText("Use this form", { selector: "button" }));
 };
@@ -156,7 +156,7 @@ const customRequest = () => ({
 
 async function fillCustom(user) {
   await fillIn(user, "Custom", "CustomAnnotation");
-  await usePreset(user);
+  await loadPreset(user);
 }
 
 const enabled = () => waitFor(() => expect(createButton()).toBeEnabled(), { timeout: 3000 });
@@ -200,7 +200,7 @@ it("keeps Create disabled until the server takes the form", async () => {
   const { user } = open();
   await fillIn(user, "Custom", "CustomAnnotation");
   expect(createButton()).toBeDisabled();
-  await usePreset(user);
+  await loadPreset(user);
   await screen.findByText("Form title: Too short.", {}, { timeout: 3000 });
   expect(createButton()).toBeDisabled();
 
@@ -258,7 +258,7 @@ it("opens with the custom type and the dataset named in the address", async () =
   await user.type(textBox("Description:"), "Words");
   await user.click(button("Confirm Selections"));
   await pick(user, "Select Sampling Type:", "Full");
-  await usePreset(user);
+  await loadPreset(user);
   await enabled();
   await user.click(createButton());
 

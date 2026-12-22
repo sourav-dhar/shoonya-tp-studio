@@ -104,7 +104,7 @@ function useColumns(datasetId, noDataset) {
     return () => {
       live = false;
     };
-  }, [datasetId]);
+  }, [datasetId, noDataset]);
   return columns;
 }
 
