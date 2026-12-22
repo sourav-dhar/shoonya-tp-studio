@@ -22,3 +22,15 @@ test("a task's source text is not sent anywhere, and the panel says the glossary
   expect(screen.getByRole("status")).toHaveTextContent("The glossary is turned off on this deployment");
   expect(screen.queryByRole("button", { name: "Add Glossary" })).toBeNull();
 });
+
+test("the panel stays off while any one of its calls is blocked", () => {
+  jest.isolateModules(() => {
+    const api = require("../../../../redux/actions/api/Glossary/GlossarySentence").default;
+    jest.spyOn(api.prototype, "apiEndPoint").mockReturnValue("https://glossary.example.org/search");
+    const Panel = require("./Glossary").default;
+    const element = Panel({ taskData: TASK });
+    // the search points elsewhere, votes and edits still at AI4Bharat: the notice, not the panel
+    expect(element.props.role).toBe("status");
+  });
+  jest.restoreAllMocks();
+});
