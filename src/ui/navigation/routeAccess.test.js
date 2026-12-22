@@ -9,6 +9,8 @@ test.each([
   ["/datasets", [4, 5, 6]],
   ["/datasets/4", [4, 5, 6]],
   ["/datasets/4/datasetsetting", [4, 5, 6]],
+  // the server lets only the organisation's owner and Admins import (card P4-3a)
+  ["/datasets/4/import-from-hub", [5, 6]],
   ["/create-Dataset-Instance-Button", [4, 5, 6]],
   ["/create-Dataset-Instance-Button/", [4, 5, 6]],
   ["/datasets/automate", [5, 6]],
