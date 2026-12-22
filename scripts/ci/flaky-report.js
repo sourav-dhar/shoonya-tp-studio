@@ -4,7 +4,7 @@
 //   node scripts/ci/flaky-report.js <report.json> [--fail] [--base <ref>]
 const fs = require("node:fs");
 const lib = require("./lib");
-const { flakyTests, splitOwned } = require("./flaky");
+const { flakyTests, splitOwned, testDirPrefix } = require("./flaky");
 
 function main() {
   const argv = process.argv.slice(2);
@@ -18,7 +18,9 @@ function main() {
     console.log("flaky: no report");
     return fail ? 2 : 0;
   }
-  const flaky = flakyTests(JSON.parse(fs.readFileSync(file, "utf8")));
+  const report = JSON.parse(fs.readFileSync(file, "utf8"));
+  const flaky = flakyTests(report);
+  const testDir = testDirPrefix(report);
   let changed = [];
   try {
     changed = lib.changedFiles(base);
@@ -27,11 +29,11 @@ function main() {
     // Without --fail this is informational; with --fail an unreadable base must not turn into "no spec is owned".
     if (fail) return 2;
   }
-  const { owned, foreign } = splitOwned(flaky, changed);
+  const { owned, foreign } = splitOwned(flaky, changed, testDir);
   const ownedSet = new Set(owned);
 
   for (const f of flaky) {
-    console.log(`::warning file=e2e/${f.file},title=Flaky test::${f.project} ${f.title} passed only on retry`);
+    console.log(`::warning file=${testDir}${f.file},title=Flaky test::${f.project} ${f.title} passed only on retry`);
   }
   const rows = flaky.map((f) => `| ${f.project} | ${f.file} | ${f.title} | ${ownedSet.has(f) ? "yes" : "no"} |`);
   lib.appendSummary(
