@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import PropTypes from "prop-types";
 import { Box, FormControl, FormLabel, MenuItem } from "@mui/material";
 import { CheckedBox, CheckedField, NumberField } from "./Checked";
@@ -101,8 +101,11 @@ const QuestionSettings = ({ state, question, update }) => {
   const { type } = question;
   const stars = question.widget === "stars";
   const fromZero = question.min === 0;
-  // a span question always says which text is marked; another only when the form it came from points elsewhere
-  const target = (type === "span_labels" || question.target) && (
+  // a span question always says which text is marked; another only when the form it came from points elsewhere. The
+  // list then stays, also set back to the main text: taking it away would drop the keyboard focus on it
+  const pointed = useRef(false);
+  if (question.target) pointed.current = true;
+  const target = (type === "span_labels" || pointed.current) && (
     <FieldChoice
       id={id("target")}
       label={type === "span_labels" ? "Mark words in" : "About the text in"}
@@ -156,8 +159,9 @@ const QuestionSettings = ({ state, question, update }) => {
       )}
       {type === "number" && (
         <>
-          {number("min", "Smallest allowed", { inputMode: "decimal", help: "Empty: no limit." })}
-          {number("max", "Largest allowed", { inputMode: "decimal", help: "Empty: no limit." })}
+          {/* "text": the decimal keypad of some phones has no minus sign */}
+          {number("min", "Smallest allowed", { inputMode: "text", help: "Empty: no limit." })}
+          {number("max", "Largest allowed", { inputMode: "text", help: "Empty: no limit." })}
           {number("step", "Step", { inputMode: "decimal", help: "Empty: any step." })}
           <CheckedBox
             id={id("integer")}

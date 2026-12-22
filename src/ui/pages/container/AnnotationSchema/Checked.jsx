@@ -34,7 +34,8 @@ const NUMBER = /^-?(\d+(\.\d*)?|\.\d+)$/;
 export function readNumber(text) {
   const plain = text.trim();
   if (!plain) return undefined;
-  return NUMBER.test(plain) ? Number(plain) : text;
+  // too many digits give Infinity, which would be sent as null ("no limit"): send what was typed instead
+  return NUMBER.test(plain) && Number.isFinite(Number(plain)) ? Number(plain) : text;
 }
 
 /** A number typed as text, so that "1." and "-" stay as typed on the way to "1.5" and "-2". */

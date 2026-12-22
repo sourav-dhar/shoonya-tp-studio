@@ -160,10 +160,15 @@ const SchemaBuilder = () => {
       dispatch({ type: "removeQuestion", id: question.id });
     };
     const typed = question.title || (question.options || question.labels || []).some((o) => o.label);
-    if (!typed) return remove();
+    // their conditions go with it
+    const dependents = state.questions.flatMap((q, i) => (q.visible_when?.question === question.id ? [i + 1] : []));
+    if (!typed && !dependents.length) return remove();
+    const freed = dependents.length
+      ? ` Question${dependents.length > 1 ? "s" : ""} ${dependents.join(", ")} ${dependents.length > 1 ? "are" : "is"} then always shown.`
+      : "";
     return setAsk({
       title: `Remove question ${index + 1}?`,
-      text: `${question.title ? `“${question.title}”` : "This question"} and its answers are removed from the form.`,
+      text: `${question.title ? `“${question.title}”` : "This question"} and its answers are removed from the form.${freed}`,
       yes: "Remove it",
       no: "Keep it",
       onYes: remove,

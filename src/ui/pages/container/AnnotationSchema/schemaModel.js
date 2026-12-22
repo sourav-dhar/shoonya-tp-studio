@@ -155,14 +155,15 @@ const blankOption = (makeId) => ({ id: makeId(), code: "", label: "" });
 
 /**
  * `question` as a question of `type`. Option rows move to the key the type uses, with their ids. The limits of a rating
- * and of a number share their keys but not their meaning: one never becomes the other, also by way of a third type.
+ * and of a number share their keys but not their meaning: each keeps its own (`limits`, not sent) and gets them back.
  */
 function asType(question, type, makeId) {
-  const next = { ...question, type };
-  if (NUMERIC_TYPES.includes(question.type)) next.limitsOf = question.type;
-  if (NUMERIC_TYPES.includes(type) && next.limitsOf && next.limitsOf !== type) {
-    delete next.min;
-    delete next.max;
+  let next = { ...question, type };
+  if (type !== question.type) {
+    if (NUMERIC_TYPES.includes(question.type)) {
+      next.limits = { ...question.limits, [question.type]: pick(question, ["min", "max"]) };
+    }
+    if (NUMERIC_TYPES.includes(type)) next = { ...without(without(next, "min"), "max"), ...next.limits?.[type] };
   }
   const fewest = FEWEST_OPTIONS[type];
   if (fewest) {

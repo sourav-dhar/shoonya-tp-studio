@@ -4,6 +4,7 @@
  * move, and to the control's id (`schema-<row>-<part>`).
  */
 import { ADD_FIELD, ADD_QUESTION, controlId } from "./layout";
+import { conditionSources } from "./schemaModel";
 
 /** The keys of each kind of row that have a control, and the control's part of the id where it is not the key. */
 const PARTS = {
@@ -48,13 +49,29 @@ const PARTS = {
 const TOP = {
   title: { slot: "schema-title", read: (state) => state.title },
   instructions: { slot: "schema-instructions", read: (state) => state.instructions },
-  fields: { slot: ADD_FIELD, read: (state) => state.fields.map((f) => [f.id, f.type]) },
-  questions: { slot: ADD_QUESTION, read: (state) => state.questions.map((q) => [q.id, q.type, optionsOf(q).length]) },
+  // what a list's problem counts, whatever the order of the rows: moving one fixes nothing
+  fields: { slot: ADD_FIELD, read: (state) => state.fields.map((f) => [f.id, f.type, f.max_display_chars]).sort() },
+  questions: { slot: ADD_QUESTION, read: (state) => state.questions.map((q) => [q.id, q.type, optionsOf(q).length]).sort() },
 };
 
 const optionsOf = (question) => question.options || question.labels || [];
 const fieldById = (state, id) => state.fields.find((f) => f.id === id);
 const questionById = (state, id) => state.questions.find((q) => q.id === id);
+
+/**
+ * What makes a condition right or wrong: itself, whether its source is still allowed where the rows are now, and the
+ * codes of the answers it names.
+ */
+function conditionValue(state, question) {
+  const condition = question?.visible_when;
+  if (!condition) return null;
+  const source = conditionSources(state, question.id).find((q) => q.id === condition.question);
+  const options = optionsOf(questionById(state, condition.question) || {});
+  return [condition, Boolean(source), condition.any_of.map((id) => options.find((o) => o.id === id)?.code)];
+}
+
+/** The keys that point at a field: their problem also ends when the field's type changes. */
+const REFERENCES = ["target", "prefill_field"];
 
 /** The control of `key` (the path below the row), and how to read the value it holds. */
 function control(kind, row, find, key) {
@@ -62,7 +79,7 @@ function control(kind, row, find, key) {
     const condition = /^visible_when(?:\.(question|any_of))?/.exec(key);
     if (condition) {
       const part = condition[1] === "any_of" ? "condition-any_of" : "condition-question";
-      return { slot: controlId(row, part), read: (state) => find(state)?.visible_when };
+      return { slot: controlId(row, part), read: (state) => conditionValue(state, find(state)) };
     }
     const scale = /^scale_labels(?:\["(\d+)"\])?/.exec(key);
     if (scale) {
@@ -77,10 +94,11 @@ function control(kind, row, find, key) {
   }
   const own = Object.prototype.hasOwnProperty.call(PARTS[kind], key) ? PARTS[kind][key] : null;
   if (!own) return null;
-  const read =
-    own === "add-option"
-      ? (state) => optionsOf(find(state) || {}).map((o) => o.id)
-      : (state) => find(state)?.[key];
+  let read = (state) => find(state)?.[key];
+  if (own === "add-option") read = (state) => optionsOf(find(state) || {}).map((o) => o.id).sort();
+  if (REFERENCES.includes(key)) {
+    read = (state) => [find(state)?.[key], fieldById(state, find(state)?.[key])?.type];
+  }
   return { slot: controlId(row, own), read };
 }
 
@@ -94,6 +112,8 @@ function locate(path, state) {
   if (!row) return null;
   const rowId = row.id;
   let find = kind === "field" ? (s) => fieldById(s, rowId) : (s) => questionById(s, rowId);
+  // a row the screen does not show (an option of a type that has none now) leads to its question
+  const fallback = options ? [controlId(row, "main")] : [];
   if (options) {
     kind = "option";
     row = optionsOf(row)[Number(optionAt)];
@@ -105,9 +125,9 @@ function locate(path, state) {
   // `.code` gives "code"; a key the server masked comes as `["x?y"]`
   const found = control(kind, row, find, rest.replace(/^\./, ""));
   const main = controlId(row, "main");
-  if (found) return { ...found, focus: [found.slot, main], row: row.id };
+  if (found) return { ...found, focus: [found.slot, main, ...fallback], row: row.id };
   // no control of its own: the row says it
-  return { slot: controlId(row, "row"), read: find, focus: [main], row: row.id };
+  return { slot: controlId(row, "row"), read: find, focus: [main, ...fallback], row: row.id };
 }
 
 /**

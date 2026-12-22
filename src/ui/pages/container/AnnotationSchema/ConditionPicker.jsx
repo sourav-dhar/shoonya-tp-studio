@@ -58,6 +58,9 @@ const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
   const options = optionsOf(source);
   const chosen = new Set(condition.any_of);
   const answers = options.filter((o) => chosen.has(o.id));
+  const full = answers.length >= MAX_ANSWERS;
+  // a problem of the answers leads to the first one that can be pressed
+  const firstOpen = options.find((o) => chosen.has(o.id) || !full);
   const problem = problemAt(answersId);
   let hint = "";
   if (!answers.length) hint = "Choose at least one answer.";
@@ -124,10 +127,9 @@ const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
               label={answerName(option, i)}
               control={
                 <Checkbox
-                  // the first one is where a problem of the answers leads
-                  id={i ? `${answersId}-${i}` : answersId}
+                  id={option === firstOpen ? answersId : `${answersId}-${i}`}
                   checked={chosen.has(option.id)}
-                  disabled={!chosen.has(option.id) && answers.length >= MAX_ANSWERS}
+                  disabled={!chosen.has(option.id) && full}
                   inputProps={{ "aria-describedby": note ? helperId(answersId) : undefined }}
                   onChange={(e) => toggle(option, e.target.checked)}
                 />
