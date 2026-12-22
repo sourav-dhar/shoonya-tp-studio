@@ -237,7 +237,7 @@ it("shows the result counts and leads on to the items and to a project", async (
   expect(screen.getByRole("link", { name: "Open the dataset's items" })).toHaveAttribute("href", "/datasets/7");
   expect(screen.getByRole("link", { name: "Create a project from this dataset" })).toHaveAttribute(
     "href",
-    "/annotation-schema/new?dataset=7"
+    "/create-annotation-project/3?dataset=7"
   );
   expect(screen.queryByRole("button", { name: "Cancel the import" })).toBeNull();
   // another import may be started
