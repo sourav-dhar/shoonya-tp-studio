@@ -10,6 +10,7 @@ const {
   textarea,
   TRANSLATION,
 } = require("./support/annotationScreen");
+const F = require("./support/customSchemaFixtures");
 
 const BENGALI = { tgt_language: "Bengali" };
 const DATA = { machine_translation: "", output_language: "Bengali" };
@@ -246,6 +247,37 @@ for (const [name, setup, id] of [
     expect(textOf(writes()[0])).toEqual(["আমি জাই"]);
   });
 }
+
+// A custom form: the boxes type phonetically too, and the typed letters stay out of the form's option hotkeys.
+test("a custom form: the corrected translation types in Bengali and no hotkey changes the choice", async ({ page }) => {
+  const rows = [
+    annotationOf(21, {
+      completed_by: 1,
+      annotation_status: "draft",
+      result: [
+        {
+          id: "c1",
+          from_name: "q_is_correct",
+          to_name: "f_translation",
+          type: "choices",
+          origin: "manual",
+          value: { choices: ["has_errors"] },
+        },
+      ],
+    }),
+  ];
+  await open(page, {
+    type: "CustomAnnotation",
+    config: F.TRANSLATION_XML,
+    data: F.translationData("Where is the market?", "বাজার কোথায়?"),
+    rows,
+  });
+  const corrected = page.locator("textarea:visible").first();
+  await atEnd(page);
+  await press(page, " c e w 1 2");
+  await expect(corrected).toHaveValue("বাজার কোথায়? চ এ ও ১ ২");
+  await expect(page.locator(".ant-radio-wrapper").filter({ hasText: "Has errors" })).toHaveClass(/-checked/);
+});
 
 // (The task screen's glossary panel sends the source sentence to AI4Bharat's glossary service when a task opens; that
 // is not typing and is not changed here.)
