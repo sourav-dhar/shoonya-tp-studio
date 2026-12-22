@@ -1,10 +1,11 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { Box, Button, MenuItem, TextField } from "@mui/material";
+import { Box, MenuItem } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import { AddButton, CheckedField, Problem, helperId, useProblems } from "./Checked";
 import ColourSwatch, { COLOURS } from "./ColourSwatch";
 import RowHeader from "./RowHeader";
-import { grid, inputId, tooLong } from "./layout";
+import { controlId, grid, inputId, tooLong } from "./layout";
 import { freeHotkeys, suggestCode } from "./schemaModel";
 
 const wideOnPhone = { gridColumn: { xs: "1 / -1", sm: "auto" } };
@@ -21,7 +22,8 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
   const noun = spans ? "Label" : "Option";
   const rows = (spans ? question.labels : question.options) || [];
   const free = freeHotkeys(state);
-  const addId = `schema-${question.id}-add-option`;
+  const addId = controlId(question, "add-option");
+  const problemAt = useProblems();
 
   const update = (option, changes) =>
     dispatch({ type: "updateOption", questionId: question.id, id: option.id, changes });
@@ -29,7 +31,8 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
   return (
     <Box sx={{ mt: 2 }}>
       {rows.map((option, index) => {
-        const headingId = `schema-${option.id}-heading`;
+        const headingId = controlId(option, "heading");
+        const rowSlot = controlId(option, "row");
         const hint = codeHint(option);
         const codeError = hint || tooLong(option.code, 40);
         const labelError = tooLong(option.label, 100);
@@ -39,6 +42,7 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
             key={option.id}
             role="group"
             aria-labelledby={headingId}
+            aria-describedby={problemAt(rowSlot) ? helperId(rowSlot) : undefined}
             sx={{ borderTop: 1, borderColor: "divider", pt: 1, pb: 2 }}
           >
             <RowHeader
@@ -55,6 +59,7 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
                 dispatch({ type: "removeOption", questionId: question.id, id: option.id });
               }}
             />
+            <Problem id={rowSlot} />
             {/* Key and Colour are short: they share a row on a phone too, the text boxes get the whole width. */}
             <Box
               sx={{
@@ -62,34 +67,29 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
                 gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", md: "repeat(4, minmax(0, 1fr))" },
               }}
             >
-              <TextField
+              <CheckedField
                 id={inputId(option)}
                 label="Label"
                 required
-                size="small"
                 sx={wideOnPhone}
                 value={option.label}
-                error={Boolean(labelError)}
-                helperText={labelError || undefined}
+                hint={labelError}
                 onChange={(e) => update(option, { label: e.target.value })}
               />
-              <TextField
-                id={`schema-${option.id}-code`}
+              <CheckedField
+                id={controlId(option, "code")}
                 label="Code (a-z, 0-9, _)"
                 required
-                size="small"
                 sx={wideOnPhone}
                 value={option.code}
-                error={Boolean(codeError)}
-                helperText={codeError || undefined}
+                hint={codeError}
                 inputProps={{ autoCapitalize: "none", spellCheck: false }}
                 onChange={(e) => update(option, { code: e.target.value })}
               />
-              <TextField
-                id={`schema-${option.id}-key`}
+              <CheckedField
+                id={controlId(option, "key")}
                 select
                 label="Key"
-                size="small"
                 value={option.hotkey || ""}
                 onChange={(e) => update(option, { hotkey: e.target.value })}
                 SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 320 } } } }}
@@ -100,12 +100,11 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
                     {key}
                   </MenuItem>
                 ))}
-              </TextField>
-              <TextField
-                id={`schema-${option.id}-colour`}
+              </CheckedField>
+              <CheckedField
+                id={controlId(option, "colour")}
                 select
                 label="Colour"
-                size="small"
                 value={option.colour || ""}
                 onChange={(e) => update(option, { colour: e.target.value })}
               >
@@ -115,24 +114,21 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
                     <ColourSwatch colour={colour} />
                   </MenuItem>
                 ))}
-              </TextField>
-              <TextField
-                id={`schema-${option.id}-help`}
+              </CheckedField>
+              <CheckedField
+                id={controlId(option, "help")}
                 label="Help (optional)"
-                size="small"
                 sx={{ gridColumn: "1 / -1" }}
                 value={option.description || ""}
-                error={Boolean(tooLong(option.description, 300))}
-                helperText={tooLong(option.description, 300) || undefined}
+                hint={tooLong(option.description, 300)}
                 onChange={(e) => update(option, { description: e.target.value })}
               />
             </Box>
           </Box>
         );
       })}
-      <Button
+      <AddButton
         id={addId}
-        variant="outlined"
         startIcon={<AddIcon />}
         onClick={() => {
           focus(inputId({ id: `r${state.nextId}` }));
@@ -140,7 +136,7 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
         }}
       >
         {`Add ${noun.toLowerCase()}`}
-      </Button>
+      </AddButton>
     </Box>
   );
 };

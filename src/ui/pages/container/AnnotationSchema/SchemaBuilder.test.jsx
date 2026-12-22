@@ -305,7 +305,7 @@ describe("the server check", () => {
   });
 });
 
-describe("conditions (read only until P2-1c)", () => {
+describe("conditions that stopped working", () => {
   test("a condition is described and can be removed", async () => {
     const { user } = open();
     await loadPreset(user);
@@ -334,7 +334,7 @@ describe("conditions (read only until P2-1c)", () => {
     const { user } = open();
     await loadPreset(user);
     await user.click(icon("Remove option 2"));
-    expect(question(2)).toHaveTextContent("This condition no longer works");
+    expect(question(2)).toHaveTextContent("Choose at least one answer");
   });
 });
 
@@ -447,8 +447,11 @@ describe("fields", () => {
 test("no element accepts XML", async () => {
   const { user } = open();
   await loadPreset(user);
-  for (const box of screen.getAllByRole("textbox")) {
-    expect(box.getAttribute("aria-label") || "").not.toMatch(/xml|config/i);
-  }
-  expect(screen.queryByRole("textbox", { name: /xml|label config/i })).toBeNull();
+  // every text box is named by a label: none of them is one for XML or a config
+  // eslint-disable-next-line testing-library/no-node-access -- a role query over the whole form takes seconds
+  const names = [...document.querySelectorAll("label, textarea, input")].map(
+    (el) => `${el.textContent} ${el.getAttribute("aria-label") || ""}`
+  );
+  expect(names.length).toBeGreaterThan(20);
+  expect(names.filter((name) => /\bxml\b|\bconfig/i.test(name))).toEqual([]);
 });

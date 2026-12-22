@@ -15,6 +15,8 @@
 const HOTKEYS = "abcdefghijklmnopqrstvwxyz0123456789".split(""); // no "u": Label Studio uses it
 const NAME_MAX = 40;
 const CHOICE_TYPES = ["single_choice", "multi_choice"];
+/** The types whose `min` and `max` are limits of their own: a rating's scale and a number's range. */
+const NUMERIC_TYPES = ["rating", "number"];
 /** The keys each question type may have (spec.py, _TYPE_KEYS): the server refuses another type's keys. */
 const TYPE_KEYS = {
   single_choice: ["options", "layout"],
@@ -151,9 +153,18 @@ function idMaker(state) {
 
 const blankOption = (makeId) => ({ id: makeId(), code: "", label: "" });
 
-/** `question` as a question of `type`. Option rows move to the key the type uses, with their ids. */
+/**
+ * `question` as a question of `type`. Option rows move to the key the type uses, with their ids. The limits of a rating
+ * and of a number share their keys but not their meaning: each keeps its own (`limits`, not sent) and gets them back.
+ */
 function asType(question, type, makeId) {
-  const next = { ...question, type };
+  let next = { ...question, type };
+  if (type !== question.type) {
+    if (NUMERIC_TYPES.includes(question.type)) {
+      next.limits = { ...question.limits, [question.type]: pick(question, ["min", "max"]) };
+    }
+    if (NUMERIC_TYPES.includes(type)) next = { ...without(without(next, "min"), "max"), ...next.limits?.[type] };
+  }
   const fewest = FEWEST_OPTIONS[type];
   if (fewest) {
     const rows = [...optionsOf(question)];

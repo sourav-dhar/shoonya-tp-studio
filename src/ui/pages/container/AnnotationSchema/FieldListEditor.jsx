@@ -1,14 +1,21 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { Box, Button, FormControlLabel, MenuItem, Radio, TextField, Typography } from "@mui/material";
+import { Box, MenuItem, TextField, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
+import { AddButton, CheckedBox, CheckedField, NumberField, Problem, helperId, useProblems } from "./Checked";
 import RowHeader from "./RowHeader";
-import { ADD_FIELD, grid, inputId, readableLabel, rowFrame, tooLong } from "./layout";
+import { ADD_FIELD, controlId, grid, inputId, rowFrame, tooLong } from "./layout";
 
 const FIELD_TYPES = [
   { value: "text", name: "Short text" },
   { value: "long_text", name: "Long text" },
   { value: "metadata", name: "Detail line" },
+];
+
+/** How an annotator's selection snaps (spec B.2, `span_granularity`). */
+const MARKING = [
+  { value: "symbol", name: "Single characters" },
+  { value: "word", name: "Whole words" },
 ];
 
 const KINDS = { str: "text", num: "number", bool: "true or false", json: "structured" };
@@ -43,17 +50,25 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
   const used = new Set(fields.map((f) => f.source || f.name));
   const newRow = () => focus(inputId({ id: `r${state.nextId}` }));
   const update = (field, changes) => dispatch({ type: "updateField", id: field.id, changes });
+  const problemAt = useProblems();
 
   return (
     <Box>
       {fields.map((field, index) => {
-        const headingId = `schema-${field.id}-heading`;
+        const headingId = controlId(field, "heading");
+        const rowSlot = controlId(field, "row");
         const keys = columns.map((c) => c.key);
         if (field.source && !keys.includes(field.source)) keys.push(field.source);
         const titleError = tooLong(field.title, 120);
         const nameError = tooLong(field.name, 40);
         return (
-          <Box key={field.id} role="group" aria-labelledby={headingId} sx={{ ...rowFrame, mb: 2 }}>
+          <Box
+            key={field.id}
+            role="group"
+            aria-labelledby={headingId}
+            aria-describedby={problemAt(rowSlot) ? helperId(rowSlot) : undefined}
+            sx={{ ...rowFrame, mb: 2 }}
+          >
             <RowHeader
               row={field}
               index={index}
@@ -64,35 +79,32 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
               onMove={(by) => dispatch({ type: "moveField", id: field.id, by })}
               onRemove={() => onRemove(field, index)}
             />
+            <Problem id={rowSlot} />
             <Box sx={grid("repeat(2, minmax(0, 1fr))")}>
-              <TextField
+              <CheckedField
                 id={inputId(field)}
                 label="Title"
                 required
-                size="small"
                 value={field.title}
-                error={Boolean(titleError)}
-                helperText={titleError || undefined}
+                hint={titleError}
                 onChange={(e) => update(field, { title: e.target.value })}
               />
-              <TextField
-                id={`schema-${field.id}-name`}
+              <CheckedField
+                id={controlId(field, "name")}
                 label="Name"
                 required
-                size="small"
                 value={field.name}
-                error={Boolean(nameError)}
-                helperText={nameError || "a-z, 0-9, _"}
+                hint={nameError}
+                help="a-z, 0-9, _"
                 inputProps={{ autoCapitalize: "none", spellCheck: false }}
                 onChange={(e) => update(field, { name: e.target.value })}
               />
-              <TextField
-                id={`schema-${field.id}-source`}
+              <CheckedField
+                id={controlId(field, "source")}
                 select={columns.length > 0}
                 label="Dataset column"
-                size="small"
                 value={field.source || ""}
-                helperText={field.source ? undefined : "Empty: the field's name is used."}
+                help={field.source ? "" : "Empty: the field's name is used."}
                 inputProps={columns.length ? undefined : { autoCapitalize: "none", spellCheck: false }}
                 onChange={(e) => update(field, { source: e.target.value || undefined })}
               >
@@ -102,12 +114,11 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
                       {key}
                     </MenuItem>
                   ))}
-              </TextField>
-              <TextField
-                id={`schema-${field.id}-type`}
+              </CheckedField>
+              <CheckedField
+                id={controlId(field, "type")}
                 select
                 label="Shown as"
-                size="small"
                 value={field.type}
                 onChange={(e) => update(field, { type: e.target.value })}
               >
@@ -116,18 +127,47 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
                     {type.name}
                   </MenuItem>
                 ))}
-              </TextField>
-              <FormControlLabel
-                sx={readableLabel}
+              </CheckedField>
+              <NumberField
+                id={controlId(field, "max_display_chars")}
+                label="Show at most (characters)"
+                value={field.max_display_chars}
+                help="Empty: 20000."
+                onChange={(value) => update(field, { max_display_chars: value })}
+              />
+              {field.type !== "metadata" && (
+                <CheckedField
+                  id={controlId(field, "span_granularity")}
+                  select
+                  label="Marking selects"
+                  value={field.span_granularity || "symbol"}
+                  help="Used when annotators mark words."
+                  onChange={(e) => update(field, { span_granularity: e.target.value })}
+                >
+                  {MARKING.map((way) => (
+                    <MenuItem key={way.value} value={way.value}>
+                      {way.name}
+                    </MenuItem>
+                  ))}
+                </CheckedField>
+              )}
+              <CheckedField
+                id={controlId(field, "help")}
+                label="Help text (optional)"
+                multiline
+                sx={{ gridColumn: "1 / -1" }}
+                value={field.description || ""}
+                hint={tooLong(field.description, 500)}
+                onChange={(e) => update(field, { description: e.target.value })}
+              />
+              <CheckedBox
+                id={controlId(field, "primary")}
                 label="Main text"
-                control={
-                  <Radio
-                    name="schema-primary-field"
-                    checked={primary?.id === field.id}
-                    disabled={field.type === "metadata"}
-                    onChange={() => update(field, { primary: true })}
-                  />
-                }
+                radio
+                name="schema-primary-field"
+                checked={primary?.id === field.id}
+                disabled={field.type === "metadata"}
+                onChange={() => update(field, { primary: true })}
               />
             </Box>
           </Box>
@@ -160,9 +200,8 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
             ))}
           </TextField>
         )}
-        <Button
+        <AddButton
           id={ADD_FIELD}
-          variant="outlined"
           startIcon={<AddIcon />}
           onClick={() => {
             newRow();
@@ -170,7 +209,7 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
           }}
         >
           Add a field by hand
-        </Button>
+        </AddButton>
       </Box>
     </Box>
   );

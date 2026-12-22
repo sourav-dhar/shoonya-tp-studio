@@ -1,10 +1,12 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, TextField, Typography } from "@mui/material";
-import ConditionNote from "./ConditionNote";
+import { Alert, Box, Button, MenuItem, Typography } from "@mui/material";
+import { CheckedBox, CheckedField, Problem, helperId, useProblems } from "./Checked";
+import ConditionPicker from "./ConditionPicker";
 import OptionTable from "./OptionTable";
+import QuestionSettings from "./QuestionSettings";
 import RowHeader from "./RowHeader";
-import { grid, inputId, readableLabel, rowFrame, tooLong } from "./layout";
+import { controlId, grid, inputId, rowFrame, tooLong } from "./layout";
 
 export const QUESTION_TYPES = [
   { value: "single_choice", name: "One answer" },
@@ -15,27 +17,8 @@ export const QUESTION_TYPES = [
   { value: "span_labels", name: "Marking words" },
 ];
 
-const LAYOUTS = [
-  { value: "radio", name: "A list" },
-  { value: "inline", name: "In one row" },
-  { value: "dropdown", name: "Dropdown" },
-];
-
 /** Above this many options a list is long to read through: a dropdown has a search box. */
 const DROPDOWN_ABOVE = 12;
-
-/** What the types without options will do. Their settings get controls in card P2-1c and are kept until then. */
-function settingsText(question) {
-  if (question.type === "rating") return `A whole number from ${question.min ?? 1} to ${question.max ?? 5}.`;
-  if (question.type === "number") {
-    const { min, max } = question;
-    const limits = [min !== undefined && `at least ${min}`, max !== undefined && `at most ${max}`].filter(Boolean);
-    return `A number typed by the annotator${limits.length ? `, ${limits.join(" and ")}` : ""}.`;
-  }
-  if (question.type === "text") return "A box to write in.";
-  if (question.type === "span_labels") return "The annotator selects words in the main text and picks a label.";
-  return "";
-}
 
 const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) => {
   const headingId = `schema-${question.id}-heading`;
@@ -44,20 +27,19 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
   const suggestDropdown =
     question.type === "single_choice" && count > DROPDOWN_ABOVE && question.layout !== "dropdown";
   const update = (changes) => dispatch({ type: "updateQuestion", id: question.id, changes });
-  const changeType = (type) => {
-    // a rating's scale and a number's limits share their keys but not their meaning: one must not become the other
-    const numeric = ["rating", "number"];
-    if (type !== question.type && numeric.includes(type) && numeric.includes(question.type)) {
-      update({ min: undefined, max: undefined });
-    }
-    dispatch({ type: "setQuestionType", id: question.id, questionType: type });
-  };
+  const rowSlot = controlId(question, "row");
+  const rowProblem = useProblems()(rowSlot);
   const titleError = tooLong(question.title, 200);
   const nameError = tooLong(question.name, 40);
   const helpError = tooLong(question.description, 500);
 
   return (
-    <Box role="group" aria-labelledby={headingId} sx={rowFrame}>
+    <Box
+      role="group"
+      aria-labelledby={headingId}
+      aria-describedby={rowProblem ? helperId(rowSlot) : undefined}
+      sx={rowFrame}
+    >
       <RowHeader
         row={question}
         index={index}
@@ -68,82 +50,70 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
         onMove={(by) => dispatch({ type: "moveQuestion", id: question.id, by })}
         onRemove={onRemove}
       />
+      <Problem id={rowSlot} />
       <Box sx={grid("repeat(2, minmax(0, 1fr))")}>
-        <TextField
+        <CheckedField
           id={inputId(question)}
           label="Question"
           required
-          size="small"
           sx={{ gridColumn: "1 / -1" }}
           value={question.title}
-          error={Boolean(titleError)}
-          helperText={titleError || undefined}
+          hint={titleError}
           onChange={(e) => update({ title: e.target.value })}
         />
-        <TextField
-          id={`schema-${question.id}-type`}
+        <CheckedField
+          id={controlId(question, "type")}
           select
           label="Answer type"
-          size="small"
           value={question.type}
-          onChange={(e) => changeType(e.target.value)}
+          onChange={(e) => dispatch({ type: "setQuestionType", id: question.id, questionType: e.target.value })}
         >
           {QUESTION_TYPES.map((type) => (
             <MenuItem key={type.value} value={type.value}>
               {type.name}
             </MenuItem>
           ))}
-        </TextField>
-        <TextField
-          id={`schema-${question.id}-name`}
+        </CheckedField>
+        <CheckedField
+          id={controlId(question, "name")}
           label="Name"
           required
-          size="small"
           value={question.name}
-          error={Boolean(nameError)}
-          helperText={nameError || "Used in the exported data: a-z, 0-9, _"}
+          hint={nameError}
+          help="Used in the exported data: a-z, 0-9, _"
           inputProps={{ autoCapitalize: "none", spellCheck: false }}
           onChange={(e) => update({ name: e.target.value })}
         />
-        <TextField
-          id={`schema-${question.id}-help`}
+        <CheckedField
+          id={controlId(question, "help")}
           label="Help text (optional)"
-          size="small"
           multiline
           sx={{ gridColumn: "1 / -1" }}
           value={question.description || ""}
-          error={Boolean(helpError)}
-          helperText={helpError || undefined}
+          hint={helpError}
           onChange={(e) => update({ description: e.target.value })}
         />
-        <FormControlLabel
-          sx={readableLabel}
+        <CheckedBox
+          id={controlId(question, "required")}
           label="Required"
-          control={<Checkbox checked={Boolean(question.required)} onChange={(e) => update({ required: e.target.checked })} />}
+          checked={Boolean(question.required)}
+          onChange={(e) => update({ required: e.target.checked })}
         />
-        {question.type === "single_choice" && (
-          <TextField
-            id={`schema-${question.id}-layout`}
-            select
-            label="Shown as"
-            size="small"
-            value={question.layout || "radio"}
-            onChange={(e) => update({ layout: e.target.value })}
-          >
-            {LAYOUTS.map((layout) => (
-              <MenuItem key={layout.value} value={layout.value}>
-                {layout.name}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
+        <CheckedBox
+          id={controlId(question, "publishable")}
+          label="Answers may be published with the dataset"
+          // as the server decides when the owner does not: written text only when it starts from a field of the record
+          checked={question.publishable ?? (question.type !== "text" || Boolean(question.prefill_field))}
+          onChange={(e) => update({ publishable: e.target.checked })}
+        />
       </Box>
-      {settingsText(question) && (
+      <QuestionSettings state={state} question={question} update={update} />
+      {question.type === "span_labels" && (
         <Typography variant="body2" sx={{ mt: 1 }}>
-          {settingsText(question)}
+          The annotator selects words in that text and picks a label.
         </Typography>
       )}
-      <ConditionNote state={state} question={question} index={index} dispatch={dispatch} focus={focus} />
+      <ConditionPicker state={state} question={question} index={index} dispatch={dispatch} focus={focus} />
       {suggestDropdown && (
         <Alert severity="info" role="status" sx={{ mt: 2 }}>
           <Box component="p" sx={{ mt: 0, mb: 1 }}>
@@ -152,7 +122,7 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
           <Button
             variant="outlined"
             onClick={() => {
-              focus(`schema-${question.id}-layout`);
+              focus(controlId(question, "layout"));
               update({ layout: "dropdown" });
             }}
           >
@@ -166,7 +136,7 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
 };
 
 QuestionEditor.propTypes = {
-  state: PropTypes.shape({ questions: PropTypes.array.isRequired }).isRequired,
+  state: PropTypes.shape({ questions: PropTypes.array.isRequired, fields: PropTypes.array.isRequired }).isRequired,
   question: PropTypes.shape({
     id: PropTypes.string.isRequired,
     type: PropTypes.string.isRequired,
@@ -176,8 +146,8 @@ QuestionEditor.propTypes = {
     required: PropTypes.bool,
     layout: PropTypes.string,
     options: PropTypes.array,
-    min: PropTypes.number,
-    max: PropTypes.number,
+    publishable: PropTypes.bool,
+    prefill_field: PropTypes.string,
   }).isRequired,
   index: PropTypes.number.isRequired,
   dispatch: PropTypes.func.isRequired,
