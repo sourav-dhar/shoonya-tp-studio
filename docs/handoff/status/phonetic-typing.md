@@ -11,5 +11,5 @@ merged:
 released:
 repo: frontend
 ---
-Owner request outside the phase 3 cards. Built on fix/review-save-bugs (pull request #51): merge that first.
+Owner request outside the phase 3 cards.
 Supersedes pull request #4. Issues `K-phonetic-typing-1` and `-2`.

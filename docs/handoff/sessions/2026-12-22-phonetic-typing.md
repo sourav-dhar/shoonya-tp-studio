@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Task | `phonetic-typing` (owner request, no card) |
-| Branch | `feat/phonetic-typing`, built on `fix/review-save-bugs` (pull request #51) |
+| Branch | `feat/phonetic-typing`, on `master` with #51 and #53 |
 | PR | `#54` |
 | State at the end | `in-review` |
 | Models | execution and review Sonnet |
@@ -31,7 +31,8 @@
 
 ## Left to do
 
-1. Merge pull request #51 first, then merge `master` into this branch.
+1. CI: `SchemaBuilder.test.jsx` (from #53) can exceed its 30 s limit under coverage; `master` failed on it at the
+   #51 merge.
 2. Owner: close #4 as superseded; try a real Android and iOS keyboard on the preview.
 3. A later task may drop `@ai4bharat/indic-transliterate` from `package.json`.
 
