@@ -419,7 +419,7 @@ async function main(argv, deps = {}) {
   }
 }
 
-module.exports = { record, main, Refusal, TIMESTAMP_WARNING };
+module.exports = { record, main, replay, Refusal, TIMESTAMP_WARNING };
 
 if (require.main === module) {
   main(process.argv.slice(2)).then((code) => process.exit(code));

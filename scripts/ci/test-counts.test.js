@@ -115,3 +115,15 @@ test("adding a project or keeping the list is fine", () => {
   assert.deepEqual(droppedProjects(["desktop"], ["desktop", "csp"], {}), []);
   assert.deepEqual(droppedProjects(["desktop"], ["desktop"], {}), []);
 });
+
+const { mergeCounts } = require("./test-counts");
+
+test("a written list replaces its own projects and keeps only the named ones of other lists", () => {
+  const existing = { jest: 1, playwright: { desktop: 2, real: 9, old: 3 }, skipped: { jest: 0, playwright: { desktop: 1, real: 1, old: 2 } } };
+  const merged = mergeCounts(existing, { playwright: { desktop: 5 }, skipped: { playwright: { desktop: 0 } } }, ["real"]);
+  assert.deepEqual(merged, { jest: 1, playwright: { desktop: 5, real: 9 }, skipped: { jest: 0, playwright: { desktop: 0, real: 1 } } });
+});
+
+test("with nothing to keep a measured kind replaces the old one, as before", () => {
+  assert.deepEqual(mergeCounts({ playwright: { desktop: 2, old: 3 } }, { playwright: { desktop: 5 } }), { playwright: { desktop: 5 } });
+});

@@ -16,6 +16,13 @@ function flakyTests(report) {
   return out;
 }
 
+// The repo-relative directory the report's spec paths are relative to: the basename of the config's testDir (`e2e/`,
+// or `e2e-real/` for the real-backend run), `e2e/` when the report does not say.
+function testDirPrefix(report) {
+  const rootDir = report.config && report.config.rootDir;
+  return rootDir ? `${String(rootDir).split(/[\\/]/).filter(Boolean).pop()}/` : "e2e/";
+}
+
 // A flaky test is owned when the branch changed its spec file (paths in `changed` are repo-relative).
 function splitOwned(flaky, changed, testDirPrefix = "e2e/") {
   const set = new Set(changed);
@@ -25,4 +32,4 @@ function splitOwned(flaky, changed, testDirPrefix = "e2e/") {
   return { owned, foreign };
 }
 
-module.exports = { flakyTests, splitOwned };
+module.exports = { flakyTests, splitOwned, testDirPrefix };

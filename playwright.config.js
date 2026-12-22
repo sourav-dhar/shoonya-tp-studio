@@ -52,3 +52,50 @@ module.exports = defineConfig({
     },
   ],
 });
+
+// E2E_REAL=1 (3.0-5): the same production bundle as the preview, against the real, seeded backend on localhost:8010
+// (scripts/preview.sh up --ci-env --no-frontend). scripts/e2e-real.sh builds build-real/ and runs it; CI is the job
+// e2e-real. Everything above is the mocked run and is not used then.
+if (process.env.E2E_REAL === "1") {
+  module.exports = defineConfig({
+    testDir: "e2e-real",
+    forbidOnly: !!process.env.CI,
+    retries: process.env.CI ? 1 : 0,
+    // One database for the whole run: the specs are read-only and run one at a time.
+    workers: 1,
+    fullyParallel: false,
+    // No HTML report: it embeds its data (step titles and errors, which can quote a password) as base64 that the
+    // redaction of CI's artifacts cannot reach.
+    reporter: process.env.CI
+      ? [["github"], ["json", { outputFile: "reports/pw-results.json" }]]
+      : [["list"], ["json", { outputFile: "reports/pw-results.json" }]],
+    webServer: [
+      {
+        // 4175: 4174 is the CSP server's (K-51). On the loopback address only; a taken port fails.
+        command: "npx serve -s build-real -l tcp://127.0.0.1:4175 -n --no-port-switching",
+        url: "http://localhost:4175",
+        reuseExistingServer: !process.env.CI,
+      },
+    ],
+    use: {
+      baseURL: "http://localhost:4175",
+      timezoneId: "Asia/Kolkata",
+      locale: "en-IN",
+      trace: "retain-on-failure",
+    },
+    projects: [
+      {
+        // The recorded fixtures still have the shapes the live backend answers with (no browser).
+        name: "contract",
+        testMatch: /contract\.spec\.js$/,
+      },
+      {
+        name: "real",
+        testMatch: /.*\.spec\.js$/,
+        testIgnore: /contract\.spec\.js$/,
+        dependencies: ["contract"],
+        use: { ...devices["Desktop Chrome"] },
+      },
+    ],
+  });
+}

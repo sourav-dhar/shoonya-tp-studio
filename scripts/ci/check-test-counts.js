@@ -3,12 +3,17 @@
 // equal what was measured.
 //   node scripts/ci/check-test-counts.js --baseline <path | ref:path> [--jest <jest.json>] [--playwright <list.json>]
 //     [--playwright-results <results.json>] [--exact <path>] [--write <path>]
+//     [--projects a,b] [--project-list pwProjects|pwRealProjects]
+// --projects is the list the run used; --project-list names the package.json config key it is compared with on the base
+// (default pwProjects; the real-backend job passes pwRealProjects).
 const fs = require("node:fs");
+const path = require("node:path");
 const lib = require("./lib");
 const tc = require("./test-counts");
+const pw = require("./pw-projects");
 
 function parseArgs(argv) {
-  const known = ["--baseline", "--jest", "--playwright", "--playwright-results", "--exact", "--write", "--projects"];
+  const known = ["--baseline", "--jest", "--playwright", "--playwright-results", "--exact", "--write", "--projects", "--project-list"];
   const out = {};
   for (let i = 0; i < argv.length; i += 1) {
     if (!known.includes(argv[i])) throw new Error(`unknown argument ${argv[i]}`);
@@ -29,15 +34,29 @@ function projectsOf(opts) {
   return list;
 }
 
-// The project list the base ref runs (package.json config.pwProjects), or null when the base has none (first run).
-function baseProjectList(ref) {
+function listKeyOf(opts) {
+  const key = "project-list" in opts ? opts["project-list"] : pw.LISTS.mocked;
+  if (!Object.values(pw.LISTS).includes(key)) throw new Error(`unknown project list ${key} (one of ${Object.values(pw.LISTS).join(", ")})`);
+  return key;
+}
+
+// The list the base ref runs (package.json config[key]), or null when the base has none (first run).
+function baseProjectList(ref, key) {
   try {
     const pkg = JSON.parse(lib.git(["show", `${ref}:package.json`]));
-    const raw = pkg.config && pkg.config.pwProjects;
-    return raw ? raw.split(",").map((s) => s.trim()).filter(Boolean) : null;
+    const list = pw.split(pkg.config && pkg.config[key]);
+    return list.length ? list : null;
   } catch (_) {
     return null;
   }
+}
+
+// The projects of this checkout's other named lists: writing one list's counts keeps theirs.
+function otherLists(key) {
+  const file = path.join(lib.ROOT, "package.json");
+  if (!fs.existsSync(file)) return [];
+  const config = readJson(file).config || {};
+  return Object.values(pw.LISTS).filter((other) => other !== key).flatMap((other) => pw.split(config[other]));
 }
 
 function measure(opts) {
@@ -76,11 +95,12 @@ function summaryTable(master, committed, actual) {
 
 function main() {
   const opts = parseArgs(process.argv.slice(2));
+  const listKey = listKeyOf(opts);
   const actual = measure(opts);
 
   if (opts.write) {
     const existing = fs.existsSync(opts.write) ? readJson(opts.write) : {};
-    lib.writeJsonSorted(opts.write, tc.mergeCounts(existing, actual));
+    lib.writeJsonSorted(opts.write, tc.mergeCounts(existing, actual, otherLists(listKey)));
     console.log(`test counts written to ${opts.write}: ${tc.compact(actual)}`);
     return 0;
   }
@@ -108,7 +128,7 @@ function main() {
   judge(tc.countRegressions(master, actual), "Test-count-decrease");
   const projects = projectsOf(opts);
   if (projects && ref) {
-    const baseList = baseProjectList(ref);
+    const baseList = baseProjectList(ref, listKey);
     if (baseList) judge(tc.droppedProjects(baseList, projects, master), "Test-count-decrease");
     else console.log(`test counts: no project list on ${ref} yet (first run)`);
   }
