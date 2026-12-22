@@ -462,3 +462,59 @@ test("audio review: a segment with no text is still refused", async ({ page }) =
   await settle(page);
   expect(writes()).toEqual([]);
 });
+
+// OCR projects run on the vendored Label Studio build. A region's answers are all shown there, so auto-save stays on.
+const region = (from_name, type, value) => ({
+  id: "r1",
+  from_name,
+  to_name: "image_url",
+  type,
+  origin: "manual",
+  image_rotation: 0,
+  original_width: 200,
+  original_height: 100,
+  value: { x: 10, y: 10, width: 50, height: 30, rotation: 0, ...value },
+});
+
+for (const name of ["reviewer", "super checker"]) {
+  const { own } = SCREENS[name];
+
+  test(`${name}, OCR: auto-save and Draft keep the region's answers, and Skip sends none`, async ({ page }) => {
+    await page.route("https://img.test/**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "image/svg+xml",
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"/>',
+      })
+    );
+    const result = [
+      region("annotation_bboxes", "rectangle", {}),
+      region("annotation_labels", "labels", { labels: ["paragraph"] }),
+      region("ocr_transcribed_json", "textarea", { text: ["first entry", "second entry"] }),
+    ];
+    const rows = SCREENS[name].rows(20).map((row) => ({ ...row, result }));
+    const { screen, role, stage } = SCREENS[name];
+    const { writes } = await openScreen(page, {
+      screen,
+      role,
+      stage,
+      type: "OCRTranscriptionEditing",
+      rows,
+      fixtures: { "POST /data/dataitems/get_data_items": { results: [{}] } },
+    });
+    await expect(autoSaveNotice(page)).toBeVisible();
+    await expect(page.getByText(NOTICE)).toHaveCount(0);
+    const text = (write) => write.result.find((r) => r.type === "textarea").value.text;
+    await hideTab(page);
+    await expect.poll(() => writes().length).toBe(1);
+    await button(page, "Draft").click();
+    await expect.poll(() => writes().length).toBe(2);
+    for (const write of writes()) {
+      expect(write.path).toBe(`/annotation/${20 + own}/`);
+      expect(text(write)).toEqual(["first entry", "second entry"]);
+    }
+    await page.locator("button").filter({ hasText: /^\s*Skip\s*$/ }).first().click();
+    await expect.poll(() => writes().length).toBe(3);
+    expect(writes()[2]).not.toHaveProperty("result");
+  });
+}
