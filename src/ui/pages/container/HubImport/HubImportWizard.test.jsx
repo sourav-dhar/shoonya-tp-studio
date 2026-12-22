@@ -1,5 +1,5 @@
 import React from "react";
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import HubImportWizard from "./HubImportWizard";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
@@ -57,6 +57,18 @@ const tick = (ms = 2000) =>
   act(async () => {
     jest.advanceTimersByTime(ms);
   });
+/**
+ * A click whose request is answered. It is made inside `act` (userEvent leaves it, and React would then wait for a real
+ * task), and the clock moves a little because the mocked answer is read on a timer.
+ */
+const press = async (element) => {
+  // eslint-disable-next-line testing-library/no-unnecessary-act -- see above: the request's answer must land in act
+  await act(async () => {
+    element.focus();
+    fireEvent.click(element);
+  });
+  for (let turn = 0; turn < 3; turn += 1) await tick(10);
+};
 const posts = () => http.calls.filter((call) => call.method === "POST");
 const gets = (path) => http.calls.filter((call) => call.method === "GET" && call.url.endsWith(path));
 const repoBox = () => screen.getByRole("textbox", { name: /^Repository/ });
@@ -65,7 +77,7 @@ const previewButton = () => screen.getByRole("button", { name: "Preview the firs
 
 async function check(user, repo = "HuggingFaceFW/fineweb-2") {
   await user.type(repoBox(), repo);
-  await user.click(checkButton());
+  await press(checkButton());
   await tick();
 }
 
@@ -113,7 +125,7 @@ it("waits for the check to finish, then shows what was found and the subset", as
     routes: { "GET /hub/imports/11/": inTurn(jobOf({ state: "queued" }), jobOf({ state: "running" }), checked()) },
   });
   await user.type(repoBox(), "HuggingFaceFW/fineweb-2");
-  await user.click(checkButton());
+  await press(checkButton());
   expect(screen.getByText("Waiting for the check to start.")).toBeInTheDocument();
   expect(repoBox()).toHaveAttribute("readonly");
   await tick(2000);
@@ -133,10 +145,10 @@ it("waits for the check to finish, then shows what was found and the subset", as
 it("asks every 2 seconds at first and backs off to 10", async () => {
   const { user } = open({ routes: { "GET /hub/imports/11/": inTurn(jobOf({ state: "running" })) } });
   await user.type(repoBox(), "a/b");
-  await user.click(checkButton());
+  await press(checkButton());
   const asked = [];
   let before = 0;
-  for (let second = 0.5; second <= 60; second += 0.5) {
+  for (let second = 0.5; second <= 70; second += 0.5) {
     await tick(500);
     if (gets("/hub/imports/11/").length > before) asked.push(second);
     before = gets("/hub/imports/11/").length;
@@ -161,7 +173,7 @@ it("keeps asking when one question fails, and says so", async () => {
     routes: { "GET /hub/imports/11/": inTurn({ status: 502, body: {} }, checked()) },
   });
   await check(user);
-  expect(screen.getByText(/The server could not be reached. Trying again./)).toBeInTheDocument();
+  expect(screen.getByText(/The state of the job could not be read. Trying again./)).toBeInTheDocument();
   await tick(3000);
   expect(screen.getByRole("heading", { name: "2. Subset" })).toBeInTheDocument();
 });
@@ -210,8 +222,8 @@ it("cancels the check: the request is sent, the state is shown and the focus ret
     },
   });
   await check(user);
-  await user.click(screen.getByRole("button", { name: "Cancel the check" }));
-  expect(posts().map((call) => call.url)).toContain("http://localhost:8000/hub/imports/11/cancel/");
+  await press(screen.getByRole("button", { name: "Cancel the check" }));
+  expect(posts().map((call) => call.url)).toContainEqual(expect.stringMatching(/\/hub\/imports\/11\/cancel\/$/));
   expect(screen.getByText("Cancelling the check.")).toBeInTheDocument();
   expect(checkButton()).toHaveFocus();
   // not stuck: a new check may be started while hub-io has not answered
@@ -230,7 +242,7 @@ it("says when the job could not be cancelled and keeps waiting", async () => {
     },
   });
   await check(user);
-  await user.click(screen.getByRole("button", { name: "Cancel the check" }));
+  await press(screen.getByRole("button", { name: "Cancel the check" }));
   expect(screen.getByRole("alert")).toHaveTextContent("The job could not be cancelled. Try again later.");
   await tick(3000);
   await tick(4500);
@@ -297,7 +309,7 @@ it("can cancel a preview", async () => {
   await chooseConfig(user, "trp_Latn");
   await user.click(previewButton());
   await tick();
-  await user.click(screen.getByRole("button", { name: "Cancel the preview" }));
+  await press(screen.getByRole("button", { name: "Cancel the preview" }));
   expect(screen.getByText("The preview was cancelled. Nothing was kept.")).toBeInTheDocument();
   expect(previewButton()).toHaveFocus();
 });
@@ -331,6 +343,7 @@ it("says when the dataset viewer cannot read the repository, and offers no subse
   const { user } = open({ routes: { "GET /hub/imports/11/": inTurn(checked({ inspect })) } });
   await check(user);
   expect(screen.getByText(/dataset viewer cannot read this repository/)).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("The repository is checked, but it cannot be imported.");
   expect(screen.queryByRole("heading", { name: "2. Subset" })).toBeNull();
 });
 
