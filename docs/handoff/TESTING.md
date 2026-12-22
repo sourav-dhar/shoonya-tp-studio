@@ -233,28 +233,37 @@ other call answer 401; neither an override nor a recording changes those two.
 request; then a role-5 `me`, `[]` for a GET and `{}` for anything else. `overrides` or `strict` without `role` throws.
 
 **Role mode** (3.0-4b2, `mockApi(page, { role, strict, overrides })`): answers from `e2e/fixtures/real/role-<role>.json`
-with the recorded status and body. It first fixes the page clock at `FIXED_NOW` (`2026-12-15T10:00:00+05:30`,
+with the recorded status and body. A role-mode spec takes `test` and `expect` from `e2e/support/roleTest.js` and calls
+the `roleApi(role, options)` fixture instead: the same mock, and at teardown a request that got no answer **fails the
+test by itself** (a test that means to cause one empties `api.unmatched` after asserting it). It first fixes the page clock at `FIXED_NOW` (`2026-12-15T10:00:00+05:30`,
 `e2e/support/clock.js`), because screens build request bodies from `new Date()`: call it before the first navigation.
 `fixtures` with `role` throws.
 
 - **Keys** are `requestKey`: `"<METHOD> <path>"`, then `?` and the sorted query, then ` #` and a hash of the body.
 - **Lookup order:** `overrides[key]`, `overrides["<METHOD> <path>"]`, the longest `overrides` key ending in `*` that
   starts the key, the recording. An override is `{ status = 200, body, delayMs }` or `(request) => ({ status, body })`,
-  which may be async.
+  which may be async. In an exact or `"<METHOD> <path>"` key the path's trailing slash is optional (two keys that
+  differ only in it throw); a `*` key is compared as written, and a key that matches nothing is silently unused.
 - **Mutations** are never recorded: each test answers them with `overrides`.
 - **Strict** (the default): a request with no answer gets 501 `{ "mockApi": "no fixture", "key" }` and is listed in
-  `unmatched`; end the test with `api.expectNoUnmatched()`. `strict: false` answers like the legacy mode.
+  `unmatched`; the `roleApi` fixture checks it at teardown (with a bare `mockApi`, call `api.expectNoUnmatched()`).
+  `strict: false` answers like the legacy mode.
+- **Wait for the answer before asserting an empty screen:** "No records" is on the project list before it has answered,
+  so register `page.waitForResponse` before the navigation and assert its status (`roles-smoke.spec.js`).
 - **No fixture exists** for `GET /data/instances/<id>/pipeline_dataset_stats/` (the pinned backend answers HTML 404,
   K-121): a dataset-details test overrides it with `{ status: 404, body: {} }`.
-- **Third parties:** role mode aborts `https://xlit-api.ai4bharat.org` (K-122); a test that needs its answer adds its own
-  `page.route` after `mockApi`, which wins.
+- **Third parties:** role mode aborts every host but `localhost`, `127.0.0.1` and `api.test` (the transliteration and
+  glossary services are live, K-122). A test that needs an answer from one adds its own `page.route`, which wins. Legacy
+  mode blocks nothing: `csp.spec.js` answers the transliteration service itself and fails if a request gets past that.
+  WebSockets are not intercepted (the app opens none).
+- **Recordings** are read into a cache of `mockApi`'s own, so a spec cannot change what a later test is answered.
 - **Route guard (D3):** a role that may not open a page sees "Not available for your role" and the page makes none of
   its requests; open a view as a role `src/ui/navigation/routeAccess.js` admits (K-3.0-4b2-1).
 
 `signInAs(page, role, { route })` plants the tokens and opens the route. Roles map to accounts: 1 `annotator`,
 2 `reviewer`, 3 `superchecker`, 4 `manager`, 5 `owner` (a superuser, like the live owner), 6 `admin`.
-`e2e/roles-smoke.spec.js` shows both modes; `e2e/support/mockApi.test.js` pins the lookup order and the refusals without
-a browser.
+`e2e/roles-smoke.spec.js` shows both modes; `e2e/support/mockApi.test.js` and `roleTest.test.js` pin the lookup order,
+the refusals and the teardown without a browser.
 
 ## Fixtures (3.0-4b)
 
