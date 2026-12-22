@@ -1,3 +1,4 @@
+import { screen } from "@testing-library/react";
 import {
   box,
   button,
@@ -96,6 +97,19 @@ test("a source that stopped being allowed stays in the list, marked, until it is
   expect(await choices(user, question(1), /^Earlier question/)).toEqual([
     "Question 2: Title of first (not allowed here)",
   ]);
+});
+
+test("removing a question others depend on says what happens to them, and asks", async () => {
+  const user = await openWith(
+    form([
+      { name: "first", title: "", type: "single_choice", options: [{ code: "a", label: "x" }, { code: "b", label: "y" }] },
+      choice("second", ["c", "d"], { visible_when: { question: "first", any_of: ["a"] } }),
+    ])
+  );
+  await user.click(icon("Remove question 1"));
+  expect(screen.getByRole("dialog")).toHaveTextContent("Question 2 is then always shown.");
+  await user.click(button("Keep it", screen.getByRole("dialog")));
+  expect(question(2)).toHaveTextContent("Shown only when");
 });
 
 test("no more than 10 answers can be chosen", async () => {

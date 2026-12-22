@@ -5,6 +5,7 @@ import {
   button,
   check,
   choice,
+  choose,
   field,
   fieldset,
   form,
@@ -113,6 +114,45 @@ test("a problem follows its row when rows move, and leaves a control once it is 
   expect(screen.getByText(/changed the form since this check/)).toBeInTheDocument();
   await user.click(entry(/Too plain/));
   expect(box(/^Question$/, question(2))).toHaveFocus();
+});
+
+test("a problem of a whole list stays when rows move and leaves when what it counts changes", async () => {
+  const fields = [textField("text"), textField("more")];
+  const user = await open([["fields", "The fields show too much."]], form([choice("first", ["yes", "no"])], fields));
+  await check(user);
+  await user.click(icon("Move field 1 down"));
+  expect(button("Add a field by hand")).toHaveAccessibleDescription("The fields show too much.");
+  await user.type(box("Show at most (characters)", field(1)), "9");
+  expect(button("Add a field by hand")).not.toHaveAttribute("aria-describedby");
+});
+
+test("a condition's problem leaves when moving the source back makes the condition right", async () => {
+  const user = await open([["questions[0].visible_when.question", "A question can only depend on an earlier question."]]);
+  await user.click(icon("Move question 1 down"));
+  await check(user);
+  expect(list(/^Earlier question/, question(1))).toHaveAttribute("aria-describedby");
+  await user.click(icon("Move question 1 down"));
+  expect(list(/^Earlier question/, question(2))).not.toHaveAttribute("aria-describedby");
+});
+
+test("a link to an option the new type no longer shows leads to its question", async () => {
+  const user = await open([["questions[0].options[0].label", "Too long."]]);
+  await check(user);
+  await choose(user, question(1), /^Answer type/, "Number");
+  await user.click(entry(/Too long/));
+  expect(box(/^Question$/, question(1))).toHaveFocus();
+});
+
+test("a link to the answers leads to one that can be pressed", async () => {
+  const codes = Array.from({ length: 11 }, (_, i) => `c${i + 1}`);
+  const schema = form([
+    choice("first", codes),
+    choice("second", ["a", "b"], { visible_when: { question: "first", any_of: codes.slice(1) } }),
+  ]);
+  const user = await open([["questions[1].visible_when.any_of", "Check the answers."]], schema);
+  await check(user);
+  await user.click(entry(/Check the answers/));
+  expect(tick("Label c2", question(2))).toHaveFocus();
 });
 
 test("the next check replaces the messages", async () => {

@@ -120,6 +120,23 @@ test("marking words: which text, several labels on a span, and how many spans", 
   expect((await check(user)).questions[0]).not.toHaveProperty("target");
 });
 
+test("a question that points at another text keeps that list, and the focus, when set back to the main text", async () => {
+  const fields = [textField("text", { title: "Sentence" }), textField("other", { title: "Second sentence" })];
+  const user = await openWith(only(choice("q", ["a", "b"], { target: "other" }), fields));
+  await choose(user, question(1), /^About the text in/, "The main text");
+  expect(list(/^About the text in/, question(1))).toHaveFocus();
+  expect((await check(user)).questions[0]).not.toHaveProperty("target");
+});
+
+test("a number too large to hold is sent as typed, not as no limit; a minus sign can be typed", async () => {
+  const user = await openWith(only({ type: "number" }));
+  const largest = box("Largest allowed", question(1));
+  expect(largest).toHaveAttribute("inputmode", "text");
+  const huge = "9".repeat(400);
+  await replaceText(user, largest, huge);
+  expect((await check(user)).questions[0].max).toBe(huge);
+});
+
 test("only the settings of the question's type are shown", async () => {
   const user = await openWith(only(choice("q", ["a", "b"])));
   expect(screen.queryByText("Fewest answers", { selector: "label" })).toBeNull();
