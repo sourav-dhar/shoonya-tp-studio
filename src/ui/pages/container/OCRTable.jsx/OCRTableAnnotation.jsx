@@ -4,6 +4,8 @@ import ReactQuill from 'react-quill';
 import "./editor.css";
 import "quill/dist/quill.snow.css";
 import DataTable from './DataTable';
+import PhoneticBar from '../../component/phonetic/PhoneticBar';
+import { usePhonetic } from '../../../../utils/phonetic/store';
 import AudioTranscriptionLandingStyle from "../../../styles/AudioTranscriptionLandingStyle";
 import TranslationBar from './TranslationBar';
 import Sidebar from './Sidebar';
@@ -342,7 +344,8 @@ const [mergedHeaders, setMergedHeaders] = useState({});
 
     const [fontSize, setFontSize] = useState(JSON.parse(localStorage.getItem("OcrTranscriptionSettings"))
     ?.fontSize || "large");
-  const [enableTransliteration, setEnableTransliteration] = useState(false);
+  const { enabled: enableTransliteration, setEnabled: setEnableTransliteration } =
+    usePhonetic(ProjectDetails?.tgt_language);
   const [enableRTL, setEnableRTL] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [alternateRowColor, setAlternateRowColor] = useState(true);
@@ -1896,6 +1899,8 @@ const handleTranscribe = useCallback((text) => {
 
           />
           
+          <PhoneticBar language={ProjectDetails?.tgt_language} />
+
           <div className="table-container">
             {columns.length === 0 ? (
               <div className="create-table-placeholder">

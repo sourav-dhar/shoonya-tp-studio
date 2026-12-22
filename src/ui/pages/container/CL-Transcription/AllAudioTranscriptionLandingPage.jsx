@@ -8,7 +8,7 @@ import React, {
   useState,
   useRef,
 } from "react";
-import { IndicTransliterate } from "@ai4bharat/indic-transliterate";
+import PhoneticInput from "../../component/phonetic/PhoneticInput";
 import TranscriptionRightPanel from "./TranscriptionRightPanel";
 import Box from "@mui/material/Box";
 import Tooltip from "@mui/material/Tooltip";
@@ -46,7 +46,6 @@ import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
 import LightTooltip from "../../component/common/Tooltip";
-import configs from '../../../../config/config';
 import { resolveAudioRequest } from '../../../../utils/audioUrlMappings';
 import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
@@ -733,9 +732,7 @@ const AllAudioTranscriptionLandingPage = () => {
               }}
             >
               {stdTranscriptionSettings.enableTransliteration ? (
-                <IndicTransliterate
-                  customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                  apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
+                <PhoneticInput
                   lang={stdTranscriptionSettings.targetlang}
                   value={stdTranscription}
                   onChange={(e) => {

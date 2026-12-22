@@ -1,23 +1,19 @@
 import React, { useEffect, useState ,useRef, useDebugValue} from "react";
-import { TextField } from "@mui/material";
-import { Autocomplete, Box, Button, Card, Grid, Typography } from "@mui/material";
-import { IndicTransliterate, getTransliterationLanguages, getTransliterateSuggestions } from "@ai4bharat/indic-transliterate";
-import "../../../../IndicTransliterate/index.css";
+import { Button, Card, Grid, Typography } from "@mui/material";
+import PhoneticBar from "../../component/phonetic/PhoneticBar";
+import PhoneticInput from "../../component/phonetic/PhoneticInput";
+import { scriptFor } from "../../../../utils/phonetic/languages";
 import GlobalStyles from "../../../styles/LayoutStyles";
 import CustomizedSnackbars from "../../component/common/Snackbar";
 import TransliterationAPI from "../../../../redux/actions/api/Transliteration/TransliterationAPI";
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
-import configs from "../../../../config/config";
-import { languages } from "./languages";
 const Transliteration = (props) => {
   const { onCancelTransliteration ,setIsSpaceClicked,isSpaceClicked,setShowTransliterationModel} = props;
   const params = useParams();
   const classes = GlobalStyles();
   const [text, setText] = useState("");
-  const languageList = languages;
-  const [selectedLang, setSelectedLang] = useState("");
   const [prev, setprev] = useState(false);
   const keystrokesRef = useRef([]);
   const suggestionRef = useRef([null]);
@@ -37,7 +33,8 @@ const Transliteration = (props) => {
 
   let searchFilters = JSON.parse(localStorage.getItem("TaskData"));
 
-  var data = languageList.filter((e) => e.DisplayName.includes(ProjectDetails.tgt_language));
+  // On a task or a project, its target language; on the page of its own, Hindi as before.
+  const language = ((params.taskId || params.id) && ProjectDetails?.tgt_language) || "Hindi";
 // console.log("nnn",data,ProjectDetails,searchFilters);
   useEffect(() => {
     if (params.taskId) {
@@ -151,12 +148,6 @@ const Transliteration = (props) => {
 //   setIsSpaceClicked(false)
 // }
 
-  const handleLanguageChange = (event, val) => {
-    setSelectedLang(val);
-    // setIsSpaceClicked(true)
-
-  };
-
   const onCopyButtonClick = () => {
     setIsSpaceClicked(true)
     navigator.clipboard.writeText(text);
@@ -198,42 +189,18 @@ const Transliteration = (props) => {
           marginBottom: 2,
         }}
       >
-        <Typography variant="subtitle1">Select Language:</Typography>
-        <Autocomplete
-          value={
-            selectedLang
-              ? selectedLang
-              : data.length > 0 && (params.taskId || params.id)
-              ? { DisplayName: data[0]?.DisplayName, LangCode: data[0]?.LangCode }
-              : { DisplayName: "Hindi - हिंदी", LangCode: "hi" }
-          }
-          onChange={handleLanguageChange}
-          options={languageList}
-          size={"small"}
-          getOptionLabel={(el) => el.DisplayName}
-          sx={{ width: window.innerWidth * 0.15 }}
-          renderInput={(params) => <TextField {...params} label="" placeholder="Select Language" />}
-          disableClearable={true}
-        />
+        <Typography variant="subtitle1">{language}</Typography>
+        {scriptFor(language).available ? (
+          <PhoneticBar language={language} />
+        ) : (
+          <Typography variant="body2">Typing is left as it is for {language}.</Typography>
+        )}
       </Grid>
 
-      <IndicTransliterate
-        customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-        apiKey={`JWT ${localStorage.getItem('shoonya_access_token')}`}
-        lang={selectedLang.LangCode ? selectedLang.LangCode : (data.length > 0 && (params.taskId || params.id) ? data[0]?.LangCode : "hi")}
-        value={text}
-        onChangeText={(val) => {
-          setText(val)
-          // setDebouncedText(val);
-          // debouncedTextRef.current=val
-          // if(!debouncedTextRef.current.toString().includes(debouncedText)){
-          //   setprev(true)
-          // }
-          // else{
-          //   setprev(false)
-          // }
-          // console.log("nnn",text,debouncedText,debouncedTextRef.current);
-        }}
+      <PhoneticInput
+        lang={language}
+        value={text || ""}
+        onChangeText={setText}
         renderComponent={(props) => renderTextarea(props)}
       />
       <Grid

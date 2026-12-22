@@ -132,6 +132,25 @@ describe("a React field", () => {
     expect(panel).toHaveTextContent("Ctrl+Z");
   });
 
+  it("leaves the drawn field its own blur and key handlers when it is given none", () => {
+    const onBlur = jest.fn();
+    const onKeyDown = jest.fn();
+    render(
+      <PhoneticInput
+        lang="Bengali"
+        value=""
+        onChange={() => {}}
+        renderComponent={(props) => (
+          <textarea aria-label="Translation" onBlur={onBlur} onKeyDown={onKeyDown} {...props} />
+        )}
+      />,
+    );
+    fireEvent.keyDown(box(), { key: "Enter" });
+    fireEvent.blur(box());
+    expect(onKeyDown).toHaveBeenCalled();
+    expect(onBlur).toHaveBeenCalled();
+  });
+
   it("scopes without a toolbar work too (the Label Studio screens put the toolbar elsewhere)", async () => {
     render(
       <PhoneticScope language="Bengali">

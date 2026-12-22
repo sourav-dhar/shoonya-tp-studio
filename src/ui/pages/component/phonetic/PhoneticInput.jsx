@@ -32,8 +32,9 @@ const PhoneticInput = ({
       <div style={{ ...containerStyles, position: "relative" }} className={containerClassName}>
         {render({
           onChange: handleChange,
-          onKeyDown,
-          onBlur,
+          // Only when given: the field's own handlers must not be replaced by nothing.
+          ...(onKeyDown && { onKeyDown }),
+          ...(onBlur && { onBlur }),
           ref: field,
           value,
           "data-testid": "rt-input-component",

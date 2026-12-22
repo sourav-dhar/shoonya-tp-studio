@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useState, useRef, memo } from "react";
-import { IndicTransliterate } from "@ai4bharat/indic-transliterate";
+import PhoneticInput from "../../component/phonetic/PhoneticInput";
+import PhoneticBar from "../../component/phonetic/PhoneticBar";
+import { usePhonetic } from "../../../../utils/phonetic/store";
 import { useDispatch, useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import { Resizable } from "re-resizable";
@@ -70,7 +72,6 @@ import UnfoldMoreOutlinedIcon from "@mui/icons-material/UnfoldMoreOutlined";
 import { IconButton, Tooltip } from "@mui/material";
 import { Add, MoreVert, Remove } from "@material-ui/icons";
 import TransliterationAPI from "../../../../redux/actions/api/Transliteration/TransliterationAPI";
-import configs from "../../../../config/config";
 import { canOpenCharacterTagging } from "./characterTaggingVisibility";
 
 const languageTagMappings = {
@@ -452,10 +453,8 @@ const TranscriptionRightPanel = ({
   const [selectionStart, setSelectionStart] = useState();
   const [currentIndexToSplitTextBlock, setCurrentIndexToSplitTextBlock] =
     useState();
-  const [enableTransliteration, setTransliteration] = useState(
-    JSON.parse(localStorage.getItem("userCustomTranscriptionSettings"))
-      ?.enableTransliteration || false
-  );
+  const { enabled: enableTransliteration, setEnabled: setTransliteration } =
+    usePhonetic(ProjectDetails?.tgt_language);
   const [enableRTL_Typing, setRTL_Typing] = useState(
     JSON.parse(localStorage.getItem("userCustomTranscriptionSettings"))
       ?.enableRTL_Typing || false
@@ -1616,6 +1615,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
           className={classes.rightPanelParentBox}
           style={{ position: "relative" }}
         >
+          <PhoneticBar language={ProjectDetails?.tgt_language} sx={{ px: 1 }} />
           <Grid className={classes.rightPanelParentGrid}>
             <SettingsButtonComponent
               totalSegments={totalSegments}
@@ -1909,11 +1909,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                     >
                       {ProjectDetails?.tgt_language !== "en" &&
                       enableTransliteration ? (
-                        <IndicTransliterate
-                          customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                          apiKey={`JWT ${localStorage.getItem(
-                            "shoonya_access_token"
-                          )}`}
+                        <PhoneticInput
                           lang={targetlang}
                           value={item.text}
                           onChange={(event) => {
@@ -2176,11 +2172,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                       {showAcousticText &&
                         (ProjectDetails?.tgt_language !== "en" &&
                         enableTransliteration ? (
-                          <IndicTransliterate
-                            customApiURL={`${configs.BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/`}
-                            apiKey={`JWT ${localStorage.getItem(
-                              "shoonya_access_token"
-                            )}`}
+                          <PhoneticInput
                             lang={targetlang}
                             value={item.acoustic_normalised_text}
                             onDoubleClick={(event)=>{
