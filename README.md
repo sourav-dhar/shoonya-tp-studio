@@ -168,10 +168,10 @@ All four are self-hosted; the landing and sign-in pages request no third-party f
 - **`unit`**: `npm run test:ci` (Jest, a few hundred tests in a few dozen suites), the Node tests of the CI scripts
   (`npm run test:scripts`), a coverage floor (lines, statements, functions and branches may not fall more than 0.2
   points below the recorded measurement), on pull requests a check that the tests pinned before a change also pass on
-  the unchanged code, and a test-count ratchet: the Jest test count and skipped count are recorded in
-  `docs/handoff/test-baseline.json`; the total may not fall, the skipped count may not rise, and the file must equal
-  what was measured (the Playwright counts per project are checked the same way in `e2e-mocked`; the projects CI runs
-  and counts are `config.pwProjects` in `package.json`: add a new project there, then run `npm run counts:update`).
+  the unchanged code, and a test-count ratchet: the Jest test count may not fall and the skipped count may not rise
+  compared with what the base commit's `master` run measured (nothing is committed; the Playwright counts per project
+  are checked the same way in `e2e-mocked`; the projects CI runs and counts are `config.pwProjects` in
+  `package.json`).
 - **`build`**: the production bundle, uploaded as an artifact, and a gzip budget for the main script, all scripts and
   all styles (`scripts/bundle/budget.json`).
 - **`build-e2e`**: builds with `npm run build:e2e` (a mock API host, so no backend is needed) for the end-to-end job.

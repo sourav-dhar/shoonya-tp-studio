@@ -13,7 +13,7 @@ file: D15 (screenshot and axe roles, default 5 and 1); see `DECISIONS.md`.
 | Unit and integration (Jest + Testing Library) | `npm run test:ci` (CI adds `--coverage`) | components, hooks, request bodies, role matrices | exists; kit 3a-1 |
 | Script tests (Node test runner) | `npm run test:scripts` | CI helpers, fixture tools, ratchets, the Node tests under `e2e/support/` | 3.0-1a |
 | Lint against the baseline | `npm run lint:check` (`npm run lint:baseline` locks in improvements) | no new ESLint problem in any file, per rule; no new `eslint-disable` of a security rule; new files clean | 3.0-1a |
-| Test counts | `npm run counts:update` (Jest total and skipped, Playwright totals per project) and, after a Playwright run, `npm run counts:update-skipped` (Playwright skipped per project) | `docs/handoff/test-baseline.json` equals the measurement | 3.0-1a |
+| Test counts | `npm run counts:show` (Jest total and skipped, Playwright totals per project: printed, nothing to commit) | in CI, no total below and no skipped count above what the base commit's `master` run measured | 3.0-1a, 3.0-10c |
 | Mocked e2e (Playwright `desktop`, `mobile`, `csp`) | `npm run build:e2e && npx playwright test --project=desktop --project=mobile --project=csp` | flows against recorded fixtures, axe and layout ratchets | exists; role fixtures 3.0-4b2, ratchets 3.0-6a |
 | Visual | the CI job `visual` (authoritative); locally only `scripts/visual-update.sh --check --platform linux/amd64` for debugging | screenshots equal the committed baselines | 3.0-6b |
 | Real backend | `scripts/preview.sh up && scripts/e2e-real.sh` | login per role, critical flows, fixture contract | 3.0-5 |
@@ -33,7 +33,7 @@ Playwright loads only `*.spec.js` (every project has `testMatch: /.*\.spec\.js$/
 
 | Job | Runs | Required check | Typical time |
 |---|---|---|---|
-| `unit` | Jest (`--json`, with coverage), script tests (`npm run test:scripts`), the Jest test-count ratchet, the coverage floor, the characterization check (PRs), the handoff files check (`node scripts/handoff/index.js --check --against "$BASE_REF"`: decision, issue and status files valid, no tracked file under `docs/handoff/generated/`, `DECISIONS.md`, `KNOWN-ISSUES.md`, `PHASE3-STATUS.md` and `OWNER-SUMMARY.md` unchanged without a `Handoff-legacy-edit:` commit line; the CLI's tests run in `npm run test:scripts`), the handoff-check test (`npm run test:handoff`), the preview script test (`npm run test:preview`), "Playwright's list parses"; the release script test (`npm run test:release`, since 3.0-7a; 3.0-7b adds the gate, publish and setup tests) and, through `npm run test:scripts`, `scripts/ci/release-workflow.test.js` (structure of `release.yml`: triggers, permissions per job, pinned shas, no expression in a script, the key visible to one step, step order, K-55(b)) | yes | about 1 to 1.5 min (1 m 12 s with the new gates) |
+| `unit` | Jest (`--json`, with coverage), script tests (`npm run test:scripts`), the coverage floor, the characterization check (PRs), the handoff files check (`node scripts/handoff/index.js --check --against "$BASE_REF"`: decision, issue and status files valid, no tracked file under `docs/handoff/generated/`, `DECISIONS.md`, `KNOWN-ISSUES.md`, `PHASE3-STATUS.md` and `OWNER-SUMMARY.md` unchanged without a `Handoff-legacy-edit:` commit line; the CLI's tests run in `npm run test:scripts`), the handoff-check test (`npm run test:handoff`), the preview script test (`npm run test:preview`), "Playwright's list parses"; the release script test (`npm run test:release`, since 3.0-7a; 3.0-7b adds the gate, publish and setup tests) and, through `npm run test:scripts`, `scripts/ci/release-workflow.test.js` (structure of `release.yml`: triggers, permissions per job, pinned shas, no expression in a script, the key visible to one step, step order, K-55(b)); last, the Jest test-count ratchet (`.github/actions/test-counts`) | yes | about 1 to 1.5 min (1 m 12 s with the new gates) |
 | `lint` | `eslint --quiet` (security rules, no errors outside tests), then the lint ratchet against `origin/master`, then the axe and layout baseline growth check (3.0-6a1) | yes | about 35 s to 1 min |
 | `build` | production bundle (`npm run build:preview`: API at `http://localhost:8010`), artifact `preview-bundle`, the gzip bundle budget, artifact `bundle-sizes` | yes | about 2 min (1 m 52 s with the budget) |
 | `build-e2e` | the mocked-e2e bundle (`npm run build:e2e`), artifact `e2e-bundle` | no (helper) | about 1.5 to 2 min |
@@ -47,16 +47,36 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
 
 ## Rules
 
-- **Test counts only grow, and skipped tests may not.** `docs/handoff/test-baseline.json` holds Jest's total and
-  skipped counts and, per Playwright project (`desktop`, `mobile`, `csp`), the total and the skipped count. CI
-  compares each with `origin/master`'s copy (a total that falls, or a skipped count that rises, fails) **and** checks
-  that the branch's copy equals the measurement, so a PR that adds, removes or skips a test runs `npm run
-  counts:update` (after a Playwright run also `npm run counts:update-skipped`) and commits the file. Escape hatches
-  are commit trailers in the PR's own commits (those in `<base>..HEAD` without merge commits; in a pull-request run `<base>` is `HEAD^1`), visible in the PR: `Test-count-decrease: <reason>` (a total falls),
-  `Test-skip: <reason>` (a skipped count rises); with the trailer the finding becomes a `::warning::`.
-  The Playwright projects CI runs and counts are `package.json` `config.pwProjects` (one list for the run, the
-  `--list`, the count check and the `counts:*` scripts); adding a project means adding it there, then `npm run
-  counts:update`. Dropping a project the base runs needs `Test-count-decrease:`; `PW_PROJECTS` is ignored in Actions.
+- **Test counts only grow, and skipped tests may not.** Nothing is committed (3.0-10c): the base of a pull request is
+  what its base commit's own `master` run measured, kept in the Actions cache (`test-counts-jest-<sha>-<run>.<attempt>`
+  and `test-counts-pw-...`: Jest's total and skipped counts and, per Playwright project, total and skipped). The action
+  `.github/actions/test-counts` does it, as the last step of `unit` and `e2e-mocked`:
+  - *Pull request.* It waits up to 15 minutes for the entry of `HEAD^1` (that `master` run is often still running),
+    restores it and compares. Without a base it **fails**: `no test counts measured on <sha> yet ...: re-run this job
+    when master's CI for <sha> is green`. The summary table shows `base` beside `measured`. Only a base commit from
+    before 3.0-10c is compared with its committed `docs/handoff/test-baseline.json` (read with `git show`, never from the
+    branch). A counts file the branch wrote or committed is never a base, and an entry on the pull request's own cache
+    ref (only `master` may write them) fails the job: delete it with `gh cache delete`.
+  - *Push to `master`.* It compares with the previous `master` commit and saves a floor: the measurement, except that a
+    fall or a new skip which no trailer of the merged commits acknowledges keeps the previous value (the job goes red:
+    this happens when a pull request was checked against an older base). When the tests did not succeed, the previous
+    floor is carried forward (raised if more tests were listed), so a red `master` never blocks the pull request that
+    fixes it. With no previous floor, a successful measurement starts one (a `::warning::`).
+  - *Recovery.* "No test counts measured": wait for `master`'s CI, then re-run the failed job. If `master`'s run was
+    cancelled or never saved (runner failure), or the entry was evicted (7 days without use), re-run the latest
+    `master` CI run (`gh run rerun <id> --repo sourav-dhar/shoonya-tp-studio`), then the pull request's job. A re-run
+    of a `master` job saves a newer entry, which wins.
+  - *Escape hatches* are commit trailers in the pull request's own commits (`<base>..HEAD` without merge commits),
+    visible in the PR: `Test-count-decrease: <reason>` (a total falls), `Test-skip: <reason>` (a skipped count rises);
+    with the trailer the finding becomes a `::warning::`.
+  - The Playwright projects CI runs and counts are `package.json` `config.pwProjects` (one list for the run, the
+    `--list` and the count check); adding a project means adding it there. Dropping a project the base runs needs
+    `Test-count-decrease:`; `PW_PROJECTS` is ignored in Actions. A new job that counts adds a step `uses:
+    ./.github/actions/test-counts` with its own `name`, `list-key`, `actions: read` and a timeout that covers the wait.
+- **Floors are raised in ratchet-tighten pull requests.** Feature pull requests do not run `npm run coverage:update`
+  (lint lock-ins of the files they changed stay fine). The coverage floor and other lint lock-ins are raised in a pull
+  request `phase3/ratchet-tighten-<YYYY-MM-DD>` at each stage close, or when the `unit` summary's notice asks for it
+  (`npm run coverage:update`, `npm run lint:baseline`). A `Coverage-drop:` pull request still commits its lower floor.
 - **The lint baseline only shrinks.** `scripts/lint/eslint-baseline.json` holds, per file under `src/` and per ESLint
   rule, the errors, the warnings and the `eslint-disable` suppressions of the security rules (`no-eval`,
   `no-implied-eval`, `no-new-func`, `no-script-url`, `react/no-danger`, `no-restricted-properties`). `npm run
@@ -71,14 +91,14 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   passed only on retry is listed in the `e2e-mocked` summary and as an annotation. It fails the job on a
   `pull_request` only when the PR changed that test's spec file (`scripts/ci/flaky-report.js --fail`); a flaky test in
   a spec the PR did not touch only warns (never block an unrelated PR). Whoever sees a foreign flake opens a
-  `KNOWN-ISSUES.md` row with an owning card and quarantines the test with `test.fixme` and the row id, never silently. A `test.fixme` raises the skipped count, so that PR also carries a `Test-skip: <K-row id>` trailer and runs `npm run counts:update-skipped`.
+  `KNOWN-ISSUES.md` row with an owning card and quarantines the test with `test.fixme` and the row id, never silently. A `test.fixme` raises the skipped count, so that PR also carries a `Test-skip: <K-row id>` trailer.
   One manual re-run is allowed for an infrastructure failure (runner, network, image pull), named in the PR.
 - **A required job that `needs` another must not pass when it is skipped** (P-39). `e2e-mocked` runs with
   `if: ${{ !cancelled() }}` and its first step fails when `build-e2e` did not succeed; a job skipped by a failed
   `needs` would otherwise count as passing under branch protection. `visual` and `e2e-real` copy the guard.
 - **Older PRs after the ratchets land.** A branch cut before 3.0-1a merged has no `scripts/` ratchets: after
-  rebasing run `npm run counts:update` (and `counts:update-skipped` if it skips tests) and `npm run lint:check`, fix
-  any new problem in its new files, and commit the counts file.
+  rebasing run `npm run lint:check` and fix any new problem in its new files. A branch that still edits
+  `docs/handoff/test-baseline.json` deletes it when it merges `master` (`git rm`): the file is gone since 3.0-10c.
 - **Coverage stays above the floor.** `docs/handoff/coverage-baseline.json` holds, for lines, statements, functions and
   branches, the measured percentage and the floor: measured minus 0.2 points (about 39 uncovered lines today). Jest's
   coverage excludes the vendored Label Studio build (`jest.collectCoverageFrom` in `package.json`; instrumenting its
@@ -381,7 +401,7 @@ Screenshot name `<id>--role<r>.png` under `e2e/__screenshots__/visual-1440/` and
 - The PR's file view shows changed PNGs side by side; the `visual-gallery` artifact shows expected, actual and diff
   for failures. Look at every changed PNG (P6).
 - **Adding a view:** add the entry; re-record fixtures; run the axe and layout specs (the new keys must be empty);
-  write its baselines with `--update '<id>'`; bump `test-baseline.json` with the new `--list` counts; name it on the
+  write its baselines with `--update '<id>'`; name it on the
   `Visual-views:` line.
 - Axe runs `wcag2a` and `wcag2aa` per view and role; layout checks 360 px overflow on every view and 20 px and 32 px
   root font on `dense` views.

@@ -18,7 +18,7 @@ Keep it short and exact: the next session starts from this note and the status t
 
 ## Tests
 
-- Added: `<n>` Jest, `<n>` Playwright (`desktop`/`mobile`/`visual-*`/`real`); `test-baseline.json` bumped: yes/no.
+- Added: `<n>` Jest, `<n>` Playwright (`desktop`/`mobile`/`visual-*`/`real`); counts in the `unit` / `e2e-mocked` summaries (`base` -> `measured`): `<…>`.
 - Characterization tests changed (with `Characterization-change:` lines): `<list or "none">`.
 - Baselines changed: visual `<view ids>`; axe and layout entries removed `<keys>`.
 - Last local run of each layer: unit `<pass/fail>`, lint `<…>`, mocked e2e `<…>`, visual `<…>`, real `<…>`.

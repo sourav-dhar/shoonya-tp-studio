@@ -44,7 +44,6 @@ public file.
 | `sessions/TEMPLATE.md`, `sessions/<date>-<task>.md` | one note per session | end of every session |
 | `CLAUDE-MEMORY-POINTER.md` | the exact text a Claude session stores in its memory | when the entry point or rules change |
 | `phase3-inventory.md` | the code survey (facts; its corrections section wins) | not edited except corrections |
-| `test-baseline.json` | test counts that may only grow (created by 3.0-1) | every PR that adds tests |
 
 Plans: `docs/superpowers/plans/phase3/stage-3.0-pipeline.md` (9 tasks, step by step), `stage-3a.md` (11 cards and
 the shared-piece contracts), `stage-3b.md` (13 cards and the rules for every screen card), `stage-3c.md` (7),
@@ -113,9 +112,9 @@ One task = one fresh session = one branch = one pull request.
     never a merged sha), record decisions with `npm run handoff:new -- decision --task <task-id>` (owner decisions:
     `owner`) and new traps with `npm run handoff:new -- issue --task <task-id>`, then fill in the files (never add rows
     to `DECISIONS.md` or `KNOWN-ISSUES.md`: they are frozen, see "Decisions and issues are files"), write
-    `docs/handoff/sessions/YYYY-MM-DD-<task-id>.md` from `sessions/TEMPLATE.md`, bump
-    `docs/handoff/test-baseline.json` to the new test counts, and hand the controller the memory pointer text from
-    `CLAUDE-MEMORY-POINTER.md` if it changed.
+    `docs/handoff/sessions/YYYY-MM-DD-<task-id>.md` from `sessions/TEMPLATE.md`, and hand the controller the memory
+    pointer text from `CLAUDE-MEMORY-POINTER.md` if it changed (test counts are not committed: CI compares each pull
+    request with what its base measured, `TESTING.md`).
 
 ## Model rule
 
@@ -245,7 +244,9 @@ After the last card of a stage merges (definition of done, item 9):
 5. Live smoke check: the owner logs in on the live app and opens one screen per card of the stage from a short list the
    controller gives (agents do not hold live passwords). Anything wrong: roll back with the puller and open a
    `KNOWN-ISSUES.md` row.
-6. Set `state: released` and `released:` in the stage's status files (the one time a branch edits other tasks' files),
+6. Open the ratchet-tighten pull request `phase3/ratchet-tighten-<date>`: `npm run coverage:update` and
+   `npm run lint:baseline` (`TESTING.md`, "Floors are raised in ratchet-tighten pull requests").
+7. Set `state: released` and `released:` in the stage's status files (the one time a branch edits other tasks' files),
    write `sessions/<date>-<stage>-close.md`.
 
 ## Public and private: what never goes into this repository
