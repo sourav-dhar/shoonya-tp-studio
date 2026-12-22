@@ -68,3 +68,14 @@ test("every way this repository builds or starts the app applies the patch first
 test("the script runs on the real checkout without a change", () => {
   execFileSync(process.execPath, [SCRIPT], { cwd: ROOT });
 });
+
+// Webpack takes a package of node_modules as unchanged while its version is, so a build cache made before a change of
+// this script would put the old Label Studio into the bundle again.
+test("every webpack cache CI restores is named by this script as well as by the lockfile", () => {
+  const ci = fs.readFileSync(path.join(ROOT, ".github", "workflows", "ci.yml"), "utf8");
+  const keys = ci.split("\n").filter((line) => /^\s+(?:restore-)?(?:key|keys): cra-/.test(line));
+  assert.ok(keys.length >= 6, `the CRA cache keys are found: ${keys.length}`);
+  for (const line of keys) {
+    assert.ok(line.includes("hashFiles('package-lock.json', 'scripts/patch-label-studio.js')"), line.trim());
+  }
+});

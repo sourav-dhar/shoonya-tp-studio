@@ -131,8 +131,8 @@ jobs:
       - uses: actions/cache@v4   # after npm ci, which deletes node_modules
         with:
           path: node_modules/.cache
-          key: cra-preview-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: cra-preview-${{ hashFiles('package-lock.json') }}-
+          key: cra-preview-${{ hashFiles('package-lock.json', 'scripts/patch-label-studio.js') }}-${{ github.sha }}
+          restore-keys: cra-preview-${{ hashFiles('package-lock.json', 'scripts/patch-label-studio.js') }}-
       - name: Production build for previews (API at the preview port)
         run: npm run build:preview
         env:
@@ -172,8 +172,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: node_modules/.cache
-          key: cra-e2e-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: cra-e2e-${{ hashFiles('package-lock.json') }}-
+          key: cra-e2e-${{ hashFiles('package-lock.json', 'scripts/patch-label-studio.js') }}-${{ github.sha }}
+          restore-keys: cra-e2e-${{ hashFiles('package-lock.json', 'scripts/patch-label-studio.js') }}-
       - run: npm run build:e2e
         env: { CI: false, DISABLE_ESLINT_PLUGIN: true, NODE_OPTIONS: --max_old_space_size=4096 }
       - uses: actions/upload-artifact@v4
@@ -340,8 +340,8 @@ jobs:
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: node_modules/.cache
-          key: cra-preview-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
-          restore-keys: cra-preview-${{ hashFiles('package-lock.json') }}-
+          key: cra-preview-${{ hashFiles('package-lock.json', 'scripts/patch-label-studio.js') }}-${{ github.sha }}
+          restore-keys: cra-preview-${{ hashFiles('package-lock.json', 'scripts/patch-label-studio.js') }}-
       - id: pw
         run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/playwright-core'].version")" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0

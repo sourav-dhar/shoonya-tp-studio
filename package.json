@@ -71,6 +71,11 @@
     "wfplayer": "^2.2.6"
   },
   "scripts": {
+    "postinstall": "node scripts/patch-label-studio.js",
+    "prestart": "node scripts/patch-label-studio.js",
+    "prebuild": "node scripts/patch-label-studio.js",
+    "prebuild:e2e": "node scripts/patch-label-studio.js",
+    "prebuild:preview": "node scripts/patch-label-studio.js",
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
