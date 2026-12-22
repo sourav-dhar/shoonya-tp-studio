@@ -115,6 +115,46 @@ describe("typing", () => {
     expect(field.value).toBe(text);
   });
 
+  it.each([
+    ["<baby_crying>"],
+    ["<uh-huh>"],
+    ["<Persistent-noise-start>"],
+    ["<long pause>"],
+    ["[cough]"],
+    ["[long pause]"],
+    ["$x^2$"],
+    ["\\fraction{a}{b}"],
+    ["\\sqrt{x + y}"],
+    ["${a}^{n}$"],
+  ])("leaves %s as typed", async (text) => {
+    await type(field, text);
+    expect(field.value).toBe(text);
+  });
+
+  it.each([
+    ["<noise> ami", "<noise> আমি"],
+    ["a < b", "আ < ব"],
+    ["[ ami ]", "[ আমি ]"],
+    ["$5 ami", "$5 আমি"],
+    ["$x$ ami", "$x$ আমি"],
+    ["\\footnote{ami}", "\\footnote{আমি}"],
+    ["ami $$$", "আমি $$$"],
+  ])("converts the prose around notation: %s", async (keys, written) => {
+    await type(field, keys);
+    expect(field.value).toBe(written);
+  });
+
+  it("leaves the tag name typed after $$$, which the transcription screen looks up", async () => {
+    await type(field, "hello$$$noise");
+    expect(field.value.endsWith("$$$noise")).toBe(true);
+  });
+
+  it("keeps the bar of a choice between hypotheses", async () => {
+    script = "devanagari";
+    await type(field, "{mera | tera} a|b");
+    expect(field.value).toBe("{मेरा | तेरा} अ|ब");
+  });
+
   it("leaves an English word alone when it is edited", async () => {
     field.value = "Google ";
     caretAt(6);
@@ -233,6 +273,55 @@ describe("undo", () => {
     await type(field, "ami");
     expect(controller.undo()).toBe(true);
     expect(field.value).toBe("ami");
+  });
+});
+
+describe("undo only reaches back over typing", () => {
+  // The same element showing another record: a table cell, a transcript segment after a page change.
+  it("forgets the words when something else changes the value", async () => {
+    await type(field, "ami ");
+    field.value = "আমি যাব";
+    expect(await undo(field)).toBe(false);
+    expect(controller.undo()).toBe(false);
+    expect(field.value).toBe("আমি যাব");
+  });
+
+  it("does not take back keys of a word that something else wrote over", async () => {
+    await type(field, "kha");
+    field.value = "খা";
+    caretAt(2);
+    field.value = "গখা";
+    caretAt(3);
+    await backspace(field);
+    expect(field.value).toBe("গখ");
+  });
+
+  it("forgets the words when the field is left", async () => {
+    await type(field, "ami ");
+    field.blur();
+    field.focus();
+    expect(await undo(field)).toBe(false);
+  });
+
+  it.each(["deleteContentBackward", "deleteByCut", "insertFromPaste", "insertFromDrop", "historyUndo"])(
+    "leaves Ctrl+Z to the browser and the screen after %s",
+    async (inputType) => {
+      await type(field, "ami ");
+      edit(field, inputType.startsWith("insert") ? "pasted" : "", inputType);
+      await settle();
+      const value = field.value;
+      expect(await undo(field)).toBe(false);
+      expect(field.value).toBe(value);
+    },
+  );
+
+  it("leaves Ctrl+Z alone after a selection was typed over", async () => {
+    field.value = "OLD ";
+    caretAt(4);
+    await type(field, "ami ");
+    field.setSelectionRange(0, 4);
+    await type(field, "x");
+    expect(await undo(field)).toBe(false);
   });
 });
 
