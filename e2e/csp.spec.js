@@ -61,8 +61,8 @@ const PROJECT_ROW = {
   is_published: true,
 };
 
-// The transliteration library asks AI4Bharat for its language list (K-122). No request of this file may reach the
-// live service: what gets past the spec's own answers is caught here, aborted, and fails the test.
+// AI4Bharat's transliteration service was asked for a language list by the library the app used (K-122). Nothing asks
+// it now; no request of this file may reach the live service: what gets past the answer below is aborted and fails.
 const XLIT = "https://xlit-api.ai4bharat.org";
 let reachedXlit;
 let answeredXlit;
@@ -231,8 +231,8 @@ test.describe("signed-in pages", () => {
       }
       await page.waitForTimeout(1200);
       expect(await csp.problems()).toEqual([]);
-      // The transliteration screen asks for the language list and the spec answered it: the guard above is not idle.
-      if (route === "/#/transliteration/") expect(answeredXlit).toBeGreaterThan(0);
+      // The transliteration screen types in the browser: it asks the transliteration service for nothing.
+      if (route === "/#/transliteration/") expect(answeredXlit).toBe(0);
     });
   }
 
