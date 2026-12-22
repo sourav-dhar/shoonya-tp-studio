@@ -12,7 +12,7 @@ import PresetPicker from "./PresetPicker";
 import ProblemSummary from "./ProblemSummary";
 import QuestionEditor from "./QuestionEditor";
 import callApi from "./callApi";
-import { inputId, sectionTitle, tooLong } from "./layout";
+import { ADD_FIELD, inputId, sectionTitle, tooLong } from "./layout";
 import { emptySchema, schemaReducer, toSchema } from "./schemaModel";
 
 const ADD_QUESTION = "schema-add-question";
@@ -118,6 +118,7 @@ const SchemaBuilder = () => {
   const [ask, setAsk] = useState(null);
   const [loaded, setLoaded] = useState(null); // the preset just loaded, before any change
   const loading = useRef(false);
+  const checks = useRef(0); // only the answer to the latest check of the form on screen is shown
 
   useEffect(() => {
     if (loading.current) {
@@ -131,6 +132,7 @@ const SchemaBuilder = () => {
 
   const loadPreset = (preset) => {
     loading.current = true;
+    checks.current += 1;
     setAsk(null);
     setCheck({ busy: false, result: null, schema: null, of: null });
     dispatch({ type: "loadPreset", schema: preset.schema });
@@ -164,11 +166,31 @@ const SchemaBuilder = () => {
     });
   };
 
+  const removeField = (field, index) => {
+    const remove = () => {
+      setAsk(null);
+      focus(ADD_FIELD);
+      dispatch({ type: "removeField", id: field.id });
+    };
+    const users = state.questions.flatMap((q, i) => (q.target === field.id || q.prefill_field === field.id ? [i + 1] : []));
+    if (!users.length) return remove();
+    return setAsk({
+      title: `Remove field ${index + 1}?`,
+      text: `It is used by question${users.length > 1 ? "s" : ""} ${users.join(", ")}. Without it they point at the main text and lose any text filled in from it.`,
+      yes: "Remove it",
+      no: "Keep it",
+      onYes: remove,
+    });
+  };
+
   const runCheck = async () => {
     const schema = toSchema(state);
     const of = state;
+    checks.current += 1;
+    const mine = checks.current;
     setCheck({ busy: true, result: null, schema: null, of: null });
     const { status, data } = await callApi(new ValidateSchemaAPI(schema));
+    if (mine !== checks.current) return;
     setCheck({ busy: false, result: ValidateSchemaAPI.readResult(status, data), schema, of });
   };
 
@@ -241,7 +263,13 @@ const SchemaBuilder = () => {
               {columns.notice}
             </Typography>
           )}
-          <FieldListEditor state={state} columns={columns.rows} dispatch={dispatch} focus={focus} />
+          <FieldListEditor
+            state={state}
+            columns={columns.rows}
+            dispatch={dispatch}
+            focus={focus}
+            onRemove={removeField}
+          />
         </Section>
 
         <Section id="schema-questions" title="Questions">
@@ -279,7 +307,8 @@ const SchemaBuilder = () => {
         <Section id="schema-check" title="Check the form">
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-start" }}>
             {/* always there, so that what appears in it is announced; problems announce themselves (role alert) */}
-            <Box role="status" sx={{ alignSelf: "stretch", "&:empty": { display: "none" } }}>
+            {/* empty, it is taken out of the column's gaps but stays known to screen readers */}
+            <Box role="status" sx={{ alignSelf: "stretch", "&:empty": { position: "absolute" } }}>
               {check.result && check.of !== state && (
                 <Typography variant="body2" sx={{ mb: 1 }}>
                   You have changed the form since this check. Check it again.

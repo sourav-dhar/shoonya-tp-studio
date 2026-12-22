@@ -27,7 +27,11 @@ const DROPDOWN_ABOVE = 12;
 /** What the types without options will do. Their settings get controls in card P2-1c and are kept until then. */
 function settingsText(question) {
   if (question.type === "rating") return `A whole number from ${question.min ?? 1} to ${question.max ?? 5}.`;
-  if (question.type === "number") return "A number typed by the annotator.";
+  if (question.type === "number") {
+    const { min, max } = question;
+    const limits = [min !== undefined && `at least ${min}`, max !== undefined && `at most ${max}`].filter(Boolean);
+    return `A number typed by the annotator${limits.length ? `, ${limits.join(" and ")}` : ""}.`;
+  }
   if (question.type === "text") return "A box to write in.";
   if (question.type === "span_labels") return "The annotator selects words in the main text and picks a label.";
   return "";
@@ -40,6 +44,14 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
   const suggestDropdown =
     question.type === "single_choice" && count > DROPDOWN_ABOVE && question.layout !== "dropdown";
   const update = (changes) => dispatch({ type: "updateQuestion", id: question.id, changes });
+  const changeType = (type) => {
+    // a rating's scale and a number's limits share their keys but not their meaning: one must not become the other
+    const numeric = ["rating", "number"];
+    if (type !== question.type && numeric.includes(type) && numeric.includes(question.type)) {
+      update({ min: undefined, max: undefined });
+    }
+    dispatch({ type: "setQuestionType", id: question.id, questionType: type });
+  };
   const titleError = tooLong(question.title, 200);
   const nameError = tooLong(question.name, 40);
   const helpError = tooLong(question.description, 500);
@@ -74,7 +86,7 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
           label="Answer type"
           size="small"
           value={question.type}
-          onChange={(e) => dispatch({ type: "setQuestionType", id: question.id, questionType: e.target.value })}
+          onChange={(e) => changeType(e.target.value)}
         >
           {QUESTION_TYPES.map((type) => (
             <MenuItem key={type.value} value={type.value}>

@@ -1,5 +1,6 @@
 /** The pieces the builder's parts share: ids for focus, the row frame and the only client hint about length. */
 
+export const ADD_FIELD = "schema-add-field";
 export const inputId = (row) => `schema-${row.id}-main`;
 export const upId = (row) => `schema-${row.id}-up`;
 export const downId = (row) => `schema-${row.id}-down`;

@@ -3,7 +3,7 @@ import PropTypes from "prop-types";
 import { Box, Button, FormControlLabel, MenuItem, Radio, TextField, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import RowHeader from "./RowHeader";
-import { grid, inputId, readableLabel, rowFrame, tooLong } from "./layout";
+import { ADD_FIELD, grid, inputId, readableLabel, rowFrame, tooLong } from "./layout";
 
 const FIELD_TYPES = [
   { value: "text", name: "Short text" },
@@ -35,13 +35,12 @@ ColumnChoice.propTypes = {
 };
 
 /** What annotators see: one row per piece of the record that the form shows. */
-const FieldListEditor = ({ state, columns, dispatch, focus }) => {
+const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
   const { fields } = state;
   const shown = fields.filter((f) => f.type !== "metadata");
   // the server takes the first text field when none is marked
   const primary = shown.find((f) => f.primary) || shown[0];
   const used = new Set(fields.map((f) => f.source || f.name));
-  const addId = "schema-add-field";
   const newRow = () => focus(inputId({ id: `r${state.nextId}` }));
   const update = (field, changes) => dispatch({ type: "updateField", id: field.id, changes });
 
@@ -63,10 +62,7 @@ const FieldListEditor = ({ state, columns, dispatch, focus }) => {
               headingId={headingId}
               focus={focus}
               onMove={(by) => dispatch({ type: "moveField", id: field.id, by })}
-              onRemove={() => {
-                focus(addId);
-                dispatch({ type: "removeField", id: field.id });
-              }}
+              onRemove={() => onRemove(field, index)}
             />
             <Box sx={grid("repeat(2, minmax(0, 1fr))")}>
               <TextField
@@ -165,7 +161,7 @@ const FieldListEditor = ({ state, columns, dispatch, focus }) => {
           </TextField>
         )}
         <Button
-          id={addId}
+          id={ADD_FIELD}
           variant="outlined"
           startIcon={<AddIcon />}
           onClick={() => {
@@ -185,6 +181,7 @@ FieldListEditor.propTypes = {
   columns: PropTypes.arrayOf(PropTypes.shape({ key: PropTypes.string.isRequired })).isRequired,
   dispatch: PropTypes.func.isRequired,
   focus: PropTypes.func.isRequired,
+  onRemove: PropTypes.func.isRequired,
 };
 
 export default FieldListEditor;
