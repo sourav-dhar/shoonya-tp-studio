@@ -33,7 +33,40 @@ export const entriesToSave = ({ from_name, value }, config) => {
 // asked for (auto-save, Clear All) would delete it.
 export const cannotShow = (row, config) => {
   const names = new Set(Array.from(String(config).matchAll(/\sname\s*=\s*(["'])(.*?)\1/g), (match) => match[2]));
-  return (row?.result || []).some(
+  const result = Array.isArray(row?.result) ? row.result : [];
+  return result.some(
     ({ type, from_name, to_name }) => type !== "relation" && from_name && !(names.has(from_name) && names.has(to_name)),
   );
+};
+
+// What the review and super check screens say for a row that cannotShow.
+export const CANNOT_SHOW_REVIEW =
+  "Some saved answers cannot be shown with this project's form. Auto-save is off; saving would remove them.";
+
+// What they say for a skipped or sent back row that holds answers of its own, while the screen shows those below it.
+export const KEPT_ANSWERS =
+  "Auto-save is off to keep the answers you saved on this task. Saving replaces them with the ones shown.";
+
+export const holdsAnswers = (row) => Array.isArray(row?.result) && row.result.length > 0;
+
+// The statuses of submitted work: of an annotator, a reviewer and a super checker.
+const SUBMITTED = [
+  "labeled",
+  "accepted",
+  "accepted_with_minor_changes",
+  "accepted_with_major_changes",
+  "to_be_revised",
+  "validated",
+  "validated_with_changes",
+  "rejected",
+];
+
+// Why a Draft of the `loaded` row must not be sent, or null. `stored` is a fresh read of the task's rows: a screen left
+// open in a second tab would otherwise put a submitted answer back to draft, with the old answers.
+export const draftRefusal = (loaded, stored) => {
+  if (!Array.isArray(stored)) return "Error in saving annotation";
+  const row = stored.find(({ id }) => id === loaded.id);
+  return row && (row.annotation_status === loaded.annotation_status || !SUBMITTED.includes(row.annotation_status))
+    ? null
+    : "Nothing was saved: this task was saved elsewhere. Reload the page.";
 };

@@ -59,7 +59,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { cannotShow, editableRow, entriesToSave } from "./annotationSave";
+import { cannotShow, draftRefusal, editableRow, entriesToSave } from "./annotationSave";
 
 const filterAnnotations = (
   annotations,
@@ -169,6 +169,7 @@ const AUDIO_PROJECT_SAVE_CHECK = [
 
 const LabelStudioWrapper = ({
   annotationNotesRef,
+  notesTaskId,
   loader,
   showLoader,
   hideLoader,
@@ -209,6 +210,14 @@ const LabelStudioWrapper = ({
   const [autoSave, setAutoSave] = useState(true);
   let isAudioProject = useRef();
   const { projectId, taskId } = useParams();
+  // The task Label Studio holds: null from the moment the URL names another one, because the last task stays on screen
+  // while the next loads, with its notes already emptied, and nothing may be auto-saved then.
+  const urlTaskId = useRef();
+  const shownTaskId = useRef(null);
+  if (urlTaskId.current !== taskId) {
+    urlTaskId.current = taskId;
+    shownTaskId.current = null;
+  }
   const userData = useSelector((state) => state.fetchLoggedInUserData.data);
   let loaded = useRef();
 
@@ -285,7 +294,17 @@ const LabelStudioWrapper = ({
       }));});
   }, []);
 
+  // The notes to send with a save. Nothing, so that the server keeps its own, while the box is empty only because the
+  // saved notes are not in it yet.
+  const notesToSend = () => {
+    const editor = annotationNotesRef.current.getEditor();
+    return notesTaskId.current !== urlTaskId.current && !editor.getText().trim()
+      ? undefined
+      : JSON.stringify(editor.getContents());
+  };
+
   const tasksComplete = (id) => {
+    shownTaskId.current = null; // the notes are about to be emptied: no auto-save from here
     if (id) {
       resetNotes();
       // navigate(`/projects/${projectId}/task/${id}`, {replace: true});
@@ -321,6 +340,17 @@ const LabelStudioWrapper = ({
     let interfaces = [];
 
     if (predictions == null) predictions = [];
+    shownTaskId.current = taskData.id;
+    // Left over from the task before this one.
+    setAutoSave(true);
+    setDisableBtns(false);
+    setDisableButton(false);
+    setFilterMessage(null);
+    // The last task's language and domain choice must not be saved into this one.
+    selectedLanguages.current = [];
+    ocrDomain.current = undefined;
+    setSelectedL([]);
+    setOcrD("");
     const [filteredAnnotations, disableLSFControls, disableSkip] =
       filterAnnotations(
         annotations,
@@ -536,7 +566,7 @@ const LabelStudioWrapper = ({
               load_time.current,
               annotation.lead_time,
               "skipped",
-              JSON.stringify(annotationNotesRef.current.getEditor().getContents())
+              notesToSend()
             ).then(() => {
               getNextProject(projectId, taskData.id).then((res) => {
                 hideLoader();
@@ -615,32 +645,49 @@ const LabelStudioWrapper = ({
                   temp[i].value.text = entriesToSave(temp[i], labelConfig);
                 }
               }
-              patchAnnotation(
-                taskId,
-                temp,
-                row.id,
-                load_time.current,
-                row.lead_time,
-                annotation_status.current,
-                JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
-                false,
-                selectedLanguages,
-                ocrDomain
-              ).then((res) => {
-                hideLoader();
-                if (res.status !== 200) {
-                  setSnackbarInfo({
-                    open: true,
-                    message: "Error in saving annotation",
-                    variant: "error",
-                  });
-                } else if (localStorage.getItem("labelAll"))
-                  getNextProject(projectId, taskData.id).then((res) => {
-                    tasksComplete(res?.id || null);
-                  });
-                else {
-                  window.location.reload();
+              const status = annotation_status.current;
+              // Read what is sent now: the user may be on another task when the stored row has been read.
+              const notes = notesToSend();
+              const loadedAt = load_time.current;
+              const languages = { current: selectedLanguages.current };
+              const domain = { current: ocrDomain.current };
+              const check =
+                status === "draft"
+                  ? fetchAnnotation(taskId).then((stored) => draftRefusal(row, stored))
+                  : Promise.resolve(null);
+              check.then((refusal) => {
+                if (refusal) {
+                  hideLoader();
+                  setSnackbarInfo({ open: true, message: refusal, variant: "error" });
+                  return;
                 }
+                patchAnnotation(
+                  taskId,
+                  temp,
+                  row.id,
+                  loadedAt,
+                  row.lead_time,
+                  status,
+                  notes,
+                  false,
+                  languages,
+                  domain
+                ).then((res) => {
+                  hideLoader();
+                  if (res.status !== 200) {
+                    setSnackbarInfo({
+                      open: true,
+                      message: "Error in saving annotation",
+                      variant: "error",
+                    });
+                  } else if (localStorage.getItem("labelAll"))
+                    getNextProject(projectId, taskData.id).then((res) => {
+                      tasksComplete(res?.id || null);
+                    });
+                  else {
+                    window.location.reload();
+                  }
+                });
               });
             } else
               setSnackbarInfo({
@@ -869,6 +916,9 @@ const LabelStudioWrapper = ({
     if (
       autoSave &&
       lsfRef.current?.store?.annotationStore?.selected &&
+      taskData?.id === shownTaskId.current && String(taskData?.id) === urlTaskId.current &&
+      // the saved notes are in the box: an empty one must not be written over them
+      notesTaskId.current === urlTaskId.current &&
       taskData.task_status.toLowerCase() !== "labeled"
     ) {
       if (taskData?.annotation_status !== "freezed") {
@@ -890,7 +940,7 @@ const LabelStudioWrapper = ({
             load_time.current,
             row.lead_time,
             row.annotation_status,
-            JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+            notesToSend(),
             true,
             selectedLanguages,
             ocrDomain
@@ -938,7 +988,7 @@ const LabelStudioWrapper = ({
             load_time.current,
             row.lead_time,
             row.annotation_status,
-            JSON.stringify(annotationNotesRef.current.getEditor().getContents()),
+            notesToSend(),
             true,
             selectedLanguages,
             ocrDomain
@@ -1722,6 +1772,8 @@ export default function LSF() {
   const [showGlossary, setShowGlossary] = useState(false);
   const annotationNotesRef = useRef(null);
   const reviewNotesRef = useRef(null);
+  // The task whose saved notes are in the notes boxes; null while they are empty only because they are not read yet.
+  const notesTaskId = useRef(null);
   const { taskId } = useParams();
   const [taskData, setTaskData] = useState([]);
   const [annotationtext,setannotationtext] = useState('')
@@ -1783,8 +1835,19 @@ export default function LSF() {
   };
 
   useEffect(() => {
+    // an answer for a task that has been left must not fill the next one's boxes
+    let left = false;
     fetchAnnotation(taskId).then((data) => {
-      if (data && Array.isArray(data) && data.length > 0) {
+      if (left) return;
+      if (!Array.isArray(data)) {
+        setAlertData({
+          open: true,
+          message: "The saved notes could not be loaded, so auto-save is off. Reload the page.",
+          variant: "error",
+        });
+        return;
+      }
+      if (data.length > 0) {
         console.log(annotationNotesRef);
         annotationNotesRef.current.value = data[0].annotation_notes ?? "";
         reviewNotesRef.current.value = data[0].review_notes ?? "";
@@ -1816,10 +1879,15 @@ export default function LSF() {
         setannotationtext(annotationNotesRef.current.getEditor().getText());
         setreviewtext(reviewNotesRef.current.getEditor().getText());
       }
+      notesTaskId.current = taskId;
     });
+    return () => {
+      left = true;
+    };
   }, [taskId]);
 
   const resetNotes = () => {
+    notesTaskId.current = null;
     setShowNotes(false);
     annotationNotesRef.current.getEditor().setContents([]);
     reviewNotesRef.current.getEditor().setContents([]);
@@ -2010,6 +2078,7 @@ export default function LSF() {
           getTaskData={getTaskData}
           resetNotes={() => resetNotes()}
           annotationNotesRef={annotationNotesRef}
+          notesTaskId={notesTaskId}
           loader={loader}
           showLoader={showLoader}
           hideLoader={hideLoader}

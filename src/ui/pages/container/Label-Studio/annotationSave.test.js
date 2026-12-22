@@ -1,4 +1,4 @@
-import { editableRow, entriesToSave, rowOf, cannotShow } from "./annotationSave";
+import { editableRow, entriesToSave, rowOf, cannotShow, draftRefusal } from "./annotationSave";
 
 const rows = [{ id: 21 }, { id: 22 }];
 
@@ -80,5 +80,45 @@ describe("cannotShow", () => {
     expect(cannotShow({ result: [{ type: "relation", from_id: "a", to_id: "b" }] }, config)).toBe(false);
     expect(cannotShow({ result: [] }, config)).toBe(false);
     expect(cannotShow(undefined, config)).toBe(false);
+  });
+
+  // Skip on the review screens used to store the notes string as the answers.
+  it("passes over a row whose answers are not a list", () => {
+    expect(cannotShow({ result: '{"ops":[]}' }, config)).toBe(false);
+  });
+});
+
+describe("draftRefusal", () => {
+  const loaded = { id: 22, annotation_status: "draft" };
+  const stored = (annotation_status) => [{ id: 21, annotation_status: "labeled" }, { id: 22, annotation_status }];
+  const elsewhere = "Nothing was saved: this task was saved elsewhere. Reload the page.";
+
+  it.each([
+    "labeled",
+    "accepted",
+    "accepted_with_minor_changes",
+    "accepted_with_major_changes",
+    "to_be_revised",
+    "validated",
+    "validated_with_changes",
+    "rejected",
+  ])("refuses a Draft once the row has been submitted as %s", (status) => {
+    expect(draftRefusal(loaded, stored(status))).toBe(elsewhere);
+  });
+
+  it.each(["draft", "unlabeled", "unreviewed", "unvalidated", "skipped"])("lets a Draft over %s work", (status) => {
+    expect(draftRefusal(loaded, stored(status))).toBeNull();
+  });
+
+  it("lets a submitted row be saved as draft when this screen loaded it submitted", () => {
+    expect(draftRefusal({ id: 22, annotation_status: "accepted" }, stored("accepted"))).toBeNull();
+  });
+
+  it("refuses when the row is gone", () => {
+    expect(draftRefusal({ id: 99, annotation_status: "draft" }, stored("draft"))).toBe(elsewhere);
+  });
+
+  it("refuses, as a failed save, when the stored rows cannot be read", () => {
+    expect(draftRefusal(loaded, new Error("Network Error"))).toBe("Error in saving annotation");
   });
 });
