@@ -40,6 +40,7 @@ export function open({ routes = {}, dataset = DATASET, jobs = [], beside = null 
   env.http = mockHttp({
     "GET /data/instances/7": { body: dataset },
     "GET /projects/language_choices/": { body: LANGUAGES },
+    "GET /workspaces/": { body: [{ id: 3, workspace_name: "Field work", is_archived: false }] },
     "GET /hub/imports/": { body: { count: jobs.length, results: jobs } },
     "POST /hub/imports/": ({ body }) => ({ status: 201, body: created[body.kind]() }),
     "GET /hub/imports/11/": inTurn(checked()),

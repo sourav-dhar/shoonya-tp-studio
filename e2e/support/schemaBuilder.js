@@ -67,6 +67,7 @@ async function mockBuilder(page, { role = 5, preview, fixtures } = {}) {
 async function useKeepDrop(page) {
   await page.getByRole("button", { name: /^Ready-made form/ }).click();
   await page.getByRole("option", { name: keepDrop.title }).click();
+  await expect(page.locator(".MuiPopover-root:not(.MuiModal-hidden)")).toHaveCount(0);
   await page.getByRole("button", { name: "Use this form" }).click();
 }
 
@@ -88,7 +89,8 @@ async function expectNoSideScroll(page) {
 // On the phone project the app bar makes the page 401px wide (K-112), so the visual viewport is offset from the
 // layout viewport and Playwright's own hit test misses. A real pointer at the control's place reaches it.
 async function pressAt(page, locator) {
-  await locator.scrollIntoViewIfNeeded();
+  // in the middle of the window: at the top it would be behind the shell's header
+  await locator.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
   const box = await locator.boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }

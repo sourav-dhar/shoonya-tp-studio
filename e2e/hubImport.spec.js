@@ -100,6 +100,7 @@ async function open(page, { role = 5, path = "/#/datasets/7/import-from-hub", jo
   const api = await mockApi(page, {
     fixtures: {
       "GET /users/account/me/fetch": ME(role),
+      "GET /workspaces": [{ id: 3, workspace_name: "Field work", is_archived: false }],
       "GET /data/instances/7": DATASET,
       "GET /data/instances/accepted_filetypes": ["csv"],
       "GET /projects/language_choices": LANGUAGES,
@@ -354,7 +355,7 @@ test("map the columns, sample, acknowledge the licence and import, with the keyb
 
   await expect(page.getByRole("link", { name: "Create a project from this dataset" })).toHaveAttribute(
     "href",
-    "#/annotation-schema/new?dataset=7"
+    "#/create-annotation-project/3?dataset=7"
   );
   expect(await pwnedAnywhere(page)).toEqual([]);
   expect(await countAnywhere(page, "main img, main script, main iframe, main [onerror]")).toBe(0);

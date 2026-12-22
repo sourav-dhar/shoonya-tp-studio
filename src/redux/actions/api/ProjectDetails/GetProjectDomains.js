@@ -6,10 +6,11 @@ import ENDPOINTS from "../../../../config/apiendpoint";
 import constants from '../../../constants';
 
 export default class GetProjectDomainsAPI extends API {
-  constructor(timeout = 2000) {
+  /** `includeHidden` also asks for the types the list leaves out (CustomAnnotation, card P2-2b). */
+  constructor(timeout = 2000, { includeHidden = false } = {}) {
     super("GET", timeout, false);
     this.type = constants.GET_PROJECT_DOMAINS
-    this.endpoint = `${super.apiEndPointAuto()}${ENDPOINTS.getProjects}types/`;
+    this.endpoint = `${super.apiEndPointAuto()}${ENDPOINTS.getProjects}types/${includeHidden ? "?include_hidden=1" : ""}`;
   }
 
   processResponse(res) {
