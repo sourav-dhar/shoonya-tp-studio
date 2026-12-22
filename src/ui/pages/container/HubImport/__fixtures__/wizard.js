@@ -36,7 +36,7 @@ export const inTurn = (...answers) => {
 
 const created = { inspect: () => jobOf(), preview: () => jobOf({ id: 12, kind: "preview" }), import: () => imported() };
 
-export function open({ routes = {}, dataset = DATASET, jobs = [] } = {}) {
+export function open({ routes = {}, dataset = DATASET, jobs = [], beside = null } = {}) {
   env.http = mockHttp({
     "GET /data/instances/7": { body: dataset },
     "GET /projects/language_choices/": { body: LANGUAGES },
@@ -49,11 +49,17 @@ export function open({ routes = {}, dataset = DATASET, jobs = [] } = {}) {
   const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
   return {
     user,
-    ...renderWithProviders(<HubImportWizard />, {
-      role: 5,
-      route: "/datasets/7/import-from-hub",
-      path: "/datasets/:datasetId/import-from-hub",
-    }),
+    ...renderWithProviders(
+      <>
+        {beside}
+        <HubImportWizard />
+      </>,
+      {
+        role: 5,
+        route: "/datasets/7/import-from-hub",
+        path: "/datasets/:datasetId/import-from-hub",
+      }
+    ),
   };
 }
 

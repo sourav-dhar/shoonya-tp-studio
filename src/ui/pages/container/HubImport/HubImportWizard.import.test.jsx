@@ -1,4 +1,6 @@
+import React from "react";
 import { screen, within } from "@testing-library/react";
+import { Link } from "react-router-dom";
 import {
   DATASET,
   chooseOption,
@@ -377,4 +379,105 @@ it("says so when the languages cannot be read, and reads them again on request",
   await press(screen.getByRole("button", { name: "Read it again" }));
   await chooseOption(user, language(), "Kokborok");
   expect(language()).toHaveTextContent("Kokborok");
+});
+
+// Review of pull request 61: what is followed after a refused Start may be a colleague's import.
+
+const theirs = (over = {}) =>
+  imported({
+    state: "running",
+    repo_id: "other/colleague-data",
+    config: "cfg_x",
+    split: "validation",
+    progress: { accepted: 9 },
+    ...over,
+  });
+
+/** A page whose Start is answered by `onImport`, with `theirs` in the list once it was pressed. */
+function openWithAnother(onImport) {
+  let pressed = false;
+  const answer = ({ body }) => {
+    if (body.kind !== "import") return { status: 201, body: body.kind === "inspect" ? checked() : mappable() };
+    pressed = true;
+    return onImport();
+  };
+  return open({
+    routes: {
+      "POST /hub/imports/": answer,
+      "GET /hub/imports/": () => ({ body: { count: 1, results: pressed ? [theirs()] : [] } }),
+      "GET /hub/imports/13/": inTurn(theirs()),
+    },
+  });
+}
+
+const importRegion = () => screen.getByRole("region", { name: "7. Import" });
+const offline = () => {
+  throw new Error("offline");
+};
+
+it.each([
+  [
+    "a 409",
+    () => ({ status: 409, body: { message: "Another import of your organisation is still running." } }),
+    "Another import of your organisation is still running.",
+  ],
+  ["a lost answer", offline, "The server could not be reached."],
+  ["a 502", () => ({ status: 502, body: {} }), "The server could not be reached."],
+  ["a 504", () => ({ status: 504, body: {} }), "The server could not be reached."],
+])("after %s, keeps the message beside the import it follows and says what that one reads", async (_, onImport, message) => {
+  const { user } = openWithAnother(onImport);
+  await startImport(user);
+  await tick(2000);
+  await settle();
+  expect(within(importRegion()).getByRole("alert")).toHaveTextContent(message);
+  expect(within(importRegion()).getByRole("alert")).toHaveTextContent("check what it reads before you cancel it");
+  expect(within(importRegion()).getByText("Reading from", { selector: "dt" })).toBeInTheDocument();
+  expect(within(importRegion()).getByText("other/colleague-data")).toBeInTheDocument();
+  expect(within(importRegion()).getByText("cfg_x")).toBeInTheDocument();
+  expect(within(importRegion()).getByText("validation")).toBeInTheDocument();
+  expect(within(importRegion()).getByRole("button", { name: "Cancel the import" })).toBeInTheDocument();
+});
+
+it("says what a running import reads when it is taken up on opening, without a warning", async () => {
+  open({ jobs: [theirs()], routes: { "GET /hub/imports/13/": inTurn(theirs()) } });
+  await settle();
+  const region = screen.getByRole("region", { name: "Import in progress" });
+  expect(within(region).getByText("other/colleague-data")).toBeInTheDocument();
+  expect(within(region).getByText("cfg_x")).toBeInTheDocument();
+  expect(within(region).getByText("validation")).toBeInTheDocument();
+  expect(within(region).getByText("Started", { selector: "dt" })).toBeInTheDocument();
+  expect(within(region).queryByRole("alert")).toBeNull();
+});
+
+it("takes up a running import when the dataset itself may not be read (Admin, 403)", async () => {
+  open({
+    jobs: [theirs()],
+    routes: {
+      "GET /data/instances/7": { status: 403, body: { message: "You do not have enough permissions." } },
+      "GET /hub/imports/13/": inTurn(theirs()),
+    },
+  });
+  await settle();
+  expect(screen.getByRole("button", { name: "Cancel the import" })).toBeInTheDocument();
+});
+
+it("starts afresh for another dataset", async () => {
+  const list = ({ url }) => {
+    const results = url.includes("dataset_instance_id=7") ? [theirs()] : [];
+    return { body: { count: results.length, results } };
+  };
+  const { user } = open({
+    beside: <Link to="/datasets/8/import-from-hub">the other dataset</Link>,
+    routes: {
+      "GET /data/instances/8": { body: { ...DATASET, instance_id: 8, instance_name: "Another" } },
+      "GET /hub/imports/": list,
+      "GET /hub/imports/13/": inTurn(theirs()),
+    },
+  });
+  await settle();
+  await user.type(screen.getByRole("textbox", { name: /^Repository/ }), "a/b");
+  await press(screen.getByRole("link", { name: "the other dataset" }));
+  expect(screen.getByText("Another")).toBeInTheDocument();
+  expect(screen.getByRole("textbox", { name: /^Repository/ })).toHaveValue("");
+  expect(screen.queryByRole("button", { name: "Cancel the import" })).toBeNull();
 });

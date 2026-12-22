@@ -1,5 +1,5 @@
 import React from "react";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ImportFromHubButton from "./ImportFromHubButton";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
@@ -84,4 +84,54 @@ it("closes and gives the focus back to the button", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(button()).toHaveFocus();
+});
+
+// Review of pull request 61: closing the dialog must not lead to a second copy of the same items.
+
+const closeAndReopen = async () => {
+  await userEvent.click(screen.getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await userEvent.click(button());
+};
+
+it("remembers, when closed and opened again, that the copy was made", async () => {
+  open();
+  await openDialog();
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  await screen.findByRole("link", { name: "Open the new dataset" });
+  await closeAndReopen();
+  expect(screen.getByRole("link", { name: "Open the new dataset" })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+  expect(posts()).toHaveLength(1);
+});
+
+it("remembers, when closed and opened again, that the copy is being made", async () => {
+  open();
+  await openDialog();
+  const answer = global.fetch;
+  let release;
+  global.fetch = (input, init) =>
+    new Promise((resolve) => {
+      release = () => resolve(answer(input, init));
+    });
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  await closeAndReopen();
+  expect(screen.getByRole("button", { name: "Copy" })).toHaveAttribute("aria-disabled", "true");
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  await act(async () => release());
+  expect(await screen.findByRole("link", { name: "Open the new dataset" })).toBeInTheDocument();
+  expect(posts()).toHaveLength(1);
+});
+
+it.each([502, 504])("after a %s, says to look for the dataset before trying again", async (status) => {
+  open({ copy: { status, body: {} } });
+  await openDialog();
+  await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent("Look in the list of datasets before trying again.");
+});
+
+it("says that items over 512 KB are left out", async () => {
+  open();
+  await openDialog();
+  expect(screen.getByRole("dialog")).toHaveTextContent("An item over 512 KB is left out.");
 });

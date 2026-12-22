@@ -369,6 +369,9 @@ test("an import that is running when the page opens can be cancelled", async ({ 
     jobs: { 13: [importing({ state: "cancel_requested", progress: { accepted: 41 } })] },
   });
   await expect(page.getByRole("heading", { level: 2, name: "Import in progress" })).toBeVisible();
+  // what it reads is said before it can be cancelled: it may be a colleague's
+  const region = page.getByRole("region", { name: "Import in progress" });
+  await expect(region.getByText("HuggingFaceFW/fineweb-2: trp_Latn, train")).toBeVisible();
   const cancel = page.getByRole("button", { name: "Cancel the import" });
   await cancel.focus();
   await page.keyboard.press("Enter");
