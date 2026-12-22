@@ -575,8 +575,11 @@ useEffect(() => {
                   if (res.status !== 200) {
                     hideLoader();
                     setSnackbarInfo({ open: true, message: saveErrorMessage(projectType, res, "Error in saving annotation"), variant: "error" });
-                    // Saving stopped auto-save; on a custom form what stays on screen is still not stored.
-                    if (projectType === "CustomAnnotation") setAutoSave(mayAutoSave);
+                    // Saving stopped auto-save; on a custom form what stays on screen is still not stored. A late answer
+                    // must not turn it on for another task, which may have it off to keep stored answers.
+                    if (projectType === "CustomAnnotation" && urlTaskId.current === String(taskData.id)) {
+                      setAutoSave(mayAutoSave);
+                    }
                   } else if (localStorage.getItem("labelAll"))
                     getNextProject(projectId, taskData.id, "supercheck").then(
                       (res) => {

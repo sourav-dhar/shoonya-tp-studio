@@ -38,6 +38,7 @@ import { labelConfigJS } from './labelConfigJSX';
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
 import { entriesToSave, rowOf } from "./annotationSave";
+import { saveFailure } from "../../../../utils/annotationRefusal";
 //used just in postAnnotation to support draft status update.
 
 const LabelStudioWrapper = ({annotationNotesRef, loader, showLoader, hideLoader, resetNotes}) => {
@@ -226,6 +227,11 @@ useEffect(() => {
       ];
     }
 
+    // As on the annotator screen: a custom project's save that is not stored keeps the answers. Label Studio then
+    // calls the button Update, though there is no row yet: that press has to create it.
+    let unsaved = null;
+    let submit;
+
     if (rootRef.current) {
       if (lsfRef.current) {
         lsfRef.current.destroy();
@@ -261,7 +267,8 @@ useEffect(() => {
           }
           load_time = new Date();
         },
-        onSubmitAnnotation: function (ls, annotation) {
+        onSubmitAnnotation: (submit = function (ls, annotation) {
+          unsaved = null;
           let temp = annotation.serializeAnnotation();
           let ids = new Set();
           let countLables = 0;         
@@ -292,6 +299,15 @@ useEffect(() => {
                 annotation_status.current,
                 annotationNotesRef.current.value
               ).then((res) => {
+                const failure =
+                  ProjectDetails?.project_type === "CustomAnnotation" &&
+                  saveFailure(res, "Error in saving annotation");
+                if (failure) {
+                  unsaved = annotation.id;
+                  hideLoader();
+                  setSnackbarInfo({ open: true, message: failure, variant: "error" });
+                  return;
+                }
                 if (localStorage.getItem("labelAll"))
                   getNextProject(projectId, taskData.id).then((res) => {
                     hideLoader();
@@ -310,7 +326,7 @@ useEffect(() => {
               message: "Task is frozen",
               variant: "error",
             });
-        }},
+        }}),
 
         onSkipTask: function () {
         //   message.warning('Notes will not be saved for skipped tasks!');
@@ -341,6 +357,10 @@ useEffect(() => {
         },
 
         onUpdateAnnotation: function (ls, annotation) {
+          if (unsaved !== null && unsaved === annotation.id) {
+            submit(ls, annotation);
+            return;
+          }
           let temp = annotation.serializeAnnotation();
           let ids = new Set();
           let countLables = 0;   

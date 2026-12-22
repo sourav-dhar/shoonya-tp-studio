@@ -1,8 +1,19 @@
 // The review and super check screens with a custom form (card P3-2b): a result the server refuses is shown in the
 // server's words, the answers stay, the next task is not opened, and auto-save goes on. Marks are sent as made.
 const { test, expect } = require("@playwright/test");
-const { button, hideTab, tick, annotationOf, choices } = require("./support/annotationScreen");
-const { openCustom, refusal, mark, flagPage, expectNotReloaded, at } = require("./support/customScreen");
+const { button, hideTab, tick, annotationOf, choices, textarea } = require("./support/annotationScreen");
+const {
+  openCustom,
+  refusal,
+  mark,
+  highlighted,
+  flagPage,
+  expectNotReloaded,
+  expectReloaded,
+  at,
+  unshowableNext,
+  lateRefusal,
+} = require("./support/customScreen");
 
 const TICKS = `<View>
   <Text name="text" value="$text"/>
@@ -62,6 +73,19 @@ const SCREENS = {
   },
 };
 
+const NOTICE = "Some saved answers cannot be shown";
+const autoSaveNotice = (page) => page.getByText(/Auto-save (is )?enabled for this scenario/);
+const lost = () => [textarea("a_box_the_form_lost", "x1", ["kept"])];
+// The rows again as task 6's (ids 31 and up), the user's own one holding an answer the form cannot show.
+const nextTaskRows = (rows) =>
+  rows().map((r, i, all) => ({
+    ...r,
+    id: r.id + 10,
+    task: 6,
+    parent_annotation: r.parent_annotation && r.parent_annotation + 10,
+    result: i === all.length - 1 ? lost() : r.result,
+  }));
+
 const issue = (page) => page.locator(".ant-checkbox-wrapper").filter({ hasText: "Wrong script" });
 const nextRequests = (page) => {
   const asked = [];
@@ -96,6 +120,35 @@ for (const [name, { screen, role, stage, status, task, accept, sendBack, rows }]
       expect(sent[1]).toMatchObject({ auto_save: true, annotation_status: "draft" });
     });
   }
+
+  test(`${name}: a refusal that arrives on the next task does not turn its auto-save on`, async ({ page }) => {
+    const { sent } = await open(page, { fixtures: unshowableNext(nextTaskRows(rows)) });
+    const late = await lateRefusal(page, rows().at(-1).id, REFUSED);
+    await tick(page, "Wrong script");
+    await accept(page);
+    await expect.poll(() => late.held.length).toBe(1);
+    await page.evaluate((s) => (location.hash = `#/projects/1/${s}/6`), screen);
+    await expect(page.getByText(NOTICE)).toBeVisible();
+    late.release();
+    await expect(page.getByRole("alert").filter({ hasText: REFUSED })).toBeVisible();
+    await expect(autoSaveNotice(page)).toHaveCount(0);
+    await hideTab(page);
+    await page.waitForTimeout(1500);
+    expect(sent).toEqual([]);
+  });
+
+  test(`${name}: auto-save that was off stays off after a refused accept`, async ({ page }) => {
+    const all = rows();
+    all.at(-1).result = [...saved(), ...lost()];
+    const { refuse, sent } = await open(page, { rows: all });
+    refuse.push(refusal(REFUSED));
+    await expect(page.getByText(NOTICE)).toBeVisible();
+    await accept(page);
+    await expect(page.getByRole("alert").filter({ hasText: REFUSED })).toBeVisible();
+    await hideTab(page);
+    await page.waitForTimeout(1500);
+    expect(sent).toHaveLength(1);
+  });
 
   test(`${name}: after a refused accept, accepting again goes through`, async ({ page }) => {
     const { refuse, sent } = await open(page);
@@ -150,16 +203,35 @@ for (const [name, { screen, role, stage, status, task, accept, sendBack, rows }]
   });
 }
 
-// The all-tasks screen has no Update, Submit or Draft button (its handlers cannot be reached), so there is no refused
-// result to show there. If a way to save is added, this fails: give it the handling of the other screens.
-test("the all-tasks screen offers no way to save answers", async ({ page }) => {
-  await openCustom(page, {
-    xml: TICKS,
-    data: { text: "A line." },
-    screen: "Alltask",
-    role: 5,
-    rows: SCREENS.reviewer.rows(),
+// The all-tasks screen has no save button for a saved row, but Label Studio gives a new annotation (a task without
+// rows, or after Delete) a Submit, and it reaches the server.
+test.describe("all tasks", () => {
+  const openAll = (page, extra = {}) =>
+    openCustom(page, { xml: SPANS, data: { text: TEXT }, screen: "Alltask", role: 5, rows: [], ...extra });
+
+  test("a refused first save shows the message and keeps the marks, and the next press sends them again", async ({ page }) => {
+    const { refuse, sent } = await openAll(page);
+    refuse.push(refusal(REFUSED));
+    await mark(page, "Person", "word");
+    await flagPage(page);
+    await button(page, "Submit").click();
+    await expect(page.getByRole("alert").filter({ hasText: REFUSED })).toBeVisible();
+    await expectNotReloaded(page);
+    expect(await highlighted(page)).toEqual(["word"]);
+
+    await page.waitForTimeout(700);
+    await button(page, "Update").click();
+    await expect.poll(() => sent.map((w) => w.method)).toEqual(["POST", "POST"]);
+    await expectReloaded(page);
   });
-  await expect(page.getByText("#22")).toBeVisible();
-  for (const name of ["Update", "Submit", "Draft"]) await expect(button(page, name)).toHaveCount(0);
+
+  test("a fixed-type project still reloads after submit as today, even when refused", async ({ page }) => {
+    const { refuse, sent } = await openAll(page, { type: "TextAuditing" });
+    refuse.push(refusal(REFUSED));
+    await mark(page, "Person", "word");
+    await flagPage(page);
+    await button(page, "Submit").click();
+    await expect.poll(() => sent.length).toBe(1);
+    await expectReloaded(page);
+  });
 });
