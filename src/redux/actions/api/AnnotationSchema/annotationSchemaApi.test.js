@@ -45,7 +45,7 @@ describe("the builder sends only schema JSON", () => {
   const build = () => {
     const actions = [
       { type: "setDetails", changes: { title: "Keep or drop", instructions: "Read it.", xml: "<View/>" } },
-      { type: "addField", column: { key: "text", kinds: ["text"], samples: ["<View>sample</View>"] } },
+      { type: "addField", column: { key: "text", kinds: ["str"], samples: ["<View>sample</View>"] } },
       { type: "addQuestion" },
       { type: "addQuestion", questionType: "span_labels" },
     ];
@@ -165,7 +165,7 @@ describe("GetDatasetColumns", () => {
     expect(api.apiEndPoint()).toMatch(/\/data\/instances\/7\/columns\/$/);
     expect(api.getBody()).toBeUndefined();
     expectJsonWithToken(api);
-    const columns = [{ key: "text", kinds: ["text"], samples: ["a"], present_in: 3 }];
+    const columns = [{ key: "text", kinds: ["str"], samples: ["a"], present_in: 3 }];
     api.processResponse(columns);
     expect(api.getPayload()).toBe(columns);
   });

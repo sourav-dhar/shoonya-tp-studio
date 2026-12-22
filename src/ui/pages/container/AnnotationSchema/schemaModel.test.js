@@ -41,7 +41,7 @@ function addOption(state, questionId, label) {
 describe("reducer keeps order", () => {
   it("on add, move and remove of fields", () => {
     let state = emptySchema();
-    for (const key of ["text", "url", "score"]) state = run(state, { type: "addField", column: { key, kinds: ["text"] } });
+    for (const key of ["text", "url", "score"]) state = run(state, { type: "addField", column: { key, kinds: ["str"] } });
     expect(names(state.fields)).toEqual(["text", "url", "score"]);
     const [text, url, score] = state.fields.map((f) => f.id);
     state = run(state, { type: "moveField", id: score, by: -1 });
@@ -181,10 +181,10 @@ describe("codes and names follow the label until typed", () => {
     const long = `c_${"x".repeat(50)}`;
     const state = run(
       emptySchema(),
-      { type: "addField", column: { key: "text", kinds: ["text"] } },
-      { type: "addField", column: { key: "language_score", kinds: ["number"] } },
+      { type: "addField", column: { key: "text", kinds: ["str"] } },
+      { type: "addField", column: { key: "language_score", kinds: ["num"] } },
       { type: "addField", column: { key: long, kinds: [] } },
-      { type: "addField", column: { key: "text", kinds: ["text"] } },
+      { type: "addField", column: { key: "text", kinds: ["str", "num"] } },
     );
     expect(toSchema(state).fields).toEqual([
       { name: "text", title: "text", type: "text", source: "text" },
@@ -272,13 +272,26 @@ describe("references follow renames and removals", () => {
     expect(corrected()).not.toHaveProperty("prefill_field");
   });
 
-  it("drops a condition when its source stops being a choice question, not between choice types", () => {
-    let state = load(keepDrop);
-    const [decision] = state.questions;
-    state = run(state, { type: "setQuestionType", id: decision.id, questionType: "multi_choice" });
-    expect(toSchema(state).questions[1].visible_when).toEqual({ question: "decision", any_of: ["drop"] });
-    state = run(state, { type: "setQuestionType", id: decision.id, questionType: "span_labels" });
-    expect(toSchema(state).questions[1].visible_when).toBeUndefined();
+  it("keeps the options and the conditions while the type is changed and changed back", () => {
+    for (const other of ["rating", "number", "text", "span_labels"]) {
+      let state = load(keepDrop);
+      const [decision, reasons] = state.questions;
+      for (const id of [decision.id, reasons.id]) state = run(state, { type: "setQuestionType", id, questionType: other });
+      state = run(state, { type: "setQuestionType", id: decision.id, questionType: "single_choice" });
+      state = run(state, { type: "setQuestionType", id: reasons.id, questionType: "multi_choice" });
+      const [first, second] = toSchema(state).questions;
+      expect(first.options).toEqual(keepDrop.questions[0].options);
+      expect(second.options).toEqual(keepDrop.questions[1].options);
+      expect(second.visible_when).toEqual({ question: "decision", any_of: ["drop"] });
+    }
+  });
+
+  it("sends a condition on a source that is no longer a choice question, for the server to report", () => {
+    for (const questionType of ["rating", "span_labels"]) {
+      const state = load(keepDrop);
+      const next = run(state, { type: "setQuestionType", id: state.questions[0].id, questionType });
+      expect(toSchema(next).questions[1].visible_when).toEqual({ question: "decision", any_of: ["drop"] });
+    }
   });
 });
 
@@ -323,9 +336,12 @@ describe("question types", () => {
     expect(toSchema(state).questions[2].scale_labels).toEqual({ 1: "Very poor", 3: "Acceptable" });
     state = set(state, quality.id, { widget: "stars" });
     expect(toSchema(state).questions[2]).not.toHaveProperty("scale_labels");
-    state = set(state, quality.id, { widget: "scale", max: undefined });
-    expect(toSchema(state).questions[2].scale_labels).toEqual({ 1: "Very poor", 3: "Acceptable", 5: "Excellent" });
-    expect(toSchema(state).questions[2]).not.toHaveProperty("max");
+    // an emptied number box means the server's default, not an empty scale
+    for (const empty of [undefined, "", null]) {
+      state = set(state, quality.id, { widget: "scale", min: empty, max: empty });
+      expect(toSchema(state).questions[2].scale_labels).toEqual({ 1: "Very poor", 3: "Acceptable", 5: "Excellent" });
+      expect(toSchema(state).questions[2]).not.toHaveProperty("max");
+    }
   });
 
   it("makes one field the primary one, and never a metadata field", () => {
@@ -371,6 +387,19 @@ describe("conditions", () => {
     let state = load(keepDrop);
     state = run(state, { type: "moveQuestion", id: state.questions[1].id, by: -1 });
     expect(toSchema(state).questions[0].visible_when).toEqual({ question: "decision", any_of: ["drop"] });
+  });
+
+  it("lets the codes of such a condition still be changed", () => {
+    let state = load(keepDrop);
+    const [decision, reasons] = state.questions;
+    const [keep, drop] = decision.options;
+    state = run(state, { type: "moveQuestion", id: reasons.id, by: -1 });
+    state = run(state, {
+      type: "setCondition",
+      questionId: reasons.id,
+      condition: { question: decision.id, any_of: [keep.id, drop.id] },
+    });
+    expect(toSchema(state).questions[0].visible_when).toEqual({ question: "decision", any_of: ["keep", "drop"] });
   });
 });
 
