@@ -9,9 +9,11 @@ import keymap from "../Label-Studio/keymap";
 /**
  * Label Studio binds its own keys (Enter among them) on the whole document and stops their default, so Enter would no
  * longer press a button or follow a link; `destroy` leaves them bound. They are dropped here. The keys of the form's
- * options are bound after that, when the screen is drawn.
+ * options are bound after that, when the screen is drawn. The registry is taken here, right after this package was
+ * imported: the annotation screens' vendored build puts its own on `window.HtxHotkeys` later.
  */
-const releaseKeys = () => window.HtxHotkeys?.unbindAll?.();
+const hotkeys = window.HtxHotkeys;
+const releaseKeys = () => hotkeys?.unbindAll?.();
 
 /**
  * Takes a screen down. Label Studio 1.4.0 builds its screen a few promise turns after `new`, and until then its
