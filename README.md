@@ -126,7 +126,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 - The app is a Create React App build: static files that any file server can host. Routes use `HashRouter`, so they look like `/#/projects`.
 - The API address is fixed at build time by `REACT_APP_BASE_URL` (default `http://localhost:8000`, `src/config/config.js`). Requests carry the access token in an `Authorization: JWT …` header.
 - Task screens embed a vendored Label Studio build (`src/ui/pages/container/Label-Studio/lsf-build`). The label configurations come from the backend; this repo supplies the surrounding screens and a few config generators (`src/utils/LabelConfig/`).
-- Two things still leave the browser for AI4Bharat's servers by design: transliteration suggestions and read-only glossary lookups. The calls that would publish what an annotator types, or log a typing session, are blocked (`src/utils/privacyGuard.js`; details in `FORK_NOTES.md`).
+- One thing still leaves the browser for AI4Bharat's servers by design: transliteration suggestions. The glossary (it would send a task's source text) and the logging of typing sessions are blocked (`src/utils/privacyGuard.js`; details in `FORK_NOTES.md`).
 
 ## Tech stack
 
@@ -186,7 +186,7 @@ What the code does today (no secrets, no deployment details):
 - **Unsafe sinks are lint errors.** ESLint rules make `eval`, `new Function`, `javascript:` URLs, `react/no-danger`, `innerHTML`, `outerHTML`, `insertAdjacentHTML` and `document.write` errors, and the CI lint step fails on them (the vendored Label Studio build and test files are excluded). `src/securitySinks.test.js` fails if any of those rules is switched off, if the exclusions widen, or if `react-json-to-html` (which renders raw HTML) is imported again.
 - **Tested under a strict Content-Security-Policy.** The production build is exercised under `script-src 'self'` with no `unsafe-inline` and no `unsafe-eval`. `e2e/csp.spec.js` walks the public pages, the main signed-in pages and the Label Studio task screens and fails on any violation, console CSP error or page error. The deployment enforces the base directives, and the script policy is being rolled out. `src/utils/regeneratorGlobal.js` exists so the vendored bundle does not need `eval`.
 - **Expired sessions end cleanly.** Any 401 from the API clears the stored session and returns to the landing page with a notice (`src/utils/sessionExpiry.js`); failed sign-ins cannot loop.
-- **Privacy guard.** Calls that would send typing sessions or publish typed glossary text to AI4Bharat's servers are answered locally (`src/utils/privacyGuard.js`).
+- **Privacy guard.** Calls that would send typing sessions, or anything to AI4Bharat's glossary service, are stopped in the browser (`src/utils/privacyGuard.js`).
 
 ## Getting started
 

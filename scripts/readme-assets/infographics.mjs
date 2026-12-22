@@ -250,9 +250,8 @@ function architecture() {
   body.push(text("AI4BHARAT SERVICES", 740, 378, { size: 12, weight: 800, fill: C.ochre, ls: 2 }));
   body.push(text("still called from the browser:", 740, 402, { size: 12.5, fill: C.paper }));
   body.push(text("• transliteration suggestions", 740, 426, { size: 12.5, fill: C.white }));
-  body.push(text("• read-only glossary lookups", 740, 446, { size: 12.5, fill: C.white }));
   body.push(text("blocked in the browser:", 740, 478, { size: 12.5, fill: C.paper }));
-  body.push(text("• typing logs, glossary writes", 740, 498, { size: 12.5, fill: C.white }));
+  body.push(text("• typing logs, all glossary calls", 740, 498, { size: 12.5, fill: C.white }));
   body.push(`<path d="M622 440H700" stroke="${C.paper}" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`);
   body.push(arrowHead(706, 440, C.paper, 7));
   const css = `

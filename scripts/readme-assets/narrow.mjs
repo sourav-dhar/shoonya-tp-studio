@@ -157,9 +157,8 @@ function architecture() {
   body.push(text("AI4BHARAT SERVICES", 38, by + 28, { size: 13, weight: 800, fill: C.ochre, ls: 1.8 }));
   body.push(text("still called from the browser:", 38, by + 54, { size: 14, fill: C.paper }));
   body.push(text("• transliteration suggestions", 38, by + 78, { size: 14, fill: C.white }));
-  body.push(text("• read-only glossary lookups", 38, by + 99, { size: 14, fill: C.white }));
   body.push(text("blocked in the browser:", 38, by + 135, { size: 14, fill: C.paper }));
-  body.push(text("• typing logs, glossary writes", 38, by + 159, { size: 14, fill: C.white }));
+  body.push(text("• typing logs, all glossary calls", 38, by + 159, { size: 14, fill: C.white }));
   const H = by + 190 + 26;
   const css = `
     .chip { animation: appear .6s cubic-bezier(.2,.7,.2,1) both; }

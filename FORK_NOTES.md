@@ -26,19 +26,15 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
     `https://backend.shoonya.ai4bharat.org/logs/transliteration_selection/`, with no switch to turn it off. The call
     is answered locally with an empty success, so the suggestion UI behaves exactly as before. The vendored Label Studio
     page no longer preconnects to that host either.
-  - The glossary calls that publish what the annotator types: `.../glossary/create` and `.../suggest` on
-    `glossary-api.ai4bharat.org` (the Add / Suggest-an-edit actions now fail with a plain "turned off" message).
+  - Every call to `glossary-api.ai4bharat.org`. The task screens mount the glossary panel, hidden, as soon as a task
+    is loaded, and it searched that service with the task's **source text**, whether or not anyone opened the panel.
+    The panel now says the glossary is turned off and asks for nothing (`Glossary.jsx`, `Glossary.test.jsx`,
+    `e2e/annotationPrivacy.spec.js`); adding, suggesting and voting are gone with it.
 - **Still sent** (by design, owner decision): transliteration suggestion lookups send the Latin text of the word being
   typed to `https://xlit-api.ai4bharat.org/tl/<lang>/<word>` when a component uses the library's default API
   (and the supported-language list is fetched from `xlit-api.ai4bharat.org/languages`). Components that pass
   `customApiURL={BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/` call our own backend, which has no such
   route, so they get no suggestions; point `customApiURL` at `https://xlit-api.ai4bharat.org/tl/` to use AI4Bharat's service.
-- **Still sent, read-only glossary lookups** on `glossary-api.ai4bharat.org`: the domain list, votes (`review`:
-  the item hash and +1/-1) and `sentence/phrases/search`, which sends the task's **source text**
-  (`inputs: [taskData.data.input_text]` and the target language) when the glossary panel is opened on a translation
-  task. That is dataset text, not text typed by the annotator, so it was left in place; remove the call in
-  `Glossary.jsx` if the dataset is confidential. These requests used to carry our `Authorization: JWT ...` header to
-  AI4Bharat's host; the header was removed.
 - Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) are still requested by the vendored Label Studio build
   and by `@ai4bharat/indic-transliterate` (the visitor's IP address and browser only).
 
@@ -52,7 +48,9 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
   calls the nonexistent `users/auth/jwt/verify` and `refresh` routes.
 
 ## Still pointing at AI4Bharat
-- Glossary features call `https://glossary-api.ai4bharat.org` (`src/redux/actions/api/Glossary/*`).
+- The glossary code still names `https://glossary-api.ai4bharat.org` (`src/redux/actions/api/Glossary/*`); the privacy
+  guard stops every call and the panel is off. It comes back by itself when the search points at a service the guard
+  does not block.
 
 ## Design system: Language Atlas
 - The landing page (`/`) and the three auth pages (forgot password, confirm password, sign up) use the
