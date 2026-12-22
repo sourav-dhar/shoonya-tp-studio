@@ -135,13 +135,15 @@ test("the start step: masks reach the job log, both halves run to the end, and e
 });
 
 test("the Playwright step runs the named real projects, and its flaky and count steps follow", () => {
-  assert.match(commandsOf(scriptOf(PLAYWRIGHT())), /E2E_REAL=1 npx playwright test \$PW_FLAGS/);
+  // Whole lines: a trailing `|| true` would turn a failed run green.
+  assert.match(commandsOf(scriptOf(PLAYWRIGHT())), /^E2E_REAL=1 npx playwright test \$PW_FLAGS$/m);
   assert.match(commandsOf(scriptOf(PLAYWRIGHT())), /PW_FLAGS=\$\(node scripts\/ci\/pw-projects\.js flags real\)\n/);
   const flaky = stepWith(/flaky-report\.js/);
   assert.match(flaky, /if: \$\{\{ !cancelled\(\) && steps\.e2e\.outcome != 'skipped' \}\}/);
   assert.match(flaky, /FLAKY_FAIL: "\$\{\{ github\.event_name == 'pull_request' && '--fail' \|\| '' \}\}"/);
-  assert.match(scriptOf(flaky), /flaky-report\.js reports\/pw-results\.json --base "\$BASE_REF" \$FLAKY_FAIL/);
+  assert.equal(scriptOf(flaky), 'node scripts/ci/flaky-report.js reports/pw-results.json --base "$BASE_REF" $FLAKY_FAIL');
   const counts = scriptOf(stepWith(/check-test-counts\.js/));
+  assert.match(counts, /^node scripts\/ci\/check-test-counts\.js [^|;&\n]* --exact docs\/handoff\/test-baseline\.json$/m);
   for (const part of ["E2E_REAL=1 npx playwright test --list", "flags real", "csv real", "--project-list pwRealProjects", "--playwright-results reports/pw-results.json", "--exact docs/handoff/test-baseline.json", '--baseline "$BASE_REF:docs/handoff/test-baseline.json"']) {
     assert.ok(counts.includes(part), part);
   }
@@ -155,6 +157,10 @@ test("only redacted and scanned files are uploaded, on failure, never the state 
   assert.ok(STEPS.indexOf(REDACT()) < STEPS.indexOf(upload), "redact comes first");
   assert.match(REDACT(), /\n\s+if: failure\(\)\n/);
   assert.equal(STEPS.filter((s) => s.includes("upload-artifact")).length, 1);
+  // Both are whole lines: a scan that cannot fail the step would let an unredacted file be uploaded.
+  for (const command of ["redact", "scan"]) {
+    assert.match(commandsOf(scriptOf(REDACT())), new RegExp(`^\\s*node scripts/seed/accounts-file\\.js ${command} ops/preview/\\.state/accounts\\.local\\.json "\\$\\{files\\[@\\]\\}"$`, "m"));
+  }
 });
 
 const PASSWORD = "pv-abcdefghijklmnopqrstuvwx";

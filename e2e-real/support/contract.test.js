@@ -78,3 +78,27 @@ test("a path that would leave the API's origin is never sent (the token would go
     assert.match(result.diffs[0], /: not sent \(/);
   }
 });
+
+test("a recorded non-empty array that is live empty is a difference, at any depth", async () => {
+  const fixture = { "GET /a/": { status: 200, body: [{ id: 1, tags: [{ n: [1] }], none: [] }] } };
+  const run = (body) => compare(fixture, [entry("/a/")], { "GET /a/": answer(body) }).then((result) => result.diffs);
+  assert.deepEqual(await run([]), ["GET /a/ $: recorded a non-empty array, live empty"]);
+  assert.deepEqual(await run([{ id: 2, tags: [], none: [] }]), ["GET /a/ $[].tags: recorded a non-empty array, live empty"]);
+  assert.deepEqual(await run([{ id: 2, tags: [{ n: [] }], none: [] }]), ["GET /a/ $[].tags[].n: recorded a non-empty array, live empty"]);
+  // Filled in one element is enough; recorded empty and live filled stays allowed.
+  assert.deepEqual(await run([{ id: 2, tags: [], none: [1] }, { id: 3, tags: [{ n: [2] }], none: [] }]), []);
+});
+
+test("an emptied array is found beside null and inside arrays of arrays", async () => {
+  const fixture = { "GET /a/": { status: 200, body: { x: [null, [1]], y: [[1]] } } };
+  const { diffs } = await compare(fixture, [entry("/a/")], { "GET /a/": answer({ x: [null, []], y: [[]] }) });
+  assert.deepEqual(diffs, ["GET /a/ $.x[]: recorded a non-empty array, live empty", "GET /a/ $.y[]: recorded a non-empty array, live empty"]);
+});
+
+test("every read-only request of the role must have a fixture, except the one that does not answer JSON", async () => {
+  const notJson = entry("/data/instances/5/pipeline_dataset_stats/");
+  const requests = [entry("/a/"), entry("/b/"), notJson, entry("/write/", { readOnly: false }), entry("/other-role/", { roles: [2] })];
+  const fixture = { "GET /a/": { status: 200, body: {} } };
+  const { diffs } = await compare(fixture, requests, { "GET /a/": answer({}) });
+  assert.deepEqual(diffs, ["GET /b/: no fixture for role 1"]);
+});
