@@ -81,7 +81,8 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     if (text === word.shown) return true;
     const next = value.slice(0, word.start) + text + value.slice(end);
     // A script change to the value is not held to the field's own limit, so hold it here.
-    if (el.maxLength >= 0 && next.length > el.maxLength && next.length > value.length) return false;
+    const limit = Number(el.getAttribute("maxlength") ?? Infinity);
+    if (next.length > limit && next.length > value.length) return false;
     const moved = (position) => {
       if (position >= end) return position + text.length - word.shown.length;
       return position > word.start ? word.start + text.length : position;
