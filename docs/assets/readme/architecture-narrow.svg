@@ -58,8 +58,7 @@
 <rect x="20" y="1034" width="400" height="190" rx="10" fill="none" stroke="#E9F4F2" stroke-width="1.5" stroke-dasharray="6 5"/>
 <text x="38" y="1062" font-size="13" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="1.8">AI4BHARAT SERVICES</text>
 <text x="38" y="1088" font-size="14" font-weight="400" fill="#E9F4F2" text-anchor="start">still called from the browser:</text>
-<text x="38" y="1112" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="start">• transliteration suggestions</text>
-<text x="38" y="1133" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="start">• read-only glossary lookups</text>
+<text x="38" y="1112" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="start">• nothing you type or annotate</text>
 <text x="38" y="1169" font-size="14" font-weight="400" fill="#E9F4F2" text-anchor="start">blocked in the browser:</text>
-<text x="38" y="1193" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="start">• typing logs, glossary writes</text>
+<text x="38" y="1193" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="start">• typing logs, all glossary calls</text>
 </svg>

@@ -279,8 +279,6 @@ test("a custom form: the corrected translation types in Bengali and no hotkey ch
   await expect(page.locator(".ant-radio-wrapper").filter({ hasText: "Has errors" })).toHaveClass(/-checked/);
 });
 
-// (The task screen's glossary panel sends the source sentence to AI4Bharat's glossary service when a task opens; that
-// is not typing and is not changed here.)
 test("nothing typed leaves the app: no request while typing", async ({ page }) => {
   const requests = [];
   page.on("request", (request) => requests.push(request));

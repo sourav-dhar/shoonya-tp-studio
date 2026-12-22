@@ -20,16 +20,23 @@ describe("isBlockedUrl", () => {
     expect(isBlockedUrl("https://shoonya.ai4bharat.org/x")).toBe(true);
   });
 
-  it("blocks the glossary calls that carry text typed by the annotator", () => {
-    const base = "https://glossary-api.ai4bharat.org/glossary-explorer";
-    expect(isBlockedUrl(`${base}/v1/glossary/create`)).toBe(true);
-    expect(isBlockedUrl(`${base}/v1/suggest`)).toBe(true);
+  it("blocks every glossary call: the task's source text, the domain list, votes and edits", () => {
+    const base = "https://glossary-api.ai4bharat.org/glossary-explorer/v1";
+    ["sentence/phrases/search", "domain", "review", "glossary/create", "suggest"].forEach((path) => {
+      expect([path, isBlockedUrl(`${base}/${path}`)]).toEqual([path, true]);
+    });
+  });
+
+  it("is not fooled by another spelling of the same host", () => {
+    expect(isBlockedUrl("//glossary-api.ai4bharat.org/glossary-explorer/v1/domain")).toBe(true);
+    expect(isBlockedUrl("https://GLOSSARY-API.ai4bharat.org./glossary-explorer/v1/domain")).toBe(true);
+    expect(isBlockedUrl("https://backend.shoonya.ai4bharat.org./logs/")).toBe(true);
   });
 
   it("leaves everything else alone", () => {
+    expect(isBlockedUrl("/projects/1/")).toBe(false);
     expect(isBlockedUrl("https://xlit-api.ai4bharat.org/tl/hi/namaste")).toBe(false);
     expect(isBlockedUrl("https://api.example.org/projects/")).toBe(false);
-    expect(isBlockedUrl("https://glossary-api.ai4bharat.org/glossary-explorer/v1/domain")).toBe(false);
     expect(isBlockedUrl(undefined)).toBe(false);
     expect(isBlockedUrl("not a url")).toBe(false);
   });
@@ -72,8 +79,58 @@ describe("installed guard", () => {
       axios.post("https://glossary-api.ai4bharat.org/glossary-explorer/v1/suggest", { glossary: [] }, { adapter })
     ).rejects.toMatchObject({ response: { status: 403, data: { why: BLOCKED_MESSAGE } } });
     expect(adapter).not.toHaveBeenCalled();
-    await axios.get("https://glossary-api.ai4bharat.org/glossary-explorer/v1/domain", { adapter });
+    await expect(
+      axios.post(
+        "https://glossary-api.ai4bharat.org/glossary-explorer/v1/sentence/phrases/search",
+        { inputs: ["The river is very wide."] },
+        { adapter }
+      )
+    ).rejects.toMatchObject({ isPrivacyBlock: true });
+    expect(adapter).not.toHaveBeenCalled();
+    await axios.get("https://api.example.org/projects/", { adapter });
     expect(adapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks a fetch given a URL object, a Request-like object or no scheme", async () => {
+    uninstall = installPrivacyGuard();
+    const url = "https://glossary-api.ai4bharat.org/glossary-explorer/v1/sentence/phrases/search";
+    await fetch(new URL(url), { method: "POST" });
+    await fetch({ url });
+    await fetch(url.replace("https:", ""));
+    expect(baseFetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses an axios request whose address has no scheme, with or without a base address", async () => {
+    uninstall = installPrivacyGuard();
+    const adapter = jest.fn().mockResolvedValue({ status: 200, data: {}, headers: {}, config: {} });
+    const url = "//glossary-api.ai4bharat.org/glossary-explorer/v1/domain";
+    await expect(axios.get(url, { adapter })).rejects.toMatchObject({ isPrivacyBlock: true });
+    await expect(axios.get(url, { adapter, baseURL: "https://api.example.org" })).rejects.toMatchObject({
+      isPrivacyBlock: true,
+    });
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it("never sends a raw XMLHttpRequest to a blocked host: the caller gets an error", async () => {
+    const send = jest.spyOn(XMLHttpRequest.prototype, "send").mockImplementation(() => {});
+    uninstall = installPrivacyGuard();
+    const request = new XMLHttpRequest();
+    const failed = new Promise((resolve) => {
+      request.onerror = resolve;
+    });
+    request.open("POST", "https://glossary-api.ai4bharat.org/glossary-explorer/v1/review");
+    request.setRequestHeader("Content-Type", "application/json");
+    request.send("{}");
+    await failed;
+    expect(send).not.toHaveBeenCalled();
+
+    // the same object, opened again for an allowed address, is sent
+    request.open("GET", "https://api.example.org/projects/");
+    request.send();
+    expect(send).toHaveBeenCalledTimes(1);
+    uninstall();
+    uninstall = undefined;
+    send.mockRestore();
   });
 
   it("blocks beacons to the blocked host", () => {
