@@ -320,7 +320,8 @@ function validate({ legacy, decisions = [], issues = [], ceiling = CEILING }) {
 function loadEntries(dir) {
   let names;
   try {
-    names = fs.readdirSync(dir).filter((n) => n !== "README.md").sort();
+    // dotfiles (.DS_Store, editor swap files) are not entries
+    names = fs.readdirSync(dir).filter((n) => n !== "README.md" && !n.startsWith(".")).sort();
   } catch (err) {
     if (err.code === "ENOENT") return [];
     throw err;

@@ -9,6 +9,9 @@ const E = require("./entries");
 const STATES = ["todo", "planning", "in-progress", "in-review", "merged", "released", "blocked"];
 const DONE = ["merged", "released"];
 const SHA_LENGTH = 8;
+// The owner of this fork: its pull request merges read "Merge pull request #<n> from <owner>/<branch>". The history also
+// holds the upstream repository's merges, with the same numbers.
+const MERGE_OWNER = "sourav-dhar";
 
 // The sections of the generated table, in order. `cols` are the field keys of a stage's columns.
 const WIDE = ["task", "title", "inv", "depends", "state", "branch", "pr", "merged", "released", "notes"];
@@ -92,7 +95,8 @@ function serializeStatus(e) {
 function loadStatus(dir) {
   let names;
   try {
-    names = fs.readdirSync(dir).filter((n) => n !== "README.md").sort();
+    // dotfiles (.DS_Store, editor swap files) are not status files
+    names = fs.readdirSync(dir).filter((n) => n !== "README.md" && !n.startsWith(".")).sort();
   } catch (err) {
     if (err.code === "ENOENT") return [];
     throw err;
@@ -112,13 +116,47 @@ function loadStatus(dir) {
 // ---------------------------------------------------------------------------------------------------------------
 // validation
 
-// Findings (strings, empty when valid) for loadStatus results.
-function validateStatus(entries) {
+// Is there a merge of this entry's pull request and branch? (Only this repository's merges can be looked up.)
+const mergeOf = (e, merged) => e.repo === "frontend" && e.pr !== null && (merged.get(e.pr) || []).find((m) => m.branch === e.branch);
+
+// The first dependency cycle as [a, b, ..., a], or null. A stage name stands for all of its tasks.
+function findCycle(entries) {
+  const deps = new Map();
+  for (const e of entries) {
+    const next = e.depends.filter((d) => d !== e.task && d !== e.stage);
+    deps.set(e.task, next.flatMap((d) => (stageOf(d) ? entries.filter((x) => x.stage === d).map((x) => x.task) : [d])));
+  }
+  const done = new Set();
+  const trail = [];
+  const visit = (task) => {
+    if (trail.includes(task)) return [...trail.slice(trail.indexOf(task)), task];
+    if (done.has(task) || !deps.has(task)) return null;
+    trail.push(task);
+    for (const d of deps.get(task)) {
+      const cycle = visit(d);
+      if (cycle) return cycle;
+    }
+    trail.pop();
+    done.add(task);
+    return null;
+  };
+  for (const e of entries) {
+    const cycle = visit(e.task);
+    if (cycle) return cycle;
+  }
+  return null;
+}
+
+// Findings (strings, empty when valid) for loadStatus results. `merged` is the mergedPrs map and `onMaster(sha)` says
+// whether a commit is part of master: a claim that a task is merged or released must be proven by one of them. Without
+// them such a claim fails.
+function validateStatus(entries, { merged = new Map(), onMaster = () => false } = {}) {
   const found = [];
   const good = entries.filter((e) => !e.error);
   const tasks = new Set(good.map((e) => e.task));
   const stages = new Set(good.map((e) => e.stage));
   const seen = new Map();
+  const prs = new Map();
 
   for (const e of entries) {
     const at = `status/${e.file}`;
@@ -132,7 +170,8 @@ function validateStatus(entries) {
       if (!FIELDS.includes(k)) add(`unknown field ${k}`);
       else if (k !== "depends" && Array.isArray(meta[k])) add(`${k} must be a single value, not a list`);
     }
-    if (meta.depends !== undefined && meta.depends !== "" && !Array.isArray(meta.depends)) add("depends must be a list, for example [3a-1.1]");
+    if (e.meta && meta.depends === undefined) add("missing depends line (depends: [] when the task depends on nothing)");
+    else if (meta.depends !== undefined && !Array.isArray(meta.depends)) add("depends must be a list, for example [3a-1.1] or []");
     if (e.file !== `${e.task}.md`) add(`file name must equal the task (${e.task}.md)`);
     for (const k of ["task", "title", "state", "stage"]) if (!e[k]) add(`${k} is empty`);
     const placeholders = FIELDS.concat("notes").filter((k) => String(e[k]).includes(E.PLACEHOLDER));
@@ -151,39 +190,52 @@ function validateStatus(entries) {
     if (e.branch && !/^[^\s`|]+$/.test(e.branch)) add(`branch ${JSON.stringify(e.branch)} must be a bare branch name`);
     if (e.merged && !/^[0-9a-f]{7,40}$/.test(e.merged)) add(`merged ${JSON.stringify(e.merged)} must be a commit sha, or empty`);
     if (e.repo !== "frontend" && e.repo !== "backend") add(`repo ${JSON.stringify(e.repo)} must be frontend or backend`);
-    // `merged` written by hand unblocks dependants, so it needs something that can be checked
-    if (e.state === "merged" && !e.merged && (e.repo === "backend" || e.pr === null)) {
-      add("state merged needs the merged sha (or, in this repository, a pr and branch that are merged)");
+    if (e.repo === "frontend" && e.pr !== null && !Number.isNaN(e.pr)) {
+      if (prs.has(e.pr)) add(`pr #${e.pr} is also in ${prs.get(e.pr)}: a pull request belongs to one task`);
+      else prs.set(e.pr, at);
+    }
+    // a merged or released task unblocks its dependants, so the claim must be provable
+    const claim = e.state === "merged" || e.state === "released";
+    if (e.repo === "backend") {
+      if (claim && !e.merged) add(`state ${e.state} needs the merged sha (a merge of the backend repository cannot be looked up here)`);
+    } else {
+      if (/^[0-9a-f]{7,40}$/.test(e.merged) && !onMaster(e.merged)) add(`merged ${e.merged} is not a commit of master`);
+      if (claim && !e.merged && !mergeOf(e, merged)) {
+        add(`state ${e.state} is not proven: master has no merge of its pr and branch, and no merged sha of master is given`);
+      }
     }
     for (const d of e.depends) {
       if (d === e.task) add("a task cannot depend on itself");
+      else if (d === e.stage) add(`depends on its own stage ${d}: it could never be ready`);
       else if (!tasks.has(d) && !(stageOf(d) && stages.has(d))) add(`depends on ${d}, which is not a task or a stage with tasks`);
     }
   }
+  const cycle = findCycle(good);
+  if (cycle) found.push(`status/${good.find((e) => e.task === cycle[0]).file}: dependency cycle: ${cycle.join(" -> ")}`);
   return found;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // merged state
 
-// `git log --merges --format=%H%x09%s` -> Map<pull request number, [{ sha, branch }]>. A fork's history also holds the
-// upstream repository's merges with the same numbers, so every merge of a number is kept and effective() picks by
-// branch.
+// `git log --first-parent --merges --format=%H%x09%s` of master -> Map<pull request number, [{ sha, branch }]>. Only
+// this fork's merges count (not the upstream repository's, not a revert's subject); effective() picks by branch.
 function mergedPrs(logText) {
   const map = new Map();
   for (const line of String(logText).split("\n")) {
-    const m = /^([0-9a-f]+)\tMerge pull request #([0-9]+) from [^/\s]+\/(\S+)\s*$/.exec(line);
-    if (!m) continue;
+    const m = /^([0-9a-f]+)\tMerge pull request #([0-9]+) from ([^/\s]+)\/(\S+)\s*$/.exec(line);
+    if (!m || m[3] !== MERGE_OWNER) continue;
     const pr = Number(m[2]);
     if (!map.has(pr)) map.set(pr, []);
-    map.get(pr).push({ sha: m[1].slice(0, SHA_LENGTH), branch: m[3] });
+    map.get(pr).push({ sha: m[1].slice(0, SHA_LENGTH), branch: m[4] });
   }
   return map;
 }
 
 // What the table shows for an entry's state and merged sha. Only this repository's pull requests can be derived.
+// `blocked` is set by hand and wins: a merged pull request (a reverted one, one part of several) does not lift it.
 function effective(e, merged) {
-  const hit = e.repo === "frontend" && e.pr !== null && (merged.get(e.pr) || []).find((m) => m.branch === e.branch);
+  const hit = e.state !== "blocked" && mergeOf(e, merged);
   if (!hit) return { state: e.state, merged: e.merged };
   if (e.state === "released") return { state: "released", merged: e.merged || hit.sha };
   return { state: "merged", merged: hit.sha };

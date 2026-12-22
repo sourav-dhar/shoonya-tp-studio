@@ -99,6 +99,10 @@ else
   warn "cannot fetch origin (offline?): behind check skipped"
 fi
 
+if [ "$(git rev-parse --is-shallow-repository 2> /dev/null)" = "true" ]; then
+  warn "shallow clone: merged pull requests may not be seen (git fetch --unshallow)"
+fi
+
 # 5. Node
 if command -v node > /dev/null 2>&1; then
   NODE_V="$(node -p 'process.versions.node')"
@@ -197,6 +201,23 @@ if [ -n "$NEXT_LINE" ]; then
 else
   fail "no NEXT: line (npm run handoff:check says why)"
 fi
+
+# The status files of master do not yet say that a pull request is open (its branch records that), so NEXT can call
+# such a task ready: list the open ones.
+PRS_FILE="$(mktemp)"
+# shellcheck disable=SC2016
+if command -v gh > /dev/null 2>&1 &&
+  with_timeout 15 sh -c 'GH_PROMPT_DISABLED=1 exec gh pr list --repo sourav-dhar/shoonya-tp-studio --state open --json number,headRefName --jq ".[] | \"#\" + (.number | tostring) + \" \" + .headRefName" > "$0"' "$PRS_FILE"; then
+  PRS="$(awk 'NR > 1 { printf ", " } { printf "%s", $0 }' "$PRS_FILE")"
+  if [ -n "$PRS" ]; then
+    ok "open pull requests (their tasks are taken, even where NEXT says ready): $PRS"
+  else
+    ok "no open pull requests"
+  fi
+else
+  warn "cannot list the open pull requests: before starting a task NEXT calls ready, check that none is open for it (gh pr list --repo sourav-dhar/shoonya-tp-studio)"
+fi
+rm -f "$PRS_FILE"
 
 # 12. the newest session note is the one added last in git (file names do not sort by time)
 NOTE="$(git log --diff-filter=A --format= --name-only -- 'docs/handoff/sessions/20*.md' 2> /dev/null | head -1)"

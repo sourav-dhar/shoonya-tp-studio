@@ -71,22 +71,37 @@ function loadStatus() {
   if (entries.length === 0) return { status: [], header: null, summary: null, statusFindings: [] };
   const header = S.readHeader(readOptional(FILES.statusReadme) || "");
   const summary = readOptional(FILES.ownerSummary);
-  const statusFindings = S.validateStatus(entries);
+  const statusFindings = S.validateStatus(entries, mergeProof());
   if (header === null) statusFindings.push("status/README.md: no <!-- generated-header --> ... <!-- /generated-header --> block (the generated table prints it)");
   if (summary === null) statusFindings.push(`${FILES.ownerSummary} is missing (the generated table's owner decisions)`);
   return { status: entries, header, summary, statusFindings };
 }
 
-// Pull requests merged into master, from the merge commits of origin/master (of HEAD when there is no remote). Without
-// them nothing is shown as merged.
-function readMerged() {
+// What proves that a task is merged: the pull request merges on the first-parent line of origin/master (of HEAD when
+// there is no remote), and whether a commit is part of it. Without them nothing is shown as merged.
+let proof = null;
+function mergeProof() {
+  if (proof) return proof;
   const ref = refExists("origin/master") ? "origin/master" : "HEAD";
+  let merged = new Map();
   try {
-    return S.mergedPrs(git(["log", ref, "--merges", "--format=%H%x09%s"]));
+    if (git(["rev-parse", "--is-shallow-repository"]).trim() === "true") {
+      console.error("WARN shallow clone: merged pull requests and merged shas may not be found (git fetch --unshallow)");
+    }
+    merged = S.mergedPrs(git(["log", ref, "--first-parent", "--merges", "--format=%H%x09%s"]));
   } catch (err) {
     console.error(`WARN cannot read the merge commits of ${ref}: merged tasks are not derived`);
-    return new Map();
   }
+  const onMaster = (sha) => {
+    try {
+      git(["merge-base", "--is-ancestor", sha, ref]);
+      return true;
+    } catch (err) {
+      return false;
+    }
+  };
+  proof = { merged, onMaster };
+  return proof;
 }
 
 // A flag's value from an argument list; removes both from the list.
@@ -126,7 +141,7 @@ function cmdOut(outDir) {
   fs.rmSync(path.join(dir, "PHASE3-STATUS.md"), { force: true });
   if (all.status.length) {
     const ownerSection = S.renderOwner({ summary: all.summary, legacyD: all.legacy.D, decisions: all.decisions });
-    fs.writeFileSync(path.join(dir, "PHASE3-STATUS.md"), S.renderStatus({ header: all.header, entries: all.status, merged: readMerged(), ownerSection }));
+    fs.writeFileSync(path.join(dir, "PHASE3-STATUS.md"), S.renderStatus({ header: all.header, entries: all.status, merged: mergeProof().merged, ownerSection }));
     console.log(`handoff index: ${all.status.length} task status files -> ${outDir}/PHASE3-STATUS.md`);
   }
   return 0;
@@ -141,20 +156,33 @@ function changedSince(ref) {
   return git(["diff", "--name-only", "--no-renames", `${ref}...HEAD`]).split("\n").filter(Boolean);
 }
 
+// Status files the branch removed since the merge base with `ref` (a rename removes the old name).
+function deletedStatusFiles(ref) {
+  return git(["diff", "--name-only", "--no-renames", "--diff-filter=D", `${ref}...HEAD`, "--", `${FILES.statusDir}/`])
+    .split("\n")
+    .filter((f) => f && f !== FILES.statusReadme && !path.basename(f).startsWith("."));
+}
+
 function frozenFindings(ref) {
   if (!refExists(ref)) return [`cannot read the base ref '${ref}' (does it exist? CI needs fetch-depth: 0)`];
   const changed = changedSince(ref).filter((f) => FROZEN.includes(f));
-  if (changed.length === 0) return [];
+  const deleted = deletedStatusFiles(ref);
+  if (changed.length === 0 && deleted.length === 0) return [];
   // a reason is at least 10 characters (like the Gate-change trailer): "x" is no reason
   if (trailerValues(commitBodies(ref), TRAILER).some((v) => v.length >= 10)) return [];
   const instead = {
     [FILES.status]: "the table is generated; edit your task's docs/handoff/status/<task>.md",
     [FILES.ownerSummary]: "answer or change an owner decision with an overlay (npm run handoff:new -- overlay --id D<n> --task <task>)",
   };
-  return changed.map(
-    (f) =>
-      `${f} is frozen: ${instead[f] || "add docs/handoff/decisions|issues/<id>.md (npm run handoff:new) or an overlay"}; to move rows from an older branch run npm run handoff:convert -- --ref <branch>; a deliberate edit of the table needs a commit line "${TRAILER}: <reason of at least 10 characters>"`
-  );
+  return [
+    ...changed.map(
+      (f) =>
+        `${f} is frozen: ${instead[f] || "add docs/handoff/decisions|issues/<id>.md (npm run handoff:new) or an overlay"}; to move rows from an older branch run npm run handoff:convert -- --ref <branch>; a deliberate edit of the table needs a commit line "${TRAILER}: <reason of at least 10 characters>"`
+    ),
+    ...deleted.map(
+      (f) => `${f} was deleted or renamed: a task keeps its status file. If the task was really dropped or renamed, a commit needs a line "${TRAILER}: <reason of at least 10 characters>"`
+    ),
+  ];
 }
 
 function trackedGenerated() {
@@ -168,7 +196,9 @@ function trackedGenerated() {
 function cmdCheck(against) {
   const found = [];
   try {
-    found.push(...load().findings);
+    const all = load();
+    found.push(...all.findings);
+    if (all.status.length === 0) found.push(`no status files in ${FILES.statusDir}/ (one file per task)`);
   } catch (err) {
     // a deleted or renamed legacy table is also reported by the freeze check below
     found.push(`cannot read the legacy tables or entries: ${err.message.split("\n")[0]}`);
@@ -193,12 +223,12 @@ function cmdNext() {
     console.error(`no status files in ${FILES.statusDir}/`);
     return 1;
   }
-  const found = S.validateStatus(status);
+  const found = S.validateStatus(status, mergeProof());
   if (found.length) {
     for (const f of found) console.error(f);
     return 1;
   }
-  console.log(S.nextLine(status, readMerged()));
+  console.log(S.nextLine(status, mergeProof().merged));
   return 0;
 }
 
@@ -342,7 +372,7 @@ function cmdConvertStatus(file) {
   }
   if (files.length === 0) return fail([`${file} has no stage table`]);
   const back = files.map((f) => ({ file: f.name, ...S.parseStatus(f.text, f.name) }));
-  const invalid = S.validateStatus(back);
+  const invalid = S.validateStatus(back, mergeProof());
   if (invalid.length) return fail(invalid);
   const rendered = S.renderStatus({ header: parts.header, next: parts.next, entries: back, merged: new Map(), ownerSection: parts.ownerSection });
   if (rendered !== text) return fail([`the round trip differs at ${firstDifference(text, rendered)}`]);
