@@ -1118,7 +1118,10 @@ const LabelStudioWrapper = ({
   };
 
   // Keyboard shortcut handler - DIRECT INSERTION
+  // Formula marks belong to OCR; elsewhere Shift+D, V and F are capital letters.
+  const isOcrProject = Boolean(ProjectDetails?.project_type?.includes("OCR"));
   useEffect(() => {
+    if (!isOcrProject) return undefined;
     const handleGlobalKeyDown = (event) => {
       // Check if any editor is focused
       if (!isTextareaFocused) return;
@@ -1179,7 +1182,7 @@ const LabelStudioWrapper = ({
     return () => {
       document.removeEventListener('keydown', handleGlobalKeyDown, true);
     };
-  }, [isTextareaFocused]);
+  }, [isTextareaFocused, isOcrProject]);
 
   // Enhanced editor focus handler
   const handleEditorFocus = (event) => {
