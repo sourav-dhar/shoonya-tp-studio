@@ -43,6 +43,7 @@ jest.mock("./ui/pages/container/Workspace/WorkSpaceDetails", () => mockPage("wor
 jest.mock("./ui/pages/container/Workspace/WorkspaceSettingTabs", () => mockPage("workspace-settings"));
 jest.mock("./ui/pages/container/Workspace/AnnotationProject", () => mockPage("create-annotation-project"));
 jest.mock("./ui/pages/container/Workspace/CollectionProject", () => mockPage("create-collection-project"));
+jest.mock("./ui/pages/container/AnnotationSchema/SchemaBuilder", () => mockPage("form-builder"));
 jest.mock("./ui/pages/container/Organization/MyOrganization", () => mockPage("my-organization"));
 jest.mock("./ui/pages/container/Dataset/DatasetList", () => mockPage("datasets"));
 jest.mock("./ui/pages/container/Dataset/DatasetDetails", () => mockPage("dataset-details"));
@@ -74,6 +75,7 @@ const ROUTES = [
   ["/workspaces/3/workspacesetting", "workspace-settings", [4, 5, 6]],
   ["/create-annotation-project/3", "create-annotation-project", [4, 5, 6]],
   ["/create-collection-project/3", "create-collection-project", [4, 5, 6]],
+  ["/annotation-schema/new", "form-builder", [4, 5, 6]],
   ["/my-organization/2", "my-organization", [5, 6]],
   ["/datasets", "datasets", [4, 5, 6]],
   ["/datasets/4", "dataset-details", [4, 5, 6]],

@@ -47,6 +47,9 @@ const AnnotationProject = React.lazy(() =>
 const CollectionProject = React.lazy(() =>
   import("./ui/pages/container/Workspace/CollectionProject")
 );
+const SchemaBuilder = React.lazy(() =>
+  import("./ui/pages/container/AnnotationSchema/SchemaBuilder")
+);
 const DatasetList = React.lazy(() =>
   import("./ui/pages/container/Dataset/DatasetList")
 );
@@ -209,6 +212,12 @@ const App = () => {
             path="create-annotation-project/:id"
             element={ProtectedRouteWrapper(
               <Layout component={<RoleRoute><AnnotationProject /></RoleRoute>} Backbutton={true} />
+            )}
+          />
+          <Route
+            path="annotation-schema/new"
+            element={ProtectedRouteWrapper(
+              <Layout component={<RoleRoute><SchemaBuilder /></RoleRoute>} Backbutton={true} />
             )}
           />
           <Route

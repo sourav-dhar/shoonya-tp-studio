@@ -16,6 +16,7 @@ test.each([
   ["/projects/9/projectsetting", [4, 5, 6]],
   ["/create-annotation-project/3", [4, 5, 6]],
   ["/create-collection-project/3", [4, 5, 6]],
+  ["/annotation-schema/new", [4, 5, 6]],
   ["/projects", null],
   ["/projects/9", null],
   ["/projects/9/task/2", null],

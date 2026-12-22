@@ -32,6 +32,8 @@ export const ROUTE_ACCESS = Object.freeze([
   row("/projects/:id/projectsetting", [4, 5, 6]),
   row("/create-annotation-project/:id", [4, 5, 6]),
   row("/create-collection-project/:id", [4, 5, 6]),
+  // The form builder (data pipeline P2-1b): the roles that may create a custom project.
+  row("/annotation-schema/new", [4, 5, 6]),
 ]);
 
 const ROUTES = ROUTE_ACCESS.map((r) => ({ path: r.pattern }));
