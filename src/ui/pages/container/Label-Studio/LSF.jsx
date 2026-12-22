@@ -55,6 +55,9 @@ import InfoIcon from "@mui/icons-material/Info";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import getTaskAssignedUsers from "../../../../utils/getTaskAssignedUsers";
 import LightTooltip from "../../component/common/Tooltip";
+import PhoneticBar from "../../component/phonetic/PhoneticBar";
+import PhoneticScope from "../../component/phonetic/PhoneticScope";
+import { typesPhonetically } from "../../../../utils/phonetic/store";
 import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
@@ -1199,6 +1202,11 @@ const LabelStudioWrapper = ({
 
       if (!isInEditor) return;
 
+      // In a box that types phonetically, Shift+D, V and F are letters of the script (ড, ভ, ফ).
+      if (isShift && !isCtrl && ["D", "F", "V"].includes(key) && typesPhonetically(activeEl, ProjectDetails?.tgt_language)) {
+        return;
+      }
+
       let formula = '';
 
       // Simple key checks
@@ -1238,7 +1246,7 @@ const LabelStudioWrapper = ({
     return () => {
       document.removeEventListener('keydown', handleGlobalKeyDown, true);
     };
-  }, [isTextareaFocused, isOcrProject]);
+  }, [isTextareaFocused, isOcrProject, ProjectDetails?.tgt_language]);
 
   // Enhanced editor focus handler
   const handleEditorFocus = (event) => {
@@ -1627,14 +1635,17 @@ useEffect(() => {
         </div>
       )}
       <Box sx={{ border: "1px solid rgb(224 224 224)" }}>
-        <div
-          className={`label-studio-root ${
-            ProjectDetails?.project_type?.includes("OCR")
-              ? "ocr-project-style"
-              : ""
-          }`}
-          ref={rootRef}
-        ></div>
+        <PhoneticBar language={ProjectDetails?.tgt_language} sx={{ px: 1 }} />
+        <PhoneticScope language={ProjectDetails?.tgt_language} fields="labelStudio">
+          <div
+            className={`label-studio-root ${
+              ProjectDetails?.project_type?.includes("OCR")
+                ? "ocr-project-style"
+                : ""
+            }`}
+            ref={rootRef}
+          ></div>
+        </PhoneticScope>
         <Popover
           id={"'simple-popover'"}
           open={Boolean(showTagSuggestionsAnchorEl)}

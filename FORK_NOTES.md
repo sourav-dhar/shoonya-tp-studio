@@ -21,18 +21,17 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 ## Privacy: what leaves the browser for AI4Bharat's servers
 - **Blocked** (`src/utils/privacyGuard.js`, installed in `src/index.js`; tests in `privacyGuard.test.js` and
   `e2e/privacy.spec.js`):
-  - Anything sent to `*.shoonya.ai4bharat.org`. The bundled `@ai4bharat/indic-transliterate` library POSTs a log of
+  - Anything sent to `*.shoonya.ai4bharat.org`. The `@ai4bharat/indic-transliterate` library (no longer imported) POSTs a log of
     the typing session (the whole text of the input box, the language, the selection steps) to
     `https://backend.shoonya.ai4bharat.org/logs/transliteration_selection/`, with no switch to turn it off. The call
-    is answered locally with an empty success, so the suggestion UI behaves exactly as before. The vendored Label Studio
+    is answered locally with an empty success. The vendored Label Studio
     page no longer preconnects to that host either.
   - The glossary calls that publish what the annotator types: `.../glossary/create` and `.../suggest` on
     `glossary-api.ai4bharat.org` (the Add / Suggest-an-edit actions now fail with a plain "turned off" message).
-- **Still sent** (by design, owner decision): transliteration suggestion lookups send the Latin text of the word being
-  typed to `https://xlit-api.ai4bharat.org/tl/<lang>/<word>` when a component uses the library's default API
-  (and the supported-language list is fetched from `xlit-api.ai4bharat.org/languages`). Components that pass
-  `customApiURL={BASE_URL_AUTO}/tasks/xlit-api/generic/transliteration/` call our own backend, which has no such
-  route, so they get no suggestions; point `customApiURL` at `https://xlit-api.ai4bharat.org/tl/` to use AI4Bharat's service.
+- **Phonetic typing stays in the browser.** Roman typing is turned into Bengali or Devanagari by rules that run on the
+  page (`src/utils/phonetic/`); no screen uses the `@ai4bharat/indic-transliterate` library any more, so no typed text
+  and no language list is asked of or sent to a server. (The package is still listed in `package.json`, and the guard
+  above stays.)
 - **Still sent, read-only glossary lookups** on `glossary-api.ai4bharat.org`: the domain list, votes (`review`:
   the item hash and +1/-1) and `sentence/phrases/search`, which sends the task's **source text**
   (`inputs: [taskData.data.input_text]` and the target language) when the glossary panel is opened on a translation

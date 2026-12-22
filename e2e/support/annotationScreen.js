@@ -101,9 +101,17 @@ async function openScreen(
     data = {},
     predictions = [],
     fixtures: more = {},
+    project: projectExtra = {},
   }
 ) {
-  const project = projectOf(type, { label_config: config, project_stage: stage, revision_loop_count: 3 });
+  // The task above is a Kokborok one; phonetic typing follows the project's target language, so say it here too.
+  const project = projectOf(type, {
+    label_config: config,
+    project_stage: stage,
+    revision_loop_count: 3,
+    tgt_language: "Kokborok",
+    ...projectExtra,
+  });
   const fixtures = {
     "GET /projects/1": project,
     "GET /task/5": taskOf({ ...DATA, ...data }, { revision_loop_count: {}, ...task }),
