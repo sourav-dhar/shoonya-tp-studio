@@ -9,6 +9,7 @@ import PropTypes from "prop-types";
 import React, { useEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Drawer, GlobalStyles, IconButton, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
+import { useParams } from "react-router-dom";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import CloseIcon from "@mui/icons-material/Close";
@@ -37,14 +38,17 @@ const TITLE_ID = "guidelines-title";
 const PANEL_ID = "guidelines-panel";
 const WIDTH = "clamp(280px, 30vw, 380px)";
 
-// `{status: "loading" | "failed" | "none" | "ready", read}`; "none" is a project without questions.
-const useGuidelines = (projectId) => {
+// `{status: "loading" | "failed" | "none" | "ready", read}`; "none" is a project without questions. Read again for each
+// task, as the screen reads the project's form again: the owner may have changed the questions.
+const useGuidelines = (projectId, taskId) => {
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState({ status: "loading" });
   useEffect(() => {
     let left = false;
-    setState({ status: "loading" });
-    const settle = (next) => !left && setState(next);
+    // what is shown stays until the next answer is in, and stays if that one fails
+    setState((now) => (now.status === "ready" ? now : { status: "loading" }));
+    const settle = (next) =>
+      !left && setState((now) => (next.status === "failed" && now.status === "ready" ? now : next));
     axiosInstance.get(`/projects/${projectId}/schema/`).then(
       ({ status, data }) => {
         if (status === 404) settle({ status: "none" });
@@ -56,7 +60,7 @@ const useGuidelines = (projectId) => {
     return () => {
       left = true;
     };
-  }, [projectId, attempt]);
+  }, [projectId, taskId, attempt]);
   return [state, () => setAttempt((n) => n + 1)];
 };
 
@@ -175,7 +179,7 @@ const Content = ({ read, screen }) => {
           </Box>
         )}
         <Typography variant="body2" sx={{ mb: 2 }}>
-          A choice or label without a key in this list gets one from the form, shown beside it.
+          The form may give other choices and labels a key too. It is shown beside them, except in a drop-down list.
         </Typography>
         <Keys rows={editing} />
         <Typography variant="body2" sx={{ mt: 2 }}>
@@ -191,7 +195,8 @@ const Panel = ({ projectId, screen, sx }) => {
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true });
   const [open, setOpen] = useState(wasOpen);
-  const [schema, retry] = useGuidelines(projectId);
+  const { taskId } = useParams();
+  const [schema, retry] = useGuidelines(projectId, taskId);
   const toggle = useRef(null);
   const paper = useRef(null);
   // opened by a press just now, not left open: only then does the panel take the focus
@@ -257,7 +262,15 @@ const Panel = ({ projectId, screen, sx }) => {
           severity="warning"
           sx={{ mt: 2 }}
           action={
-            <Button color="inherit" size="small" onClick={retry}>
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => {
+                // this button goes away: the focus must not fall to the page, where the keys answer the form
+                paper.current?.focus();
+                retry();
+              }}
+            >
               Try again
             </Button>
           }
