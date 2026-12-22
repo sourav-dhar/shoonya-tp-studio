@@ -72,7 +72,7 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   - The Playwright projects CI runs and counts are `package.json` `config.pwProjects` (one list for the run, the
     `--list` and the count check); adding a project means adding it there. Dropping a project the base runs needs
     `Test-count-decrease:`; `PW_PROJECTS` is ignored in Actions. A new job that counts adds a step `uses:
-    ./.github/actions/test-counts` with its own `name`, `list-key`, `actions: read` and a timeout that covers the wait.
+    ./.github/actions/test-counts` with its own `name`, `list-key` and a timeout that covers the wait.
 - **Floors are raised in ratchet-tighten pull requests.** Feature pull requests do not run `npm run coverage:update`
   (lint lock-ins of the files they changed stay fine). The coverage floor and other lint lock-ins are raised in a pull
   request `phase3/ratchet-tighten-<YYYY-MM-DD>` at each stage close, or when the `unit` summary's notice asks for it
