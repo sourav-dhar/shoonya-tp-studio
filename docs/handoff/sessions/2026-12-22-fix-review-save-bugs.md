@@ -5,8 +5,8 @@
 | Task | `fix-review-save-bugs` (outside the phase 3 cards) |
 | Task plan | none: a defect fix |
 | Branch | `fix/review-save-bugs` |
-| PR | not opened |
-| State at the end | `in-progress` |
+| PR | `#51` |
+| State at the end | `in-review` |
 | Models | work and review Sonnet |
 
 ## Done
