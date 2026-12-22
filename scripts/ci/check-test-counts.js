@@ -7,7 +7,8 @@
 // The base is --base-counts when that file exists (measured on the base). Otherwise it is --baseline, read from the ref
 // only, and only while that ref predates the cache (transitional). --require-base fails without a base.
 // --save writes what a later pull request compares with; --incomplete (a master run whose tests did not succeed) judges
-// nothing and carries the base forward (without one, what it listed starts the base, with no skip allowed).
+// nothing and carries the base forward, lowering only what a trailer acknowledges (without a base, the totals it listed
+// start one, and every skipped count is unknown).
 const fs = require("node:fs");
 const lib = require("./lib");
 const tc = require("./test-counts");
@@ -57,6 +58,7 @@ function measure(opts, tolerant) {
     }
   };
   each("jest", (report) => {
+    opts.jestPartial = report.numRuntimeErrorTestSuites > 0;
     const j = tc.jestCounts(report);
     actual.jest = j.total;
     actual.skipped = { ...(actual.skipped || {}), jest: j.skipped };
@@ -98,7 +100,7 @@ function findBase(opts, ref) {
 
 function summaryTable(base, actual) {
   const rows = [];
-  const cell = (v) => (v === undefined ? "-" : String(v));
+  const cell = (v) => (v === undefined || v === null ? "-" : String(v));
   const add = (label, b, a) => {
     if (a !== undefined) rows.push(`| ${label} | ${cell(b)} | ${cell(a)} |`);
   };
@@ -116,15 +118,6 @@ function save(opts, counts) {
   console.log(`test counts saved for later pull requests: ${tc.compact(counts)}`);
 }
 
-// The counts of a run whose tests did not succeed, as the first base: its totals, and no skip allowed.
-function withoutSkips(actual) {
-  const zeros = (counts) => Object.fromEntries(Object.keys(counts).map((p) => [p, 0]));
-  const out = { ...actual, skipped: {} };
-  if (typeof actual.jest === "number") out.skipped.jest = 0;
-  if (actual.playwright) out.skipped.playwright = zeros(actual.playwright);
-  return out;
-}
-
 function main() {
   const opts = parseArgs(process.argv.slice(2));
   const baselineRef = opts.baseline ? lib.parseRefSpec(opts.baseline).ref : null;
@@ -136,15 +129,20 @@ function main() {
 
   const actual = measure(opts, !!opts.incomplete);
   const base = findBase(opts, ref);
+  const trailers = (name) => (ref ? lib.trailerValues(lib.commitBodies(ref), name) : []);
+  const allowances = () => ({
+    allowDecrease: trailers("Test-count-decrease").length > 0,
+    allowSkip: trailers("Test-skip").length > 0,
+  });
 
   if (opts.incomplete) {
     if (base) {
       console.log(`test counts: the tests did not succeed: the base (${base.source}) is carried forward`);
-      save(opts, cb.joinCounts(base.data, actual));
+      save(opts, cb.joinCounts(base.data, actual, { ...allowances(), jestPartial: opts.jestPartial }));
     } else if (opts.save && (typeof actual.jest === "number" || actual.playwright)) {
       // Nothing saved at all would fail every later pull request, the fix included.
       console.log("::warning::test counts: no base and the tests did not succeed: the saved counts start from what was listed");
-      save(opts, withoutSkips(actual));
+      save(opts, cb.joinCounts({}, actual));
     } else console.log("test counts: the tests did not succeed and there is no base: nothing is saved");
     return 0;
   }
@@ -160,7 +158,8 @@ function main() {
     const newList = !!ref && !!opts.playwright && !opts.jest && !baseList;
     if (opts["require-base"] && !newList) {
       console.log(
-        `no test counts measured on ${ref} yet (its master CI is still running or failed): re-run this job when master's CI for ${ref} is green`,
+        `no test counts measured on ${ref} yet (its master CI is still running or failed): re-run this job once master's CI for ${ref} has saved them. ` +
+          `If master has moved on since, update the branch ("Update branch", or push a commit): a re-run keeps the old base.`,
       );
       return 1;
     }
@@ -183,7 +182,6 @@ function main() {
     if (!measured || missing.length) failed = true;
   }
 
-  const trailers = (name) => (ref ? lib.trailerValues(lib.commitBodies(ref), name) : []);
   const judge = (findings, trailerName) => {
     if (!findings.length) return;
     const reasons = trailers(trailerName);
@@ -201,10 +199,7 @@ function main() {
   judge(tc.skipGrowth(base.data, actual), "Test-skip");
 
   if (opts.save) {
-    save(opts, cb.floorCounts(base.data, actual, {
-      allowDecrease: trailers("Test-count-decrease").length > 0,
-      allowSkip: trailers("Test-skip").length > 0,
-    }));
+    save(opts, cb.floorCounts(base.data, actual, allowances()));
   }
   lib.appendSummary(summaryTable(base.data, actual));
   console.log(`test counts: ${failed ? "FAIL" : "OK"} (${tc.compact(actual)})`);

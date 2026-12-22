@@ -136,7 +136,9 @@ test("require-base without any base fails and asks for a re-run", () => {
   const { dir } = repo2({ committed: null });
   const r = run(dir, ...PR, "--jest", jest(dir, 6));
   assert.equal(r.status, 1, out(r));
-  assert.match(r.stdout, /no test counts measured on base yet .*re-run this job when master's CI for base is green/);
+  assert.match(r.stdout, /no test counts measured on base yet .*re-run this job once master's CI for base has saved them/);
+  // a re-run replays the same merge commit: once master has moved on, only a new one is compared with the new tip
+  assert.match(r.stdout, /if master has moved on.*update the branch/i);
 });
 
 test("a baseline committed on a base that saves counts is not a base", () => {
@@ -321,9 +323,8 @@ test("--save without any base starts from the measurement, and --require-base is
   assert.deepEqual(read(save), { jest: 3, skipped: { jest: 0 } });
 });
 
-test("--incomplete carries the base forward and judges nothing, even with a trailer and no measurement file", () => {
-  const { dir, git } = repo2({ saves: true });
-  git("commit", "-q", "--allow-empty", "-m", "x\n\nTest-count-decrease: yes");
+test("--incomplete carries the base forward and judges nothing, with or without a measurement file", () => {
+  const { dir } = repo2({ saves: true });
   const counts = json(dir, "c.json", FULL);
   const save = path.join(dir, "save.json");
   const low = run(dir, "--against", "base", "--base-counts", counts, "--jest", jest(dir, 1), "--incomplete", "--save", save);
@@ -337,7 +338,53 @@ test("--incomplete carries the base forward and judges nothing, even with a trai
   assert.equal(read(save).jest, 8);
 });
 
-test("--incomplete without any base starts the chain from what was listed, with no skip allowed", () => {
+test("--incomplete lowers the floor a trailer acknowledges, unless a Jest suite could not load", () => {
+  // Without this, a merged and acknowledged removal whose master run was red would fail every later pull request.
+  const { dir, git } = repo2({ saves: true });
+  git("commit", "-q", "--allow-empty", "-m", "x\n\nTest-count-decrease: removed with their screen\nTest-skip: K-1 flaky");
+  const counts = json(dir, "c.json", FULL);
+  const save = path.join(dir, "save.json");
+  const args = ["--against", "base", "--base-counts", counts, "--incomplete", "--save", save];
+  assert.equal(run(dir, ...args, "--jest", jest(dir, 3, 1)).status, 0);
+  assert.deepEqual([read(save).jest, read(save).skipped.jest], [3, 1]);
+  const broken = json(dir, "broken.json", { numTotalTests: 1, numPendingTests: 0, numTodoTests: 0, numRuntimeErrorTestSuites: 1 });
+  assert.equal(run(dir, ...args, "--jest", broken).status, 0);
+  assert.equal(read(save).jest, 5);
+});
+
+test("a floor that starts from a red run heals on the green re-run that restores it", () => {
+  // No entry at all, the tests did not run: only the list is known. The re-run restores that entry and must not be red.
+  const { dir } = repo2({ saves: true, committed: null, pkg: { config: { pwProjects: "desktop,mobile" } } });
+  const save = path.join(dir, "save.json");
+  const l = list(dir, { desktop: 2, mobile: 2 });
+  const common = ["--against", "base", "--projects", "desktop,mobile", "--playwright", l];
+  // a results report with no test in it (a failed global setup) says nothing about skips either
+  const empty = json(dir, "empty.json", { suites: [] });
+  assert.equal(run(dir, ...common, "--playwright-results", empty, "--incomplete", "--save", save).status, 0);
+  assert.deepEqual(read(save).skipped.playwright, { desktop: null, mobile: null });
+  const results = json(dir, "results.json", {
+    suites: [{ specs: [{ tests: [{ projectName: "desktop" }, { projectName: "mobile", status: "skipped" }] }] }],
+  });
+  const counts = json(dir, "c.json", read(save));
+  const green = run(dir, ...common, "--playwright-results", results, "--base-counts", counts, "--save", save);
+  assert.equal(green.status, 0, out(green));
+  assert.deepEqual(read(save).skipped.playwright, { desktop: 0, mobile: 1 });
+  // and a pull request compared with the unmeasured floor is neither refused nor told its skips rose
+  const pr = run(dir, ...PR, "--base-counts", counts, "--projects", "desktop,mobile", "--playwright", l, "--playwright-results", results);
+  assert.equal(pr.status, 0, out(pr));
+});
+
+test("--incomplete gives a newly listed project its counts and a skipped entry", () => {
+  const { dir } = repo2({ saves: true });
+  const save = path.join(dir, "save.json");
+  const l = list(dir, { desktop: 2, mobile: 2, csp: 1, visual: 3 });
+  const r = run(dir, "--against", "base", "--base-counts", json(dir, "c.json", FULL), "--projects", "desktop,mobile,csp,visual", "--playwright", l, "--incomplete", "--save", save);
+  assert.equal(r.status, 0, out(r));
+  assert.equal(read(save).playwright.visual, 3);
+  assert.equal(read(save).skipped.playwright.visual, null);
+});
+
+test("--incomplete without any base starts the chain from what was listed, every skip count unknown", () => {
   // Nothing saved here would fail every later pull request, the fix included (a new job whose first master run is red).
   const { dir } = repo2({ saves: true, committed: null });
   const save = path.join(dir, "save.json");
@@ -345,7 +392,7 @@ test("--incomplete without any base starts the chain from what was listed, with 
   const r = run(dir, "--against", "base", "--jest", jest(dir, 3, 1), "--projects", "desktop", "--playwright", l, "--incomplete", "--save", save);
   assert.equal(r.status, 0, out(r));
   assert.match(r.stdout, /::warning::/);
-  assert.deepEqual(read(save), { jest: 3, playwright: { desktop: 2 }, skipped: { jest: 0, playwright: { desktop: 0 } } });
+  assert.deepEqual(read(save), { jest: 3, playwright: { desktop: 2 }, skipped: { jest: null, playwright: { desktop: null } } });
 });
 
 test("--incomplete without a base and with nothing measured saves nothing", () => {
