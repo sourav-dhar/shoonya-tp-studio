@@ -2,11 +2,12 @@
 //
 // It watches the typing and rewrites the word being typed in the field itself, so the field always shows what will be
 // saved; there is no hidden buffer and no suggestion list. Only keys typed one at a time, and words a phone keyboard
-// commits, are converted: never a paste, never text that was already there.
+// commits, are converted: never a paste, never text that was already there. Rewrites are made with the browser's editing
+// command, so its undo and redo keep working.
 //
 // Engines answer asynchronously (see ./scripts.js). An answer is used only if its word is still unchanged in the field
 // that still has the focus: a Label Studio committed line saves on blur, so a later change would be shown and not saved.
-import { setNativeValue } from "./nativeValue";
+import { setNativeValue, typeOver } from "./nativeValue";
 
 const FIELDS = {
   all: 'textarea, input:not([type]), input[type="text"]',
@@ -21,29 +22,69 @@ const TYPING = ["insertText", "insertLineBreak", "insertParagraph"];
 const COMPOSING = ["insertCompositionText", "insertFromComposition"];
 const OWN = "phoneticOwn";
 const REMEMBERED_WORDS = 100;
-const PHONE_ATTRIBUTES = [["autocapitalize", "none"], ["autocorrect", "off"]];
+// A phone would capitalise the first letter ("tumi" -> "Tumi", another word) or "correct" the Roman spelling.
+const TYPING_ATTRIBUTES = [["autocapitalize", "none"], ["autocorrect", "off"], ["spellcheck", "false"]];
 
-// Inside a tag or a bracketed note (<long pause>, [cough]) or the braces of a maths command.
+// Inside a tag or a bracketed note (<long pause>, [/cough]) or the braces of a maths command.
 const NOTATION = [
   /<\/?[A-Za-z][^<>\n]*$/,
-  /\[[A-Za-z][^\]\n]*$/,
-  /\\(?:frac|fraction|sqrt)(?:\{[^{}\n]*\})*\{[^{}\n]*$/,
+  /\[\/?[A-Za-z][^\]\n]*$/,
+  /\\(?:frac|fraction|sqrt|begin|end)(?:\{[^{}\n]*\})*\{[^{}\n]*$/,
 ];
+// A web or e-mail address: a scheme, "www.", a common ending, or "@".
+const ADDRESS = /:\/\/|@|^www\.|[A-Za-z0-9-]\.(?:com|org|net|in|bd|gov|edu|io|co|info|html?|php|pdf)(?![A-Za-z])/i;
+// "$5" or "$1,200.50" followed by the end, punctuation or a word: money, not the start of maths.
+const PRICE = /^\d[\d,]*(\.\d+)?($|[.,;:!?)\u0964]|\s(?!\s*[=+\-*/^_<>\\]))/;
 
-// Inside $...$: an odd number of "$" before, the last one opening something ("$x", "${"), so not a price.
-const inMaths = (line) => (line.split("$").length - 1) % 2 === 1 && /\$[A-Za-z\\{][^$\n]*$/.test(line);
+const count = (text, pattern) => (text.match(pattern) || []).length;
 
-// Words that are not prose: LaTeX, tags, names after "@", and whatever continues an English word or number.
+// $$...$$, \(...\), \[...\] and \begin{...}...\end{...} may run over several lines.
+const inDisplayMaths = (before) =>
+  // Exactly two: "$$$" opens the transcription screen's tag list.
+  (before.match(/\$+/g) || []).filter((run) => run.length === 2).length % 2 === 1 ||
+  before.lastIndexOf("\\(") > before.lastIndexOf("\\)") ||
+  before.lastIndexOf("\\[") > before.lastIndexOf("\\]") ||
+  count(before, /\\begin\{/g) > count(before, /\\end\{/g);
+
+// $...$ stays on its line. A "$" after a number ("5$") or before a price opens nothing.
+const inLineMaths = (line) => {
+  let open = false;
+  for (const { 0: run, index } of line.matchAll(/\$+/g)) {
+    const before = line[index - 1] || "";
+    if (run.length !== 1 || before === "\\") continue;
+    open = !open && !/[0-9\u09E6-\u09EF]/.test(before) && !PRICE.test(line.slice(index + 1));
+  }
+  return open;
+};
+
+// Words that are not prose: maths and LaTeX, tags, addresses, and whatever continues an English word or number.
 const isLiteral = (value, start, end) => {
   const previous = value[start - 1] || "";
-  const line = value.slice(0, start).split("\n").pop();
+  const before = value.slice(0, start);
+  const line = before.split("\n").pop();
   return (
     /[A-Za-z0-9\\<@#$[]/.test(previous) ||
-    (previous === "/" && value[start - 2] === "<") ||
+    (previous === "/" && /[<[]/.test(value[start - 2] || "")) ||
     /[A-Za-z]/.test(value[end] || "") ||
+    ADDRESS.test(line.split(/\s/).pop()) ||
     NOTATION.some((pattern) => pattern.test(line)) ||
-    inMaths(line)
+    inDisplayMaths(before) ||
+    inLineMaths(line)
   );
+};
+
+// The run of non-blank text that ends at `end`, spelled as it was typed.
+const typedToken = (state, value, end) => {
+  let from = end;
+  while (from > 0 && !/\s/.test(value[from - 1])) from -= 1;
+  const words = state.words
+    .filter((word) => word.start >= from && word.start + word.shown.length <= end)
+    .sort((a, b) => b.start - a.start);
+  const token = words.reduce((text, word) => {
+    const at = word.start - from;
+    return text.slice(0, at) + word.roman + text.slice(at + word.shown.length);
+  }, value.slice(from, end));
+  return { from, token, words };
 };
 
 const forget = (state) => {
@@ -92,6 +133,8 @@ const shift = (state, before, after, keep) => {
 export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, onError, onUse, fields = "all" }) {
   const states = new WeakMap();
   let lastField = null;
+  // True while a rewrite of ours runs: the events it causes are not typing.
+  let rewriting = false;
 
   const stateOf = (el) => {
     let state = states.get(el);
@@ -128,7 +171,12 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     shift(state, value, next, word);
     word.shown = text;
     state.before = next;
-    setNativeValue(el, next, { [OWN]: true });
+    rewriting = true;
+    try {
+      if (!typeOver(el, word.start, end, text)) setNativeValue(el, next, { [OWN]: true });
+    } finally {
+      rewriting = false;
+    }
     el.setSelectionRange(...selection);
     return true;
   };
@@ -151,8 +199,22 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
       .catch(onError);
   };
 
-  const remember = (el, state, start, roman, script) => {
-    const word = { start, roman, shown: roman, previous: el.value[start - 1] || "", script, seq: 0 };
+  // An address shows itself only part of the way through ("sourav@", "google.co"): give what was converted back.
+  const keepAddress = (el, state, end) => {
+    const { token, words } = typedToken(state, el.value, end);
+    if (!ADDRESS.test(token)) return false;
+    words.forEach((word) => {
+      word.seq += 1;
+      replace(el, state, word, word.roman);
+    });
+    state.words = state.words.filter((word) => !words.includes(word));
+    state.open = null;
+    return true;
+  };
+
+  // `overSelection`: the word was typed over a selection, so Ctrl+Z is left to the browser, which brings that back.
+  const remember = (el, state, start, roman, script, overSelection) => {
+    const word = { start, roman, shown: roman, previous: el.value[start - 1] || "", script, seq: 0, overSelection };
     state.words.push(word);
     if (state.words.length > REMEMBERED_WORDS) state.words.shift();
     return word;
@@ -160,17 +222,18 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
 
   const onBeforeInput = (event) => {
     const el = fieldOf(event);
-    if (!el || event[OWN]) return;
+    if (!el || event[OWN] || rewriting) return;
     const state = stateOf(el);
     if (state.composing) return;
     sync(el, state);
     // Typing over a selection removes text: that is for the browser's own undo.
-    if (el.selectionStart !== el.selectionEnd) forget(state);
+    state.overSelection = el.selectionStart !== el.selectionEnd;
+    if (state.overSelection) forget(state);
   };
 
   const onInput = (event) => {
     const el = fieldOf(event);
-    if (!el || event[OWN]) return;
+    if (!el || event[OWN] || rewriting) return;
     const state = stateOf(el);
     lastField = el;
     // (Firefox reports the composed text once more after the composition has ended.)
@@ -181,6 +244,8 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
 
     const script = getScript();
     const ch = event.data;
+    const { overSelection } = state;
+    state.overSelection = false;
     if (!TYPING.includes(event.inputType) || (typeof ch === "string" && ch.length > 1)) forget(state);
     if (!script || event.inputType !== "insertText" || typeof ch !== "string" || ch.length !== 1) {
       state.open = null;
@@ -195,12 +260,13 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     if (continues) {
       word.roman += ch;
       word.shown += ch;
-      convert(el, state, word);
+      if (!keepAddress(el, state, caret)) convert(el, state, word);
       return;
     }
     state.open = null;
-    if (!isWordChar(script, ch) || value[at] !== ch || isLiteral(value, at, caret)) return;
-    state.open = remember(el, state, at, ch, script);
+    if (value[at] !== ch || keepAddress(el, state, caret)) return;
+    if (!isWordChar(script, ch) || isLiteral(value, at, caret)) return;
+    state.open = remember(el, state, at, ch, script, overSelection);
     convert(el, state, state.open);
   };
 
@@ -212,6 +278,7 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     state.composing = { value: el.value, start: el.selectionStart, end: el.selectionEnd };
     state.open = null;
     if (el.selectionStart !== el.selectionEnd) forget(state);
+    state.overSelection = false;
   };
 
   const onCompositionEnd = (event) => {
@@ -247,21 +314,24 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
       .map((match) => ({ start: from + match.index, roman: match[0] }))
       .filter(
         ({ start, roman }) =>
-          Array.from(roman).every((ch) => isWordChar(script, ch)) && !isLiteral(value, start, start + roman.length),
+          Array.from(roman).every((ch) => isWordChar(script, ch)) && !ADDRESS.test(roman) &&
+          !isLiteral(value, start, start + roman.length),
       )
-      .map(({ start, roman }) => remember(el, state, start, roman, script));
+      .map(({ start, roman }) => remember(el, state, start, roman, script, snapshot.start !== snapshot.end));
+    if (keepAddress(el, state, el.selectionStart)) return;
     const last = words[words.length - 1];
     state.open = last && last.start + last.shown.length === el.selectionStart ? last : null;
     words.forEach((word) => convert(el, state, word));
   };
 
   // Gives the newest converted word of the field back in Roman letters.
-  const undoIn = (el) => {
+  const undoIn = (el, fromKeyboard = false) => {
     const state = el && states.get(el);
     if (!state) return false;
     sync(el, state);
     for (let i = state.words.length - 1; i >= 0; i -= 1) {
       const word = state.words[i];
+      if (fromKeyboard && word.overSelection) return false;
       if (word.shown !== word.roman && el.value.slice(word.start, word.start + word.shown.length) === word.shown) {
         word.seq += 1;
         state.open = null;
@@ -317,11 +387,12 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
       event.stopPropagation();
       if (states.has(el)) states.get(el).open = null;
       onToggle();
+      dress(el);
       return;
     }
     if (!getScript() || event.isComposing) return;
     if ((ctrlKey || metaKey) && !altKey && !shiftKey && key.toLowerCase() === "z") {
-      if (undoIn(el)) {
+      if (undoIn(el, true)) {
         event.preventDefault();
         event.stopPropagation();
       }
@@ -330,20 +401,23 @@ export function attachPhonetic(root, { getScript, load, isWordChar, onToggle, on
     if (key === "Backspace" && !ctrlKey && !metaKey && !altKey) backspace(event, el);
   };
 
+  const dress = (el) => {
+    if (getScript()) {
+      TYPING_ATTRIBUTES.forEach(([name, value]) => el.setAttribute(name, value));
+      el.dataset.phoneticOn = "";
+    } else if (el.dataset.phoneticOn !== undefined) {
+      TYPING_ATTRIBUTES.forEach(([name]) => el.removeAttribute(name));
+      delete el.dataset.phoneticOn;
+    }
+  };
+
   const onFocusIn = (event) => {
     const el = fieldOf(event);
     if (!el) return;
     sync(el, stateOf(el));
     lastField = el;
     onUse?.(controller.undo);
-    // A phone would capitalise the first letter ("tumi" -> "Tumi", another word) or "correct" the Roman spelling.
-    if (getScript()) {
-      PHONE_ATTRIBUTES.forEach(([name, value]) => el.setAttribute(name, value));
-      el.dataset.phoneticOn = "";
-    } else if (el.dataset.phoneticOn !== undefined) {
-      PHONE_ATTRIBUTES.forEach(([name]) => el.removeAttribute(name));
-      delete el.dataset.phoneticOn;
-    }
+    dress(el);
   };
 
   // Ctrl+Z reaches back only while the person stays in the field.

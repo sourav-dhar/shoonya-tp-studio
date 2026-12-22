@@ -184,7 +184,7 @@ describe("typing", () => {
   });
 
   it("converts inside maths that was never opened on an earlier line", async () => {
-    await type(field, "daam $ \nami");
+    await type(field, "dam $ \nami");
     expect(field.value).toBe("দাম $ \nআমি");
   });
 

@@ -8,3 +8,18 @@ export function setNativeValue(element, value, marks = {}) {
   Object.getOwnPropertyDescriptor(proto, "value").set.call(element, value);
   element.dispatchEvent(Object.assign(new InputEvent("input", { bubbles: true, inputType: "insertText" }), marks));
 }
+
+/**
+ * Replaces value[start, end) with `text` the way typing would, so that the browser's own undo and redo go on working:
+ * a value set by script empties them, and a selection typed over could then never be got back.
+ *
+ * @returns {boolean} false where the editing command is missing or did not do it (the field must have the focus)
+ */
+export function typeOver(element, start, end, text) {
+  const page = element.ownerDocument;
+  if (typeof page.execCommand !== "function" || page.activeElement !== element) return false;
+  const next = element.value.slice(0, start) + text + element.value.slice(end);
+  element.setSelectionRange(start, end);
+  page.execCommand(text ? "insertText" : "delete", false, text);
+  return element.value === next;
+}

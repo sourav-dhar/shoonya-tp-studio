@@ -21,7 +21,9 @@ const parse = (word, previous) => {
 // The rules turn every full stop into a dari; between two digits it is a decimal point.
 const convert = (word, previous) =>
   word
-    .split(/(?<=[0-9])\.(?=[0-9])/)
+    // (No look-behind: older phone browsers cannot read it.)
+    .replace(/([0-9])\.(?=[0-9])/g, "$1\n")
+    .split("\n")
     .map((part, i) => parse(part, i === 0 ? previous : ""))
     .join(".");
 

@@ -1,6 +1,6 @@
 /*! @license jsAvroPhonetic, Mozilla Public License 1.1 (http://www.mozilla.org/MPL/1.1/). Copyright (C) OmicronLab;
  * initial developer Rifat Nabi. Source: https://github.com/dipu-bd/jsAvroPhonetic (npm avro-phonetic 1.1.5) and the
- * public repository of this application, src/utils/phonetic/avro/. */
+ * public repository of this application, https://github.com/sourav-dhar/shoonya-tp-studio, src/utils/phonetic/avro/. */
 /*
  * Vendored copy of avro-phonetic@1.1.5, file dist/avro-lib-v1.1.4.js. See NOTICE and MPL-1.1.txt in this directory.
  * CHANGES (2026-12-22): this header and the two lines after the END marker (an ES module export) were added.

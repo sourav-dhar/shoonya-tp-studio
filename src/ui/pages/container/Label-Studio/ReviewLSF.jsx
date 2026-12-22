@@ -38,6 +38,7 @@ import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
 import LightTooltip from "../../component/common/Tooltip";
 import PhoneticBar from "../../component/phonetic/PhoneticBar";
 import PhoneticScope from "../../component/phonetic/PhoneticScope";
+import { typesPhonetically } from "../../../../utils/phonetic/store";
 import keymap from "./keymap";
 import JsonTable from "../../component/common/SafeJsonTable";
 import { openSafeUrl } from "../../../../utils/safeUrl";
@@ -1402,6 +1403,11 @@ useEffect(() => {
 
       if (!isInEditor) return;
 
+      // In a box that types phonetically, Shift+D, V and F are letters of the script (ড, ভ, ফ).
+      if (isShift && !isCtrl && ["D", "F", "V"].includes(key) && typesPhonetically(activeEl, ProjectDetails?.tgt_language)) {
+        return;
+      }
+
       let formula = '';
 
       // Simple key checks
@@ -1440,7 +1446,7 @@ useEffect(() => {
     return () => {
       document.removeEventListener('keydown', handleGlobalKeyDown, true);
     };
-  }, [isTextareaFocused, isOcrProject]);
+  }, [isTextareaFocused, isOcrProject, ProjectDetails?.tgt_language]);
 
   // Enhanced editor focus handler
   const handleEditorFocus = (event) => {

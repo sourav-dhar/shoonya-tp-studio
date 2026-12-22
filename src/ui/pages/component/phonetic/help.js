@@ -60,8 +60,9 @@ export const HELP = {
 
 export const TIPS = [
   "Ctrl+M switches phonetic typing off and on, for English words.",
-  "Ctrl+Z gives the last word back in Roman letters.",
+  "Ctrl+Z gives the last word back in Roman letters; press again to go further back.",
   "Backspace inside a word takes back one key.",
   "On a phone keyboard the word changes when you finish it (space).",
-  "Pasted text, <tags>, [notes], $maths$ and \\commands are left as typed.",
+  "Pasted text, <tags>, [notes], $maths$, \\commands and web or e-mail addresses are left as typed.",
+  "OCR projects: while phonetic typing is on, Shift+D, V and F are letters. Use the formula menu for marks.",
 ];

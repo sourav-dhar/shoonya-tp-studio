@@ -51,6 +51,10 @@ export function setPhonetic(language, patch) {
   changed();
 }
 
+/** Whether `el` is a box that is typing phonetically now: shortcuts made of capital letters leave such a box alone. */
+export const typesPhonetically = (el, language) =>
+  Boolean(el?.matches?.("textarea, input") && el.closest("[data-phonetic-scope]")) && phoneticSettings(language).enabled;
+
 export const togglePhonetic = (language) => setPhonetic(language, { on: !phoneticSettings(language).enabled });
 
 /** Whether an engine could not be loaded: the toolbar says so instead of leaving Roman text unexplained. */
