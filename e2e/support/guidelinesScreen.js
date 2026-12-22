@@ -93,8 +93,9 @@ async function openGuided(page, name = "annotator", { schema = SCHEMA, fixtures 
   return { ...custom, asked };
 }
 
-const toggle = (page) => page.getByRole("button", { name: "Guidelines and shortcuts" });
+const toggle = (page) => page.getByRole("button", { name: "Guidelines and shortcuts", exact: true });
 const closeButton = (page) => page.getByRole("button", { name: "Close guidelines and shortcuts" });
-const answer = (page, label) => page.locator(".ant-checkbox-wrapper").filter({ hasText: label });
+// Label Studio draws a single choice as radios.
+const answer = (page, label) => page.locator(".ant-radio-wrapper, .ant-checkbox-wrapper").filter({ hasText: label });
 
 module.exports = { SCHEMA, FORM, HTML, SCREENS, openGuided, toggle, closeButton, answer };
