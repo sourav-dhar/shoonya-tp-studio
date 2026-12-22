@@ -50,6 +50,7 @@ import TextField from '@mui/material/TextField';
 import LoginAPI from "../../../../redux/actions/api/UserManagement/Login";
 import GetSaveButtonAPI from "../../../../redux/actions/api/ProjectDetails/EditUpdate";
 import { FormControlLabel } from "@mui/material";
+import { DownloadAnswers, ExportAnswers } from "../../container/Project/CustomAnswers";
 
 
 const ProgressType = [
@@ -114,6 +115,10 @@ const AdvancedOperation = (props) => {
   const loggedInUserData = useSelector(
     (state) => state.fetchLoggedInUserData.data
   );
+
+  // Custom questions have their own download and export. The store can still hold the project that was open before.
+  const isCustomProject =
+    ProjectDetails?.project_type === "CustomAnnotation" && String(ProjectDetails?.id) === String(id);
 
   const isSuperChecker =
     ((userRole.WorkspaceManager === loggedInUserData?.role ||
@@ -577,7 +582,7 @@ const getPullNewDataAPI = async () => {
             item
             xs={12}
           >
-          {userRole.WorkspaceManager === loggedInUserData?.role ? null :
+          {userRole.WorkspaceManager === loggedInUserData?.role || isCustomProject ? null :
             <FormControl size="small" sx={{ width : "100%" }}>
               <InputLabel
                 id="Select-Task-Statuses"
@@ -641,6 +646,9 @@ const getPullNewDataAPI = async () => {
               </Tooltip>
             </Grid>) : " "}
           <Grid item xs={12}>
+            {isCustomProject ? (
+              <ExportAnswers key={id} projectId={id} role={loggedInUserData?.role} />
+            ) : (
             <Tooltip
               title="Export all annotated tasks into an output dataset"
               arrow
@@ -671,6 +679,7 @@ const getPullNewDataAPI = async () => {
                 )}
               </span>
             </Tooltip>
+            )}
           </Grid>
 
           <Grid item xs={12}>
@@ -700,12 +709,16 @@ const getPullNewDataAPI = async () => {
             )}
           </Grid>
           <Grid item xs={12}>
-            <DownloadProjectButton
-              taskStatus={taskStatus}
-              SetTask={setTaskStatus}
-              downloadMetadataToggle={downloadMetadataToggle}
-              buttonType="download"
-            />
+            {isCustomProject ? (
+              <DownloadAnswers key={id} projectId={id} role={loggedInUserData?.role} />
+            ) : (
+              <DownloadProjectButton
+                taskStatus={taskStatus}
+                SetTask={setTaskStatus}
+                downloadMetadataToggle={downloadMetadataToggle}
+                buttonType="download"
+              />
+            )}
           </Grid>
           <Grid item xs={12}>
             <DeleteProjectTasks />
@@ -761,14 +774,17 @@ const getPullNewDataAPI = async () => {
               </FormControl>
           </Grid>
 
-          <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
-            <DownloadProjectButton
-              taskStatus={taskStatus}
-              SetTask={setTaskStatus}
-              downloadMetadataToggle={downloadMetadataToggle}
-              buttonType="email"
-            />
-          </Grid>
+          {/* the server sends no e-mail for a custom project */}
+          {!isCustomProject && (
+            <Grid item xs={12} sm={12} md={12} lg={12} xl={12}>
+              <DownloadProjectButton
+                taskStatus={taskStatus}
+                SetTask={setTaskStatus}
+                downloadMetadataToggle={downloadMetadataToggle}
+                buttonType="email"
+              />
+            </Grid>
+          )}
 
           {((userRole.WorkspaceManager === loggedInUserData?.role ||
             userRole.OrganizationOwner === loggedInUserData?.role ||
