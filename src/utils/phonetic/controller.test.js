@@ -144,6 +144,50 @@ describe("typing", () => {
     expect(field.value).toBe(written);
   });
 
+  // Maths over spaces and lines, tag closings, addresses: none of it is prose.
+  it.each([
+    "$$ x + y $$",
+    "$$\nx + y\n$$",
+    "$ x + y $",
+    "$2^n + x$",
+    "\\( x + y \\)",
+    "\\[ x + y \\]",
+    "\\[\na = b\n\\]",
+    "\\begin{align}\nx &= y\n\\end{align}",
+    "[/noise]",
+    "[long pause] [/long pause]",
+    "http://example.com/some/path?q=ami",
+    "https://bn.wikipedia.org/wiki",
+    "www.shikkha.gov.bd",
+    "google.com/ami",
+    "amar.nam@example.com",
+    "ami.tumi@kotha.org",
+  ])("never converts %j", async (text) => {
+    await type(field, text);
+    expect(field.value).toBe(text);
+  });
+
+  it.each([
+    ["$$ x $$ ami", "$$ x $$ আমি"],
+    ["$ x $ ami", "$ x $ আমি"],
+    ["\\( x \\) ami", "\\( x \\) আমি"],
+    ["\\[ x \\] ami", "\\[ x \\] আমি"],
+    ["\\begin{x} y \\end{x} ami", "\\begin{x} y \\end{x} আমি"],
+    ["[/noise] ami", "[/noise] আমি"],
+    ["http://x.com ami.", "http://x.com আমি।"],
+    ["$5 ar $10 ami", "$5 আর $10 আমি"],
+    ["5$ ami", "৫$ আমি"],
+    ["ami.com ami", "ami.com আমি"],
+  ])("converts the prose after %j", async (keys, written) => {
+    await type(field, keys);
+    expect(field.value).toBe(written);
+  });
+
+  it("converts inside maths that was never opened on an earlier line", async () => {
+    await type(field, "daam $ \nami");
+    expect(field.value).toBe("দাম $ \nআমি");
+  });
+
   it("leaves the tag name typed after $$$, which the transcription screen looks up", async () => {
     await type(field, "hello$$$noise");
     expect(field.value.endsWith("$$$noise")).toBe(true);
@@ -276,6 +320,66 @@ describe("undo", () => {
   });
 });
 
+// Rewrites go through the browser's editing command where there is one, so that its own undo and redo keep working.
+describe("with the browser's editing command", () => {
+  let commands;
+
+  beforeEach(() => {
+    commands = [];
+    document.execCommand = jest.fn((command, ui, text) => {
+      const el = document.activeElement;
+      const inputType = command === "delete" ? "deleteContentBackward" : "insertText";
+      const init = { bubbles: true, inputType, data: command === "delete" ? null : text };
+      commands.push([command, el.value.slice(el.selectionStart, el.selectionEnd), text ?? ""]);
+      el.dispatchEvent(new InputEvent("beforeinput", init));
+      const next = el.value.slice(0, el.selectionStart) + (text ?? "") + el.value.slice(el.selectionEnd);
+      const caret = el.selectionStart + (text ?? "").length;
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(el, next);
+      el.setSelectionRange(caret, caret);
+      el.dispatchEvent(new InputEvent("input", init));
+      return true;
+    });
+  });
+
+  afterEach(() => {
+    delete document.execCommand;
+  });
+
+  it("replaces the typed word with it, and its own events change nothing else", async () => {
+    await type(field, "kha ami");
+    expect(field.value).toBe("খা আমি");
+    expect(commands[commands.length - 1][0]).toBe("insertText");
+    expect(await undo(field)).toBe(true);
+    expect(field.value).toBe("খা ami");
+    expect(await undo(field)).toBe(true);
+    expect(field.value).toBe("kha ami");
+  });
+
+  it("removes with the delete command when a word is taken back entirely", async () => {
+    await type(field, "k");
+    await backspace(field);
+    expect(field.value).toBe("");
+    expect(commands[commands.length - 1][0]).toBe("delete");
+  });
+
+  it("falls back to setting the value when the command does nothing", async () => {
+    document.execCommand = jest.fn(() => false);
+    await type(field, "ami");
+    expect(field.value).toBe("আমি");
+  });
+});
+
+it("leaves Ctrl+Z to the browser for a word typed over a selection; the button still gives Roman letters", async () => {
+  field.value = "পুরনো লেখা";
+  field.setSelectionRange(0, field.value.length);
+  await type(field, "ami");
+  expect(field.value).toBe("আমি");
+  expect(await undo(field)).toBe(false);
+  expect(field.value).toBe("আমি");
+  expect(controller.undo()).toBe(true);
+  expect(field.value).toBe("ami");
+});
+
 describe("undo only reaches back over typing", () => {
   // The same element showing another record: a table cell, a transcript segment after a page change.
   it("forgets the words when something else changes the value", async () => {
@@ -352,19 +456,30 @@ describe("backspace", () => {
 });
 
 describe("switching", () => {
+  it("applies the change to the field at once when switched with Ctrl+M", () => {
+    field.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    onToggle.mockImplementation(() => {
+      script = null;
+    });
+    keydown(field, { key: "m", code: "KeyM", ctrlKey: true });
+    expect(field.hasAttribute("spellcheck")).toBe(false);
+  });
+
   it("Ctrl+M asks to switch", () => {
     const event = keydown(field, { key: "m", code: "KeyM", ctrlKey: true });
     expect(event.defaultPrevented).toBe(true);
     expect(onToggle).toHaveBeenCalled();
   });
 
-  it("asks the phone keyboard not to capitalise or correct while on, and gives the field back when off", () => {
+  it("turns capitals, correction and spell checking off while on, and gives the field back when off", () => {
     field.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     expect(field.getAttribute("autocapitalize")).toBe("none");
     expect(field.getAttribute("autocorrect")).toBe("off");
+    expect(field.getAttribute("spellcheck")).toBe("false");
     script = null;
     field.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     expect(field.hasAttribute("autocapitalize")).toBe(false);
+    expect(field.hasAttribute("spellcheck")).toBe(false);
   });
 });
 

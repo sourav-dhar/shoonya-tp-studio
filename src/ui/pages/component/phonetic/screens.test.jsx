@@ -2,7 +2,7 @@ import { useState } from "react";
 import { act, render, screen } from "@testing-library/react";
 import DataTable from "../../container/OCRTable.jsx/DataTable";
 import PhoneticScope from "./PhoneticScope";
-import { resetPhoneticForTests } from "../../../../utils/phonetic/store";
+import { resetPhoneticForTests, setPhonetic, typesPhonetically } from "../../../../utils/phonetic/store";
 import { keydown, settle, type } from "../../../../test-utils/typing";
 
 beforeEach(() => {
@@ -91,4 +91,23 @@ it("in Label Studio only the answer boxes convert, not its own search boxes", as
     await typeIn(box, "ami");
     expect([name, box.value]).toEqual([name, written]);
   }
+});
+
+// The OCR screens' Shift+D, V and F insert formula marks; in a box that types phonetically they are letters.
+it("says whether a box is typing phonetically now", () => {
+  render(
+    <>
+      <PhoneticScope language="Bengali">
+        <textarea aria-label="answer" />
+      </PhoneticScope>
+      <textarea aria-label="notes" />
+    </>,
+  );
+  const answer = screen.getByRole("textbox", { name: "answer" });
+  expect(typesPhonetically(answer, "Bengali")).toBe(true);
+  expect(typesPhonetically(screen.getByRole("textbox", { name: "notes" }), "Bengali")).toBe(false);
+  expect(typesPhonetically(answer, "Kokborok")).toBe(false);
+  expect(typesPhonetically(null, "Bengali")).toBe(false);
+  act(() => setPhonetic("Bengali", { on: false }));
+  expect(typesPhonetically(answer, "Bengali")).toBe(false);
 });

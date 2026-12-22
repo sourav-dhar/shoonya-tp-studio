@@ -23,5 +23,8 @@ describe("the vendored Avro rules", () => {
     expect(read("NOTICE")).toContain(PUBLISHED);
     // Kept in the built bundle's LICENSE file.
     expect(read("avro-lib.js")).toMatch(/^\/\*! @license jsAvroPhonetic, Mozilla Public License 1\.1/);
+    const header = read("avro-lib.js").split("*/")[0];
+    expect(header).toContain("https://github.com/dipu-bd/jsAvroPhonetic");
+    expect(header).toContain("https://github.com/sourav-dhar/shoonya-tp-studio");
   });
 });
