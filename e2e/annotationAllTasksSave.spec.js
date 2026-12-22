@@ -12,6 +12,7 @@ const {
   expectReloaded,
   at,
 } = require("./support/customScreen");
+const { projectOf, taskOf } = require("./support/lsfFixtures");
 
 const TICKS = `<View>
   <Text name="text" value="$text"/>
@@ -102,4 +103,35 @@ test("a refused update of a fixed-type row is said, and the page stays", async (
   await expect(page.getByRole("alert").filter({ hasText: "Error in saving annotation" })).toBeVisible();
   await expectNotReloaded(page);
   expect(sent).toHaveLength(1);
+});
+
+// A skipped row's write carries no answers, so it would look stored while what was typed is dropped by the reload.
+test("updating a skipped row sends the answers, as a draft", async ({ page }) => {
+  const { sent } = await openAll(page, {
+    rows: [saved([choices("issues", "i1", ["Other"])], { annotation_status: "skipped" })],
+  });
+  await tick(page, "Wrong script");
+  await update(page);
+  await expect.poll(() => sent.map((w) => w.annotation_status)).toEqual(["draft"]);
+  expect(sent[0].result[0].value.choices).toContain("Wrong script");
+});
+
+// The store still holds the project of the screen before: what is sent follows the project in the address.
+test("after a custom project's task, another project's is checked as its own type", async ({ page }) => {
+  const none = [];
+  const { sent } = await openAll(page, {
+    fixtures: {
+      "GET /projects/2": projectOf("TextAuditing", { id: 2, label_config: TICKS }),
+      "GET /task/6": taskOf({ text: "Task six." }, { id: 6 }),
+      "GET /task/6/annotations": () => none,
+      "GET /task/6/predictions": [],
+    },
+  });
+  await page.evaluate(() => (location.hash = "#/projects/2/Alltask/6"));
+  await expect(page.getByText("Task six.").first()).toBeVisible();
+  await page.waitForTimeout(1000);
+  await tick(page, "Wrong script");
+  await button(page, "Submit").click();
+  await expect(page.getByText("Please select labels for all boxes")).toBeVisible();
+  expect(sent).toEqual([]);
 });

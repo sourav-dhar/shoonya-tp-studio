@@ -173,6 +173,7 @@ useEffect(() => {
     annotations,
     predictions,
     annotationNotesRef,
+    projectType,
   ) {
     let load_time;
     let interfaces = [];
@@ -231,7 +232,8 @@ useEffect(() => {
     // calls the button Update, though there is no row yet: that press has to create it.
     let unsaved = null;
     let submit;
-    const isCustom = ProjectDetails?.project_type === "CustomAnnotation";
+    // the type of the project in the address: the store may still hold the one of the screen before
+    const isCustom = projectType === "CustomAnnotation";
 
     if (rootRef.current) {
       if (lsfRef.current) {
@@ -398,8 +400,9 @@ useEffect(() => {
                   row.id,
                   load_time,
                   row.lead_time,
-                  // on a custom form the row keeps its place in the pipeline, whoever's row it is
-                  isCustom ? row.annotation_status : annotation_status.current,
+                  // On a custom form the row keeps its place in the pipeline, whoever's row it is. Not "skipped": that
+                  // write carries no answers, so it would look stored while what is on screen is not.
+                  !isCustom ? annotation_status.current : row.annotation_status === "skipped" ? "draft" : row.annotation_status,
                   annotationNotesRef.current.value,
                   false,
                   selectedLanguages,
@@ -410,7 +413,7 @@ useEffect(() => {
                       hideLoader();
                       setSnackbarInfo({
                         open: true,
-                        message: saveErrorMessage(ProjectDetails?.project_type, res, "Error in saving annotation"),
+                        message: saveErrorMessage(projectType, res, "Error in saving annotation"),
                         variant: "error",
                       });
                     } else if (localStorage.getItem("labelAll"))
@@ -489,7 +492,8 @@ useEffect(() => {
               tempLabelConfig,
               annotations,
               predictions,
-              annotationNotesRef
+              annotationNotesRef,
+              labelConfig.project_type
             );
             hideLoader();
           }
