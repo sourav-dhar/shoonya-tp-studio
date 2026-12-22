@@ -103,7 +103,10 @@ describe("content", () => {
     open();
     expect(await screen.findByText("The guidelines could not be loaded.")).toBeInTheDocument();
     ok();
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const again = screen.getByRole("button", { name: "Try again" });
+    again.focus();
+    fireEvent.click(again);
+    expect(screen.getByRole("complementary")).toHaveFocus();
     expect(await screen.findByText(/Write the dialect as it is spoken/)).toBeInTheDocument();
   });
 

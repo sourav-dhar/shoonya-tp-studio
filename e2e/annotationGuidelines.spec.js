@@ -3,7 +3,7 @@
 const { test, expect } = require("@playwright/test");
 const { openScreen, TICKS, choices, annotationOf } = require("./support/annotationScreen");
 const { mark } = require("./support/customScreen");
-const { SCREENS, openGuided, toggle, closeButton, answer } = require("./support/guidelinesScreen");
+const { SCHEMA, SCREENS, openGuided, toggle, closeButton, answer } = require("./support/guidelinesScreen");
 
 const side = (page) => page.getByRole("complementary", { name: "Guidelines and shortcuts" });
 const sheet = (page) => page.getByRole("dialog", { name: "Guidelines and shortcuts" });
@@ -165,6 +165,22 @@ test("open or closed is remembered, and an open panel does not cover the task or
   await expect(side(page)).toHaveCount(0);
 });
 
+// "Try again" goes away when pressed: the focus must not fall to the page, where the keys answer the form.
+test("after Try again, keys still do not answer the form", async ({ page }) => {
+  const { sent } = await openGuided(page, "annotator", { fixtures: { "GET /projects/1/schema": [] } });
+  await toggle(page).click();
+  const again = page.waitForResponse("http://api.test/projects/1/schema/");
+  await side(page).getByRole("button", { name: "Try again" }).click();
+  await again;
+  await page.waitForTimeout(500);
+  await expect(side(page)).toContainText("The guidelines could not be loaded.");
+  await page.keyboard.press("y");
+  await page.waitForTimeout(500);
+  await expect(answer(page, "Yes")).not.toHaveClass(checked);
+  await pressAll(page);
+  expect(sent).toEqual([]);
+});
+
 test("a project whose questions cannot be read says so, and one without questions shows nothing", async ({ page }) => {
   await openGuided(page, "annotator", { fixtures: { "GET /projects/1/schema": [] } });
   await toggle(page).click();
@@ -208,10 +224,13 @@ test.describe("on a phone", () => {
   }
 });
 
-test("another task of the same screen keeps one panel and reads the schema once", async ({ page }) => {
+// The screen reads the project's form again for each task, so the panel reads its questions again too.
+test("another task of the same screen keeps one panel, up to date with the form", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("labelAll", "true"));
+  let published = 1;
   const { asked } = await openGuided(page, "annotator", {
     fixtures: {
+      "GET /projects/1/schema": () => ({ active: { version: published, schema: { ...SCHEMA, instructions: `Version ${published}.` } } }),
       "GET /task/6": { id: 6, data: { text: "Task six." }, task_status: "incomplete", annotation_users: [1], revision_loop_count: {} },
       "GET /task/6/annotations": () => [annotationOf(31, { task: 6, completed_by: 1, annotation_status: "draft" })],
       "GET /task/6/predictions": [],
@@ -219,11 +238,12 @@ test("another task of the same screen keeps one panel and reads the schema once"
     },
   });
   await toggle(page).click();
-  await expect(side(page)).toContainText("Judge the words");
+  await expect(side(page)).toContainText("Version 1.");
+  published = 2;
   await page.locator("button").filter({ hasText: /^\s*Next\s*$/ }).click();
   await expect(page).toHaveURL(/\/task\/6$/);
   await expect(page.locator(".lsf-richtext__container")).toContainText("Task six.");
   await expect(toggle(page)).toHaveCount(1);
-  await expect(side(page)).toContainText("Judge the words");
-  expect(asked).toEqual(["/projects/1/schema/"]);
+  await expect(side(page)).toContainText("Version 2.");
+  expect(asked).toEqual(["/projects/1/schema/", "/projects/1/schema/"]);
 });
