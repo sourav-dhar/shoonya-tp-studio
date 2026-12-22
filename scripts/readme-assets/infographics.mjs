@@ -249,7 +249,7 @@ function architecture() {
   body.push(rect(720, 350, 240, 186, { fill: "none", stroke: C.paper, sw: 1.5, rx: 10, dash: "6 5" }));
   body.push(text("AI4BHARAT SERVICES", 740, 378, { size: 12, weight: 800, fill: C.ochre, ls: 2 }));
   body.push(text("still called from the browser:", 740, 402, { size: 12.5, fill: C.paper }));
-  body.push(text("• transliteration suggestions", 740, 426, { size: 12.5, fill: C.white }));
+  body.push(text("• nothing you type or annotate", 740, 426, { size: 12.5, fill: C.white }));
   body.push(text("blocked in the browser:", 740, 478, { size: 12.5, fill: C.paper }));
   body.push(text("• typing logs, all glossary calls", 740, 498, { size: 12.5, fill: C.white }));
   body.push(`<path d="M622 440H700" stroke="${C.paper}" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>`);

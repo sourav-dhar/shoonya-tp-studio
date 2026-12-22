@@ -59,7 +59,7 @@
 <rect x="720" y="350" width="240" height="186" rx="10" fill="none" stroke="#E9F4F2" stroke-width="1.5" stroke-dasharray="6 5"/>
 <text x="740" y="378" font-size="12" font-weight="800" fill="#E6A532" text-anchor="start" letter-spacing="2">AI4BHARAT SERVICES</text>
 <text x="740" y="402" font-size="12.5" font-weight="400" fill="#E9F4F2" text-anchor="start">still called from the browser:</text>
-<text x="740" y="426" font-size="12.5" font-weight="400" fill="#FFFFFF" text-anchor="start">• transliteration suggestions</text>
+<text x="740" y="426" font-size="12.5" font-weight="400" fill="#FFFFFF" text-anchor="start">• nothing you type or annotate</text>
 <text x="740" y="478" font-size="12.5" font-weight="400" fill="#E9F4F2" text-anchor="start">blocked in the browser:</text>
 <text x="740" y="498" font-size="12.5" font-weight="400" fill="#FFFFFF" text-anchor="start">• typing logs, all glossary calls</text>
 <path d="M622 440H700" stroke="#E9F4F2" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round"/>

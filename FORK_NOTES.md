@@ -35,7 +35,7 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
   and no language list is asked of or sent to a server. (The package is still listed in `package.json`, and the guard
   above stays.)
 - Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) are still requested by the vendored Label Studio build
-  and by `@ai4bharat/indic-transliterate` (the visitor's IP address and browser only).
+  (the visitor's IP address and browser only).
 
 - **Expired sessions**: the backend's access token lasts one day and there is no refresh route. Any 401 from our API
   (redux API layer, other direct axios calls, the Label Studio axios instance, raw `fetch`) now ends the session like
@@ -81,9 +81,8 @@ The theme and `index.css` apply app-wide, so the interior changes a little even 
 - The page scrollbar is themed only while the landing or an auth page is mounted (`html.atlas-sheet`).
 
 ### Google Fonts requests that remain
-The app's own fonts are self-hosted, but two third-party sources still contact Google Fonts at runtime: the vendored
-Label Studio build (`src/ui/pages/container/Label-Studio/lsf-build/index.html`) and
-`@ai4bharat/indic-transliterate`, which injects a `fonts.googleapis.com` link when it loads.
+The app's own fonts are self-hosted, but one third-party source still contacts Google Fonts at runtime: the vendored
+Label Studio build (`src/ui/pages/container/Label-Studio/lsf-build/index.html`).
 
 ### Phases not done yet
 Phases 3 to 6 of the whole-app redesign are separate designs and are not started: the navigation shell, profile,

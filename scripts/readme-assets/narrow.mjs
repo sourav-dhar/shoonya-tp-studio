@@ -156,7 +156,7 @@ function architecture() {
   body.push(rect(20, by, 400, 190, { fill: "none", stroke: C.paper, sw: 1.5, rx: 10, dash: "6 5" }));
   body.push(text("AI4BHARAT SERVICES", 38, by + 28, { size: 13, weight: 800, fill: C.ochre, ls: 1.8 }));
   body.push(text("still called from the browser:", 38, by + 54, { size: 14, fill: C.paper }));
-  body.push(text("• transliteration suggestions", 38, by + 78, { size: 14, fill: C.white }));
+  body.push(text("• nothing you type or annotate", 38, by + 78, { size: 14, fill: C.white }));
   body.push(text("blocked in the browser:", 38, by + 135, { size: 14, fill: C.paper }));
   body.push(text("• typing logs, all glossary calls", 38, by + 159, { size: 14, fill: C.white }));
   const H = by + 190 + 26;
