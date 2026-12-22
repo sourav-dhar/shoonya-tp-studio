@@ -6,7 +6,7 @@ order: 240
 depends: []
 state: in-review
 branch: fix/schema-builder-flaky-tests
-pr:
+pr: 55
 merged:
 released:
 repo: frontend
