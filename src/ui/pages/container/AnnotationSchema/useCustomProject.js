@@ -18,6 +18,8 @@ export default function useCustomProject(projectType) {
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState(null);
   const [discard, setDiscard] = useState(null); // the change that waits for "Discard it"
+  // the project's target language ("" for none), apart from the page's own for the fixed types
+  const [language, setLanguage] = useState("");
   const sending = useRef(false);
   const here = useRef(true);
   const active = projectType === CUSTOM_TYPE;
@@ -55,6 +57,7 @@ export default function useCustomProject(projectType) {
       (key) => delete body[key]
     );
     if (step.presetId) body.preset_id = step.presetId;
+    if (language) body.tgt_language = language;
     const { status, ok, data } = await callApi(new CreateProjectAPI(body));
     // the person has gone elsewhere: nothing may pull them back
     if (!here.current) return;
@@ -76,7 +79,7 @@ export default function useCustomProject(projectType) {
     });
   };
 
-  return { active, ready: active && Boolean(step?.valid) && !busy, busy, refusal, setStep, create, guard, ask };
+  return { active, ready: active && Boolean(step?.valid) && !busy, busy, refusal, setStep, create, guard, ask, language, setLanguage };
 }
 
 /**

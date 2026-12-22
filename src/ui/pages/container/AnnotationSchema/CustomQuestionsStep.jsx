@@ -1,11 +1,12 @@
 import React from "react";
 import PropTypes from "prop-types";
-import { Alert, Box, Typography } from "@mui/material";
+import { Alert, Box, MenuItem, TextField, Typography } from "@mui/material";
+import { MenuProps } from "../../../../utils/utils";
 import AskDialog from "./AskDialog";
 import SchemaBuilder from "./SchemaBuilder";
 
 /** The step of the create-project page for custom questions (card P2-2b): the builder and its live preview. */
-const CustomQuestionsStep = ({ datasetId, refusal, onCheck, ask }) => (
+const CustomQuestionsStep = ({ datasetId, refusal, onCheck, ask, languages, language, onLanguage }) => (
   <Box data-testid="custom-questions" sx={{ mt: 3, textAlign: "left" }}>
     <Typography component="h2" variant="h4" sx={{ fontWeight: 700, mb: 1 }}>
       Custom questions
@@ -14,6 +15,23 @@ const CustomQuestionsStep = ({ datasetId, refusal, onCheck, ask }) => (
       Make the form annotators fill in. The columns and the preview come from the first dataset chosen above. Nothing is
       saved until you create the project.
     </Typography>
+    <TextField
+      id="custom-target-language"
+      select
+      label="Target language (optional)"
+      value={language}
+      onChange={(e) => onLanguage(e.target.value)}
+      SelectProps={{ MenuProps }}
+      helperText="The language annotators type in. For Bengali, Hindi and others written in their scripts, phonetic typing starts switched on."
+      sx={{ mt: 2, width: { xs: "100%", sm: 420 } }}
+    >
+      <MenuItem value="">None</MenuItem>
+      {languages.map((item) => (
+        <MenuItem key={item.value} value={item.value}>
+          {item.name}
+        </MenuItem>
+      ))}
+    </TextField>
     <SchemaBuilder embedded datasetId={datasetId} refusal={refusal} onCheck={onCheck} />
     <AskDialog
       {...ask}
@@ -30,6 +48,9 @@ CustomQuestionsStep.propTypes = {
   refusal: PropTypes.object,
   onCheck: PropTypes.func.isRequired,
   ask: PropTypes.shape({ open: PropTypes.bool, onYes: PropTypes.func, onNo: PropTypes.func }).isRequired,
+  languages: PropTypes.arrayOf(PropTypes.shape({ name: PropTypes.string, value: PropTypes.string })).isRequired,
+  language: PropTypes.string.isRequired,
+  onLanguage: PropTypes.func.isRequired,
 };
 
 /** Beside the Create button: what it waits for, and why the server did not create the project. */
