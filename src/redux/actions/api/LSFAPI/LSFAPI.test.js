@@ -1,9 +1,9 @@
 import axiosInstance from "../../../../utils/API_Instance/API_Instance";
-import { patchReview, patchSuperChecker } from "./LSFAPI";
+import { patchReview, patchSuperChecker, postAnnotation } from "./LSFAPI";
 
 jest.mock("../../../../utils/API_Instance/API_Instance", () => ({
   __esModule: true,
-  default: { patch: jest.fn() },
+  default: { patch: jest.fn(), post: jest.fn() },
 }));
 
 const answers = [{ id: "a", value: { text: ["kept"] } }];
@@ -44,5 +44,15 @@ describe.each([
   it.each(["draft", "accepted", "to_be_revised", "validated", "rejected"])("sends the answers of a %s row", async (status) => {
     await call(status, answers);
     expect(sent().result).toEqual(answers);
+  });
+});
+
+describe("postAnnotation", () => {
+  const call = () => postAnnotation(answers, 5, 1, new Date(), 1, "labeled", "");
+
+  // A refusal is a response here, not an error: without it the screen reloads and the answers are gone.
+  it.each([201, 400])("gives the caller the %s response", async (status) => {
+    axiosInstance.post.mockResolvedValue({ status });
+    await expect(call()).resolves.toEqual({ status });
   });
 });
