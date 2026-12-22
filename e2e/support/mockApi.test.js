@@ -13,10 +13,17 @@ const XLIT = "https://xlit-api.ai4bharat.org";
 
 function stubPage() {
   const handlers = [];
+  const contextHandlers = [];
   const log = [];
   return {
     log,
     handlers,
+    context: () => ({
+      async route(matches, handler) {
+        log.push("context route");
+        contextHandlers.push({ matches, handler });
+      },
+    }),
     clock: {
       async setFixedTime(date) {
         log.push(`clock ${date.toISOString()}`);
@@ -29,7 +36,8 @@ function stubPage() {
     // Returns what the handler did with the request, or null when no route covers the URL.
     async send(path, { method = "GET", body = null, origin = API } = {}) {
       const url = `${origin}${path}`;
-      const route = handlers.find((h) => url.startsWith(h.prefix));
+      const route =
+        handlers.find((h) => url.startsWith(h.prefix)) || contextHandlers.find((h) => h.matches(new URL(url)));
       if (!route) return null;
       let done = null;
       const request = { url: () => url, method: () => method, postData: () => body };
@@ -193,10 +201,68 @@ test("calls records each API request with its key and body, not the preflight", 
   ]);
 });
 
-test("role mode never lets the transliteration service be reached", async () => {
+test("role mode aborts every host but localhost and api.test", async () => {
   const { page, api } = await open({ role: 1 });
-  assert.deepEqual(await page.send("/languages", { origin: XLIT }), { aborted: true });
+  for (const origin of [
+    "https://xlit-api.ai4bharat.org",
+    "https://glossary-api.ai4bharat.org",
+    "https://example.invalid",
+    "http://api.test.example.invalid",
+    "http://localhost.example.invalid",
+  ]) {
+    assert.deepEqual(await page.send("/anything", { method: "POST", origin }), { aborted: true }, origin);
+  }
+  // The served bundle and the mocked API stay as they are: no context route takes them.
+  for (const origin of ["http://localhost:4173", "http://127.0.0.1:4173"]) {
+    assert.equal(await page.send("/index.html", { origin }), null, origin);
+  }
+  assert.equal((await page.send(ME)).status, 200);
   assert.deepEqual(api.unmatched, []);
+});
+
+test("an override key matches with or without the trailing slash", async () => {
+  const { page } = await open({
+    role: 1,
+    overrides: {
+      "PATCH /users/account/update": { body: "no slash in the key" },
+      "GET /projects/1/": { body: "slash in the key" },
+      "GET /task?page=2": { body: "with a query" },
+    },
+  });
+  assert.equal((await page.send("/users/account/update/", { method: "PATCH" })).body, "no slash in the key");
+  assert.equal((await page.send("/projects/1")).body, "slash in the key");
+  assert.equal((await page.send("/task/?page=2")).body, "with a query");
+});
+
+test("two overrides that differ only in the trailing slash are refused", async () => {
+  await assert.rejects(open({ role: 1, overrides: { "GET /a": { body: 1 }, "GET /a/": { body: 2 } } }), {
+    message: "mockApi: two overrides for GET /a",
+  });
+});
+
+test("a * key keeps its slash, so it does not reach a neighbouring path", async () => {
+  const { page } = await open({ role: 5, overrides: { "GET /task/*": { body: "under task" } } });
+  assert.equal((await page.send("/task/99/")).body, "under task");
+  assert.equal((await page.send("/tasks/")).status, 501);
+});
+
+test("a recorded path with a query that was not recorded has no answer", async () => {
+  const { page } = await open({ role: 1 });
+  assert.equal((await page.send("/projects/projects_list/optimized/")).status, 200);
+  assert.equal((await page.send("/projects/projects_list/optimized/?archived_projects=true")).status, 501);
+  assert.equal((await page.send(ME, { method: "POST" })).status, 501);
+});
+
+test("changing the fixture module does not change what mockApi answers", async () => {
+  const shared = require("../fixtures/real/role-2.json")[`GET ${ME}`];
+  const role = shared.body.role;
+  shared.body.role = 99;
+  try {
+    const { page } = await open({ role: 2 });
+    assert.equal((await page.send(ME)).body.role, 2);
+  } finally {
+    shared.body.role = role;
+  }
 });
 
 test("options that would be ignored are refused", async () => {

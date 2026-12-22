@@ -61,6 +61,23 @@ const PROJECT_ROW = {
   is_published: true,
 };
 
+// The transliteration library asks AI4Bharat for its language list (K-122). No request of this file may reach the
+// live service: what gets past the spec's own answers is caught here, aborted, and fails the test.
+const XLIT = "https://xlit-api.ai4bharat.org";
+let reachedXlit;
+
+test.beforeEach(async ({ page }) => {
+  reachedXlit = [];
+  await page.context().route(`${XLIT}/**`, (route) => {
+    reachedXlit.push(route.request().url());
+    return route.abort();
+  });
+});
+
+test.afterEach(() => {
+  expect(reachedXlit, "requests that would have left for the live transliteration service").toEqual([]);
+});
+
 // ---- controls: the harness must be able to see a violation ------------------------------------------------
 
 test.describe("controls", () => {
@@ -191,7 +208,10 @@ test.describe("signed-in pages", () => {
       await mockApi(page, { fixtures: { "GET /projects/1": projectOf("ConversationTranslation") } });
       const csp = await watchCsp(page);
       await signIn(page);
+      // The transliteration screen asks for the language list: wait for it, so the guard above is not idle.
+      const languages = route === "/#/transliteration/" ? page.waitForRequest(`${XLIT}/**`) : null;
       await page.goto(route);
+      await languages;
       await expect(page.locator("header, nav, [role=banner], .MuiAppBar-root").first()).toBeVisible();
       // The page itself must be the one the CSP is proven for, not a "Not available" or "not found" page.
       if (route === "/#/no-such-page") {
