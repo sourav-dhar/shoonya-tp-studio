@@ -446,7 +446,6 @@ const LabelStudioWrapper = ({
       const failure = isCustom ? saveFailure(res, fallback) : null;
       if (!failure) return false;
       hideLoader();
-      annotation_status.current = "labeled"; // a refused Draft must not turn the next press into a draft
       setSnackbarInfo({ open: true, message: failure, variant: "error" });
       return true;
     };
@@ -1088,9 +1087,15 @@ const LabelStudioWrapper = ({
     taskData,
   ]);
 
-  const handleDraftAnnotationClick = async () => {
+  // The draft status is for this press only. Label Studio calls the save, if it calls it at all, before
+  // submitAnnotation returns: a required answer that is missing stops it, and so does a press still being handled.
+  const handleDraftAnnotationClick = () => {
     annotation_status.current = "draft";
-    lsfRef.current.store.submitAnnotation();
+    try {
+      lsfRef.current.store.submitAnnotation();
+    } finally {
+      annotation_status.current = "labeled";
+    }
   };
   const [ocrMenuAnchorEl, setOcrMenuAnchorEl] = useState(null);
   const [isTextareaFocused, setIsTextareaFocused] = useState(false);
