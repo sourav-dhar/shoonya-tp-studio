@@ -37,6 +37,8 @@ import APITransport from "../../../../redux/actions/apitransport/apitransport";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import getTaskAssignedUsers from '../../../../utils/getTaskAssignedUsers';
 import LightTooltip from "../../component/common/Tooltip";
+import PhoneticBar from "../../component/phonetic/PhoneticBar";
+import PhoneticScope from "../../component/phonetic/PhoneticScope";
 import keymap from "./keymap";
 import {
   getProjectsandTasks,
@@ -1613,14 +1615,17 @@ useEffect(() => {
         </div>
       )}
       <Box sx={{ border: "1px solid rgb(224 224 224)" }}>
-        <div
-          className={`label-studio-root ${
-            ProjectDetails?.project_type?.includes("OCR")
-              ? "ocr-project-style"
-              : ""
-          }`}
-          ref={rootRef}
-        ></div>
+        <PhoneticBar language={ProjectDetails?.tgt_language} sx={{ px: 1 }} />
+        <PhoneticScope language={ProjectDetails?.tgt_language}>
+          <div
+            className={`label-studio-root ${
+              ProjectDetails?.project_type?.includes("OCR")
+                ? "ocr-project-style"
+                : ""
+            }`}
+            ref={rootRef}
+          ></div>
+        </PhoneticScope>
         <Popover
           id={"'simple-popover'"}
           open={Boolean(showTagSuggestionsAnchorEl)}
