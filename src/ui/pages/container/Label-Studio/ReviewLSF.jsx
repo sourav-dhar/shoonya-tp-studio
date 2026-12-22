@@ -71,6 +71,8 @@ import {
   holdsAnswers,
 } from "./annotationSave";
 import { saveErrorMessage } from "../../../../utils/annotationRefusal";
+import Guidelines from "../../component/guidelines/Guidelines";
+import { customProjectId } from "../../../../utils/guidelines";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -234,6 +236,7 @@ const AUDIO_PROJECT_SAVE_CHECK = [
 ];
 
 const LabelStudioWrapper = ({
+  onProject,
   reviewNotesRef,
   annotationNotesRef,
   superCheckerNotesRef,
@@ -1008,6 +1011,7 @@ useEffect(() => {
           setLabelConfig(tempLabelConfig);
           setAnnotations(annotations);
           setTaskData(taskData);
+          onProject(customProjectId(labelConfig));
           getTaskData(taskData);
           LSFRoot(
             rootRef,
@@ -2061,6 +2065,8 @@ useEffect(() => {
 
 export default function LSF() {
   const [showNotes, setShowNotes] = useState(false);
+  // The project's id when it has custom questions, as this screen's own load says it.
+  const [guidedProject, setGuidedProject] = useState(null);
   const [taskData, setTaskData] = useState([]);
   const [showGlossary, setShowGlossary] = useState(false);
   const annotationNotesRef = useRef(null);
@@ -2286,6 +2292,7 @@ console.log(reviewtext,annotationtext);
           >
             Glossary
           </Button>
+          <Guidelines guidedProject={guidedProject} projectId={projectId} screen="review" />
           <div
             style={{
               display: showGlossary ? "block" : "none",
@@ -2348,6 +2355,7 @@ console.log(reviewtext,annotationtext);
           message={alertData.message}
         />
         <LabelStudioWrapper
+          onProject={setGuidedProject}
           getTaskData={getTaskData}
           resetNotes={() => resetNotes()}
           reviewNotesRef={reviewNotesRef}

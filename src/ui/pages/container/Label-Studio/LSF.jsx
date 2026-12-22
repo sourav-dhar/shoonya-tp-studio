@@ -64,6 +64,8 @@ import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditi
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
 import { cannotShow, draftRefusal, editableRow, entriesToSave } from "./annotationSave";
 import { refusalMessage, saveFailure } from "../../../../utils/annotationRefusal";
+import Guidelines from "../../component/guidelines/Guidelines";
+import { customProjectId } from "../../../../utils/guidelines";
 
 const filterAnnotations = (
   annotations,
@@ -172,6 +174,7 @@ const AUDIO_PROJECT_SAVE_CHECK = [
 ];
 
 const LabelStudioWrapper = ({
+  onProject,
   annotationNotesRef,
   notesTaskId,
   loader,
@@ -799,6 +802,7 @@ const LabelStudioWrapper = ({
             setAnnotations(annotations);
             setLabelConfig(tempLabelConfig);
             setTaskData(taskData);
+            onProject(customProjectId(labelConfig));
             getTaskData(taskData);
             LSFRoot(
               rootRef,
@@ -1819,6 +1823,8 @@ useEffect(() => {
 
 export default function LSF() {
   const [showNotes, setShowNotes] = useState(false);
+  // The project's id when it has custom questions, as this screen's own load says it.
+  const [guidedProject, setGuidedProject] = useState(null);
   const [showGlossary, setShowGlossary] = useState(false);
   const annotationNotesRef = useRef(null);
   const reviewNotesRef = useRef(null);
@@ -2063,6 +2069,7 @@ export default function LSF() {
           >
             Glossary
           </Button>
+          <Guidelines guidedProject={guidedProject} projectId={projectId} screen="annotate" />
           <div
             style={{
               display: showGlossary ? "block" : "none",
@@ -2125,6 +2132,7 @@ export default function LSF() {
           message={alertData.message}
         />
         <LabelStudioWrapper
+          onProject={setGuidedProject}
           getTaskData={getTaskData}
           resetNotes={() => resetNotes()}
           annotationNotesRef={annotationNotesRef}
