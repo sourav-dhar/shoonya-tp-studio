@@ -16,14 +16,9 @@ const AnswerAdvice = () => {
   }, []);
 
   if (!advice) return null;
-  const close = () => {
-    forgetAdvice();
-    setAdvice(null);
-  };
-
   return (
     <Snackbar open anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
-      <Alert severity="warning" onClose={close} elevation={3}>
+      <Alert severity="warning" onClose={forgetAdvice} elevation={3}>
         <AlertTitle>Task {advice.task} is saved. Please check:</AlertTitle>
         {advice.messages.map((message, index) => (
           <div key={index}>{message}</div>

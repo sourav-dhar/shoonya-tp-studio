@@ -15,12 +15,14 @@ export const keptAdvice = () => {
   }
 };
 
+// Also on the way out of a session: the next person at this tab is not to see it.
 export const forgetAdvice = () => {
   try {
     sessionStorage.removeItem(KEY);
   } catch {
     // nothing is kept where the browser keeps nothing
   }
+  window.dispatchEvent(new Event(ADVICE_EVENT));
 };
 
 // Called with the answer to every save the user asked for. A later save of the same task replaces its advice.
@@ -36,9 +38,8 @@ export const keepAdvice = (task, response) => {
     } catch {
       return;
     }
-  } else if (String(keptAdvice()?.task) === String(task)) {
-    forgetAdvice();
   } else {
+    if (String(keptAdvice()?.task) === String(task)) forgetAdvice();
     return;
   }
   window.dispatchEvent(new Event(ADVICE_EVENT));

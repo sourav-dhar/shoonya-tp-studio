@@ -2,6 +2,7 @@ import axios from "axios";
 import store from "../redux/store/store";
 import Logout from "../redux/actions/UserManagement/Logout";
 import configs from "../config/config";
+import { forgetAdvice } from "./answerAdvice";
 
 /**
  * What happens when the API says the session is no longer valid (a 401: the access token expired after a
@@ -50,6 +51,7 @@ export const handleUnauthorized = (url, redirect = goToLanding) => {
 
   store.dispatch(Logout());
   localStorage.clear();
+  forgetAdvice();
   try {
     sessionStorage.setItem(EXPIRED_FLAG, "1");
   } catch (error) {
