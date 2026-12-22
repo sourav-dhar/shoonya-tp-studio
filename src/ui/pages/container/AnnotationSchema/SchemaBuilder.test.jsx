@@ -210,14 +210,50 @@ describe("the server check", () => {
     expect(screen.getByText(/changed the form since this check/)).toBeInTheDocument();
   });
 
-  test("the button keeps the focus and sends once while a check is running", async () => {
-    const { user } = open({ routes: { [PREVIEW_PATH]: () => ({ status: 200, body: VALID }) } });
+  /** Holds every check back until the test answers it (mockHttp answers at once). Call after `open`. */
+  const holdChecks = () => {
+    const releases = [];
+    const answer = global.fetch;
+    global.fetch = (url, init) => {
+      if (init.method !== "POST") return answer(url, init);
+      return new Promise((resolve) =>
+        releases.push(({ status = 200, body }) =>
+          resolve({ status, ok: status < 400, json: () => Promise.resolve(body) })
+        )
+      );
+    };
+    return releases;
+  };
+
+  test("while a check runs the button keeps the focus and sends nothing more", async () => {
+    const { user } = open();
+    const releases = holdChecks();
     await usePreset(user);
-    const button = screen.getByRole("button", { name: "Check the form" });
-    button.focus();
+    screen.getByRole("button", { name: "Check the form" }).focus();
     await user.keyboard("{Enter}");
-    await screen.findByText("The server found no problems.");
-    expect(button).toHaveFocus();
+    const busy = screen.getByRole("button", { name: /Checking/ });
+    expect(busy).toHaveAttribute("aria-disabled", "true");
+    expect(busy).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(releases).toHaveLength(1);
+    releases[0]({ body: VALID });
+    expect(await screen.findByText("The server found no problems.")).toBeInTheDocument();
+  });
+
+  test("the answer to a check of a form that was replaced is dropped", async () => {
+    const { user } = open();
+    const releases = holdChecks();
+    await usePreset(user);
+    await user.click(screen.getByRole("button", { name: "Check the form" }));
+    await usePreset(user, spans.title);
+    await user.click(screen.getByRole("button", { name: "Check the form" }));
+    expect(releases).toHaveLength(2);
+    releases[1]({ body: VALID });
+    expect(await screen.findByText("The server found no problems.")).toBeInTheDocument();
+    releases[0]({ status: 400, body: PROBLEMS });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/This code is used twice/)).toBeNull();
+    expect(screen.getByText("The server found no problems.")).toBeInTheDocument();
   });
 
   test("a failed request says so and nothing claims the form is valid", async () => {
@@ -286,7 +322,43 @@ describe("rows", () => {
   });
 });
 
+describe("question types that share limits", () => {
+  test("a rating turned into a number does not keep the scale as hidden limits", async () => {
+    const { user } = open();
+    await usePreset(user);
+    await choose(user, question(3), /^Answer type/, "Number");
+    const body = await check(user);
+    expect(body.schema.questions[2]).toEqual({ name: "quality", title: "Content quality", type: "number" });
+  });
+});
+
 describe("fields", () => {
+  test("removing a field that questions point at asks first", async () => {
+    const pointing = {
+      ...keepDrop,
+      questions: keepDrop.questions.map((q) => (q.type === "text" ? { ...q, prefill_field: "text" } : q)),
+    };
+    const { user } = open({ routes: { [PRESETS_PATH]: { body: [presetRow("p", pointing)] } } });
+    await usePreset(user);
+    await user.click(screen.getByRole("button", { name: "Remove field 1" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toHaveTextContent("question 4");
+    await user.click(within(dialog).getByRole("button", { name: "Keep it" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getAllByRole("group", { name: /^Field \d+$/ })).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Remove field 1" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove it" }));
+    await waitFor(() => expect(screen.getAllByRole("group", { name: /^Field \d+$/ })).toHaveLength(2));
+  });
+
+  test("a field no question points at is removed at once", async () => {
+    const { user } = open();
+    await usePreset(user);
+    await user.click(screen.getByRole("button", { name: "Remove field 2" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getAllByRole("group", { name: /^Field \d+$/ })).toHaveLength(2);
+  });
+
   test("a dataset column becomes a field", async () => {
     const { user } = open();
     await screen.findByRole("button", { name: /^Add a dataset column/ });
