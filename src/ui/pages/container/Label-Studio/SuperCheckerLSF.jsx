@@ -71,6 +71,7 @@ import {
   holdsAnswers,
 } from "./annotationSave";
 import { saveErrorMessage } from "../../../../utils/annotationRefusal";
+import { revisionLimit } from "../../../../utils/revisionLimit";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -1286,8 +1287,7 @@ useEffect(() => {
     );
   };
 
-  const ProjectsData = localStorage.getItem("projectData");
-  const ProjectData = JSON.parse(ProjectsData);
+  const revisions = revisionLimit(ProjectDetails, projectId, taskData);
 
   const handleSelectChange = (event) => {
     selectedLanguages.current = Array.from(event.target.selectedOptions, (option) => option.value);
@@ -1337,22 +1337,19 @@ useEffect(() => {
           </div>
         }
         <div>
-          {ProjectData.revision_loop_count >
-            taskData?.revision_loop_count?.super_check_count
-            ? false
-            : true && (
-              <div style={{ textAlign: "right", marginBottom: "15px" }}>
-                <Typography variant="body" color="#f5222d">
-                  Note: The 'Revision Loop Count' limit has been reached for this
-                  task.
-                </Typography>
-              </div>
-            )}
-
-          {ProjectData.revision_loop_count - taskData?.revision_loop_count?.super_check_count !== 0 && (
+          {revisions.known && !revisions.canReject && (
             <div style={{ textAlign: "right", marginBottom: "15px" }}>
               <Typography variant="body" color="#f5222d">
-                Note: This task can be rejected {ProjectData.revision_loop_count - taskData?.revision_loop_count?.super_check_count} more times.
+                Note: The 'Revision Loop Count' limit has been reached for this
+                task.
+              </Typography>
+            </div>
+          )}
+
+          {revisions.canReject && (
+            <div style={{ textAlign: "right", marginBottom: "15px" }}>
+              <Typography variant="body" color="#f5222d">
+                Note: This task can be rejected {revisions.left} more times.
               </Typography>
             </div>)}
         </div>
@@ -1422,23 +1419,11 @@ useEffect(() => {
                   value="Reject"
                   type="default"
                   onClick={handleRejectClick}
-                  disabled={
-                    ProjectData.revision_loop_count >
-                      taskData?.revision_loop_count?.super_check_count
-                      ? false
-                      : true
-                  }
+                  disabled={!revisions.canReject}
                   style={{
                     minWidth: "160px",
                     border: "1px solid #e6e6e6",
-                    color: (
-                      ProjectData.revision_loop_count >
-                        taskData?.revision_loop_count?.super_check_count
-                        ? false
-                        : true
-                    )
-                      ? "#B2BABB"
-                      : "#f5222d",
+                    color: revisions.canReject ? "#f5222d" : "#B2BABB",
                     pt: 3,
                     pb: 3,
                     borderBottom: "None",

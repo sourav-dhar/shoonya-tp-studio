@@ -102,6 +102,8 @@ async function openScreen(
     predictions = [],
     fixtures: more = {},
     project: projectExtra = {},
+    // what an earlier visit to a project's task list left in localStorage.projectData: false for none (a direct load)
+    stored,
   }
 ) {
   // The task above is a Kokborok one; phonetic typing follows the project's target language, so say it here too.
@@ -133,8 +135,8 @@ async function openScreen(
     localStorage.setItem("shoonya_access_token", "a");
     localStorage.setItem("shoonya_refresh_token", "r");
     localStorage.setItem("email_id", "test@example.com");
-    localStorage.setItem("projectData", JSON.stringify(stored));
-  }, project);
+    if (stored) localStorage.setItem("projectData", JSON.stringify(stored));
+  }, stored ?? project);
   await page.goto(`/#/projects/1/${screen}/5`);
   await page.locator(".lsf-main-view, .lsf-editor").first().waitFor({ timeout: 20000 });
   // Label Studio draws the controls, then fills them from the row: give it the second half too.

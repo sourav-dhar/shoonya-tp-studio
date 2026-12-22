@@ -38,7 +38,7 @@ import { labelConfigJS } from './labelConfigJSX';
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
 import { entriesToSave, rowOf } from "./annotationSave";
-import { saveFailure } from "../../../../utils/annotationRefusal";
+import { saveErrorMessage, saveFailure } from "../../../../utils/annotationRefusal";
 //used just in postAnnotation to support draft status update.
 
 const LabelStudioWrapper = ({annotationNotesRef, loader, showLoader, hideLoader, resetNotes}) => {
@@ -173,6 +173,7 @@ useEffect(() => {
     annotations,
     predictions,
     annotationNotesRef,
+    projectType,
   ) {
     let load_time;
     let interfaces = [];
@@ -231,6 +232,8 @@ useEffect(() => {
     // calls the button Update, though there is no row yet: that press has to create it.
     let unsaved = null;
     let submit;
+    // the type of the project in the address: the store may still hold the one of the screen before
+    const isCustom = projectType === "CustomAnnotation";
 
     if (rootRef.current) {
       if (lsfRef.current) {
@@ -280,7 +283,8 @@ useEffect(() => {
               countLables++;
             }
           });
-          if (ids.size>countLables) {
+          // a custom form's answers are not boxes: nothing to label
+          if (!isCustom && ids.size>countLables) {
             setSnackbarInfo({
               open: true,
               message: "Please select labels for all boxes",
@@ -296,12 +300,10 @@ useEffect(() => {
                 userData.id,
                 load_time,
                 annotation.lead_time,
-                annotation_status.current,
+                isCustom ? "labeled" : annotation_status.current,
                 annotationNotesRef.current.value
               ).then((res) => {
-                const failure =
-                  ProjectDetails?.project_type === "CustomAnnotation" &&
-                  saveFailure(res, "Error in saving annotation");
+                const failure = isCustom && saveFailure(res, "Error in saving annotation");
                 if (failure) {
                   unsaved = annotation.id;
                   hideLoader();
@@ -372,7 +374,7 @@ useEffect(() => {
               countLables++;
             }
           });
-          if (ids.size>countLables) {
+          if (!isCustom && ids.size>countLables) {
             setSnackbarInfo({
               open: true,
               message: "Please select labels for all boxes",
@@ -398,13 +400,23 @@ useEffect(() => {
                   row.id,
                   load_time,
                   row.lead_time,
-                  annotation_status.current,
+                  // On a custom form the row keeps its place in the pipeline, whoever's row it is. Not "skipped": that
+                  // write carries no answers, so it would look stored while what is on screen is not.
+                  !isCustom ? annotation_status.current : row.annotation_status === "skipped" ? "draft" : row.annotation_status,
                   annotationNotesRef.current.value,
                   false,
                   selectedLanguages,
                   ocrDomain
-                  ).then(() => {
-                    if (localStorage.getItem("labelAll"))
+                  ).then((res) => {
+                    // not stored: the answers stay on screen, and nothing else is opened
+                    if (saveFailure(res, "Error in saving annotation")) {
+                      hideLoader();
+                      setSnackbarInfo({
+                        open: true,
+                        message: saveErrorMessage(projectType, res, "Error in saving annotation"),
+                        variant: "error",
+                      });
+                    } else if (localStorage.getItem("labelAll"))
                       getNextProject(projectId, taskData.id).then((res) => {
                         hideLoader();
                         tasksComplete(res?.id || null);
@@ -480,7 +492,8 @@ useEffect(() => {
               tempLabelConfig,
               annotations,
               predictions,
-              annotationNotesRef
+              annotationNotesRef,
+              labelConfig.project_type
             );
             hideLoader();
           }
