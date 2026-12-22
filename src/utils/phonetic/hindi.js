@@ -62,14 +62,16 @@ const table = [
   ...SIGNS.map(([roman, letter]) => ({ roman, kind: "sign", letter })),
 ].sort((a, b) => b.roman.length - a.roman.length);
 
+const tokenAt = (word, at) =>
+  table.find(({ roman }) => word.startsWith(roman, at)) ||
+  // Capitals without a meaning of their own read as the small letter (a phone may capitalise a first letter).
+  table.find(({ roman }) => roman === word[at].toLowerCase());
+
 const tokenize = (word) => {
   const tokens = [];
   let at = 0;
   while (at < word.length) {
-    const found =
-      table.find(({ roman }) => word.startsWith(roman, at)) ||
-      // Capitals without a meaning of their own read as the small letter (a phone may capitalise a first letter).
-      table.find(({ roman }) => roman === word[at].toLowerCase());
+    const found = tokenAt(word, at);
     tokens.push(found || { roman: word[at], kind: "sign", letter: word[at] });
     at += found ? found.roman.length : 1;
   }

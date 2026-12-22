@@ -119,18 +119,14 @@ describe("a React field", () => {
     render(<Box language="Bengali" />);
     await typeIn("ami");
     await waitFor(() => expect(box()).toHaveValue("আমি"));
-    await act(async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Undo spelling" }));
-    });
+    await userEvent.click(screen.getByRole("button", { name: "Undo spelling" }));
     expect(box()).toHaveValue("ami");
     expect(screen.getByRole("status")).toHaveTextContent("ami");
   });
 
   it("shows a spelling help panel for the script in use", async () => {
     render(<PhoneticBar language="Hindi" />);
-    await act(async () => {
-      await userEvent.click(screen.getByRole("button", { name: "Spelling help" }));
-    });
+    await userEvent.click(screen.getByRole("button", { name: "Spelling help" }));
     const panel = screen.getByRole("dialog", { name: "How to spell" });
     expect(panel).toHaveTextContent("नमस्ते");
     expect(panel).toHaveTextContent("Ctrl+Z");
