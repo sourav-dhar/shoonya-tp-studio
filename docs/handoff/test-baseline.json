@@ -1,9 +1,9 @@
 {
-  "jest": 1121,
+  "jest": 1137,
   "playwright": {
     "contract": 7,
     "csp": 33,
-    "desktop": 132,
+    "desktop": 168,
     "mobile": 82,
     "real": 14
   },
