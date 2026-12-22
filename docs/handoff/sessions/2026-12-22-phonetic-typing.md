@@ -16,6 +16,9 @@
   `@ai4bharat/indic-transliterate`, and the annotator, review and super check screens.
 - One independent review round; its findings are fixed with tests (history over another record or a deletion, `$$$`,
   tags and maths, switching swapping the box, Label Studio's label filter, the transcription screens' own textareas).
+- Pull request review: scripted rewrites emptied the browser's undo history (a selection typed over could not be got
+  back). Rewrites now use the editing command (`annotationPhoneticUndo.spec.js`). Also: more maths, addresses, OCR
+  capitals, spell checking off.
 
 ## Tests
 
