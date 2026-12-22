@@ -4,7 +4,7 @@ title: In-browser phonetic typing (Bengali, Hindi) for the translation boxes, La
 stage: 3.0
 order: 240
 depends: []
-state: in-progress
+state: in-review
 branch: feat/phonetic-typing
 pr:
 merged:
