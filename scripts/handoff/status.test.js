@@ -49,7 +49,7 @@ const FULL = file(
 );
 
 // A log line as `git log --merges --format=%H%x09%s` prints it.
-const merge = (sha, n, branch, owner = "fork") => `${sha}\tMerge pull request #${n} from ${owner}/${branch}`;
+const merge = (sha, n, branch, owner = "sourav-dhar") => `${sha}\tMerge pull request #${n} from ${owner}/${branch}`;
 
 test("parseStatus reads every field", () => {
   const e = S.parseStatus(FULL, "3a-2b.2.md");
@@ -80,14 +80,24 @@ test("mergedPrs reads the pull request number, the branch and an 8 character sha
   const log = [
     merge("abc1234def567890", 40, "phase3/x"),
     "1111111111111111\tMerge origin/master into phase3/x",
-    merge("2222222222222222", 40, "feature-old", "upstream"),
+    merge("2222222222222222", 40, "phase3/y"),
   ].join("\n");
   const map = S.mergedPrs(log);
   assert.deepEqual(map.get(40), [
     { sha: "abc1234d", branch: "phase3/x" },
-    { sha: "22222222", branch: "feature-old" },
+    { sha: "22222222", branch: "phase3/y" },
   ]);
   assert.equal(map.size, 1);
+});
+
+test("only this fork's pull request merges count: not the upstream repository's, not a revert", () => {
+  const log = [
+    merge("2222222222222222", 40, "phase3/x", "AI4Bharat"),
+    merge("3333333333333333", 40, "phase3/x", "sourav-dhar-other"),
+    '4444444444444444\tRevert "Merge pull request #40 from sourav-dhar/phase3/x"',
+    '5555555555555555\tReapply "Merge pull request #40 from sourav-dhar/phase3/x"',
+  ].join("\n");
+  assert.equal(S.mergedPrs(log).size, 0);
 });
 
 test("a merged PR overrides the file's state, and a dependant todo task becomes ready", () => {
@@ -100,8 +110,7 @@ test("a merged PR overrides the file's state, and a dependant todo task becomes 
 });
 
 test("a pull request number alone never marks a task merged: the branch must match", () => {
-  // a fork's history holds the upstream repository's merges, with the same numbers
-  const merged = S.mergedPrs(merge("85ba27bd00000000", 16, "feature-sn-217", "upstream"));
+  const merged = S.mergedPrs(merge("85ba27bd00000000", 16, "feature-sn-217"));
   const a = entry({ state: "in-review", pr: 16, branch: "phase3/3.0-1-ci-hardening" });
   assert.deepEqual(S.effective(a, merged), { state: "in-review", merged: "" });
 });
@@ -151,6 +160,90 @@ test("a task is ready only when every dependency is merged or released; a stage 
   assert.match(S.nextLine([entry({ depends: ["3a-9"] })], new Map()), /^NEXT: ready: - \|/);
 });
 
+test("a blocked task stays blocked even when its pull request is merged", () => {
+  const merged = S.mergedPrs(merge("abc1234def567890", 40, "phase3/x"));
+  const a = entry({ task: "3a-1.1", state: "blocked", pr: 40, branch: "phase3/x", order: 10 });
+  const b = entry({ task: "3a-1.2", depends: ["3a-1.1"], order: 20 });
+  assert.deepEqual(S.effective(a, merged), { state: "blocked", merged: "" });
+  assert.equal(S.nextLine([a, b], merged), "NEXT: ready: - | in review: - | in progress: - | blocked: 3a-1.1");
+});
+
+const findings = (over, proof) => S.validateStatus([{ file: "3a-1.1.md", ...entry(over) }], proof).join("\n");
+
+test("a merged or released claim must be proven: a derived merge, or a sha that is on master", () => {
+  const proof = { merged: S.mergedPrs(merge("abc1234def567890", 40, "phase3/x")), onMaster: (sha) => sha === "0a1b2c3d" };
+  const bad = (over, re) => assert.match(findings(over, proof), re, JSON.stringify(over));
+  const good = (over) => assert.equal(findings(over, proof), "", JSON.stringify(over));
+  // an open pull request, a branch that does not exist, a sha that does not exist
+  bad({ state: "merged", pr: 46, branch: "phase3/open" }, /state merged is not proven/);
+  bad({ state: "merged", pr: null, branch: "phase3/nonexistent" }, /state merged is not proven/);
+  bad({ state: "merged", pr: null, merged: "deadbeef" }, /merged deadbeef is not a commit of master/);
+  bad({ state: "released", pr: 46, branch: "phase3/open" }, /state released is not proven/);
+  bad({ state: "released", pr: null }, /state released is not proven/);
+  bad({ state: "merged", pr: 40, branch: "phase3/x", merged: "deadbeef" }, /merged deadbeef is not a commit of master/);
+  bad({ state: "todo", merged: "deadbeef" }, /merged deadbeef is not a commit of master/);
+  good({ state: "merged", pr: 40, branch: "phase3/x" });
+  good({ state: "released", pr: 40, branch: "phase3/x" });
+  good({ state: "merged", merged: "0a1b2c3d" });
+  good({ state: "released", merged: "0a1b2c3d" });
+  // the backend repository cannot be looked at from here: it needs the sha
+  bad({ repo: "backend", state: "merged" }, /needs the merged sha/);
+  bad({ repo: "backend", state: "released" }, /needs the merged sha/);
+  good({ repo: "backend", state: "released", merged: "deadbeef" });
+  // without anything to prove it with, a claim fails
+  assert.match(findings({ state: "merged", merged: "0a1b2c3d" }), /not a commit of master/);
+});
+
+test("two frontend tasks cannot name the same pull request", () => {
+  const two = (over) => S.validateStatus([
+    { file: "3a-1.1.md", ...entry({ pr: 40 }) },
+    { file: "3a-1.2.md", ...entry({ task: "3a-1.2", pr: 40, ...over }) },
+  ]).join("\n");
+  assert.match(two({}), /status\/3a-1\.2\.md: pr #40 is also in status\/3a-1\.1\.md/);
+  assert.equal(two({ repo: "backend" }), "");
+});
+
+test("a dependency on the own stage, or a cycle, is a finding", () => {
+  const set = (...list) => S.validateStatus(list.map((e) => ({ file: `${e.task}.md`, ...e }))).join("\n");
+  assert.match(set(entry({ depends: ["3a"] })), /depends on its own stage 3a/);
+  assert.match(
+    set(entry({ depends: ["3a-1.2"] }), entry({ task: "3a-1.2", depends: ["3a-1.3"] }), entry({ task: "3a-1.3", depends: ["3a-1.1"] })),
+    /dependency cycle: 3a-1\.1 -> 3a-1\.2 -> 3a-1\.3 -> 3a-1\.1/
+  );
+  // through stage names
+  assert.match(set(entry({ depends: ["3b"] }), entry({ task: "3b-1", stage: "3b", depends: ["3a"] })), /dependency cycle: 3a-1\.1 -> 3b-1 -> 3a-1\.1/);
+  // a diamond is not a cycle
+  assert.equal(set(entry({ depends: ["3a-1.2", "3a-1.3"] }), entry({ task: "3a-1.2", depends: ["3a-1.4"] }), entry({ task: "3a-1.3", depends: ["3a-1.4"] }), entry({ task: "3a-1.4" })), "");
+});
+
+test("a status file needs its depends line, as a list", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "status-"));
+  try {
+    const base = ["title: t", "stage: 3a", "order: 1", "state: todo"];
+    fs.writeFileSync(path.join(dir, "a.md"), file(["task: a", ...base]));
+    fs.writeFileSync(path.join(dir, "b.md"), file(["task: b", ...base, "depends:"]));
+    fs.writeFileSync(path.join(dir, "c.md"), file(["task: c", ...base, "depends: []"]));
+    const found = S.validateStatus(S.loadStatus(dir));
+    assert.equal(found.length, 2, found.join("\n"));
+    assert.match(found[0], /status\/a\.md: missing depends line/);
+    assert.match(found[1], /status\/b\.md: depends must be a list/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("dotfiles in the status and entry folders are not entries", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "status-"));
+  try {
+    fs.writeFileSync(path.join(dir, ".DS_Store"), "x");
+    fs.writeFileSync(path.join(dir, ".c.md.swp"), "x");
+    assert.deepEqual(S.loadStatus(dir), []);
+    assert.deepEqual(require("./entries").loadEntries(dir), []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("validateStatus accepts a good set", () => {
   assert.deepEqual(S.validateStatus([{ file: "3a-1.1.md", ...entry() }]), []);
 });
@@ -175,8 +268,8 @@ test("validateStatus names the file of each problem", () => {
   check({ title: "<fill in>" }, /fill in/);
   check({ depends: ["3a-9"] }, /depends on 3a-9/);
   check({ depends: ["3a-1.1"] }, /itself/);
-  check({ state: "merged", pr: null, merged: "" }, /state merged needs/);
-  check({ state: "merged", repo: "backend", pr: 3, merged: "" }, /state merged needs/);
+  check({ state: "merged", pr: null, merged: "" }, /state merged is not proven/);
+  check({ state: "merged", repo: "backend", pr: 3, merged: "" }, /state merged needs the merged sha/);
   check({ task: "3A" }, /task "3A"/, "3A.md");
   check({}, /file name must equal the task \(3a-1\.1\.md\)/, "other.md");
 });
@@ -236,7 +329,7 @@ test("statusFromLegacy reads every row of the old table", () => {
   assert.equal(by["3.0-9"].depends.length, entries.filter((e) => e.stage === "3.0").findIndex((e) => e.task === "3.0-9"));
   // "plan `tasks/...`" names a document, not the task `plan`
   assert.deepEqual(by["3.0-10a"].depends, []);
-  assert.deepEqual(S.validateStatus(entries.map((e) => ({ file: `${e.task}.md`, ...e }))), []);
+  assert.deepEqual(S.validateStatus(entries.map((e) => ({ file: `${e.task}.md`, ...e })), { onMaster: () => true }), []);
 });
 
 test("statusFromLegacy round-trips byte for byte through status files", () => {

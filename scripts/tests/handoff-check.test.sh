@@ -12,7 +12,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 G() { git -c user.name=handoff-test -c user.email=handoff-test@example.invalid -c commit.gpgsign=false "$@"; }
 
-TOTAL=15
+TOTAL=18
 PASSED=0
 OUT=""
 CODE=0
@@ -55,8 +55,21 @@ fixture() {
   )
 }
 
+# gh is stubbed for every run: the script lists the open pull requests, and a test must not reach the network.
+GHSTUB="$WORK/gh-stub"
+mkdir -p "$GHSTUB"
+cat > "$GHSTUB/gh" <<'STUB'
+#!/usr/bin/env bash
+[ -z "${STUB_GH_FAIL:-}" ] || { echo "gh: not logged in" >&2; exit 4; }
+case " $* " in
+  *" pr list --repo sourav-dhar/shoonya-tp-studio --state open "*) printf '#46 phase3/3.0-4b2-role-mocks\n#12 voice/spike\n' ;;
+  *) echo "gh stub: unexpected arguments: $*" >&2; exit 1 ;;
+esac
+STUB
+chmod +x "$GHSTUB/gh"
+
 check() {
-  OUT="$(cd "$R" && bash scripts/handoff-check.sh --quick 2>&1)"
+  OUT="$(cd "$R" && PATH="$GHSTUB:$PATH" bash scripts/handoff-check.sh --quick 2>&1)"
   CODE=$?
 }
 
@@ -80,7 +93,7 @@ STUB
 chmod +x "$STUBS/npm" "$STUBS/npx"
 
 check_full() { # <measured Jest tests>
-  OUT="$(cd "$R" && PATH="$STUBS:$PATH" STUB_JEST="$1" bash scripts/handoff-check.sh 2>&1)"
+  OUT="$(cd "$R" && PATH="$STUBS:$GHSTUB:$PATH" STUB_JEST="$1" bash scripts/handoff-check.sh 2>&1)"
   CODE=$?
 }
 
@@ -240,6 +253,28 @@ ok=0
 [ "$CODE" -eq 1 ] || { ok=1; MISSING="exit 1 (got $CODE)"; }
 expect_line "FAIL no NEXT: line (npm run handoff:check says why)" || ok=1
 finish "a checkout without status files has no NEXT line and fails" $ok
+
+# 16
+fixture; check
+ok=0
+[ "$CODE" -eq 0 ] || { ok=1; MISSING="exit 0 (got $CODE)"; }
+expect_line "OK open pull requests (their tasks are taken, even where NEXT says ready): #46 phase3/3.0-4b2-role-mocks, #12 voice/spike" || ok=1
+finish "the open pull requests are listed after NEXT" $ok
+
+# 17
+fixture; STUB_GH_FAIL=1; export STUB_GH_FAIL; check; unset STUB_GH_FAIL
+ok=0
+[ "$CODE" -eq 0 ] || { ok=1; MISSING="exit 0 (got $CODE)"; }
+expect_line "WARN cannot list the open pull requests: before starting a task NEXT calls ready, check that none is open for it (gh pr list --repo sourav-dhar/shoonya-tp-studio)" || ok=1
+finish "without gh the session is told to check for open pull requests" $ok
+
+# 18
+fixture
+git clone -q --depth 1 -b master "file://$D/origin.git" "$D/shallow" 2> /dev/null
+R="$D/shallow"; mkdir -p "$R/node_modules"; check
+ok=0
+expect_line "WARN shallow clone: merged pull requests may not be seen (git fetch --unshallow)" || ok=1
+finish "a shallow clone is reported" $ok
 
 if [ "$PASSED" -eq "$TOTAL" ]; then
   echo "PASS $PASSED/$TOTAL"

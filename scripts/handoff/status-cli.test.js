@@ -99,14 +99,19 @@ function run(dir, ...args) {
   return { code: r.status, out: `${r.stdout}${r.stderr}`, stdout: r.stdout, stderr: r.stderr };
 }
 
+// The table of a repository (the plan row's sha is a commit of that repository).
+const oldTable = (dir) => git(dir, "show", "before:docs/handoff/PHASE3-STATUS.md");
+
 // master holds the legacy tables, the old status table and status/README.md; branch `before` marks that commit.
 function legacyRepo() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "handoff-status-"));
   git(dir, "init", "-q");
   git(dir, "symbolic-ref", "HEAD", "refs/heads/master");
+  git(dir, "commit", "-q", "--allow-empty", "-m", "seed");
+  const seed = git(dir, "rev-parse", "HEAD").trim().slice(0, 8);
   write(dir, "docs/handoff/DECISIONS.md", DECISIONS);
   write(dir, "docs/handoff/KNOWN-ISSUES.md", ISSUES);
-  write(dir, "docs/handoff/PHASE3-STATUS.md", TABLE);
+  write(dir, "docs/handoff/PHASE3-STATUS.md", TABLE.replace("04cc5e08", seed));
   write(dir, "docs/handoff/status/README.md", README);
   write(dir, ".gitignore", "docs/handoff/generated/\nout/\n");
   commit(dir, "initial");
@@ -135,7 +140,7 @@ function withRepo(make, fn) {
 }
 
 // A merge of `branch` into the current branch, with GitHub's subject.
-function mergePr(dir, number, branch, owner = "fork") {
+function mergePr(dir, number, branch, owner = "sourav-dhar") {
   const current = git(dir, "branch", "--show-current").trim();
   git(dir, "switch", "-q", "-c", `tmp-${number}-${owner}`);
   commit(dir, "work");
@@ -151,11 +156,12 @@ test("convert --status-from writes one file per row and the owner summary; the g
     const r = run(dir, "convert", "--status-from", "docs/handoff/PHASE3-STATUS.md");
     assert.equal(r.code, 0, r.out);
     for (const task of ["plan", "3.0-4b1", "3.0-4b2", "3.0-5b"]) assert.equal(has(dir, `docs/handoff/status/${task}.md`), true, task);
-    assert.equal(read(dir, "docs/handoff/OWNER-SUMMARY.md"), TABLE.slice(TABLE.indexOf("## Owner decisions")));
+    const table = oldTable(dir);
+    assert.equal(read(dir, "docs/handoff/OWNER-SUMMARY.md"), table.slice(table.indexOf("## Owner decisions")));
     assert.equal(run(dir, "--check").code, 0, run(dir, "--check").out);
     assert.equal(run(dir, "--out", "out").code, 0);
     const out = read(dir, "out/PHASE3-STATUS.md").split("\n");
-    const old = TABLE.split("\n");
+    const old = table.split("\n");
     assert.equal(out.length, old.length);
     assert.deepEqual(out.filter((l, i) => l !== old[i]), ["NEXT: ready: - | in review: 3.0-4b1 (#42) | in progress: - | blocked: -"]);
   });
@@ -164,7 +170,7 @@ test("convert --status-from writes one file per row and the owner summary; the g
 test("convert --status-from refuses to overwrite, and writes nothing from a table it cannot reproduce", () => {
   withRepo(legacyRepo, (dir) => {
     // a doubled space inside a cell's padding would be lost
-    write(dir, "other.md", TABLE.replace("| 3.0-5b | Real e2e |", "| 3.0-5b |  Real e2e |"));
+    write(dir, "other.md", oldTable(dir).replace("| 3.0-5b | Real e2e |", "| 3.0-5b |  Real e2e |"));
     const r = run(dir, "convert", "--status-from", "other.md");
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /round trip differs at line [0-9]+/);
@@ -228,6 +234,90 @@ test("--next fails without status files and with an invalid one", () => {
   });
 });
 
+const setStatus = (dir, task, from, to) => {
+  const file = `docs/handoff/status/${task}.md`;
+  const text = read(dir, file);
+  assert.ok(text.includes(from), `${file} has no ${from}`);
+  write(dir, file, text.replace(from, to));
+};
+
+test("a merged claim of an open pull request or of a sha that is not on master fails --check, --out and --next", () => {
+  withRepo(convertedRepo, (dir) => {
+    setStatus(dir, "3.0-4b2", "state: todo", "state: merged");
+    setStatus(dir, "3.0-4b2", "pr:", "pr: 46");
+    const open = run(dir, "--check");
+    assert.equal(open.code, 1, open.out);
+    assert.match(open.out, /3\.0-4b2\.md: state merged is not proven/);
+    assert.equal(run(dir, "--next").code, 1);
+    assert.equal(run(dir, "--out", "out").code, 1);
+    setStatus(dir, "3.0-4b2", "merged:", "merged: deadbeef");
+    assert.match(run(dir, "--check").out, /merged deadbeef is not a commit of master/);
+    // a commit that exists but is not on master does not count either
+    git(dir, "switch", "-q", "-c", "side");
+    commit(dir, "side work");
+    const side = git(dir, "rev-parse", "HEAD").trim().slice(0, 8);
+    git(dir, "switch", "-q", "master");
+    write(dir, "docs/handoff/status/3.0-4b2.md", "---\ntask: 3.0-4b2\ntitle: t\nstage: 3.0\norder: 20\ndepends: []\nstate: merged\nmerged: " + side + "\n---\n");
+    assert.match(run(dir, "--check").out, /is not a commit of master/);
+    const head = git(dir, "rev-parse", "master").trim().slice(0, 8);
+    setStatus(dir, "3.0-4b2", side, head);
+    assert.equal(run(dir, "--check").code, 0, run(dir, "--check").out);
+  });
+});
+
+test("only a merge on master's first parent line counts", () => {
+  withRepo(convertedRepo, (dir) => {
+    git(dir, "switch", "-q", "-c", "side");
+    mergePr(dir, 42, "phase3/3.0-4b1-record");
+    git(dir, "switch", "-q", "master");
+    commit(dir, "master moves");
+    git(dir, "merge", "-q", "--no-ff", "-m", "Merge branch side", "side");
+    assert.match(run(dir, "--next").stdout, /in review: 3\.0-4b1 \(#42\)/);
+  });
+});
+
+test("--check fails without any status file", () => {
+  withRepo(convertedRepo, (dir) => {
+    fs.rmSync(path.join(dir, "docs/handoff/status"), { recursive: true });
+    write(dir, "docs/handoff/status/README.md", README);
+    const r = run(dir, "--check");
+    assert.equal(r.code, 1, r.out);
+    assert.match(r.out, /no status files in docs\/handoff\/status\//);
+  });
+});
+
+test("--check --against fails on a status file that was deleted or renamed, unless a commit says why", () => {
+  for (const remove of [(dir) => fs.rmSync(path.join(dir, "docs/handoff/status/3.0-5b.md")), (dir) => git(dir, "mv", "docs/handoff/status/3.0-5b.md", "docs/handoff/status/.3.0-5b.md")]) {
+    withRepo(convertedRepo, (dir) => {
+      git(dir, "switch", "-q", "-c", "work");
+      remove(dir);
+      commit(dir, "docs: drop a task");
+      const r = run(dir, "--check", "--against", "base");
+      assert.equal(r.code, 1, r.out);
+      assert.match(r.out, /docs\/handoff\/status\/3\.0-5b\.md was deleted/);
+      assert.match(r.out, /Handoff-legacy-edit/);
+      commit(dir, "docs: say why\n\nHandoff-legacy-edit: the card was dropped");
+      assert.equal(run(dir, "--check", "--against", "base").code, 0, run(dir, "--check", "--against", "base").out);
+    });
+  }
+});
+
+test("a shallow clone is reported", () => {
+  withRepo(convertedRepo, (dir) => {
+    const shallow = fs.mkdtempSync(path.join(os.tmpdir(), "handoff-shallow-"));
+    try {
+      git(shallow, "clone", "-q", "--depth", "1", `file://${dir}`, "c");
+      const clone = path.join(shallow, "c");
+      for (const args of [["--next"], ["--check"], ["--out", "out"]]) {
+        assert.match(run(clone, ...args).stderr, /WARN shallow clone.*git fetch --unshallow/, args.join(" "));
+      }
+      assert.doesNotMatch(run(dir, "--next").stderr, /shallow/);
+    } finally {
+      fs.rmSync(shallow, { recursive: true, force: true });
+    }
+  });
+});
+
 test("--check validates the status files, the header block and the owner summary", () => {
   const fails = (break_, re) =>
     withRepo(convertedRepo, (dir) => {
@@ -281,7 +371,8 @@ test("an answered owner decision is one overlay file, and both generated tables 
 // row, the NEXT line and an owner answer in both tables.
 function lateBranch(dir) {
   git(dir, "switch", "-q", "-c", "old", "before");
-  const table = TABLE.replace("NEXT: do task x", "NEXT: 3.0-5b")
+  const table = oldTable(dir)
+    .replace("NEXT: do task x", "NEXT: 3.0-5b")
     .replace(
       "| 3.0-4b2 | Role mocks | 3.0-4b1 | todo | `phase3/3.0-4b2-role-mocks` | | | | plan: `tasks/3.0-4b.md` |",
       "| 3.0-4b2 | Role mocks | 3.0-4b1 | in-review | `phase3/3.0-4b2-role-mocks` | #46 | | | plan: `tasks/3.0-4b.md`; 9 \\| 9 pass |\n| 3.0-4c | Late card | 3.0-4b2 | todo | `phase3/3.0-4c-late` | | | | new |"
@@ -326,7 +417,7 @@ test("convert --ref moves a late branch's status rows from a new branch cut from
 test("convert --ref takes an owner answer that is only in the status table", () => {
   withRepo(convertedRepo, (dir) => {
     git(dir, "switch", "-q", "-c", "old", "before");
-    write(dir, "docs/handoff/PHASE3-STATUS.md", TABLE.replace("| D2 | Short two | 3a-3 | pending |", "| D2 | Changed two | 3b-1 | decided: A |"));
+    write(dir, "docs/handoff/PHASE3-STATUS.md", oldTable(dir).replace("| D2 | Short two | 3a-3 | pending |", "| D2 | Changed two | 3b-1 | decided: A |"));
     commit(dir, "docs: answer");
     git(dir, "switch", "-q", "-c", "fresh", "base");
     const r = run(dir, "convert", "--ref", "old", "--task", "3.0-4b2");
@@ -343,7 +434,7 @@ test("convert --ref takes an owner answer that is only in the status table", () 
 test("convert --ref keeps what master changed in the same cell, and warns", () => {
   withRepo(convertedRepo, (dir) => {
     git(dir, "switch", "-q", "-c", "old", "before");
-    write(dir, "docs/handoff/PHASE3-STATUS.md", TABLE.replace("| 3.0-4b1 | todo | `phase3/3.0-4b2-role-mocks` | | |", "| 3.0-4b1 | in-progress | `phase3/3.0-4b2-role-mocks` | #46 | |"));
+    write(dir, "docs/handoff/PHASE3-STATUS.md", oldTable(dir).replace("| 3.0-4b1 | todo | `phase3/3.0-4b2-role-mocks` | | |", "| 3.0-4b1 | in-progress | `phase3/3.0-4b2-role-mocks` | #46 | |"));
     commit(dir, "docs: row");
     git(dir, "switch", "-q", "-c", "fresh", "base");
     // ... master also changes the title, which the branch left alone: that is no conflict
@@ -382,7 +473,7 @@ test("convert --ref refuses a new row whose status file master already has with 
 test("convert --ref writes nothing when a status row cannot be kept", () => {
   withRepo(convertedRepo, (dir) => {
     git(dir, "switch", "-q", "-c", "old", "before");
-    write(dir, "docs/handoff/PHASE3-STATUS.md", TABLE.replace("| plan (#5) | in-review |", "| plan (#5) | done |").replace("| 3.0-4b2 | todo |", "| 3.0-4b2 | in-review |"));
+    write(dir, "docs/handoff/PHASE3-STATUS.md", oldTable(dir).replace("| plan (#5) | in-review |", "| plan (#5) | done |").replace("| 3.0-4b2 | todo |", "| 3.0-4b2 | in-review |"));
     commit(dir, "docs: rows");
     git(dir, "switch", "-q", "-c", "fresh", "base");
     const original = read(dir, "docs/handoff/status/3.0-5b.md");

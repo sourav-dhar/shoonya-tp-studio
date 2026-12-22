@@ -72,6 +72,10 @@ function makeRepo() {
   write(dir, "docs/handoff/DECISIONS.md", DECISIONS);
   write(dir, "docs/handoff/KNOWN-ISSUES.md", ISSUES);
   write(dir, "docs/handoff/PHASE3-STATUS.md", "# Status\n\nNEXT: do task x\n");
+  // --check needs at least one task status file, with what the generated table prints around it
+  write(dir, "docs/handoff/status/README.md", "<!-- generated-header -->\nHeader.\n<!-- /generated-header -->\n");
+  write(dir, "docs/handoff/status/x.md", "---\ntask: x\ntitle: t\nstage: 3a\norder: 10\ndepends: []\nstate: todo\n---\n");
+  write(dir, "docs/handoff/OWNER-SUMMARY.md", "## Owner decisions\n\n| ID | Default | Asked at | State |\n|---|---|---|---|\n");
   write(dir, ".gitignore", "docs/handoff/generated/\n");
   commit(dir, "initial", ["docs", ".gitignore"]);
   git(dir, "branch", "base");
@@ -516,6 +520,7 @@ test("a Handoff-legacy-edit reason needs 10 characters", () => {
 
 test("--next no longer reads the NEXT: line of the old table", () => {
   withRepo((dir) => {
+    fs.rmSync(path.join(dir, "docs/handoff/status/x.md"));
     const r = run(dir, "--next");
     assert.equal(r.code, 1, r.out);
     assert.equal(r.stdout, "");
