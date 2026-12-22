@@ -1,21 +1,21 @@
-import React, { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Box, Button, Card, TextField, Typography } from "@mui/material";
+import { Alert, Box, Button, Card, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import GetDatasetColumnsAPI from "../../../../redux/actions/api/AnnotationSchema/GetDatasetColumns";
 import GetSchemaPresetsAPI from "../../../../redux/actions/api/AnnotationSchema/GetSchemaPresets";
 import ValidateSchemaAPI from "../../../../redux/actions/api/AnnotationSchema/ValidateSchema";
 import AskDialog from "./AskDialog";
+import { AddButton, CheckedField, ProblemsContext } from "./Checked";
 import FieldListEditor from "./FieldListEditor";
 import PresetPicker from "./PresetPicker";
 import ProblemSummary from "./ProblemSummary";
 import QuestionEditor from "./QuestionEditor";
 import callApi from "./callApi";
-import { ADD_FIELD, inputId, sectionTitle, tooLong } from "./layout";
+import { ADD_FIELD, ADD_QUESTION, inputId, sectionTitle, tooLong } from "./layout";
+import { messageAt, placeProblems, stillThere } from "./problems";
 import { emptySchema, schemaReducer, toSchema } from "./schemaModel";
-
-const ADD_QUESTION = "schema-add-question";
 
 const pageStyle = {
   // a stacking level of its own, below the header's: the fields' floating labels scroll under it, not over it
@@ -127,6 +127,10 @@ const SchemaBuilder = () => {
     }
   }, [state]);
 
+  // tied to the rows of the form that was checked, so that they stay with them when rows move
+  const placed = useMemo(() => (check.result ? placeProblems(check.result.problems, check.of) : []), [check]);
+  const problemAt = useCallback((slot) => messageAt(placed, slot, state), [placed, state]);
+
   const changed =
     state !== loaded && Boolean(state.title || state.instructions || state.fields.length || state.questions.length);
 
@@ -156,10 +160,15 @@ const SchemaBuilder = () => {
       dispatch({ type: "removeQuestion", id: question.id });
     };
     const typed = question.title || (question.options || question.labels || []).some((o) => o.label);
-    if (!typed) return remove();
+    // their conditions go with it
+    const dependents = state.questions.flatMap((q, i) => (q.visible_when?.question === question.id ? [i + 1] : []));
+    if (!typed && !dependents.length) return remove();
+    const freed = dependents.length
+      ? ` Question${dependents.length > 1 ? "s" : ""} ${dependents.join(", ")} ${dependents.length > 1 ? "are" : "is"} then always shown.`
+      : "";
     return setAsk({
       title: `Remove question ${index + 1}?`,
-      text: `${question.title ? `“${question.title}”` : "This question"} and its answers are removed from the form.`,
+      text: `${question.title ? `“${question.title}”` : "This question"} and its answers are removed from the form.${freed}`,
       yes: "Remove it",
       no: "Keep it",
       onYes: remove,
@@ -194,12 +203,21 @@ const SchemaBuilder = () => {
     setCheck({ busy: false, result: ValidateSchemaAPI.readResult(status, data), schema, of });
   };
 
+  const goTo = (ids) => {
+    const control = ids.map((id) => document.getElementById(id)).find((el) => el && !el.disabled);
+    if (!control) return;
+    control.focus({ preventScroll: true });
+    // in the middle of the window: at the top it would be behind the shell's header
+    control.scrollIntoView?.({ block: "center" });
+  };
+
   const titleError = tooLong(state.title, 120);
   const instructionsError = tooLong(state.instructions, 4000);
 
   return (
     // the shell's container is 40px wider than the window (content-box padding), so the card is held to the window
     <Card component="main" sx={pageStyle}>
+      <ProblemsContext.Provider value={problemAt}>
       <Box sx={{ maxWidth: 960 }}>
         <Typography component="h1" variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
           Form builder
@@ -233,25 +251,21 @@ const SchemaBuilder = () => {
 
         <Section id="schema-about" title="About the form">
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 1 }}>
-            <TextField
+            <CheckedField
               id="schema-title"
               label="Form title"
               required
-              size="small"
               value={state.title}
-              error={Boolean(titleError)}
-              helperText={titleError || undefined}
+              hint={titleError}
               onChange={(e) => dispatch({ type: "setDetails", changes: { title: e.target.value } })}
             />
-            <TextField
+            <CheckedField
               id="schema-instructions"
               label="Instructions (optional)"
-              size="small"
               multiline
               minRows={3}
               value={state.instructions}
-              error={Boolean(instructionsError)}
-              helperText={instructionsError || undefined}
+              hint={instructionsError}
               onChange={(e) => dispatch({ type: "setDetails", changes: { instructions: e.target.value } })}
             />
           </Box>
@@ -291,9 +305,8 @@ const SchemaBuilder = () => {
               No questions yet. A form needs at least one.
             </Typography>
           )}
-          <Button
+          <AddButton
             id={ADD_QUESTION}
-            variant="outlined"
             startIcon={<AddIcon />}
             onClick={() => {
               focus(inputId({ id: `r${state.nextId}` }));
@@ -301,7 +314,7 @@ const SchemaBuilder = () => {
             }}
           >
             Add question
-          </Button>
+          </AddButton>
         </Section>
 
         <Section id="schema-check" title="Check the form">
@@ -320,7 +333,14 @@ const SchemaBuilder = () => {
                 </Alert>
               )}
             </Box>
-            {check.result && !check.result.valid && <ProblemSummary result={check.result} schema={check.schema} />}
+            {check.result && !check.result.valid && (
+              <ProblemSummary
+                result={check.result}
+                schema={check.schema}
+                places={placed.map((p) => (p.focus && stillThere(p, state) ? p.focus : null))}
+                onGo={goTo}
+              />
+            )}
             {/* not `disabled` while busy: that would drop the keyboard focus */}
             <Button variant="contained" aria-disabled={check.busy} onClick={check.busy ? undefined : runCheck}>
               {check.busy ? "Checking…" : "Check the form"}
@@ -328,6 +348,7 @@ const SchemaBuilder = () => {
           </Box>
         </Section>
       </Box>
+      </ProblemsContext.Provider>
 
       <AskDialog
         open={Boolean(ask)}

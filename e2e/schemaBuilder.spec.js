@@ -24,7 +24,7 @@ const DUPLICATE = {
   more: 0,
 };
 
-async function openBuilder(page, role) {
+async function openBuilder(page, role, answer = DUPLICATE) {
   const api = await mockApi(page, {
     fixtures: {
       "GET /users/account/me/fetch": ME_BY_ROLE(role),
@@ -41,7 +41,7 @@ async function openBuilder(page, role) {
       status: 400,
       contentType: "application/json",
       headers: { "access-control-allow-origin": "*" },
-      body: JSON.stringify(DUPLICATE),
+      body: JSON.stringify(answer),
     });
   });
   await page.addInitScript(() => {
@@ -102,6 +102,62 @@ test("load the keep/drop preset, add a Bengali option with a typed code, see the
   expect(Object.keys(body)).toEqual(["schema"]);
   expect(sent[0]).not.toContain("<View");
   expect(body.schema.questions[0].options[2]).toEqual({ code: "keep", label: "রাখুন" });
+
+  await expectNoSideScroll(page);
+  expect((await analyze(page)).violations).toEqual([]);
+});
+
+const BESIDE = {
+  message: "The questions are not valid.",
+  problems: [
+    { path: "questions[2].max", code: "out_of_range", message: "This must be between 2 and 10." },
+    { path: "questions[3].visible_when.any_of", code: "too_few", message: "At least 1 item is needed." },
+  ],
+  more: 0,
+};
+
+// Card P2-1c: a condition and a type's settings by keyboard, and each problem beside its control.
+test("set a condition and a setting with the keyboard, then follow a problem to its control", async ({ page }) => {
+  const { sent } = await openBuilder(page, 6, BESIDE);
+  await page.getByRole("button", { name: /^Ready-made form/ }).click();
+  await page.getByRole("option", { name: keepDrop.title }).click();
+  await page.getByRole("button", { name: "Use this form" }).click();
+
+  const comment = page.getByRole("group", { name: "Question 4", exact: true });
+  await comment.getByRole("button", { name: "Add a condition" }).focus();
+  await page.keyboard.press("Enter");
+  const source = comment.getByRole("button", { name: /^Earlier question/ });
+  await expect(source).toBeFocused();
+  await expect(source).toContainText("Question 1: Keep this document?");
+  await comment.getByRole("checkbox", { name: "Keep", exact: true }).focus();
+  await page.keyboard.press("Space");
+  await expect(comment.getByText("Shown only when “Keep this document?” is “Keep”.")).toBeVisible();
+
+  const quality = page.getByRole("group", { name: "Question 3", exact: true });
+  await quality.getByRole("textbox", { name: "Words for 2" }).fill("দুর্বল");
+
+  // a row moved with the keyboard keeps the focus
+  await page.getByRole("button", { name: "Move question 3 up" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Move question 2 up" })).toBeFocused();
+  await page.getByRole("button", { name: "Move question 2 down" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Move question 3 down" })).toBeFocused();
+
+  await pressAt(page, page.getByRole("button", { name: "Check the form" }));
+  const to = quality.getByRole("button", { name: /^To/ });
+  await expect(to).toHaveAccessibleDescription("This must be between 2 and 10.");
+  const body = JSON.parse(sent[0]).schema;
+  expect(body.questions[2].scale_labels["2"]).toBe("দুর্বল");
+  expect(body.questions[3].visible_when).toEqual({ question: "decision", any_of: ["keep"] });
+
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "The questions are not valid." })
+    .getByRole("button", { name: /between 2 and 10/ })
+    .press("Enter");
+  await expect(to).toBeFocused();
+  await expect(to).toBeInViewport();
 
   await expectNoSideScroll(page);
   expect((await analyze(page)).violations).toEqual([]);
