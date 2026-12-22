@@ -7,13 +7,15 @@
 | Branch | `fix/review-save-bugs` |
 | PR | not opened |
 | State at the end | `in-progress` |
-| Models | work Sonnet |
+| Models | work and review Sonnet |
 
 ## Done
 
 - `fix:` review and super check Skip keeps the answers and saves the notes; refused saves are shown and stop the move to
   the next task; auto-save is back on for the next task and writes nothing while it loads; review and super check
   auto-save leave unshowable and finished rows alone; Draft refuses a row submitted elsewhere; audio review Draft saves
+- `fix:` the next task no longer inherits the last task's language and OCR domain
+- `fix:` (from review) Draft sends what was on screen at the click; Next then Back auto-saves nothing
 
 ## Tests
 
