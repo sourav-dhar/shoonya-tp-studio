@@ -4,9 +4,6 @@
     "method": "GET",
     "path": "/data/instances/",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -18,9 +15,6 @@
     "method": "GET",
     "path": "/data/instances/5",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -32,9 +26,6 @@
     "method": "GET",
     "path": "/data/instances/5/pipeline_dataset_stats/",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -46,9 +37,6 @@
     "method": "GET",
     "path": "/data/instances/5/users/",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -60,10 +48,6 @@
     "method": "GET",
     "path": "/data/instances/?dataset_type=SpeechConversation",
     "roles": [
-      1,
-      2,
-      3,
-      4,
       5,
       6
     ],
@@ -74,9 +58,6 @@
     "method": "GET",
     "path": "/data/instances/dataset_types/",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -88,10 +69,6 @@
     "method": "GET",
     "path": "/functions/get_indic_trans_supported_languages",
     "roles": [
-      1,
-      2,
-      3,
-      4,
       5,
       6
     ],
@@ -144,9 +121,6 @@
     "method": "GET",
     "path": "/projects/language_choices/",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -175,6 +149,17 @@
       1,
       2,
       3,
+      4,
+      5,
+      6
+    ],
+    "readOnly": true
+  },
+  {
+    "key": "GET /projects/types/?include_hidden=1",
+    "method": "GET",
+    "path": "/projects/types/?include_hidden=1",
+    "roles": [
       4,
       5,
       6
@@ -384,9 +369,6 @@
     "method": "GET",
     "path": "/workspaces/",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -398,9 +380,6 @@
     "method": "GET",
     "path": "/workspaces/1",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -412,9 +391,6 @@
     "method": "GET",
     "path": "/workspaces/1/projects/",
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -426,10 +402,6 @@
     "method": "GET",
     "path": "/workspaces/2",
     "roles": [
-      1,
-      2,
-      3,
-      4,
       5,
       6
     ],
@@ -440,10 +412,6 @@
     "method": "GET",
     "path": "/workspaces/user-workspaces/loggedin-user-workspaces/",
     "roles": [
-      1,
-      2,
-      3,
-      4,
       5,
       6
     ],
@@ -458,9 +426,6 @@
       "search_keys": {}
     },
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6
@@ -476,9 +441,6 @@
       "search_keys": {}
     },
     "roles": [
-      1,
-      2,
-      3,
       4,
       5,
       6

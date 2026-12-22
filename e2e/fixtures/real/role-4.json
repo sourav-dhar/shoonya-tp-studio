@@ -83,10 +83,6 @@
       }
     ]
   },
-  "GET /data/instances/?dataset_type=SpeechConversation": {
-    "status": 200,
-    "body": []
-  },
   "GET /data/instances/dataset_types/": {
     "status": 200,
     "body": [
@@ -98,52 +94,9 @@
       "OCRDocument",
       "BlockText",
       "Conversation",
-      "SpeechConversation"
+      "SpeechConversation",
+      "DocumentRecord"
     ]
-  },
-  "GET /functions/get_indic_trans_supported_languages": {
-    "status": 200,
-    "body": {
-      "supported_languages": [
-        "Assamese",
-        "Bengali",
-        "Gujarati",
-        "Hindi",
-        "Kannada",
-        "Malayalam",
-        "Marathi",
-        "Odia",
-        "Punjabi",
-        "Tamil",
-        "Telugu",
-        "Bodo",
-        "Maithili"
-      ],
-      "indic_trans_model_codes": {
-        "Hindi-English": 100,
-        "Bengali-English": 101,
-        "Tamil-English": 102,
-        "English-Hindi": 103,
-        "English-Tamil": 104,
-        "English-Assamese": 110,
-        "English-Bengali": 112,
-        "English-Gujarati": 114,
-        "English-Kannada": 116,
-        "English-Malayalam": 118,
-        "English-Marathi": 120,
-        "English-Odia": 122,
-        "English-Punjabi": 124,
-        "English-Telugu": 126,
-        "Assamese-English": 128,
-        "Gujarati-English": 130,
-        "Kannada-English": 132,
-        "Malayalam-English": 134,
-        "Marathi-English": 136,
-        "Odia-English": 138,
-        "Punjabi-English": 140,
-        "Telugu-English": 142
-      }
-    }
   },
   "GET /notifications/": {
     "status": 200,
@@ -2268,6 +2221,817 @@
       }
     }
   },
+  "GET /projects/types/?include_hidden=1": {
+    "status": 200,
+    "body": {
+      "Translation": {
+        "description": "Translating sentences from source to target language",
+        "project_types": {
+          "MonolingualTranslation": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "translation/monolingual_translation.jsx",
+            "input_dataset": {
+              "class": "SentenceText",
+              "fields": [
+                "language",
+                "text"
+              ],
+              "display_fields": [
+                "text"
+              ]
+            },
+            "output_dataset": {
+              "class": "TranslationPair",
+              "save_type": "new_record",
+              "fields": {
+                "variable_parameters": [
+                  "output_language"
+                ],
+                "copy_from_input": {
+                  "language": "input_language",
+                  "text": "input_text"
+                },
+                "annotations": [
+                  "output_text"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"Source sentence\"/>\n    <Header size=\"3\" value=\"$output_language translation\"/>\n    <Text name=\"input_text\" value=\"$input_text\"/>\n    <TextArea name=\"output_text\" toName=\"input_text\" rows=\"5\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n  </View>\n</View>\n",
+            "domain": "Translation"
+          },
+          "TranslationEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "translation/translation_editing.jsx",
+            "input_dataset": {
+              "class": "TranslationPair",
+              "fields": [
+                "input_language",
+                "input_text",
+                "output_language",
+                "machine_translation"
+              ],
+              "display_fields": [
+                "input_text",
+                "machine_translation"
+              ]
+            },
+            "output_dataset": {
+              "class": "TranslationPair",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "output_text"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"Source sentence\"/>\n    <Header size=\"3\" value=\"$output_language translation\"/>\n    <Header size=\"3\" value=\"Machine translation\"/>\n    <Text name=\"input_text\" value=\"$input_text\"/>\n    <TextArea name=\"output_text\" toName=\"input_text\" value=\"$machine_translation\" rows=\"5\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n    <Text name=\"machine_translation\" value=\"$machine_translation\"/>\n  </View>\n</View>\n",
+            "domain": "Translation"
+          },
+          "SemanticTextualSimilarity_Scale5": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "translation/semantic_textual_similarity_scale5.jsx",
+            "input_dataset": {
+              "class": "TranslationPair",
+              "fields": [
+                "input_language",
+                "input_text",
+                "output_language",
+                "output_text"
+              ],
+              "display_fields": [
+                "input_text",
+                "output_text"
+              ]
+            },
+            "output_dataset": {
+              "class": "TranslationPair",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "rating"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n    <Style>.ant-input { font-size: large; }</Style>\n    <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr; column-gap: 1em\">\n        <Header size=\"3\" value=\"Source sentence\"/>\n        <Header size=\"3\" value=\"Translated Sentence\"/>\n        <Text name=\"input_text\" value=\"$input_text\"/>\n        <Text name=\"output_text\" value=\"$output_text\"/>\n    </View>\n    <View>\n        <Header size=\"3\" value=\"Rating\"/>\n        <Choices name=\"rating\" toName=\"output_text\" choice=\"single-radio\" required=\"true\" requiredMessage=\"Please select a rating for the translation\">\n            <Choice alias=\"1\" value=\"1, Two sentences are not equivalent, share very little details, and may be about different topics.\" />\n            <Choice alias=\"2\" value=\"2, Two sentences share some details, but are not equivalent.\" />\n            <Choice alias=\"3\" value=\"3, Two sentences are mostly equivalent, but some unimportant details can differ.\" />\n            <Choice alias=\"4\" value=\"4, Two sentences are paraphrases of each other. Their meanings are near-equivalent, with no major differences or information missing.\" />\n            <Choice alias=\"5\" value=\"5, Two sentences are exactly and completely equivalent in meaning and usage expression.\" />\n        </Choices>\n    </View>\n</View>\n",
+            "domain": "Translation"
+          },
+          "ContextualTranslationEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "translation/contextual_translation_editing.jsx",
+            "input_dataset": {
+              "class": "TranslationPair",
+              "fields": [
+                "input_language",
+                "input_text",
+                "output_language",
+                "machine_translation",
+                "context"
+              ],
+              "display_fields": [
+                "input_text",
+                "machine_translation"
+              ]
+            },
+            "output_dataset": {
+              "class": "TranslationPair",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "output_text"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"Source sentence\"/>\n    <Header size=\"3\" value=\"$output_language translation\"/>\n    <Header size=\"3\" value=\"Machine translation\"/>\n    <Text name=\"input_text\" value=\"$input_text\"/>\n    <TextArea name=\"output_text\" toName=\"input_text\" value=\"$machine_translation\" rows=\"5\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n    <Text name=\"machine_translation\" value=\"$machine_translation\"/>\n  </View>\n  <View style=\"font-size: large; display: grid; grid-template: auto; column-gap: 1em\">\n    <Header size=\"3\" value=\"Context\"/>\n    <Text name=\"context\" value=\"$context\"/>\n  </View>\n</View>\n",
+            "domain": "Translation"
+          }
+        }
+      },
+      "OCR": {
+        "description": "Performing OCR on images",
+        "project_types": {
+          "OCRTranscription": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "ocr/ocr_transcription.jsx",
+            "input_dataset": {
+              "class": "OCRDocument",
+              "fields": [
+                "image_url"
+              ],
+              "display_fields": [
+                "image_url"
+              ],
+              "prediction": "ocr_prediction_json"
+            },
+            "output_dataset": {
+              "class": "OCRDocument",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "ocr_transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <Image name=\"image_url\" value=\"$image_url\"/>\n\n  <Labels name=\"annotation_labels\" toName=\"image_url\" className=\"ignore_assertion\">\n    <Label value=\"Header\" background=\"green\"/>\n    <Label value=\"Body\" background=\"blue\"/>\n    <Label value=\"Footer\" background=\"orange\"/>\n  </Labels>\n\n  <Rectangle name=\"annotation_bboxes\" toName=\"image_url\" strokeWidth=\"3\" className=\"ignore_assertion\"/>\n\n  <TextArea name=\"ocr_transcribed_json\" toName=\"image_url\"\n            editable=\"true\"\n            perRegion=\"true\"\n            required=\"true\"\n            maxSubmissions=\"1\"\n            rows=\"5\"\n            placeholder=\"Recognized Text\"\n            />\n</View>\n",
+            "domain": "OCR"
+          },
+          "OCRTranscriptionEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "ocr/ocr_transcription.jsx",
+            "input_dataset": {
+              "class": "OCRDocument",
+              "fields": [
+                "image_url"
+              ],
+              "display_fields": [
+                "image_url"
+              ],
+              "prediction": "ocr_prediction_json"
+            },
+            "output_dataset": {
+              "class": "OCRDocument",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "ocr_transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <Image name=\"image_url\" value=\"$image_url\"/>\n\n  <Labels name=\"annotation_labels\" toName=\"image_url\" className=\"ignore_assertion\">\n    <Label value=\"Header\" background=\"green\"/>\n    <Label value=\"Body\" background=\"blue\"/>\n    <Label value=\"Footer\" background=\"orange\"/>\n  </Labels>\n\n  <Rectangle name=\"annotation_bboxes\" toName=\"image_url\" strokeWidth=\"3\" className=\"ignore_assertion\"/>\n\n  <TextArea name=\"ocr_transcribed_json\" toName=\"image_url\"\n            editable=\"true\"\n            perRegion=\"true\"\n            required=\"true\"\n            maxSubmissions=\"1\"\n            rows=\"5\"\n            placeholder=\"Recognized Text\"\n            />\n</View>\n",
+            "domain": "OCR"
+          },
+          "OCRSegmentCategorization": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "ocr/ocr_transcription.jsx",
+            "input_dataset": {
+              "class": "OCRDocument",
+              "fields": [
+                "language",
+                "image_url",
+                "ocr_domain"
+              ],
+              "display_fields": [
+                "language",
+                "image_url",
+                "ocr_domain"
+              ]
+            },
+            "output_dataset": {
+              "class": "OCRDocument",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "ocr_transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <Image name=\"image_url\" value=\"$image_url\"/>\n\n  <Labels name=\"annotation_labels\" toName=\"image_url\" className=\"ignore_assertion\">\n    <Label value=\"Header\" background=\"green\"/>\n    <Label value=\"Body\" background=\"blue\"/>\n    <Label value=\"Footer\" background=\"orange\"/>\n  </Labels>\n\n  <Rectangle name=\"annotation_bboxes\" toName=\"image_url\" strokeWidth=\"3\" className=\"ignore_assertion\"/>\n\n  <TextArea name=\"ocr_transcribed_json\" toName=\"image_url\"\n            editable=\"true\"\n            perRegion=\"true\"\n            required=\"true\"\n            maxSubmissions=\"1\"\n            rows=\"5\"\n            placeholder=\"Recognized Text\"\n            />\n</View>\n",
+            "domain": "OCR"
+          },
+          "OCRSegmentCategorizationEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "ocr/ocr_transcription.jsx",
+            "input_dataset": {
+              "class": "OCRDocument",
+              "fields": [
+                "language",
+                "image_url",
+                "ocr_domain"
+              ],
+              "display_fields": [
+                "language",
+                "image_url",
+                "ocr_domain"
+              ],
+              "prediction": "ocr_prediction_json"
+            },
+            "output_dataset": {
+              "class": "OCRDocument",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "ocr_transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <Image name=\"image_url\" value=\"$image_url\"/>\n\n  <Labels name=\"annotation_labels\" toName=\"image_url\" className=\"ignore_assertion\">\n    <Label value=\"Header\" background=\"green\"/>\n    <Label value=\"Body\" background=\"blue\"/>\n    <Label value=\"Footer\" background=\"orange\"/>\n  </Labels>\n\n  <Rectangle name=\"annotation_bboxes\" toName=\"image_url\" strokeWidth=\"3\" className=\"ignore_assertion\"/>\n\n  <TextArea name=\"ocr_transcribed_json\" toName=\"image_url\"\n            editable=\"true\"\n            perRegion=\"true\"\n            required=\"true\"\n            maxSubmissions=\"1\"\n            rows=\"5\"\n            placeholder=\"Recognized Text\"\n            />\n</View>\n",
+            "domain": "OCR"
+          },
+          "OCRSegmentCategorisationRelationMappingEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "ocr/ocr_transcription.jsx",
+            "input_dataset": {
+              "class": "OCRDocument",
+              "fields": [
+                "language",
+                "image_url",
+                "ocr_domain"
+              ],
+              "display_fields": [
+                "language",
+                "image_url",
+                "ocr_domain"
+              ],
+              "prediction": "ocr_prediction_json"
+            },
+            "output_dataset": {
+              "class": "OCRDocument",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "ocr_transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <Image name=\"image_url\" value=\"$image_url\"/>\n\n  <Labels name=\"annotation_labels\" toName=\"image_url\" className=\"ignore_assertion\">\n    <Label value=\"Header\" background=\"green\"/>\n    <Label value=\"Body\" background=\"blue\"/>\n    <Label value=\"Footer\" background=\"orange\"/>\n  </Labels>\n\n  <Rectangle name=\"annotation_bboxes\" toName=\"image_url\" strokeWidth=\"3\" className=\"ignore_assertion\"/>\n\n  <TextArea name=\"ocr_transcribed_json\" toName=\"image_url\"\n            editable=\"true\"\n            perRegion=\"true\"\n            required=\"true\"\n            maxSubmissions=\"1\"\n            rows=\"5\"\n            placeholder=\"Recognized Text\"\n            />\n</View>\n",
+            "domain": "OCR"
+          }
+        }
+      },
+      "Monolingual": {
+        "description": "Monolingual Data Collection",
+        "project_types": {
+          "MonolingualCollection": {
+            "project_mode": "Collection",
+            "output_dataset": {
+              "class": "BlockText",
+              "save_type": "new_record",
+              "fields": {
+                "annotations": [
+                  "domain",
+                  "text"
+                ],
+                "variable_parameters": [
+                  "language"
+                ]
+              }
+            },
+            "domain": "Monolingual"
+          },
+          "SentenceSplitting": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "monolingual/sentence_splitting.jsx",
+            "input_dataset": {
+              "class": "BlockText",
+              "fields": [
+                "text",
+                "language"
+              ],
+              "display_fields": [
+                "text"
+              ],
+              "prediction": "splitted_text_prediction"
+            },
+            "output_dataset": {
+              "class": "BlockText",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "splitted_text"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <Header size=\"3\" value=\"Block Text\"/>\n  <View style=\"font-size: large\">\n    <Text name=\"text\" value=\"$text\" />\n  </View>\n  <Header size=\"3\" value=\"Split into Sentences\" />\n  <View style=\"font-size: large\">\n    <TextArea name=\"splitted_text\" toName =\"text\" rows=\"20\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"true\" required=\"true\"/>\n  </View>\n</View>\n",
+            "domain": "Monolingual"
+          },
+          "ContextualSentenceVerification": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "monolingual/contextual_sentence_verification.jsx",
+            "input_dataset": {
+              "class": "SentenceText",
+              "fields": [
+                "text",
+                "context",
+                "language"
+              ],
+              "display_fields": [
+                "text"
+              ]
+            },
+            "output_dataset": {
+              "class": "SentenceText",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "corrected_text",
+                  "quality_status"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"$language Sentence\"/>\n    <Header size=\"3\" value=\"Corrected Sentence\"/>\n    <Header size=\"3\" value=\"Quality Status\"/>\n    <Text name=\"text\" value=\"$text\"/>\n    <TextArea name=\"corrected_text\" toName=\"text\" value=\"$text\" rows=\"5\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n  \t<Choices name=\"quality_status\" toName=\"text\" choice=\"single-radio\" required=\"true\">\n    \t<Choice value=\"Clean\" selected=\"true\"/>\n    \t<Choice value=\"Profane\" />\n      <Choice value=\"Difficult vocabulary\" />\n      <Choice value=\"Ambiguous sentence\" />\n      <Choice value=\"Context incomplete\" />\n    \t<Choice value=\"Corrupt\" />\n  \t</Choices>\n  </View>\n  <View style=\"font-size: large; display: grid; grid-template: auto; column-gap: 1em\">\n    <Header size=\"3\" value=\"Context\"/>\n    <Text name=\"context\" value=\"$context\"/>\n  </View>\n</View>\n",
+            "domain": "Monolingual"
+          },
+          "ContextualSentenceVerificationAndDomainClassification": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "monolingual/contextual_sentence_verification_and_domain_classifcation.jsx",
+            "input_dataset": {
+              "class": "SentenceText",
+              "fields": [
+                "text",
+                "context",
+                "language"
+              ],
+              "display_fields": [
+                "text"
+              ]
+            },
+            "output_dataset": {
+              "class": "SentenceText",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "corrected_text",
+                  "quality_status",
+                  "domain"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"$language Sentence\"/>\n    <Header size=\"3\" value=\"Corrected Sentence\"/>\n    <Header size=\"3\" value=\"Quality Status\"/>\n    <Text name=\"text\" value=\"$text\"/>\n    <TextArea name=\"corrected_text\" toName=\"text\" value=\"$text\" rows=\"5\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n  \t<Choices name=\"quality_status\" toName=\"text\" choice=\"single-radio\" required=\"true\">\n    \t<Choice value=\"Clean\" selected=\"true\"/>\n    \t<Choice value=\"Profane\" />\n        <Choice value=\"Difficult vocabulary\" />\n        <Choice value=\"Ambiguous sentence\" />\n        <Choice value=\"Context incomplete\" />\n    \t<Choice value=\"Corrupt\" />\n  \t</Choices>\n  </View>\n<View visibleWhen=\"choice-selected\" whenTagName=\"quality_status\" whenChoiceValue=\"Clean\"\nstyle=\"font-size: large; display: grid; grid-template: auto; column-gap: 1em\">\n  <Header size=\"3\" value=\"Domain\"/> \n <Taxonomy name=\"domain\" toName=\"text\" maxUsages=\"1\" required=\"true\">\n      <Choice value=\"None\" selected=\"true\"/>\n      <Choice value=\"General\" />\n      <Choice value=\"News\" />\n      <Choice value=\"Education\" />\n      <Choice value=\"Legal\" />\n      <Choice value=\"Government-Press-Release\" />\n      <Choice value=\"Healthcare\" />\n      <Choice value=\"Agriculture\" />\n      <Choice value=\"Automobile\" />\n      <Choice value=\"Tourism\" />\n      <Choice value=\"Financial\" />\n      <Choice value=\"Movies\" />\n      <Choice value=\"Subtitles\" />\n      <Choice value=\"Sports\" />\n      <Choice value=\"Technology\" />\n      <Choice value=\"Lifestyle\" />\n      <Choice value=\"Entertainment\" />\n      <Choice value=\"Parliamentary\" />\n      <Choice value=\"Art-and-Culture\" />\n      <Choice value=\"Economy\" />\n      <Choice value=\"History\" />\n      <Choice value=\"Philosophy\" />\n      <Choice value=\"Religion\"/>\n      <Choice value=\"National-Security-and-Defence\"/>\n      <Choice value=\"Literature\"/>\n      <Choice value=\"Geography\"/>\n  \t</Taxonomy>\n</View>\n  <View style=\"font-size: large; display: grid; grid-template: auto; column-gap: 1em\">\n    <Header size=\"3\" value=\"Context\"/>\n    <Text name=\"context\" value=\"$context\"/>\n  </View>\n</View>\n",
+            "domain": "Monolingual"
+          }
+        }
+      },
+      "Conversation": {
+        "description": "Translation of Conversation data",
+        "project_types": {
+          "ConversationTranslation": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "conversation/conversation_translation.jsx",
+            "input_dataset": {
+              "class": "Conversation",
+              "fields": [
+                "domain",
+                "topic",
+                "scenario",
+                "prompt",
+                "speaker_count",
+                "speakers_json",
+                "conversation_json",
+                "machine_translated_conversation_json"
+              ]
+            },
+            "output_dataset": {
+              "class": "Conversation",
+              "save_type": "new_record",
+              "fields": {
+                "variable_parameters": [
+                  "language"
+                ],
+                "copy_from_input": {
+                  "domain": "domain",
+                  "topic": "topic",
+                  "scenario": "scenario",
+                  "prompt": "prompt",
+                  "speaker_count": "speaker_count",
+                  "speakers_json": "speakers_json",
+                  "machine_translated_conversation_json": "machine_translated_conversation_json"
+                },
+                "annotations": [
+                  "conversation_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n\n</View>",
+            "domain": "Conversation"
+          },
+          "ConversationTranslationEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "conversation/conversation_translation.jsx",
+            "input_dataset": {
+              "class": "Conversation",
+              "parent_class": "Conversation",
+              "fields": [
+                "domain",
+                "topic",
+                "scenario",
+                "prompt",
+                "speaker_count",
+                "speakers_json",
+                "machine_translated_conversation_json",
+                "parent_data",
+                "language"
+              ],
+              "display_fields": [
+                "domain",
+                "topic",
+                "scenario",
+                "prompt"
+              ],
+              "copy_from_parent": {
+                "conversation_json": "source_conversation_json"
+              }
+            },
+            "output_dataset": {
+              "class": "Conversation",
+              "save_type": "in_place",
+              "fields": {
+                "variable_parameters": [
+                  "language"
+                ],
+                "annotations": [
+                  "conversation_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n\n</View>",
+            "domain": "Conversation"
+          },
+          "ConversationVerification": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "conversation/conversation_verification.jsx",
+            "input_dataset": {
+              "class": "Conversation",
+              "fields": [
+                "domain",
+                "topic",
+                "scenario",
+                "prompt",
+                "speaker_count",
+                "speakers_json",
+                "unverified_conversation_json"
+              ]
+            },
+            "output_dataset": {
+              "class": "Conversation",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "conversation_quality_status",
+                  "conversation_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n\n</View>",
+            "domain": "Conversation"
+          }
+        }
+      },
+      "Audio": {
+        "description": "Projects related to audio-processing",
+        "project_types": {
+          "AudioTranscription": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "audio/audio_transcription.jsx",
+            "input_dataset": {
+              "class": "SpeechConversation",
+              "fields": [
+                "audio_url",
+                "reference_raw_transcript",
+                "audio_duration",
+                "scenario",
+                "domain",
+                "speakers_json"
+              ],
+              "display_fields": [
+                "scenario",
+                "audio_url"
+              ],
+              "prediction": "machine_transcribed_json"
+            },
+            "output_dataset": {
+              "class": "SpeechConversation",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View> \n\n   <Header value=\"Speaker Details\" />          \n   {speaker_0_details ?\n   <Text name=\"speaker_0_details\" className=\"ignore_assertion\"\n    value=\"$speaker_0_details\"/> : null} \n   {speaker_1_details ?\n   <Text name=\"speaker_1_details\" className=\"ignore_assertion\"\n    value=\"$speaker_1_details\"/> : null} \n\n  <Labels name=\"labels\" toName=\"audio_url\" className=\"ignore_assertion\"> \n    {speaker_0_details ? <Label value=\"Speaker 0\" />  : null} \n    {speaker_1_details ? <Label value=\"Speaker 1\" />  : null}\n  </Labels> \n  <AudioPlus name=\"audio_url\" value=\"$audio_url\"/> \n  \n  <View visibleWhen=\"region-selected\"> \n    <Header value=\"Provide Transcription\" /> \n  </View> \n  <View style=\"overflow: auto; width: 50%;\">\n<TextArea name=\"transcribed_json\" transcription=\"true\" toName=\"audio_url\" \n            rows=\"2\" editable=\"false\" maxSubmissions=\"1\"\n            perRegion=\"true\" required=\"true\"/>\n  </View>\n              \n  {reference_raw_transcript ? <Header value=\"Reference Transcript\" /> \n   <Text name=\"reference_raw_transcript\" \n    value=\"$reference_raw_transcript\"/> : null}\n\n   \n</View> \n \n",
+            "domain": "Audio"
+          },
+          "AudioSegmentation": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "audio/audio_segmentation.jsx",
+            "input_dataset": {
+              "class": "SpeechConversation",
+              "fields": [
+                "audio_url",
+                "audio_duration",
+                "scenario",
+                "domain",
+                "speakers_json"
+              ],
+              "display_fields": [
+                "scenario",
+                "audio_url"
+              ],
+              "prediction": "machine_transcribed_json"
+            },
+            "output_dataset": {
+              "class": "SpeechConversation",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "prediction_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View> \n\n   <Header value=\"Speaker Details\" />          \n   {speaker_0_details ?\n   <Text name=\"speaker_0_details\" className=\"ignore_assertion\"\n    value=\"$speaker_0_details\"/> : null} \n   {speaker_1_details ?\n   <Text name=\"speaker_1_details\" className=\"ignore_assertion\"\n    value=\"$speaker_1_details\"/> : null} \n\n  <Labels name=\"labels\" toName=\"audio_url\" className=\"ignore_assertion\"> \n    {speaker_0_details ? <Label value=\"Speaker 0\" />  : null} \n    {speaker_1_details ? <Label value=\"Speaker 1\" />  : null}\n  </Labels> \n  <AudioPlus name=\"audio_url\" value=\"$audio_url\"/> \n\n   \n</View> ",
+            "domain": "Audio"
+          },
+          "AudioTranscriptionEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "audio/audio_transcription.jsx",
+            "input_dataset": {
+              "class": "SpeechConversation",
+              "fields": [
+                "audio_url",
+                "reference_raw_transcript",
+                "audio_duration",
+                "scenario",
+                "domain",
+                "speakers_json"
+              ],
+              "display_fields": [
+                "scenario",
+                "audio_url"
+              ],
+              "prediction": "machine_transcribed_json"
+            },
+            "output_dataset": {
+              "class": "SpeechConversation",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View> \n\n   <Header value=\"Speaker Details\" />          \n   {speaker_0_details ?\n   <Text name=\"speaker_0_details\" className=\"ignore_assertion\"\n    value=\"$speaker_0_details\"/> : null} \n   {speaker_1_details ?\n   <Text name=\"speaker_1_details\" className=\"ignore_assertion\"\n    value=\"$speaker_1_details\"/> : null} \n\n  <Labels name=\"labels\" toName=\"audio_url\" className=\"ignore_assertion\"> \n    {speaker_0_details ? <Label value=\"Speaker 0\" />  : null} \n    {speaker_1_details ? <Label value=\"Speaker 1\" />  : null}\n  </Labels> \n  <AudioPlus name=\"audio_url\" value=\"$audio_url\"/> \n  \n  <View visibleWhen=\"region-selected\"> \n    <Header value=\"Provide Transcription\" /> \n  </View> \n  <View style=\"overflow: auto; width: 50%;\">\n<TextArea name=\"transcribed_json\" transcription=\"true\" toName=\"audio_url\" \n            rows=\"2\" editable=\"false\" maxSubmissions=\"1\"\n            perRegion=\"true\" required=\"true\"/>\n  </View>\n              \n  {reference_raw_transcript ? <Header value=\"Reference Transcript\" /> \n   <Text name=\"reference_raw_transcript\" \n    value=\"$reference_raw_transcript\"/> : null}\n\n   \n</View> \n \n",
+            "domain": "Audio"
+          },
+          "AcousticNormalisedTranscriptionEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "audio/acoustic_transcription.jsx",
+            "input_dataset": {
+              "class": "SpeechConversation",
+              "fields": [
+                "audio_url",
+                "reference_raw_transcript",
+                "audio_duration",
+                "scenario",
+                "domain",
+                "speakers_json"
+              ],
+              "display_fields": [
+                "scenario",
+                "audio_url"
+              ],
+              "prediction": "machine_transcribed_json"
+            },
+            "output_dataset": {
+              "class": "SpeechConversation",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n\n  <Header value=\"Speaker Details\" />\n  {speaker_0_details ?\n    <Text name=\"speaker_0_details\" className=\"ignore_assertion\"\n      value=\"$speaker_0_details\" /> : null}\n  {speaker_1_details ?\n    <Text name=\"speaker_1_details\" className=\"ignore_assertion\"\n      value=\"$speaker_1_details\" /> : null}\n\n  <Labels name=\"labels\" toName=\"audio_url\" className=\"ignore_assertion\">\n    {speaker_0_details ? <Label value=\"Speaker 0\" /> : null}\n    {speaker_1_details ? <Label value=\"Speaker 1\" /> : null}\n  </Labels>\n  <AudioPlus name=\"audio_url\" value=\"$audio_url\" />\n\n  <View visibleWhen=\"region-selected\">\n    <Header value=\"Provide Transcription\" />\n  </View>\n  <View style=\"overflow: auto; width: 50%;\">\n    <TextArea name=\"verbatim_transcribed_json\" transcription=\"true\" toName=\"audio_url\" \n      rows=\"2\" editable=\"false\" maxSubmissions=\"1\"\n      perRegion=\"true\" required=\"true\" className=\"ignore_assertion\"/>\n  </View>\n  <View style=\"display: none;\">\n    <TextArea name=\"acoustic_normalised_transcribed_json\" toName=\"audio_url\" perRegion=\"true\" className=\"ignore_assertion\" />\n    <TextArea name=\"acoustic_standardised_transcribed_json\" toName=\"audio_url\" className=\"ignore_assertion\"/>\n  </View>\n  {reference_raw_transcript ? <Header value=\"Reference Transcript\" /> \n   <Text name=\"reference_raw_transcript\" \n    value=\"$reference_raw_transcript\"/> : null}\n\n</View >\n\n",
+            "domain": "Audio"
+          },
+          "VerbatimTranscriptionCharacterTagging": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "audio/acoustic_transcription.jsx",
+            "input_dataset": {
+              "class": "SpeechConversation",
+              "fields": [
+                "audio_url",
+                "reference_raw_transcript",
+                "audio_duration",
+                "scenario",
+                "domain",
+                "speakers_json"
+              ],
+              "display_fields": [
+                "scenario",
+                "audio_url"
+              ],
+              "prediction": "machine_transcribed_json"
+            },
+            "output_dataset": {
+              "class": "SpeechConversation",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n\n  <Header value=\"Speaker Details\" />\n  {speaker_0_details ?\n    <Text name=\"speaker_0_details\" className=\"ignore_assertion\"\n      value=\"$speaker_0_details\" /> : null}\n  {speaker_1_details ?\n    <Text name=\"speaker_1_details\" className=\"ignore_assertion\"\n      value=\"$speaker_1_details\" /> : null}\n\n  <Labels name=\"labels\" toName=\"audio_url\" className=\"ignore_assertion\">\n    {speaker_0_details ? <Label value=\"Speaker 0\" /> : null}\n    {speaker_1_details ? <Label value=\"Speaker 1\" /> : null}\n  </Labels>\n  <AudioPlus name=\"audio_url\" value=\"$audio_url\" />\n\n  <View visibleWhen=\"region-selected\">\n    <Header value=\"Provide Transcription\" />\n  </View>\n  <View style=\"overflow: auto; width: 50%;\">\n    <TextArea name=\"verbatim_transcribed_json\" transcription=\"true\" toName=\"audio_url\" \n      rows=\"2\" editable=\"false\" maxSubmissions=\"1\"\n      perRegion=\"true\" required=\"true\" className=\"ignore_assertion\"/>\n  </View>\n  <View style=\"display: none;\">\n    <TextArea name=\"acoustic_normalised_transcribed_json\" toName=\"audio_url\" perRegion=\"true\" className=\"ignore_assertion\" />\n    <TextArea name=\"acoustic_standardised_transcribed_json\" toName=\"audio_url\" className=\"ignore_assertion\"/>\n  </View>\n  {reference_raw_transcript ? <Header value=\"Reference Transcript\" /> \n   <Text name=\"reference_raw_transcript\" \n    value=\"$reference_raw_transcript\"/> : null}\n\n</View >\n\n",
+            "domain": "Audio"
+          },
+          "StandardizedTranscriptionEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "audio/acoustic_transcription.jsx",
+            "input_dataset": {
+              "class": "SpeechConversation",
+              "fields": [
+                "audio_url",
+                "reference_raw_transcript",
+                "audio_duration",
+                "scenario",
+                "domain",
+                "speakers_json"
+              ],
+              "display_fields": [
+                "scenario",
+                "audio_url"
+              ],
+              "prediction": "machine_transcribed_json"
+            },
+            "output_dataset": {
+              "class": "SpeechConversation",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "final_transcribed_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n\n  <Header value=\"Speaker Details\" />\n  {speaker_0_details ?\n    <Text name=\"speaker_0_details\" className=\"ignore_assertion\"\n      value=\"$speaker_0_details\" /> : null}\n  {speaker_1_details ?\n    <Text name=\"speaker_1_details\" className=\"ignore_assertion\"\n      value=\"$speaker_1_details\" /> : null}\n\n  <Labels name=\"labels\" toName=\"audio_url\" className=\"ignore_assertion\">\n    {speaker_0_details ? <Label value=\"Speaker 0\" /> : null}\n    {speaker_1_details ? <Label value=\"Speaker 1\" /> : null}\n  </Labels>\n  <AudioPlus name=\"audio_url\" value=\"$audio_url\" />\n\n  <View visibleWhen=\"region-selected\">\n    <Header value=\"Provide Transcription\" />\n  </View>\n  <View style=\"overflow: auto; width: 50%;\">\n    <TextArea name=\"verbatim_transcribed_json\" transcription=\"true\" toName=\"audio_url\" \n      rows=\"2\" editable=\"false\" maxSubmissions=\"1\"\n      perRegion=\"true\" required=\"true\" className=\"ignore_assertion\"/>\n  </View>\n  <View style=\"display: none;\">\n    <TextArea name=\"acoustic_normalised_transcribed_json\" toName=\"audio_url\" perRegion=\"true\" className=\"ignore_assertion\" />\n    <TextArea name=\"acoustic_standardised_transcribed_json\" toName=\"audio_url\" className=\"ignore_assertion\"/>\n  </View>\n  {reference_raw_transcript ? <Header value=\"Reference Transcript\" /> \n   <Text name=\"reference_raw_transcript\" \n    value=\"$reference_raw_transcript\"/> : null}\n\n</View >\n\n",
+            "domain": "Audio"
+          }
+        }
+      },
+      "QuestionAnswering": {
+        "description": "Reviewing and editing question-answer pairs",
+        "project_types": {
+          "QuestionAnswerEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "qa/question_answer_editing.jsx",
+            "input_dataset": {
+              "class": "QuestionAnswer",
+              "fields": [
+                "language",
+                "question",
+                "answer",
+                "context"
+              ],
+              "display_fields": [
+                "question",
+                "answer"
+              ]
+            },
+            "output_dataset": {
+              "class": "QuestionAnswer",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "corrected_question",
+                  "corrected_answer",
+                  "quality_status"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"$language question (draft)\"/>\n    <Header size=\"3\" value=\"Corrected question\"/>\n    <Text name=\"question\" value=\"$question\"/>\n    <TextArea name=\"corrected_question\" toName=\"question\" value=\"$question\" rows=\"3\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n    <Header size=\"3\" value=\"Answer (draft)\"/>\n    <Header size=\"3\" value=\"Corrected answer\"/>\n    <Text name=\"answer\" value=\"$answer\"/>\n    <TextArea name=\"corrected_answer\" toName=\"question\" value=\"$answer\" rows=\"6\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n  </View>\n  <View style=\"font-size: large; display: grid; grid-template: auto; column-gap: 1em\">\n    <Header size=\"3\" value=\"Context (if any)\"/>\n    <Text name=\"context\" value=\"$context\"/>\n  </View>\n  <View style=\"font-size: large; display: grid; grid-template: auto; column-gap: 1em\">\n    <Header size=\"3\" value=\"Quality status\"/>\n    <Choices name=\"quality_status\" toName=\"question\" choice=\"single-radio\" required=\"true\">\n      <Choice value=\"Correct\" selected=\"true\"/>\n      <Choice value=\"Corrected\"/>\n      <Choice value=\"Unclear question\"/>\n      <Choice value=\"Inappropriate\"/>\n    </Choices>\n  </View>\n</View>\n",
+            "domain": "QuestionAnswering"
+          }
+        }
+      },
+      "Summarization": {
+        "description": "Editing summaries of passages",
+        "project_types": {
+          "SummarizationEditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "summarization/summarization_editing.jsx",
+            "input_dataset": {
+              "class": "Summarization",
+              "fields": [
+                "language",
+                "text",
+                "summary"
+              ],
+              "display_fields": [
+                "text",
+                "summary"
+              ]
+            },
+            "output_dataset": {
+              "class": "Summarization",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "corrected_summary",
+                  "quality_status"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"$language passage\"/>\n    <Header size=\"3\" value=\"Corrected summary\"/>\n    <Header size=\"3\" value=\"Draft summary\"/>\n    <Text name=\"text\" value=\"$text\"/>\n    <TextArea name=\"corrected_summary\" toName=\"text\" value=\"$summary\" rows=\"8\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n    <Text name=\"summary\" value=\"$summary\"/>\n  </View>\n  <View style=\"font-size: large; display: grid; grid-template: auto; column-gap: 1em\">\n    <Header size=\"3\" value=\"Quality status\"/>\n    <Choices name=\"quality_status\" toName=\"text\" choice=\"single-radio\" required=\"true\">\n      <Choice value=\"Good\" selected=\"true\"/>\n      <Choice value=\"Corrected\"/>\n      <Choice value=\"Source unclear\"/>\n      <Choice value=\"Inappropriate\"/>\n    </Choices>\n  </View>\n</View>\n",
+            "domain": "Summarization"
+          }
+        }
+      },
+      "DataAuditing": {
+        "description": "Auditing text quality: mixed languages, digits, junk characters",
+        "project_types": {
+          "TextAuditing": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "audit/text_auditing.jsx",
+            "input_dataset": {
+              "class": "TextAudit",
+              "fields": [
+                "language",
+                "text",
+                "auto_flags"
+              ],
+              "display_fields": [
+                "text",
+                "auto_flags"
+              ]
+            },
+            "output_dataset": {
+              "class": "TextAudit",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "corrected_text",
+                  "issues",
+                  "verdict"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View>\n  <Style>.ant-input { font-size: large; }</Style>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"$language paragraph\"/>\n    <Header size=\"3\" value=\"Corrected text (fix junk, mixed languages, digits)\"/>\n    <Text name=\"text\" value=\"$text\"/>\n    <TextArea name=\"corrected_text\" toName=\"text\" value=\"$text\" rows=\"10\" transcription=\"true\" showSubmitButton=\"true\" maxSubmissions=\"1\" editable=\"false\" required=\"true\"/>\n  </View>\n  <View style=\"font-size: large; display: grid; grid-template: auto; column-gap: 1em\">\n    <Header size=\"3\" value=\"Automatic checks\"/>\n    <Text name=\"auto_flags\" value=\"$auto_flags\"/>\n  </View>\n  <View style=\"font-size: large; display: grid; grid-template: auto/1fr 1fr; column-gap: 1em\">\n    <Header size=\"3\" value=\"Issues found (tick all that apply)\"/>\n    <Header size=\"3\" value=\"Verdict\"/>\n    <Choices name=\"issues\" toName=\"text\" choice=\"multiple\" required=\"false\">\n      <Choice value=\"Mixed languages\"/>\n      <Choice value=\"Wrong script\"/>\n      <Choice value=\"Digits or numbers\"/>\n      <Choice value=\"Junk or garbled characters\"/>\n      <Choice value=\"Truncated or incomplete\"/>\n      <Choice value=\"Machine-generated looking\"/>\n      <Choice value=\"Other\"/>\n    </Choices>\n    <Choices name=\"verdict\" toName=\"text\" choice=\"single-radio\" required=\"true\">\n      <Choice value=\"Pass\" selected=\"true\"/>\n      <Choice value=\"Needs fixing\"/>\n      <Choice value=\"Reject\"/>\n    </Choices>\n  </View>\n</View>\n",
+            "domain": "DataAuditing"
+          }
+        }
+      },
+      "Custom": {
+        "description": "Custom questions defined by the project owner",
+        "project_types": {
+          "CustomAnnotation": {
+            "project_mode": "Annotation",
+            "label_studio_jsx_file": "custom/schema_placeholder.jsx",
+            "hidden_from_type_list": true,
+            "input_dataset": {
+              "class": "DocumentRecord",
+              "fields": [
+                "language",
+                "fields_json",
+                "external_id"
+              ],
+              "display_fields": [
+                "external_id",
+                "language"
+              ]
+            },
+            "output_dataset": {
+              "class": "DocumentRecord",
+              "save_type": "in_place",
+              "fields": {
+                "annotations": [
+                  "answers_json"
+                ]
+              }
+            },
+            "label_studio_jsx_payload": "<View><Header value=\"This project uses custom questions.\"/></View>\n",
+            "domain": "Custom"
+          }
+        }
+      }
+    }
+  },
   "GET /projects/user-projects/": {
     "status": 200,
     "body": {
@@ -4064,21 +4828,6 @@
         "revision_loop_count": 3,
         "k_value": 100,
         "metadata_json": null
-      }
-    ]
-  },
-  "GET /workspaces/2": {
-    "status": 403,
-    "body": {
-      "message": "You do not belong to this workspace!"
-    }
-  },
-  "GET /workspaces/user-workspaces/loggedin-user-workspaces/": {
-    "status": 200,
-    "body": [
-      {
-        "id": 1,
-        "workspace_name": "Kokborok text (seed)"
       }
     ]
   },
