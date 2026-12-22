@@ -48,6 +48,8 @@ function serve(routes = {}) {
       "GET /projects/types/": { body: LISTED },
       "GET /projects/types/?include_hidden=1": { body: DOMAINS },
       "GET /projects/schema/presets/": { body: [PRESET] },
+      // the server's own list: [value, label]
+      "GET /projects/language_choices/": { body: [["Bengali", "Bengali"], ["Hindi", "Hindi"]] },
       "GET /data/instances/7/columns/": { body: [{ key: "text", kinds: ["str"], samples: [] }] },
       "POST /projects/schema/preview/": { body: VALID },
       "GET /data/instances/*": { body: [{ instance_id: 7, instance_name: "Seven" }] },
@@ -313,4 +315,46 @@ it("does not take the person to the new project if they left while it was being 
 
   expect(getLocation().pathname).toBe("/workspaces/3");
   global.fetch = answer;
+});
+
+const chooseLanguage = (user, language) => choose(user, document.body, /^Target language/, language);
+
+it("sends the target language chosen for a custom project, and none for “None”", async () => {
+  serve({ "POST /projects/": { status: 400, body: { message: "Not yet." } } });
+  const { user } = open();
+  await fillCustom(user);
+  await enabled();
+  await chooseLanguage(user, "Bengali");
+  await user.click(createButton());
+  await waitFor(() => expect(created()).toHaveLength(1));
+  expect(created()[0].body).toStrictEqual({
+    ...customRequest(),
+    annotation_schema: keepDrop,
+    preset_id: "web_text_keep_drop",
+    tgt_language: "Bengali",
+  });
+
+  await chooseLanguage(user, "None");
+  await enabled();
+  await user.click(createButton());
+  await waitFor(() => expect(created()).toHaveLength(2));
+  expect(created()[1].body).not.toHaveProperty("tgt_language");
+});
+
+it("does not carry the custom language over to a fixed type", async () => {
+  serve();
+  const { user } = open();
+  await fillIn(user, "Custom", "CustomAnnotation");
+  await chooseLanguage(user, "Hindi");
+
+  await pick(user, "Select a Category to Work in:", "Monolingual");
+  await pick(user, "Select a Project Type:", "MonolingualTranscription");
+  await pick(user, "Select sources to fetch data from:", "Seven");
+  await user.keyboard("{Escape}");
+  await user.click(button("Confirm Selections"));
+  await pick(user, "Select Sampling Type:", "Full");
+  await waitFor(() => expect(createButton()).toBeEnabled());
+  await user.click(createButton());
+  await waitFor(() => expect(created()).toHaveLength(1));
+  expect(created()[0].body).not.toHaveProperty("tgt_language");
 });
