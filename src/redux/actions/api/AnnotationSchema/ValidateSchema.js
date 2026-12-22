@@ -9,9 +9,11 @@ import ENDPOINTS from "../../../../config/apiendpoint";
 import constants from "../../../constants";
 
 export default class ValidateSchemaAPI extends API {
-  constructor(schema, timeout = 2000) {
+  /** `record` says which data the live preview shows: `dataset_instance_id` or `sample_fields` (card P2-2a). */
+  constructor(schema, record = {}, timeout = 2000) {
     super("POST", timeout, false);
     this.schema = schema;
+    this.record = record;
     this.type = constants.VALIDATE_SCHEMA;
     this.endpoint = `${super.apiEndPointAuto()}${ENDPOINTS.getProjects}schema/preview/`;
   }
@@ -41,7 +43,7 @@ export default class ValidateSchemaAPI extends API {
   }
 
   getBody() {
-    return { schema: this.schema };
+    return { schema: this.schema, ...this.record };
   }
 
   getHeaders() {

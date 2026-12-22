@@ -12,6 +12,7 @@ import FieldListEditor from "./FieldListEditor";
 import PresetPicker from "./PresetPicker";
 import ProblemSummary from "./ProblemSummary";
 import QuestionEditor from "./QuestionEditor";
+import SchemaPreview from "./SchemaPreview";
 import callApi from "./callApi";
 import { ADD_FIELD, ADD_QUESTION, inputId, sectionTitle, tooLong } from "./layout";
 import { messageAt, placeProblems, stillThere } from "./problems";
@@ -347,6 +348,8 @@ const SchemaBuilder = () => {
             </Button>
           </Box>
         </Section>
+
+        <SchemaPreview schema={toSchema(state)} datasetId={datasetId} />
       </Box>
       </ProblemsContext.Provider>
 
