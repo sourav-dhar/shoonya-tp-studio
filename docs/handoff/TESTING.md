@@ -54,7 +54,7 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   last step of `unit`, `e2e-mocked` and `e2e-real`:
   - *Pull request.* It waits up to 15 minutes for the entry of `HEAD^1` (that `master` run is often still running),
     restores it and compares. Without a base it **fails**: `no test counts measured on <sha> yet ...: re-run this job
-    when master's CI for <sha> is green`. The summary table shows `base` beside `measured`. Only a base commit from
+    once master's CI for <sha> has saved them`. The summary table shows `base` beside `measured`. Only a base commit from
     before 3.0-10c is compared with its committed `docs/handoff/test-baseline.json` (read with `git show`, never from the
     branch). A counts file the branch wrote or committed is never a base, and an entry on the pull request's own cache
     ref (only `master` may write them) fails the job: delete it with `gh cache delete`. A pull request into another
@@ -62,13 +62,17 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
   - *Run on `master`* (a push, or a dispatch). It compares with the previous tip of `master` (a dispatch: `HEAD^1`) and
     saves a floor: the measurement, except that a fall or a new skip which no trailer of the new commits acknowledges
     keeps the previous value (the job goes red: this happens when a pull request was checked against an older base).
-    When the tests did not succeed, the previous floor is carried forward (raised if more tests were listed), so a red
-    `master` never blocks the pull request that fixes it. When the previous commit has no entry, the newest `master`
+    A Playwright project that is no longer listed stays in the floor until a `Test-count-decrease:` trailer. When the
+    tests did not succeed, the previous floor is carried forward (raised if more tests were listed; lowered only for a
+    fall or skip a trailer acknowledges, and never from a Jest run in which a suite could not load), so a red `master`
+    never blocks the pull request that fixes it. Such a run does not measure
+    skips: a skipped count the floor did not have yet is saved as unknown (`null`) and set by the next successful run. When the previous commit has no entry, the newest `master`
     entry of the same name is the floor; only when there is none at all does a measurement start one (a `::warning::`).
-  - *Recovery from "no test counts measured".* Wait for `master`'s CI, then re-run the failed job. If `master`'s run is
-    done and there is still no entry (cancelled, runner failure, `[skip ci]` in the merge title, or evicted after 7 days
+  - *Recovery from "no test counts measured".* Wait for `master`'s CI, then re-run the failed job. A re-run replays the
+    same merge commit, so **if `master` has moved on since, update the pull request's branch** ("Update branch", or push
+    a commit): only a new run is compared with the new tip. If `master`'s run is done and there is still no entry (cancelled, runner failure, `[skip ci]` in the merge title, or evicted after 7 days
     without use), run CI on `master`: `gh workflow run ci.yml --repo sourav-dhar/shoonya-tp-studio --ref master`, wait,
-    then re-run the pull request's job. The newest entry of a commit wins.
+    then re-run the pull request's job (or update its branch, as above). The newest entry of a commit wins.
   - *Escape hatches* are commit trailers in the pull request's own commits (`<base>..HEAD` without merge commits),
     visible in the PR: `Test-count-decrease: <reason>` (a total falls), `Test-skip: <reason>` (a skipped count rises);
     with the trailer the finding becomes a `::warning::`.
@@ -78,6 +82,9 @@ Every job has `timeout-minutes` and runs on `ubuntu-26.04` with Node 22 (pinned,
     means adding it to its list. Dropping a project the base runs needs `Test-count-decrease:`; `PW_PROJECTS` is
     ignored in Actions. A new job that counts adds a step `uses:
     ./.github/actions/test-counts` with its own `name` (no `.` in it), `list-key` and a timeout that covers the wait.
+    **Such a job cannot pass on its own pull request** when the base already runs its list (or it is a second Jest job),
+    because no `master` run has saved its name yet; the same holds after renaming `scripts/ci/wait-base-cache.js` or
+    changing the key format. Do not make it a required check before `master` has saved an entry (K-3.0-10c-4).
 - **Floors are raised in ratchet-tighten pull requests.** Feature pull requests do not run `npm run coverage:update`
   (lint lock-ins of the files they changed stay fine). The coverage floor and other lint lock-ins are raised in a pull
   request `phase3/ratchet-tighten-<YYYY-MM-DD>` at each stage close, or when the `unit` summary's notice asks for it
