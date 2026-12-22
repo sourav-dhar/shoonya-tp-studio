@@ -13,3 +13,18 @@ export const editableRow = (rows, rowId, selected) => {
   const row = rowOf(rows, selected);
   return row && row.id === rowId ? row : undefined;
 };
+
+// Is `name` a text box of the config with no `value` to start from? False when the config does not show it.
+const startsEmpty = (config, name) => {
+  const boxes = String(config).match(/<TextArea\b(?:"[^"]*"|'[^']*'|[^>"'])*>/g) || [];
+  const box = boxes.find((tag) => /\sname\s*=\s*(["'])(.*?)\1/.exec(tag)?.[2] === name);
+  return Boolean(box) && !/\svalue\s*=/.test(box.replace(/"[^"]*"|'[^']*'/g, '""'));
+};
+
+// The entries of a text box to send. When Label Studio reopens a saved row it adds the box's configured `value` again
+// as one more entry, so such a box sends only its first entry, the saved one. A box without a `value` (audio
+// segments, OCR regions) sends every entry.
+export const entriesToSave = ({ from_name, value }, config) => {
+  const text = Array.isArray(value.text) ? value.text : [value.text];
+  return startsEmpty(config, from_name) ? text : text.slice(0, 1);
+};

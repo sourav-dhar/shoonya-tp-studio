@@ -1,4 +1,4 @@
-import { editableRow, rowOf } from "./annotationSave";
+import { editableRow, entriesToSave, rowOf } from "./annotationSave";
 
 const rows = [{ id: 21 }, { id: 22 }];
 
@@ -30,5 +30,35 @@ describe("editableRow", () => {
     ["another row is remembered", 22],
   ])("is no row when %s", (_, rowId) => {
     expect(editableRow(rows, rowId, selected)).toBeUndefined();
+  });
+});
+
+describe("entriesToSave", () => {
+  const config = `<View>
+    <TextArea name="prefilled" toName="text" value="$text" maxSubmissions="1"/>
+    <TextArea
+      name="region_text" toName="image_url" perRegion="true" placeholder="value = > text"
+    />
+  </View>`;
+  const item = (from_name, text) => ({ from_name, value: { text } });
+
+  it("keeps every entry of a box that starts empty", () => {
+    expect(entriesToSave(item("region_text", ["first", "second"]), config)).toEqual(["first", "second"]);
+  });
+
+  it("sends the saved entry only for a box Label Studio fills again", () => {
+    expect(entriesToSave(item("prefilled", ["saved", "the prefill"]), config)).toEqual(["saved"]);
+  });
+
+  it.each([
+    ["the config does not show the box", config],
+    ["there is no config", undefined],
+  ])("keeps the first entry when %s", (_, shown) => {
+    expect(entriesToSave(item("unknown", ["first", "second"]), shown)).toEqual(["first"]);
+  });
+
+  it("wraps a bare string whole, not its first letter", () => {
+    expect(entriesToSave(item("region_text", "word"), config)).toEqual(["word"]);
+    expect(entriesToSave(item("prefilled", "word"), config)).toEqual(["word"]);
   });
 });

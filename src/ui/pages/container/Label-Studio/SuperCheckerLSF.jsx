@@ -58,6 +58,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
+import { entriesToSave } from "./annotationSave";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -484,7 +485,7 @@ useEffect(() => {
                 if(temp[i].type === "relation"){
                   continue;
                 }else if (temp[i].value.text) {
-                  temp[i].value.text = [temp[i].value.text[0]];
+                  temp[i].value.text = entriesToSave(temp[i], labelConfig);
                 }
               }
 
@@ -716,7 +717,7 @@ useEffect(() => {
             let temp = annotation.serializeAnnotation();
             for (let i = 0; i < temp.length; i++) {
               if (temp[i].value.text) {
-                temp[i].value.text = [temp[i].value.text[0]];
+                temp[i].value.text = entriesToSave(temp[i], labelConfig);
               }
             }
             let superChecker = annotations.filter(
@@ -773,7 +774,7 @@ useEffect(() => {
           if(temp[i].type === "relation"){
             continue;
           }else if (temp[i].value.text) {
-            temp[i].value.text = [temp[i].value.text[0]];
+            temp[i].value.text = entriesToSave(temp[i], labelConfig);
           }
         }
         let superChecker = annotations.filter(
@@ -821,7 +822,7 @@ useEffect(() => {
           if(temp[i].type === "relation"){
             continue;
           }else if (temp[i].value.text) {
-            temp[i].value.text = [temp[i].value.text[0]];
+            temp[i].value.text = entriesToSave(temp[i], labelConfig);
           }
         }
         let superChecker = annotations.filter(

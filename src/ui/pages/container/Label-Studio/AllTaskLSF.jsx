@@ -37,7 +37,7 @@ import { translate } from '../../../../config/localisation';
 import { labelConfigJS } from './labelConfigJSX';
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
-import { rowOf } from "./annotationSave";
+import { entriesToSave, rowOf } from "./annotationSave";
 //used just in postAnnotation to support draft status update.
 
 const LabelStudioWrapper = ({annotationNotesRef, loader, showLoader, hideLoader, resetNotes}) => {
@@ -364,7 +364,7 @@ useEffect(() => {
                   if(temp[i].type === "relation"){
                     continue;
                   }else if (temp[i].value.text) {
-                    temp[i].value.text = [temp[i].value.text[0]]
+                    temp[i].value.text = entriesToSave(temp[i], labelConfig);
                   }
                 }
                 patchAnnotation(
