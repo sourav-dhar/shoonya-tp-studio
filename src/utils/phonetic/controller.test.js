@@ -92,6 +92,12 @@ describe("typing", () => {
     expect(field.value).toBe("কি ");
   });
 
+  it("never writes past the field's maxlength: a spelling longer than the keys is not applied", async () => {
+    field.setAttribute("maxlength", "2");
+    await type(field, "x");
+    expect(field.value).toBe("x");
+  });
+
   it("replaces a selection", async () => {
     field.value = "আমি যাই";
     field.setSelectionRange(0, 3);
