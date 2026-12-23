@@ -76,26 +76,31 @@ const saved = (page) =>
   );
 
 /**
- * Presses the screen's save button and returns what was sent and answered. A stored save reloads the page: the caller
- * waits for the task again with `ready`.
+ * Does `act`, which saves, and returns what was sent and answered. A stored save makes the app load the page again, or
+ * (send back, reject, skip) go to another one: this returns only once that has happened, so that nothing read or
+ * clicked afterwards belongs to the screen that is going away. A refused save leaves the page, and the caller, where
+ * they are.
  */
-async function press(page, button) {
+async function send(page, act) {
+  await page.evaluate(() => (window.__beforeSave = true));
+  const from = page.url();
   const answered = saved(page);
-  await page.getByRole("button", { name: button }).click();
+  await act();
   const response = await answered;
+  if (response.status() === 200) await page.waitForFunction((url) => !window.__beforeSave || location.href !== url, from);
   return { status: response.status(), sent: response.request().postDataJSON(), response };
 }
+
+const press = (page, button) => send(page, () => page.getByRole("button", { name: button }).click());
 
 const update = (page) => press(page, "submit");
 
 /** A verdict from the menu of "Accept" (reviewer) or "Validate" (super checker). */
-async function verdict(page, button, item) {
-  const answered = saved(page);
-  await page.getByRole("button", { name: button }).click();
-  await page.getByRole("menuitem", { name: item }).click();
-  const response = await answered;
-  return { status: response.status(), sent: response.request().postDataJSON(), response };
-}
+const verdict = (page, button, item) =>
+  send(page, async () => {
+    await page.getByRole("button", { name: button }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  });
 
 const accept = (page, how = "with No Changes") => verdict(page, /Accept/, how);
 const validate = (page, how = "Validated No Changes") => verdict(page, /Validate/, how);

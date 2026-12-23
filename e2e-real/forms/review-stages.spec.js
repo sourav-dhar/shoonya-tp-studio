@@ -189,7 +189,8 @@ test("M1-8 and M1-9 (super checker): validate, validate with changes, reject", a
 
   await open(as, "superchecker", "s-reject");
   await stored(await s.reject(checker));
-  expect(await statusOf("s-reject")).not.toBe("super_checked");
+  // back with the reviewer
+  expect(await statusOf("s-reject")).toBe("annotated");
 });
 
 test("M1-8: the reviewer corrects a rejected task", async ({ as }) => {
@@ -204,8 +205,10 @@ test("M1-8: the reviewer corrects a rejected task", async ({ as }) => {
 // the super checker had rejected final, and the reviewer's correction is lost. Fix: empty that row's result when it is
 // reset (tasks/views.py, where a REJECTED supercheck annotation becomes UNVALIDATED). Remove `test.fail` with the fix.
 test("M1-8: the super checker is shown the reviewer's correction of a rejected task", async ({ as }) => {
-  test.fail(true, "backend keeps the rejected answers in the super checker's row");
   const checker = await open(as, "superchecker", "s-reject");
+  // the screen is up with the form's answers; only the last check is expected to fail
+  await checked(checker, "Keep");
+  test.fail(true, "backend keeps the rejected answers in the super checker's row");
   await checked(checker, "1");
 });
 

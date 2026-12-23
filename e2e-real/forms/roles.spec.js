@@ -79,6 +79,7 @@ test("M1-10: two annotators agree and disagree, see nothing of each other, and t
   await expect(s.screen(second)).not.toContainText("first says");
   await expect(s.textBox(second)).toHaveValue("");
   const seen = await api("photo", "GET", `/task/${tasks["s-plain"]}/annotations/`);
+  expect(seen.status).toBe(200);
   expect(JSON.stringify(seen.body)).not.toContain("first says");
   await answer(second, "s-plain", "kothaono", "4", "first says"); // agreeing
   await answer(second, "s-change", "Ambassa", "1", "the second differs"); // disagreeing
@@ -137,23 +138,30 @@ test("M1-11: two people pull at the same moment and no record is given beyond it
 });
 
 test("M1-12: the new pages open only for the roles that may use them", async ({ as }) => {
+  // every new page: who may open it, and something only that page shows
   const pages = {
-    "/annotation-schema/new": [4, 5, 6],
-    [`/create-annotation-project/${manifest().workspaces["kok-text"]}?dataset=${datasetId}`]: [4, 5, 6],
-    [`/datasets/${datasetId}/import-from-hub`]: [5, 6],
-    [`/projects/${projectId}/projectsetting`]: [4, 5, 6],
+    "/annotation-schema/new": [[4, 5, 6], (p) => p.getByRole("heading", { name: "Form builder" })],
+    [`/create-annotation-project/${manifest().workspaces["kok-text"]}?dataset=${datasetId}`]: [
+      [4, 5, 6],
+      (p) => p.getByRole("heading", { name: "Custom questions" }),
+    ],
+    [`/datasets/${datasetId}/import-from-hub`]: [[5, 6], (p) => p.getByRole("heading", { name: "Import from Hugging Face" })],
+    [`/projects/${projectId}/projectsetting`]: [[4, 5, 6], (p) => p.getByRole("tab", { name: "Read-only" })],
   };
   const roles = { annotator: 1, reviewer: 2, superchecker: 3, manager: 4, owner_plain: 5, admin: 6 };
   for (const [key, role] of Object.entries(roles)) {
     const page = await as(key);
-    for (const [route, allowed] of Object.entries(pages)) {
+    for (const [route, [allowed, own]] of Object.entries(pages)) {
       await page.goto("/#/projects");
       await page.goto(`/#${route}`);
       const refusal = page.getByRole("heading", { level: 1, name: NOT_AVAILABLE });
       if (allowed.includes(role)) {
-        await expect(page.locator("h1, h2, h3, h4, [role=tablist]").first(), `${key} ${route}`).toBeVisible();
+        await expect(own(page), `${key} ${route}`).toBeVisible({ timeout: 30000 });
         await expect(refusal, `${key} ${route}`).toHaveCount(0);
-      } else await expect(refusal, `${key} ${route}`).toBeVisible();
+      } else {
+        await expect(refusal, `${key} ${route}`).toBeVisible();
+        await expect(own(page), `${key} ${route}`).toHaveCount(0);
+      }
     }
   }
   // the manager sees the two download buttons, off, and why
@@ -191,43 +199,54 @@ test("M1-12: the new routes answer each role and the other organisation as they 
     };
   }
   test.info().annotations.push({ type: "matrix", description: JSON.stringify(answers) });
-  const nothing = (a) => ![200, 201].includes(a);
-  for (const key of ["annotator", "reviewer"]) {
-    expect(answers[key].schema, key).toBe(200);
-    expect(answers[key].history, key).toBe(false);
-    for (const route of ["presets", "preview", "columns", "download", "publish"])
-      expect(nothing(answers[key][route]), `${key} ${route} ${answers[key][route]}`).toBe(true);
-  }
-  for (const key of ["neighbour_owner", "nolang"]) {
-    for (const route of ["schema", "columns", "download", "publish", "task"])
-      expect(nothing(answers[key][route]), `${key} ${route} ${answers[key][route]}`).toBe(true);
-  }
-  expect(answers.neighbour_owner.preview).toBe(200); // their own draft with their own sample text
-  expect(nothing(answers.manager.download)).toBe(true);
-  expect(answers.owner_plain.download).toBe(200);
-  expect(answers.admin.download).toBe(200);
+  // Each status exactly, so that a crash or a wrong address cannot pass for a refusal. 409 means the role got as far
+  // as the form itself, which may no longer change (M1-13).
+  const row = (schema, history, presets, preview, columns, download, publish, task) =>
+    ({ schema, history, presets, preview, columns, download, publish, task });
+  expect(answers).toEqual({
+    annotator: row(200, false, 403, 403, 403, 403, 403, 200),
+    reviewer: row(200, false, 403, 403, 403, 403, 403, 200),
+    manager: row(200, true, 200, 200, 404, 403, 409, 200),
+    owner_plain: row(200, true, 200, 200, 200, 200, 409, 200),
+    admin: row(200, true, 200, 200, 403, 200, 409, 200),
+    // the presets and a preview of their own draft are theirs to use; nothing of this project is
+    neighbour_owner: row(404, false, 200, 200, 404, 404, 404, 404),
+    nolang: row(404, false, 403, 403, 403, 404, 404, 404),
+  });
   const foreign = await api("neighbour_owner", "POST", "/projects/schema/preview/", {
     schema: sample.schema,
     dataset_instance_id: datasetId,
   });
-  expect(nothing(foreign.status), `${foreign.status}`).toBe(true);
+  expect(foreign.status, JSON.stringify(foreign.body)).toBe(404);
   expect(JSON.stringify(foreign.body)).not.toContain("kothaono");
 });
 
 test("M1-12: the other organisation's owner sees nothing of this project in the screens", async ({ as }) => {
   const tasks = await taskIds(projectId, rows);
+  // what the owner is shown at each address, so that its absence for the neighbour means something
+  const routes = {
+    [`/projects/${projectId}`]: "Gate two annotators",
+    [`/projects/${projectId}/projectsetting`]: null,
+    [`/projects/${projectId}/task/${tasks["s-back"]}`]: "Frank Vadia",
+    [`/datasets/${datasetId}`]: "Gate people records",
+    [`/datasets/${datasetId}/import-from-hub`]: null,
+  };
+  const at = async (page, route) => {
+    await page.goto("/#/projects");
+    await page.goto(`/#${route}`);
+  };
+  const owner = await as("owner");
+  for (const [route, secret] of Object.entries(routes)) {
+    if (!secret) continue;
+    await at(owner, route);
+    await expect(owner.locator("body"), route).toContainText(secret, { timeout: 30000 });
+  }
   const neighbour = await as("neighbour_owner");
-  for (const route of [
-    `/projects/${projectId}`,
-    `/projects/${projectId}/projectsetting`,
-    `/projects/${projectId}/task/${tasks["s-back"]}`,
-    `/datasets/${datasetId}`,
-    `/datasets/${datasetId}/import-from-hub`,
-  ]) {
-    await neighbour.goto("/#/projects");
-    await neighbour.goto(`/#${route}`);
+  for (const route of Object.keys(routes)) {
+    await at(neighbour, route);
     await neighbour.waitForTimeout(3000);
     const shown = await neighbour.locator("body").innerText();
+    expect(shown.length, `${route} drew a page`).toBeGreaterThan(0);
     for (const secret of ["Gate two annotators", "Gate people records", "Frank Vadia", "kothaono"])
       expect(shown, `${route} shows ${secret}`).not.toContain(secret);
   }

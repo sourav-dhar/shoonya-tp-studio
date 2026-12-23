@@ -38,7 +38,6 @@ async function save(page, marker, how = s.update) {
   // the body of a stored save is gone with the reload; a refusal stays on the page
   expect(result.status, result.status === 200 ? "" : await result.response.text()).toBe(200);
   expect(result.response.request().method()).toBe("PATCH");
-  await page.waitForLoadState("load");
   await s.ready(page, marker);
   return result.sent;
 }

@@ -49,6 +49,7 @@ const FIXED = [
   { type: "TranslationEditing", dataset: "English to Kokborok pairs (seed)", percent: "1" },
 ];
 const TYPED = "Twima kotor, কখগ 😀 as typed";
+const AGAIN = `${TYPED}, then changed`;
 
 for (const fixed of FIXED) {
   test(`M1-14: ${fixed.type}: annotate, save again, download`, async ({ as }) => {
@@ -74,12 +75,15 @@ for (const fixed of FIXED) {
     await box.fill(TYPED);
     const first = await s.update(annotator);
     expect(first.status).toBe(200);
-    // the screen reloads, and shows what was stored
-    await annotator.waitForLoadState("load");
+    // the screen has loaded again, and shows what was stored
     await expect(box).toHaveValue(TYPED, { timeout: 30000 });
+    await annotator.waitForTimeout(1500);
+    await box.fill(AGAIN);
+    expect((await s.update(annotator)).status).toBe(200);
+    await expect(box).toHaveValue(AGAIN, { timeout: 30000 });
     const stored = (await storedRows(taken))[0];
     expect(stored.annotation_status).toBe("labeled");
-    expect(JSON.stringify(stored.result)).toContain(TYPED);
+    expect(JSON.stringify(stored.result)).toContain(AGAIN);
 
     await openSettings(owner, id);
     // every status is chosen already
@@ -89,7 +93,7 @@ for (const fixed of FIXED) {
       owner.getByRole("menuitem", { name: "CSV" }).click(),
     ]);
     const csv = fs.readFileSync(await file.path(), "utf8");
-    expect(csv).toContain(TYPED);
+    expect(csv).toContain(AGAIN);
   });
 }
 
@@ -98,7 +102,6 @@ for (const fixed of FIXED) {
 let projectId;
 let tasks;
 const NARROW = { viewport: { width: 360, height: 740 }, hasTouch: true };
-
 const overflow = (page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
@@ -139,10 +142,19 @@ test("M1-15: at 360 px every control is on the screen and a task can be saved", 
 });
 
 // DEFECT: Label Studio 1.4.0 draws the number box and the text box of a custom question with no accessible name (the
-// question's title is a heading beside them), and shows the annotator's initials and the row's id in low contrast.
-// Naming the boxes needs a patch of Label Studio. Remove `test.fail` with the fix.
-test("M1-15: the annotation screen at 360 px has no serious accessibility finding", async ({ as }) => {
-  test.fail(true, "unnamed number and text boxes, two low-contrast labels of Label Studio");
+// question's title is a heading beside them), and draws four of its own labels and buttons in low contrast. Naming the
+// boxes needs a patch of Label Studio. The list is exact: a new finding fails here, and so does a fixed one, which is
+// then taken off the list.
+const KNOWN_AXE = [
+  "color-contrast: .lsf-annotations-list__counter",
+  "color-contrast: .lsf-annotations-list__entity-id",
+  "color-contrast: .lsf-button_look_primary",
+  "color-contrast: .lsf-userpic__username",
+  'label: input[type="number"]',
+  "label: textarea",
+];
+
+test("M1-15: the annotation screen at 360 px has no serious accessibility finding beyond the known ones", async ({ as }) => {
   const phone = await as("annotator", NARROW);
   await phone.goto(`/#/projects/${projectId}/task/${tasks["s-reject"]}`);
   await s.ready(phone, "Kailashahar");
@@ -150,8 +162,7 @@ test("M1-15: the annotation screen at 360 px has no serious accessibility findin
   const serious = axe.violations
     .filter((v) => ["serious", "critical"].includes(v.impact))
     .flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
-  test.info().annotations.push({ type: "axe", description: JSON.stringify(serious) });
-  expect(serious).toEqual([]);
+  expect(serious.sort()).toEqual(KNOWN_AXE);
 });
 
 // the app's own buttons on that screen: all named
@@ -197,12 +208,13 @@ test("M1-15: the form can be filled and saved with the keyboard alone", async ({
 // The fix is in the form the backend generates (a key of its own for every level of a rating). Remove `test.fail`
 // with the fix.
 test("the number keys of a rating pick that number", async ({ as }) => {
-  test.fail(true, "Label Studio's automatic keys are shifted by the hidden question's options");
   const page = await as("annotator");
   await page.goto(`/#/projects/${projectId}/task/${tasks["s-back"]}`);
   await s.ready(page, "Frank");
   await s.pick(page, "Keep");
   await page.keyboard.press("1");
+  // only the last check is expected to fail: a set-up that breaks still fails the run
+  test.fail(true, "Label Studio's automatic keys are shifted by the hidden question's options");
   await expect(s.option(page, "1").locator("input")).toBeChecked({ timeout: 3000 });
 });
 
