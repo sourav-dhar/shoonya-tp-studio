@@ -44,4 +44,19 @@ const FORM = {
   ],
 };
 
-module.exports = { FORM };
+// The same form with limits that only the server enforces: Label Studio 1.4.0 knows neither (M1-9).
+const LIMITS = {
+  reason: { max: 1 },
+  meaning: { max: 12 },
+};
+const STRICT = {
+  ...FORM,
+  title: "Gate strict form",
+  questions: FORM.questions.map((q) => {
+    if (q.name === "reason") return { ...q, most: LIMITS.reason.max };
+    if (q.name === "meaning") return { ...q, characters: LIMITS.meaning.max };
+    return q;
+  }),
+};
+
+module.exports = { FORM, STRICT };

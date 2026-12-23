@@ -10,12 +10,20 @@ const { loginViaUi, apiToken } = require("../../support/login");
 
 const errors = [];
 
+// Label Studio 1.4.0 throws this on every key pressed in a saved, editable text answer. The text is kept and saved
+// (M1-4, M1-8), so it is let through here; it is listed as a finding of the gate.
+const KNOWN = /No matching type for union \(\(string \| string\[\]\) \| undefined\?\)/;
+
 async function hold(context) {
   await context.route("**/*", (route) => {
     const request = route.request();
     return verdict(request.method(), request.url(), API, request.postData()) === "external" ? route.abort() : route.fallback();
   });
-  context.on("page", (page) => page.on("pageerror", (error) => errors.push(error.message)));
+  context.on("page", (page) =>
+    page.on("pageerror", (error) => {
+      if (!KNOWN.test(error.message)) errors.push(`${new URL(page.url()).hash}: ${error.message}`);
+    })
+  );
 }
 
 const test = base.test.extend({

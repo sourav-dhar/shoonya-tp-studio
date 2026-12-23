@@ -84,6 +84,20 @@ async function press(page, button) {
 }
 
 const update = (page) => press(page, "submit");
+
+/** A verdict from the menu of "Accept" (reviewer) or "Validate" (super checker). */
+async function verdict(page, button, item) {
+  const answered = saved(page);
+  await page.getByRole("button", { name: button }).click();
+  await page.getByRole("menuitem", { name: item }).click();
+  const response = await answered;
+  return { status: response.status(), sent: response.request().postDataJSON(), response };
+}
+
+const accept = (page, how = "with No Changes") => verdict(page, /Accept/, how);
+const validate = (page, how = "Validated No Changes") => verdict(page, /Validate/, how);
+const revise = (page) => press(page, /Revise/);
+const reject = (page) => press(page, /Reject/);
 const draft = (page) => press(page, "Save task for later");
 
 /** The marks of a save, by position. */
@@ -100,4 +114,4 @@ function at(text, word, label) {
   return { start, end: start + [...word].length, text: word, labels: [label] };
 }
 
-module.exports = { screen, shownText, ready, option, pick, numberBox, textBox, mark, highlighted, update, draft, press, marksOf, at };
+module.exports = { screen, shownText, ready, option, pick, numberBox, textBox, mark, highlighted, update, draft, press, accept, validate, revise, reject, marksOf, at };

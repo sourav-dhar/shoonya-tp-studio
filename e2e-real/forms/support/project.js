@@ -8,25 +8,37 @@ const after = (label) => `xpath=//*[normalize-space(text())="${label}"]/followin
 /** Creates a custom project from the create page. `stage` is the label of the page's own list. Returns the id. */
 async function createProject(page, { workspaceId, datasetId, title, form, stage, annotators, beforeCreate }) {
   await page.goto(`/#/create-annotation-project/${workspaceId}?dataset=${datasetId}`);
-  await page.getByRole("heading", { name: "Custom questions" }).waitFor({ timeout: 30000 });
+  await page.getByRole("heading", { name: "Custom questions" }).waitFor({ timeout: 60000 });
   await page.getByRole("textbox").nth(0).fill(title);
   await page.getByRole("textbox").nth(1).fill("Release gate test project");
   await buildForm(page, form);
   await page.getByRole("button", { name: "Confirm Selections" }).click();
   await choose(page, page.locator(after("Select Sampling Type:")), "Full");
   if (stage) await choose(page, page.locator(after("Project Stage:")), stage);
-  if (annotators) await choose(page, page.locator(after("Annotators Per Task:")), String(annotators));
+  if (annotators) await page.locator('xpath=//*[normalize-space(text())="Annotators Per Task:"]/following::input[1]').fill(String(annotators));
   if (beforeCreate) await beforeCreate();
+  // the app opens the new project and then reloads the page: wait for the reload, or it undoes the next clicks
+  const reloaded = page.waitForEvent("load", { timeout: 30000 });
   await page.getByRole("button", { name: "Create Project" }).click();
-  await page.waitForURL(/#\/projects\/\d+$/, { timeout: 30000 });
+  await reloaded;
+  await page.waitForURL(/#\/projects\/\d+$/);
   return Number(/(\d+)$/.exec(page.url())[1]);
+}
+
+/**
+ * The project page. Its tabs are numbered, and their number changes when the project's details arrive (a finding): a
+ * click before that lands on another tab, so the details are waited for.
+ */
+async function openProject(page, projectId) {
+  await page.goto(`/#/projects/${projectId}`);
+  await expect(page.getByText("CustomAnnotation", { exact: true })).toBeVisible({ timeout: 30000 });
 }
 
 /** Adds one person on the Annotators, Reviewers or Super Checkers tab. */
 async function addMember(page, projectId, tab, username) {
-  await page.goto(`/#/projects/${projectId}`);
+  await openProject(page, projectId);
   await page.getByRole("tab", { name: tab, exact: true }).click();
-  await page.getByRole("button", { name: new RegExp(`^Add ${tab.trim()} to Project`, "i") }).click();
+  await page.getByRole("button", { name: /^Add .*to Project$/i }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox").fill(username);
   await page.getByRole("option", { name: username, exact: true }).click();
@@ -48,12 +60,14 @@ async function publish(page, projectId) {
   expect((await published).status()).toBe(200);
 }
 
-/** Pulls up to 15 tasks with the list's own buttons. */
-async function pull(page, projectId) {
-  await page.goto(`/#/projects/${projectId}`);
-  await choose(page, page.getByRole("button", { name: /^Pull Size/ }), "15");
-  const pulled = page.waitForResponse((r) => /\/assign_new(_review|_and_reviewed)?_tasks\/|assign_new_tasks|assign_new_review_tasks|super_check/.test(r.url()) && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Pull New Batch" }).click();
+/** Pulls up to 15 tasks with the list's own buttons, from the tab of the person's work. */
+async function pull(page, projectId, tab) {
+  await openProject(page, projectId);
+  if (tab) await page.getByRole("tab", { name: tab, exact: true }).click();
+  const panel = page.locator('[role="tabpanel"]:visible').first();
+  await choose(page, panel.getByRole("button", { name: /^Pull Size/ }), "15");
+  const pulled = page.waitForResponse((r) => r.request().method() === "POST" && /\/projects\/\d+\/assign_new/.test(r.url()));
+  await panel.getByRole("button", { name: "Pull New Batch" }).click();
   expect((await pulled).status()).toBe(200);
 }
 

@@ -65,6 +65,8 @@ async function addQuestion(page, number, question) {
     await row.getByRole("textbox", { name: /^Code/ }).fill(option.code);
     if (option.key) await choose(page, row.getByRole("button", { name: /^Key/ }), option.key);
   }
+  if (question.most) await box.getByRole("textbox", { name: "Most answers" }).fill(String(question.most));
+  if (question.characters) await box.getByRole("textbox", { name: "Most characters" }).fill(String(question.characters));
   if (question.when) {
     await box.getByRole("button", { name: "Add a condition" }).click();
     await choose(page, box.getByRole("button", { name: /^Earlier question/ }), question.when.question);
