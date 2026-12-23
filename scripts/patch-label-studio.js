@@ -4,6 +4,8 @@
 //     that follows emoji or Chakma letters on an earlier line, or before an earlier mark, is stored (and highlighted)
 //     at the wrong place. Both are code points.
 //   - number box: it shows 0 where there is no answer, and reads an emptied box as 0.
+//   - number and text boxes: they have no accessible name (a question's title is a heading beside its control). The
+//     name is the first heading just before the control, else the placeholder, else the control's name.
 // It runs after `npm install`, again before every build and start, and as its own step of the release build, which
 // installs with --ignore-scripts. Safe to run twice, and on a copy an older version of this script changed. It fails,
 // changing nothing, if the installed file is not the one this was written for.
@@ -15,6 +17,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const VERSION = "1.4.0";
+
+// Added to the bundle. `e` is the control; its parent is the View that holds its headings and itself.
+const NAME_OF =
+  "function shoonyaName(e){const t=(0,Ct.getParent)(e,2),n=t&&t.children;if(n){const t=[...n],r=t.indexOf(e);let o=r;" +
+  'for(;o>0&&"header"===t[o-1].type;)o--;if(o<r)return t[o]._value||t[o].value}return e.placeholder||e.name}';
 
 // Each `from` stands once in the file as published; no `to` holds its `from`.
 const EDITS = [
@@ -32,6 +39,36 @@ const EDITS = [
     name: "an emptied number box removes its answer",
     from: "onChange(t){const n=+t.target.value;isNaN(n)||e.setNumber(n)}",
     to: 'onChange(t){const s=t.target.value;if(""===s){const t=e.result;e.number=null,t&&t.area.removeResult(t);return}const n=+s;isNaN(n)||e.setNumber(n)}',
+  },
+  {
+    name: "the boxes are named by their heading",
+    from: 'Mn.addTag("number",RJ,MJ);const AJ=',
+    to: `Mn.addTag("number",RJ,MJ);${NAME_OF}const AJ=`,
+  },
+  {
+    name: "the number box has a name",
+    from: '{type:"number",name:e.name,',
+    to: '{type:"number","aria-label":shoonyaName(e),name:e.name,',
+  },
+  {
+    name: "the box of a new text answer has a name",
+    from: "n={name:e.name,value:e._value,rows:e.rows,",
+    to: 'n={"aria-label":shoonyaName(e),name:e.name,value:e._value,rows:e.rows,',
+  },
+  {
+    name: "a saved text answer is given its name",
+    from: "text:e._value,...n})",
+    to: "text:e._value,inputLabel:shoonyaName(r),...n})",
+  },
+  {
+    name: "the box of a saved text answer has a name",
+    from: 'onlyEdit:n,...r}=this.props,{height:o,value:a}=this.state,i={className:"ant-input "',
+    to: 'onlyEdit:n,inputLabel:l,...r}=this.props,{height:o,value:a}=this.state,i={"aria-label":l,className:"ant-input "',
+  },
+  {
+    name: "a saved text answer shown as text keeps no stray attribute",
+    from: "const{onChange:e,onDelete:t,text:n,...r}=this.props;",
+    to: "const{onChange:e,onDelete:t,text:n,inputLabel:s,...r}=this.props;",
   },
 ];
 
