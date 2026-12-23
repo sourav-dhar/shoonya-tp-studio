@@ -95,7 +95,7 @@ const Publication = ({ job, owner, onTake, onReload, onNewName }) => {
         <Standing standing={visibility} />
       </Typography>
       <Typography variant="body2" sx={{ ...textStyle, mb: 1.5 }}>
-        {visibility !== VISIBILITY.unknown && `${visibility.says} `}This is as last set from here: someone with access on
+        {!pending && visibility !== VISIBILITY.unknown && `${visibility.says} `}This is as last set from here: someone with access on
         Hugging Face can change it there.
       </Typography>
 
@@ -158,7 +158,7 @@ const Publication = ({ job, owner, onTake, onReload, onNewName }) => {
         </Typography>
       )}
       {pushed && owner && !pending && (
-        <Controls job={job} onPublish={() => setAsking(true)} onNewName={onNewName} />
+        <Controls job={job} onPublish={() => setAsking(true)} onNewName={() => onNewName(job.repo_id)} />
       )}
 
       {asking && (
@@ -168,6 +168,7 @@ const Publication = ({ job, owner, onTake, onReload, onNewName }) => {
           onDone={done}
           onUnsure={notKnown}
           onRefused={onReload}
+          onFresh={onTake}
         />
       )}
     </Part>

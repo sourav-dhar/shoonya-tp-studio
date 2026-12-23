@@ -47,7 +47,7 @@ Summary.propTypes = { data: PropTypes.object.isRequired };
  * The questions before a build, and the confirmation of consent the server asks for with each one. Building makes
  * files on this server only.
  */
-const NewExportForm = ({ projectId, options, community, listChanges, onCommunity, onBuilt, onUnsure }) => {
+const NewExportForm = ({ projectId, options, community, listChanges, newName, onCommunity, onBuilt, onUnsure }) => {
   const { data, loading } = options;
   const [repoName, setRepoName] = useState("");
   const [namespace, setNamespace] = useState("");
@@ -76,6 +76,14 @@ const NewExportForm = ({ projectId, options, community, listChanges, onCommunity
       setRepoName(name);
     }
   }, [data]);
+
+  // sent here because a repository's history stops it being published: its name is not offered again
+  useEffect(() => {
+    if (!newName) return;
+    setRepoName("");
+    setNameProblem("");
+    nameField.current.focus();
+  }, [newName]);
 
   const space = data.namespaces.includes(namespace) ? namespace : data.namespaces[0];
   const { licensing, consent } = data;
@@ -172,7 +180,12 @@ const NewExportForm = ({ projectId, options, community, listChanges, onCommunity
               setNameProblem("");
             }}
             error={Boolean(nameProblem)}
-            helperText={nameProblem || `It will be ${space}/${repoName || "name"}. Use the same name for a new version.`}
+            helperText={
+              nameProblem ||
+              (newName
+                ? `It will be ${space}/${repoName || "name"}. Give a name other than ${newName.instead}.`
+                : `It will be ${space}/${repoName || "name"}. Use the same name for a new version.`)
+            }
             inputProps={{ autoCapitalize: "none", autoCorrect: "off", spellCheck: false }}
           />
         </Box>
@@ -305,6 +318,7 @@ NewExportForm.propTypes = {
   community: PropTypes.bool.isRequired,
   /** how often the exclusion list was changed while the window was open */
   listChanges: PropTypes.number.isRequired,
+  newName: PropTypes.shape({ instead: PropTypes.string.isRequired }),
   onCommunity: PropTypes.func.isRequired,
   onBuilt: PropTypes.func.isRequired,
   onUnsure: PropTypes.func.isRequired,

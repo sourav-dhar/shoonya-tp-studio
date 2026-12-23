@@ -141,8 +141,8 @@ describe("sending a version", () => {
     expect(screen.queryByText(/Nothing has been sent to Hugging Face/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Look at the repository on Hugging Face" }));
     expect(window.open).toHaveBeenCalledWith(`https://huggingface.co/datasets/${REPO}`, "_blank", "noopener,noreferrer");
-    const history = within(screen.getByRole("region", { name: "History of this repository" }));
-    expect(history.getByText(/push was not confirmed: No answer came/)).toBeInTheDocument();
+    const history = screen.getByRole("region", { name: "History of this repository" });
+    expect(history).toHaveTextContent("Its push was not confirmed: No answer came");
   });
 
   it("can ask again where the export stands after an unknown outcome", async () => {

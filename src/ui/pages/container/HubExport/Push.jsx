@@ -25,10 +25,11 @@ const Push = ({ job, onTake, onReload }) => {
       onTake(answer.data);
       return;
     }
-    // no answer, or the server's own failure: it may have been asked for all the same
+    // no answer, an accepted one that could not be read, or the server's own failure: it may have been asked for
     setProblem(
-      answer.status === 0 || answer.status >= 500
+      answer.status === 0 || answer.ok || answer.status >= 500
         ? {
+            unsure: true,
             title: "It is not known whether the push was started",
             message: `${messageOf(answer)} Look at where this export stands before trying again.`,
           }
@@ -40,8 +41,8 @@ const Push = ({ job, onTake, onReload }) => {
   return (
     <Part title="Send to Hugging Face">
       <Typography variant="body2" sx={{ ...textStyle, mb: 1.5 }}>
-        Puts this version into the private repository <bdi>{job.repo_id}</bdi>, which only members of its namespace can
-        see. This window cannot delete a repository or take a version out of its history.
+        Puts this version into the {!opened && "private "}repository <bdi>{job.repo_id}</bdi>
+        {!opened && ", which only members of its namespace can see"}. This window cannot delete a repository or take a version out of its history.
       </Typography>
       {opened && (
         <Alert severity="warning" sx={{ mb: 1.5 }}>
@@ -53,6 +54,13 @@ const Push = ({ job, onTake, onReload }) => {
         <Alert severity="error" sx={{ mb: 1.5 }}>
           <AlertTitle>{problem.title}</AlertTitle>
           <bdi>{problem.message}</bdi>
+          {problem.unsure && (
+            <Box>
+              <Button variant="outlined" onClick={onReload} sx={{ width: { xs: "100%", sm: "auto" }, mt: 1 }}>
+                Check again
+              </Button>
+            </Box>
+          )}
         </Alert>
       )}
       {busy && <LinearProgress aria-label="Asking to send" sx={{ mb: 1.5 }} />}

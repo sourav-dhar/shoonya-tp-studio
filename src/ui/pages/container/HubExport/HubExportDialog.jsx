@@ -43,7 +43,7 @@ const tabStyle = {
   "@media (max-width:550px)": { fontSize: "0.875rem", mr: 0 },
 };
 
-const NewExport = ({ owner, projectId, options, community, listChanges, onCommunity, onBuilt, onUnsure }) => {
+const NewExport = ({ owner, projectId, options, community, listChanges, newName, onCommunity, onBuilt, onUnsure }) => {
   if (!owner) {
     return (
       <Alert severity="info">
@@ -67,6 +67,7 @@ const NewExport = ({ owner, projectId, options, community, listChanges, onCommun
             options={options}
             community={community}
             listChanges={listChanges}
+            newName={newName}
             onCommunity={onCommunity}
             onBuilt={onBuilt}
             onUnsure={onUnsure}
@@ -88,6 +89,7 @@ NewExport.propTypes = {
   options: PropTypes.object.isRequired,
   community: PropTypes.bool.isRequired,
   listChanges: PropTypes.number.isRequired,
+  newName: PropTypes.object,
   onCommunity: PropTypes.func.isRequired,
   onBuilt: PropTypes.func.isRequired,
   onUnsure: PropTypes.func.isRequired,
@@ -109,6 +111,8 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
   const [selected, setSelected] = useState(null);
   const [visited, setVisited] = useState(false);
   const [changes, setChanges] = useState(0);
+  /** `{ instead }`, a new object each time a new repository name is asked for */
+  const [newName, setNewName] = useState(null);
 
   // the newest export is where the work stands: it is opened first
   useEffect(() => {
@@ -223,6 +227,7 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
               options={options}
               community={community}
               listChanges={changes}
+              newName={newName}
               onCommunity={setCommunity}
               onBuilt={built}
               onUnsure={unsure}
@@ -237,7 +242,10 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
             onSelect={setSelected}
             changes={changes}
             owner={owner}
-            onNewName={() => show("new")}
+            onNewName={(instead) => {
+              setNewName({ instead });
+              show("new");
+            }}
           />
         )}
         {panel(

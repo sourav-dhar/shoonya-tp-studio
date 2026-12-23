@@ -95,7 +95,7 @@ const Exports = ({ list, selected, onSelect, changes, owner, onNewName }) => {
             onReload={reload}
             onNewName={onNewName}
           />
-          <RevisionHistory jobs={jobs} repoId={open.job.repo_id} />
+          <RevisionHistory jobs={jobs} repoId={open.job.repo_id} more={list.jobs.length < list.total} />
         </Box>
       )}
     </>

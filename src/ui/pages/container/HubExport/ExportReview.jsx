@@ -5,8 +5,9 @@ import { PrivateCopyAPI } from "../../../../redux/actions/api/Hub/HubExportAPI";
 import { tokens } from "../../../theme/tokens";
 import { Fact, Facts } from "../HubImport/Facts";
 import { saveFile } from "../Project/answerDownload";
-import { ACTIVE, count, hasExpired, leftOutLines, placeOf, standingOf, warningsOf, when } from "./exportModel";
+import { ACTIVE, count, hasExpired, leftOutLines, placeOf, repoUrl, standingOf, warningsOf, when } from "./exportModel";
 import { Lines, Part, Standing, headingStyle, textStyle } from "./parts";
+import { openSafeUrl } from "../../../../utils/safeUrl";
 import { Why, reachOf } from "./Licensing";
 import Publication from "./Publication";
 import Push from "./Push";
@@ -219,8 +220,18 @@ const ExportReview = ({ job, owner, onTake, onReload, onNewName }) => {
       {working && <LinearProgress aria-label={WORKING[job.state]} sx={{ mt: 1 }} />}
       {job.state === "built" && job.error_message && (
         <Alert severity="warning" sx={{ mt: 2 }}>
-          <AlertTitle>The last push did not happen</AlertTitle>
+          {/* the server cannot always tell whether the files arrived: its words say what it knows */}
+          <AlertTitle>The last push was not confirmed</AlertTitle>
           <bdi>{job.error_message}</bdi>
+          <Box>
+            <Button
+              variant="outlined"
+              onClick={() => openSafeUrl(repoUrl(job.repo_id))}
+              sx={{ width: { xs: "100%", sm: "auto" }, mt: 1 }}
+            >
+              Look at the repository on Hugging Face
+            </Button>
+          </Box>
         </Alert>
       )}
       {job.state === "failed" && (
