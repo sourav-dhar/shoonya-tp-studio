@@ -310,6 +310,7 @@ function MobileNavbar(props) {
           <Grid item>
             <IconButton
               className={classes.menuButton}
+              aria-label="Menu"
               onClick={() => setOpenDrawer(!openDrawer)}
             >
               <MenuIcon />

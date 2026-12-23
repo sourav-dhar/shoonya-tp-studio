@@ -1,4 +1,5 @@
 import Add from "@mui/icons-material/Add";
+import Alert from "@mui/material/Alert";
 import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -138,6 +139,7 @@ const AddUsersDialog = ({
   const [availableUsers, setAvailableUsers] = useState([]);
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [refusal, setRefusal] = useState("");
   const projectDetails = useSelector((state) => state.getProjectDetails?.data);
   const workspaceAnnotators = useSelector((state) => state.getWorkspacesAnnotatorsData?.data);
   const workspaceDetails = useSelector((state) => state.getWorkspaceDetails?.data);
@@ -186,11 +188,19 @@ const AddUsersDialog = ({
 
   const addBtnClickHandler = async () => {
     setLoading(true);
-    const res = await handleAddUsers(userType, selectedUsers, id, dispatch);
+    setRefusal("");
+    let res;
+    try {
+      res = await handleAddUsers(userType, selectedUsers, id, dispatch);
+    } catch (error) {
+      res = undefined; // no answer, or one that is not JSON
+    }
     setLoading(false);
 
     if (res) {
       dialogCloseHandler();
+    } else {
+      setRefusal((previous) => previous || "Nothing was added.");
     }
   };
 
@@ -214,6 +224,7 @@ const AddUsersDialog = ({
           dispatch(APITransport(projectObj));
           return resp_data;
         }
+        setRefusal(resp_data?.message || "");
         break;
   
         case addUserTypes.PROJECT_REVIEWER:
@@ -234,6 +245,7 @@ const AddUsersDialog = ({
             dispatch(APITransport(projectObj));
             return reviewerRespData;
           }
+          setRefusal(reviewerRespData?.message || "");
           break;
           case addUserTypes.PROJECT_SUPERCHECKER:
           const addsuperCheckerObj = new AddProjectSuperCheckerAPI(
@@ -253,6 +265,7 @@ const AddUsersDialog = ({
             dispatch(APITransport(projectObj));
             return superCheckerRespData;
           }
+          setRefusal(superCheckerRespData?.message || "");
           break;
   
       case addUserTypes.ANNOTATOR:
@@ -273,6 +286,7 @@ const AddUsersDialog = ({
           dispatch(APITransport(workspaceAnnotatorsObj));
           return addAnnotatorsRespData;
         }
+        setRefusal(addAnnotatorsRespData?.message || "");
         break;
   
       case addUserTypes.MANAGER:
@@ -293,6 +307,7 @@ const AddUsersDialog = ({
           dispatch(APITransport(workspaceDetailsObj));
           return assignManagerRespData;
         }
+        setRefusal(assignManagerRespData?.message || "");
         break;
       case 'dataset':
         const existingUsers = DatasetDetails?.users ; 
@@ -325,6 +340,7 @@ const AddUsersDialog = ({
             dispatch(APITransport(datasetDetailsObj));
             return datasetRespData;
           }
+          setRefusal(datasetRespData?.message || "");
           break;
     
     
@@ -333,6 +349,10 @@ const AddUsersDialog = ({
     }
   };
   const dialogCloseHandler = () => {
+    // The page keeps the dialog: a choice left in it would be sent again, and the server refuses the whole request
+    // for one person who is already there.
+    setSelectedUsers([]);
+    setRefusal("");
     handleDialogClose();
   };
 
@@ -363,6 +383,11 @@ const AddUsersDialog = ({
           )}
           sx={{ width: "100%" }}
         />
+        {refusal && (
+          <Alert severity="error" sx={{ mt: 1 }}>
+            {refusal}
+          </Alert>
+        )}
       </DialogContent>
       <DialogActions style={{ padding: 24 }}>
         <Button onClick={dialogCloseHandler} size="small">

@@ -16,7 +16,7 @@ file: D15 (screenshot and axe roles, default 5 and 1); see `DECISIONS.md`.
 | Test counts | `npm run counts:show` (Jest total and skipped, Playwright totals per project: printed, nothing to commit) | in CI, no total below and no skipped count above what the base commit's `master` run measured | 3.0-1a, 3.0-10c |
 | Mocked e2e (Playwright `desktop`, `mobile`, `csp`) | `npm run build:e2e && npx playwright test --project=desktop --project=mobile --project=csp` | flows against recorded fixtures, axe and layout ratchets | exists; role fixtures 3.0-4b2, ratchets 3.0-6a |
 | Visual | the CI job `visual` (authoritative); locally only `scripts/visual-update.sh --check --platform linux/amd64` for debugging | screenshots equal the committed baselines | 3.0-6b |
-| Real backend | `scripts/preview.sh up --reset --ci-env --no-frontend && npm run e2e:real` (CI job `e2e-real`) | the recorded fixtures against the live answers (`contract`, 7 tests), then logins, the project list and the route guard through the real UI (`real`, 14 tests) | 3.0-5b |
+| Real backend | `scripts/preview.sh up --reset --ci-env --no-frontend && npm run e2e:real` (CI job `e2e-real`) | the recorded fixtures against the live answers (`contract`, 7 tests), then logins, the project list and the route guard through the real UI (`real`, 14 tests), then the release gate of custom forms (`forms`, about 6 minutes) | 3.0-5b |
 | Bundle budget | `npm run build:preview && npm run bundle:check` (advisory on a laptop: CI's Node 22 decides; `npm run bundle:update -- <sizes.json>` records the budget from the `bundle-sizes` artifact of a CI `build` run) | gzip of the main script, all scripts and all styles within `scripts/bundle/budget.json` | 3.0-1b |
 | Coverage | check: `npm run test:ci -- --coverage --coverageReporters=json-summary && node scripts/ci/check-coverage.js --summary coverage/coverage-summary.json`; write the floor: `npm run coverage:update` (Jest with coverage, about 10 s) | lines, statements, functions and branches at or above `docs/handoff/coverage-baseline.json` | 3.0-1b |
 | Release scripts | `npm run test:release` (`bash scripts/release/release.test.sh && bash scripts/release/setup-release-env.test.sh`; throwaway keys generated in its own temporary directories, no network, no Docker; needs bash, python3, jq, ssh-keygen and sha256sum or shasum; about 1 min; `RELEASE_TEST_ONLY=<regex of case function names>` runs only those cases, for mutation checks) | `scripts/release/{package,sign,verify,check-build}.sh`: reproducible archive, tamper, wrong key, other namespace, replay of an old release, stale `.sig`, a signer that exits 0 without signing, unsafe archive members (traversal, absolute paths, links, devices, modes, duplicates), size and zip-bomb limits, the key never on disk or in output, the build checks; since 3.0-7b also `ci-green.sh` (newest run per required check, the GitHub Actions app only, only `ci.yml` runs of `push` or `pull_request` on that commit, a gh that fails is never green; fixtures in `scripts/release/fixtures/ci-green/`), `publish.sh` against a fake gh (`fixtures/fake-gh-publish.sh`: draft, read back, public; never deletes a public release) and `setup-release-env.sh` against a fake gh (`fixtures/fake-gh-setup.sh`: nothing before a typed yes, the key never printed or left on disk, one namespace-restricted public line, idempotent re-run, rotation, refusals) | 3.0-7a, 3.0-7b |
@@ -487,6 +487,15 @@ failure it uploads `test-results/`, `reports/pw-results.json`, `reports/backend-
 `redact` and `scan` over every file but the zips. **`test-results/*/error-context.md` holds what was typed into a form,
 a password included** (K-3.0-5b-1). The zipped traces are not redacted (P-70). A new artifact path must go into both the
 redact step and the upload list; `scripts/ci/e2e-real-workflow.test.js` pins both.
+
+**The release gate of custom forms (P7-1, P7-2; project `forms`).** `e2e-real/forms/*.spec.js` (tests M1-1 to M1-15 of
+the data pipeline plan) runs after `real`. These specs write, so they use `forms/support/test.js`, not `support/test.js`:
+it aborts requests to other machines and fails on an uncaught page error, and lets writes through. Each file makes its
+own datasets and projects, named `(e2e <run id>)`; run one file alone with `E2E_REAL=1 npx playwright test
+--project=forms --no-deps <name>` (after `scripts/e2e-real.sh --rebuild` once, or with `npx serve` on 4175). The people
+`annotator`, `photo`, `reviewer` and `superchecker` are members of the new projects only. A `test.fail` case is an open
+defect (`K-p7-1-*`): when it starts to pass, remove the mark. A phone check must measure the controls: Label Studio's
+card clips what does not fit, so "no sideways scroll" is not enough.
 
 The first contract
 test asserts that the fixtures were recorded from the pinned backend and that the live seed manifest equals the

@@ -28,7 +28,7 @@ import CustomizedSnackbars from "../../component/common/Snackbar";
 import generateLabelConfig from "../../../../utils/LabelConfig/ConversationTranslation";
 import conversationVerificationLabelConfig from "../../../../utils/LabelConfig/ConversationVerification";
 // import keymap from "@label-studio/keymap";
-import keymap from "./keymap";
+import { keymapFor } from "./keymap";
 import JsonTable from "../../component/common/SafeJsonTable";
 import { openSafeUrl } from "../../../../utils/safeUrl";
 import {
@@ -479,7 +479,7 @@ const LabelStudioWrapper = ({
           id: taskData.id,
           data: taskData.data,
         },
-        keymap:  keymap,
+        keymap: keymapFor(projectType),
 
         onLabelStudioLoad: function (ls) {
           annotation_status.current =
@@ -1464,6 +1464,7 @@ useEffect(() => {
               <LightTooltip title={assignedUsers ? assignedUsers : ""}>
                 <Button
                   type="default"
+                  aria-label="Assigned users"
                   className="lsf-button"
                   style={{
                     minWidth: "40px",

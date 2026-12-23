@@ -27,17 +27,19 @@ test("without E2E_REAL=1 the mocked run is what it was", () => {
   }
 });
 
-test("E2E_REAL=1 serves build-real on 4175 and runs contract, then real, one worker", () => {
+test("E2E_REAL=1 serves build-real on 4175 and runs contract, then real, then forms, one worker", () => {
   const c = config({ E2E_REAL: "1", CI: "true" });
   assert.equal(path.basename(c.testDir), "e2e-real");
   assert.equal(c.workers, 1);
   assert.equal(c.fullyParallel, false);
   assert.equal(c.retries, 1);
   assert.equal(c.forbidOnly, true);
-  assert.deepEqual(c.projects.map((p) => [p.name, p.dependencies || []]), [["contract", []], ["real", ["contract"]]]);
+  assert.deepEqual(c.projects.map((p) => [p.name, p.dependencies || []]), [["contract", []], ["real", ["contract"]], ["forms", ["real"]]]);
   assert.equal(c.projects[0].testMatch, "/contract\\.spec\\.js$/");
   assert.equal(c.projects[1].testMatch, "/.*\\.spec\\.js$/");
-  assert.equal(c.projects[1].testIgnore, "/contract\\.spec\\.js$/");
+  assert.equal(c.projects[1].testIgnore, "/contract\\.spec\\.js$|[\\\\/]forms[\\\\/]/");
+  // the forms specs write, so they run after every read-only spec
+  assert.equal(c.projects[2].testMatch, "/[\\\\/]forms[\\\\/].*\\.spec\\.js$/");
   assert.equal(c.webServer.length, 1);
   assert.match(c.webServer[0].command, /^npx serve -s build-real -l tcp:\/\/127\.0\.0\.1:4175 -n --no-port-switching$/);
   assert.equal(c.webServer[0].reuseExistingServer, false);

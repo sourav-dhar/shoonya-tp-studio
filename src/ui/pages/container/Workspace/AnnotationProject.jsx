@@ -40,6 +40,7 @@ import BatchNumberField from "../../component/Project/BatchNumberField";
 import { FormControlLabel, Switch } from "@mui/material";
 import CustomQuestionsStep, { CustomCreateNotes } from "../AnnotationSchema/CustomQuestionsStep";
 import useCustomProject, { useDatasetFromAddress } from "../AnnotationSchema/useCustomProject";
+import jsonCell from "../../../../utils/jsonCell";
 
 const isNum = (str) => {
   var reg = new RegExp("^[0-9]*$");
@@ -508,9 +509,7 @@ const AnnotationProject = (props) => {
               customHeadLabelRender: customColumnHead,
               customBodyRender: (value) => {
                 if (keys.includes("json") && value !== null) {
-                  const data = JSON.stringify(value);
-                  const metadata = data.replace(/\\/g, "");
-                  return metadata;
+                  return jsonCell(value);
                 } else {
                   return value;
                 }
