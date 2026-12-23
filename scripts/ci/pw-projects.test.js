@@ -49,8 +49,8 @@ test("PW_PROJECTS overrides only the mocked list, and only outside Actions", () 
 
 test("the CLI takes the list name after flags|csv and keeps the mocked list without one", () => {
   const run = (...args) => spawnSync("node", [path.join(__dirname, "pw-projects.js"), ...args], { encoding: "utf8", env: { PATH: process.env.PATH } });
-  assert.equal(run("csv", "real").stdout.trim(), "contract,real");
-  assert.equal(run("flags", "real").stdout.trim(), "--project=contract --project=real");
+  assert.equal(run("csv", "real").stdout.trim(), "contract,real,forms");
+  assert.equal(run("flags", "real").stdout.trim(), "--project=contract --project=real --project=forms");
   assert.equal(run("csv").stdout.trim(), "desktop,mobile,csp");
   assert.equal(run("csv", "nope").status, 2);
   assert.equal(run("csv", "real", "extra").status, 2);
