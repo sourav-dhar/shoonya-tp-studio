@@ -218,19 +218,15 @@ test("an emptied number box stores no answer, and a typed 0 stays 0", async ({ a
   }
 });
 
-// DEFECT: Label Studio numbers the choices that have no key of their own, hidden questions included, in the order of
-// the form. The rating "1" therefore gets the key 3, and the keys 1 and 2 tick the hidden "Why drop it?" options.
-// The fix is in the form the backend generates (a key of its own for every level of a rating). Remove `test.fail`
-// with the fix.
+// K-p7-1-2: every choice of a generated form has a key of its own, so the hidden "Why drop it?" options no longer
+// shift the numbers of the rating.
 test("the number keys of a rating pick that number", async ({ as }) => {
   const page = await as("annotator");
   await page.goto(`/#/projects/${projectId}/task/${tasks["s-back"]}`);
   await s.ready(page, "Frank");
   await s.pick(page, "Keep");
   await page.keyboard.press("1");
-  // only the last check is expected to fail: a set-up that breaks still fails the run
-  test.fail(true, "Label Studio's automatic keys are shifted by the hidden question's options");
-  await expect(s.option(page, "1").locator("input")).toBeChecked({ timeout: 3000 });
+  await checked(page, "1");
 });
 
 const checked = (page, label) => expect(s.option(page, label).locator("input")).toBeChecked();
