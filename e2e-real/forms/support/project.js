@@ -6,7 +6,7 @@ const { choose, buildForm } = require("./owner");
 const after = (label) => `xpath=//*[normalize-space(text())="${label}"]/following::*[@role="button"][1]`;
 
 /** Creates a custom project from the create page. `stage` is the label of the page's own list. Returns the id. */
-async function createProject(page, { workspaceId, datasetId, title, form, stage, annotators }) {
+async function createProject(page, { workspaceId, datasetId, title, form, stage, annotators, beforeCreate }) {
   await page.goto(`/#/create-annotation-project/${workspaceId}?dataset=${datasetId}`);
   await page.getByRole("heading", { name: "Custom questions" }).waitFor({ timeout: 30000 });
   await page.getByRole("textbox").nth(0).fill(title);
@@ -16,6 +16,7 @@ async function createProject(page, { workspaceId, datasetId, title, form, stage,
   await choose(page, page.locator(after("Select Sampling Type:")), "Full");
   if (stage) await choose(page, page.locator(after("Project Stage:")), stage);
   if (annotators) await choose(page, page.locator(after("Annotators Per Task:")), String(annotators));
+  if (beforeCreate) await beforeCreate();
   await page.getByRole("button", { name: "Create Project" }).click();
   await page.waitForURL(/#\/projects\/\d+$/, { timeout: 30000 });
   return Number(/(\d+)$/.exec(page.url())[1]);
