@@ -4,7 +4,7 @@
  * server's statistics route; the form is read only for the options' colours and the project for its title, and the
  * page does without either.
  */
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
@@ -14,7 +14,7 @@ import GetProjectSchemaAPI from "../../../../redux/actions/api/AnnotationSchema/
 import GetProjectDetailsAPI from "../../../../redux/actions/api/ProjectDetails/GetProjectDetails";
 import { DownloadAnswers } from "../Project/CustomAnswers";
 import AgreementBadge from "./AgreementBadge";
-import QuestionStatsTable from "./QuestionStatsTable";
+import QuestionStatsTable, { share } from "./QuestionStatsTable";
 import callApi from "./callApi";
 
 const TYPE_NAMES = {
@@ -133,9 +133,10 @@ Summary.propTypes = { stats: PropTypes.object.isRequired };
 function reviewSentence(review) {
   if (!review) return "Not measured for a removed question.";
   if (!review.compared) return "No reviewed answers yet.";
-  return `Reviewers changed ${review.changed} of ${plural(review.compared, "reviewed answer")} (${Math.round(
-    (review.changed / review.compared) * 100
-  )}%).`;
+  return `Reviewers changed ${review.changed} of ${plural(review.compared, "reviewed answer")} (${share(
+    review.changed,
+    review.compared
+  )}).`;
 }
 
 function Question({ question, colours, minTasks }) {
@@ -167,6 +168,11 @@ function Question({ question, colours, minTasks }) {
             Changes in review
           </Typography>
           <Typography variant="body2">{reviewSentence(question.review)}</Typography>
+          {question.review?.compared > 0 && (
+            <Typography variant="body2">
+              Counts what differed when a review was accepted. Corrections made after work was sent back are not counted.
+            </Typography>
+          )}
         </Box>
       </Box>
     </Box>
@@ -198,9 +204,9 @@ function Figures({ stats, colours }) {
         </Typography>
       )}
       <Typography variant="body2" sx={{ mt: 2, maxWidth: "75ch" }}>
-        Counts and agreement use the answers annotators handed in, before any review. Agreement compares different
-        annotators&apos; answers to the same task, and is shown from {stats.min_tasks_for_agreement} tasks with two or
-        more answers.
+        Counts and agreement use the answers annotators handed in. An answer sent back in review and handed in again
+        counts as corrected, so it is not independent of the reviewer. Agreement compares different annotators&apos;
+        answers to the same task, and is shown from {stats.min_tasks_for_agreement} tasks with two or more answers.
         {nothingToCompare && " This project asks for one annotator per task, so there is nothing to compare."}
       </Typography>
       {stats.questions.map((question) => (
@@ -221,10 +227,16 @@ const AnswersPage = () => {
   const { id } = useParams();
   const role = useSelector((state) => state.fetchLoggedInUserData.data?.role);
   const [{ loading, stats, refusal, title, colours }, retry] = useAnswers(id);
+  const heading1 = useRef(null);
+  // the button goes while the figures are read again: the focus moves to the heading, not to nowhere
+  const tryAgain = () => {
+    heading1.current.focus();
+    retry();
+  };
 
   return (
     <Card component="main" sx={pageStyle}>
-      <Typography component="h1" variant="h3" sx={heading}>
+      <Typography component="h1" variant="h3" ref={heading1} tabIndex={-1} sx={heading}>
         Answers
       </Typography>
       {title && (
@@ -241,7 +253,7 @@ const AnswersPage = () => {
         <Box sx={{ mt: 3 }}>
           <Alert severity="error">{refusal.text}</Alert>
           {refusal.again && (
-            <Button variant="outlined" onClick={retry} sx={{ mt: 1.5 }}>
+            <Button variant="outlined" onClick={tryAgain} sx={{ mt: 1.5 }}>
               Try again
             </Button>
           )}

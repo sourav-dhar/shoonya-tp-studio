@@ -255,3 +255,42 @@ test("one reason for every option is said once, not on a row each", async () => 
   expect(region).toHaveTextContent(`Agreement on each option is not shown for any option: ${TOO_FEW}.`);
   expect(within(region).queryByRole("table", { name: "Agreement on each option" })).not.toBeInTheDocument();
 });
+
+test("does not claim the answers are free of the reviewer, and says what a change rate cannot see", async () => {
+  open();
+  const region = await card("Keep this document?");
+  expect(screen.getByText(/An answer sent back in review and handed in again/)).toBeInTheDocument();
+  expect(screen.queryByText(/before any review/)).not.toBeInTheDocument();
+  expect(region).toHaveTextContent("Corrections made after work was sent back are not counted.");
+});
+
+test("a small gap or a rare change is not rounded to none, nor almost all to all", async () => {
+  const data = copy((d) => {
+    question(d, "quality").agreement.mean_absolute_difference.value = 0.033;
+    question(d, "decision").review = { compared: 500, changed: 1, rate: 0.002 };
+    question(d, "quality").review = { compared: 200, changed: 199, rate: 0.995 };
+  });
+  open({ answer: { body: data } });
+  expect(await card("Keep this document?")).toHaveTextContent("1 of 500 reviewed answers (<1%).");
+  const rating = await card("Content quality");
+  expect(rating).toHaveTextContent("less than 0.1 points");
+  expect(rating).toHaveTextContent("199 of 200 reviewed answers (99%).");
+});
+
+test("alpha is explained, and the table of options says how many tasks it rests on", async () => {
+  open();
+  expect(await card("Keep this document?")).toHaveTextContent("1 means they always agree");
+  const several = await card("Why drop it?");
+  expect(several).toHaveTextContent("1 means they always agree");
+  expect(several).toHaveTextContent(
+    "Up to 61 tasks answered by two or more. An option added or removed part-way uses fewer, never fewer than 30."
+  );
+});
+
+test("trying again keeps the keyboard on the page", async () => {
+  let tries = 0;
+  open({ answer: () => (++tries === 1 ? { status: 500, body: {} } : { body: stats }) });
+  await screen.findByRole("alert");
+  await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(screen.getByRole("heading", { level: 1, name: "Answers" })).toHaveFocus();
+});

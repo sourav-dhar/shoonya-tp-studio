@@ -26,6 +26,10 @@ export const readingOfAlpha = (value) => {
   return "no better than chance";
 };
 
+const ABOUT_ALPHA =
+  "Alpha: 1 means they always agree, 0 means no better than giving out the same answers at random, and below 0 is " +
+  "worse than that.";
+
 const percent = (value) => `${Math.floor(value * 100 + 1e-9)}%`;
 
 const MEASURES = {
@@ -34,7 +38,7 @@ const MEASURES = {
     show: percent,
     about: "How often two annotators gave the same answer on the same task. Some of that happens by luck.",
   },
-  alpha: { name: "Agreement beyond luck (Krippendorff's alpha)", alpha: true },
+  alpha: { name: "Agreement beyond luck (Krippendorff's alpha)", alpha: true, about: ABOUT_ALPHA },
   jaccard: {
     name: "Overlap of the ticked options",
     show: percent,
@@ -45,7 +49,7 @@ const MEASURES = {
   alpha_ordinal: {
     name: "Agreement beyond luck, by order (alpha, ordinal)",
     alpha: true,
-    about: "Ratings far apart in the order count as a bigger disagreement than neighbouring ones.",
+    about: `Ratings far apart in the order count as a bigger disagreement than neighbouring ones. ${ABOUT_ALPHA}`,
   },
   alpha_interval: {
     name: "Agreement beyond luck, by distance (alpha, interval)",
@@ -54,7 +58,8 @@ const MEASURES = {
   },
   mean_absolute_difference: {
     name: "Average gap between two ratings",
-    show: (value) => `${value.toFixed(1)} points`,
+    // a real gap must not read as "0.0 points", which would say they agreed
+    show: (value) => (value > 0 && value < 0.05 ? "less than 0.1 points" : `${value.toFixed(1)} points`),
     about: "0 points means they gave the same rating.",
   },
   mean_edit_distance: {
@@ -104,7 +109,7 @@ Reading.propTypes = {
 };
 
 /** `alpha` of "ticked it or not", option by option. */
-function AlphaByOption({ options, values }) {
+function AlphaByOption({ options, values, tasks, minTasks }) {
   // one reason for all of them is said once: ten rows of the same sentence hide the figures around them
   const reasons = new Set(options.map(({ code }) => (typeof values[code]?.value === "number" ? null : values[code]?.reason)));
   const [shared] = reasons;
@@ -145,8 +150,8 @@ function AlphaByOption({ options, values }) {
         </tbody>
       </Box>
       <Typography variant="body2" sx={{ mt: 1 }}>
-        For each option: do two annotators agree on whether to tick it? Each value uses at least the minimum number of
-        tasks on which the option could be chosen.
+        For each option: do two annotators agree on whether to tick it? Up to {count(tasks, "task")} answered by two or
+        more. An option added or removed part-way uses fewer, never fewer than {minTasks}. {ABOUT_ALPHA}
       </Typography>
     </Box>
   );
@@ -155,6 +160,8 @@ function AlphaByOption({ options, values }) {
 AlphaByOption.propTypes = {
   options: PropTypes.array.isRequired,
   values: PropTypes.object.isRequired,
+  tasks: PropTypes.number.isRequired,
+  minTasks: PropTypes.number.isRequired,
 };
 
 const AgreementBadge = ({ question, minTasks }) => {
@@ -188,7 +195,9 @@ const AgreementBadge = ({ question, minTasks }) => {
           </Box>
         ))}
       </Box>
-      {agreement.alpha_by_option && <AlphaByOption options={options || []} values={agreement.alpha_by_option} />}
+      {agreement.alpha_by_option && (
+        <AlphaByOption options={options || []} values={agreement.alpha_by_option} tasks={tasks} minTasks={minTasks} />
+      )}
     </>
   );
 };
