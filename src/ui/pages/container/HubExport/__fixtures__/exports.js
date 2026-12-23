@@ -9,6 +9,14 @@ export const LICENSES = ["cc-by-4.0", "cc-by-sa-4.0", "cc-by-nc-4.0", "cc-by-nc-
 export const COVERS =
   "This licence covers the labels and the written answers only. It gives no rights over the source texts: each source keeps its own terms.";
 
+export const PUBLISH_STATEMENT = {
+  text_version: 1,
+  text:
+    "I have read the dataset card and the report of what was removed as personal data. The people whose answers are " +
+    "in this version agreed to it being shared this way, and I have the right to publish it under this licence. What " +
+    "others have downloaded cannot be taken back.",
+};
+
 export const licensingOf = (over = {}) => ({
   choices: LICENSES,
   default: "cc-by-4.0",
@@ -113,6 +121,14 @@ export const jobOf = (over = {}) => ({
   changes_since_published: null,
   stale: [],
   has_private_copy: false,
+  tag: null,
+  commit_sha: null,
+  pushed_at: null,
+  version: null,
+  repository_visibility: "private",
+  publications: [],
+  scrub_acknowledged: false,
+  publish: { statement: PUBLISH_STATEMENT, license: null, visibility_choices: [], blockers: [] },
   ...over,
 });
 
@@ -126,6 +142,38 @@ export const builtOf = (over = {}) =>
     has_private_copy: true,
     ...over,
   });
+
+export const pushedOf = (over = {}) =>
+  builtOf({
+    state: "pushed",
+    version: 1,
+    tag: "shoonya-export-1",
+    commit_sha: "0123456789abcdef0123456789abcdef01234567",
+    pushed_at: "2026-12-23T09:00:00Z",
+    files_until: null,
+    publish: {
+      statement: PUBLISH_STATEMENT,
+      license: "cc-by-4.0",
+      visibility_choices: ["gated", "public"],
+      blockers: [],
+    },
+    ...over,
+  });
+
+export const publicationOf = (over = {}) => ({
+  id: 1,
+  visibility: "gated",
+  license: "cc-by-4.0",
+  state: "pending",
+  statement_version: 1,
+  requested_by_id: 1,
+  requested_by: "Asha Debbarma",
+  requested_at: "2026-12-23T09:10:00Z",
+  finished_at: null,
+  error_message: "",
+  may_be_public: false,
+  ...over,
+});
 
 /** A job as the list gives it: without the report. */
 export const listedOf = (job) => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { GetExportAPI, GetExportOptionsAPI, ListExportsAPI } from "../../../../redux/actions/api/Hub/HubExportAPI";
 import callApi from "../AnnotationSchema/callApi";
-import { ACTIVE } from "./exportModel";
+import { isWorking } from "./exportModel";
 
 const FIRST_DELAY = 2000;
 const LONGEST_DELAY = 10000;
@@ -77,7 +77,7 @@ export function useExportList(projectId) {
   }, []);
 
   // only the open export is watched closely: the others' lines are read again while the server works on them
-  const unfinished = Boolean(view.jobs?.some((job) => ACTIVE.includes(job.state)));
+  const unfinished = Boolean(view.jobs?.some(isWorking));
   useEffect(() => {
     if (!unfinished) return undefined;
     let live = true;
@@ -101,7 +101,10 @@ export function useExportList(projectId) {
   return { ...view, note, reload: () => read(1), more: () => read(view.page + 1) };
 }
 
-/** One export with its report, asked for again every 2 s (backing off to 10 s) while the server works on it. */
+/**
+ * One export with its report, asked for again every 2 s (backing off to 10 s) while the server works on it, a waiting
+ * publication included.
+ */
 export function useExportJob(id) {
   const [view, setView] = useState({ id: null, job: null, error: "" });
   const [round, setRound] = useState(0);
@@ -116,7 +119,7 @@ export function useExportJob(id) {
       if (read) setView({ id, job: answer.data, error: "" });
       else setView((before) => ({ id, job: before.job, error: messageOf(answer) }));
       // an export that may not be read will not become readable by asking again
-      const goOn = read ? ACTIVE.includes(answer.data.state) : ![401, 403, 404].includes(answer.status);
+      const goOn = read ? isWorking(answer.data) : ![401, 403, 404].includes(answer.status);
       if (goOn) timer = setTimeout(() => ask(Math.min(delay * 1.5, LONGEST_DELAY)), delay);
     };
     if (id) ask(FIRST_DELAY);
@@ -127,7 +130,12 @@ export function useExportJob(id) {
   }, [id, round]);
 
   const reload = useCallback(() => setRound((number) => number + 1), []);
+  /** The export as a push or a publication answered it: shown at once, and asked about again. */
+  const take = useCallback((known) => {
+    setView({ id: known.id, job: known, error: "" });
+    setRound((number) => number + 1);
+  }, []);
   // nothing of the export that was open before is shown under this one
   const job = view.job?.id === id ? view.job : null;
-  return { job, error: view.id === id ? view.error : "", reload };
+  return { job, error: view.id === id ? view.error : "", reload, take };
 }

@@ -1,5 +1,6 @@
 /**
- * The routes of an export to Hugging Face and of the exclusion list (backend `hub/export_views.py`, card P5-1b). Sent
+ * The routes of an export to Hugging Face and of the exclusion list (backend `hub/export_views.py`, cards P5-1b and
+ * P5-3b). Sent
  * with fetch (`callApi`), as the import's: the message a person needs is in the body of a refusal.
  */
 import API from "../../../api";
@@ -49,6 +50,27 @@ export class ListExportsAPI extends HubExportAPI {
 export class GetExportAPI extends HubExportAPI {
   constructor(id) {
     super("GET", `exports/${segment(id)}/`);
+  }
+}
+
+/** The same export, saying that whoever asks has looked at its report of what was removed: publishing needs that. */
+export class AcknowledgeScrubAPI extends HubExportAPI {
+  constructor(id) {
+    super("GET", `exports/${segment(id)}/?acknowledge_scrub=1`);
+  }
+}
+
+/** Sends a built export into its private repository. */
+export class PushExportAPI extends HubExportAPI {
+  constructor(id) {
+    super("POST", `exports/${segment(id)}/push/`, {});
+  }
+}
+
+/** Makes the repository of a sent version gated or public. */
+export class PublishExportAPI extends HubExportAPI {
+  constructor(id, body) {
+    super("POST", `exports/${segment(id)}/publish/`, body);
   }
 }
 

@@ -5,8 +5,8 @@ import { Lines, textStyle } from "./parts";
 
 /** How far a later publication could take an export with these terms (hub/licenses.py). */
 export function reachOf(visibility = []) {
-  if (visibility.includes("public")) return "Private. Publishing, when it arrives, can make it gated or public.";
-  if (visibility.includes("gated")) return "Private. Publishing, when it arrives, can make it gated at most.";
+  if (visibility.includes("public")) return "Private at first. Publishing can make it gated or public.";
+  if (visibility.includes("gated")) return "Private at first. Publishing can make it gated at most.";
   return "Private, and it has to stay private.";
 }
 

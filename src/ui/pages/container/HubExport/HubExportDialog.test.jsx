@@ -1,6 +1,6 @@
 /**
  * Export to Hugging Face, the preparation (card P5-4a): what is asked for, what the build reports before anything
- * could go out, the private copy and the exclusion list. There is no publishing yet (P5-3b, P5-4b).
+ * could go out, the private copy and the exclusion list. Sending and publishing are in `HubPublish.test.jsx`.
  */
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -90,11 +90,12 @@ it("asks nothing before the button is pressed", () => {
   expect(http.calls).toHaveLength(0);
 });
 
-it("says from the start that nothing is sent to Hugging Face, and has no button to publish", async () => {
+it("says from the start that building sends nothing, and offers no publishing before there is a version", async () => {
   await open();
   await screen.findByRole("textbox", { name: /^Repository name/ });
-  expect(screen.getByText(/Nothing is sent to Hugging Face/)).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: /publish|push|upload/i })).not.toBeInTheDocument();
+  expect(screen.getByText(/Building sends nothing to Hugging Face/)).toBeInTheDocument();
+  expect(screen.queryByText(/publishing is not available/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /publish|send|upload/i })).not.toBeInTheDocument();
 });
 
 it("shows the statement to confirm and sends exactly what was chosen, once", async () => {
@@ -214,7 +215,7 @@ it("states the licence and why, and that every export is private first", async (
   expect(section.getByText("cc-by-nc-4.0")).toBeInTheDocument();
   expect(section.getByText(COMMUNITY.reasons[0])).toBeInTheDocument();
   expect(section.getByText(licensing.covers)).toBeInTheDocument();
-  expect(section.getByText(/Private\. Publishing, when it arrives, can make it gated at most\./)).toBeInTheDocument();
+  expect(section.getByText(/Private at first\. Publishing can make it gated at most\./)).toBeInTheDocument();
 });
 
 it("an export with no licence to choose is private only", async () => {

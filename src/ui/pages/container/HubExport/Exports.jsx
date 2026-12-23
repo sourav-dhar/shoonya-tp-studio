@@ -4,6 +4,7 @@ import PropTypes from "prop-types";
 import { Alert, Box, Button, LinearProgress, Typography } from "@mui/material";
 import { tokens } from "../../../theme/tokens";
 import ExportReview from "./ExportReview";
+import RevisionHistory from "./RevisionHistory";
 import { standingOf, when } from "./exportModel";
 import { Standing, textStyle } from "./parts";
 import { useExportJob } from "./useExports";
@@ -26,9 +27,9 @@ const rowStyle = {
   "&[aria-current=true]": { borderLeftColor: tokens.color.forest, bgcolor: tokens.color.white },
 };
 
-const Exports = ({ list, selected, onSelect, changes, owner }) => {
+const Exports = ({ list, selected, onSelect, changes, owner, onNewName }) => {
   const open = useExportJob(selected);
-  const { reload } = open;
+  const { reload, take } = open;
   const { note } = list;
   useEffect(() => {
     if (open.job) note(open.job);
@@ -86,7 +87,15 @@ const Exports = ({ list, selected, onSelect, changes, owner }) => {
       {selected && !open.job && !open.error && <LinearProgress aria-label="Reading the export" />}
       {open.job && (
         <Box sx={{ borderTop: `2px solid ${tokens.color.forest}`, pt: 2 }}>
-          <ExportReview key={open.job.id} job={open.job} owner={owner} />
+          <ExportReview
+            key={open.job.id}
+            job={open.job}
+            owner={owner}
+            onTake={take}
+            onReload={reload}
+            onNewName={onNewName}
+          />
+          <RevisionHistory jobs={jobs} repoId={open.job.repo_id} more={list.jobs.length < list.total} />
         </Box>
       )}
     </>
@@ -107,6 +116,7 @@ Exports.propTypes = {
   /** how often the exclusion list was changed while the window was open */
   changes: PropTypes.number.isRequired,
   owner: PropTypes.bool.isRequired,
+  onNewName: PropTypes.func.isRequired,
 };
 
 export default Exports;

@@ -43,7 +43,7 @@ const tabStyle = {
   "@media (max-width:550px)": { fontSize: "0.875rem", mr: 0 },
 };
 
-const NewExport = ({ owner, projectId, options, community, listChanges, onCommunity, onBuilt, onUnsure }) => {
+const NewExport = ({ owner, projectId, options, community, listChanges, newName, onCommunity, onBuilt, onUnsure }) => {
   if (!owner) {
     return (
       <Alert severity="info">
@@ -67,6 +67,7 @@ const NewExport = ({ owner, projectId, options, community, listChanges, onCommun
             options={options}
             community={community}
             listChanges={listChanges}
+            newName={newName}
             onCommunity={onCommunity}
             onBuilt={onBuilt}
             onUnsure={onUnsure}
@@ -88,14 +89,15 @@ NewExport.propTypes = {
   options: PropTypes.object.isRequired,
   community: PropTypes.bool.isRequired,
   listChanges: PropTypes.number.isRequired,
+  newName: PropTypes.object,
   onCommunity: PropTypes.func.isRequired,
   onBuilt: PropTypes.func.isRequired,
   onUnsure: PropTypes.func.isRequired,
 };
 
 /**
- * Export to Hugging Face, the preparation (card P5-4a): build the files on this server, read what they hold, and keep
- * the list of people who are left out. Publishing has no route yet (P5-3b), so there is no way to publish here.
+ * Export to Hugging Face (cards P5-4a, P5-4b): build the files on this server, read what they hold, send them to a
+ * private repository, let the owner make it gated or public, and keep the list of people who are left out.
  */
 const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClose }) => {
   const theme = useTheme();
@@ -109,6 +111,8 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
   const [selected, setSelected] = useState(null);
   const [visited, setVisited] = useState(false);
   const [changes, setChanges] = useState(0);
+  /** `{ instead }`, a new object each time a new repository name is asked for */
+  const [newName, setNewName] = useState(null);
 
   // the newest export is where the work stands: it is opened first
   useEffect(() => {
@@ -210,8 +214,8 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
       <DialogContent ref={content} sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
         {/* inside the part that scrolls: on a phone the fixed head stays short */}
         <Typography variant="body2" sx={{ ...textStyle, mb: 2 }}>
-          Build the files here and read what they would hold. Nothing is sent to Hugging Face: publishing is not
-          available in this version.
+          Build the files here and read what they hold. Building sends nothing to Hugging Face. A built version can
+          then go to a private repository, and the organisation&apos;s owner can make that gated or public.
         </Typography>
         {chosen === null && <LinearProgress aria-label="Reading the exports" />}
         {panel(
@@ -223,6 +227,7 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
               options={options}
               community={community}
               listChanges={changes}
+              newName={newName}
               onCommunity={setCommunity}
               onBuilt={built}
               onUnsure={unsure}
@@ -231,7 +236,17 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
         )}
         {panel(
           "exports",
-          <Exports list={list} selected={selected} onSelect={setSelected} changes={changes} owner={owner} />
+          <Exports
+            list={list}
+            selected={selected}
+            onSelect={setSelected}
+            changes={changes}
+            owner={owner}
+            onNewName={(instead) => {
+              setNewName({ instead });
+              show("new");
+            }}
+          />
         )}
         {panel(
           "people",

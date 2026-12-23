@@ -5,9 +5,12 @@ import { PrivateCopyAPI } from "../../../../redux/actions/api/Hub/HubExportAPI";
 import { tokens } from "../../../theme/tokens";
 import { Fact, Facts } from "../HubImport/Facts";
 import { saveFile } from "../Project/answerDownload";
-import { ACTIVE, count, hasExpired, leftOutLines, placeOf, standingOf, warningsOf, when } from "./exportModel";
+import { ACTIVE, count, hasExpired, leftOutLines, placeOf, repoUrl, standingOf, warningsOf, when } from "./exportModel";
 import { Lines, Part, Standing, headingStyle, textStyle } from "./parts";
+import { openSafeUrl } from "../../../../utils/safeUrl";
 import { Why, reachOf } from "./Licensing";
+import Publication from "./Publication";
+import Push from "./Push";
 
 const WORKING = {
   queued: "Waiting for the build to start.",
@@ -183,11 +186,16 @@ const Report = ({ job }) => {
 
 Report.propTypes = { job: PropTypes.object.isRequired };
 
-/** One export: where it stands and, once built, what it holds. */
-const ExportReview = ({ job, owner }) => {
+/** One export: where it stands, what it holds once built, and where it went. */
+const ExportReview = ({ job, owner, onTake, onReload, onNewName }) => {
   const working = ACTIVE.includes(job.state);
   const expired = hasExpired(job);
   const { consent, stale = [] } = job;
+  // a server from before publishing sends no `publish`: then nothing about sending or publishing is shown
+  const routes = Boolean(job.publish);
+  const pushed = job.state === "pushed";
+  const everOut = job.publications?.length > 0 || (job.repository_visibility || "private") !== "private";
+  const sendable = routes && job.state === "built" && !expired && stale.length === 0;
 
   return (
     <Box>
@@ -210,6 +218,22 @@ const ExportReview = ({ job, owner }) => {
         )}
       </Box>
       {working && <LinearProgress aria-label={WORKING[job.state]} sx={{ mt: 1 }} />}
+      {job.state === "built" && job.error_message && (
+        <Alert severity="warning" sx={{ mt: 2 }}>
+          {/* the server cannot always tell whether the files arrived: its words say what it knows */}
+          <AlertTitle>The last push was not confirmed</AlertTitle>
+          <bdi>{job.error_message}</bdi>
+          <Box>
+            <Button
+              variant="outlined"
+              onClick={() => openSafeUrl(repoUrl(job.repo_id))}
+              sx={{ width: { xs: "100%", sm: "auto" }, mt: 1 }}
+            >
+              Look at the repository on Hugging Face
+            </Button>
+          </Box>
+        </Alert>
+      )}
       {job.state === "failed" && (
         <Alert severity="error" sx={{ mt: 2 }}>
           <AlertTitle>The export could not be built</AlertTitle>
@@ -230,8 +254,14 @@ const ExportReview = ({ job, owner }) => {
       )}
       {!expired && job.state === "built" && job.files_until && (
         <Typography variant="body2" sx={{ mt: 1 }}>
-          The built files are kept until {when(job.files_until)}. Nothing has been sent to Hugging Face.
+          The built files are kept until {when(job.files_until)}.
+          {!job.error_message && !job.version && " Nothing has been sent to Hugging Face."}
         </Typography>
+      )}
+
+      {/* where it went comes first; for a built one, what it holds comes before sending it */}
+      {routes && (pushed || everOut) && (
+        <Publication job={job} owner={owner} onTake={onTake} onReload={onReload} onNewName={onNewName} />
       )}
 
       {job.report && <Report job={job} />}
@@ -247,11 +277,19 @@ const ExportReview = ({ job, owner }) => {
         </Part>
       )}
 
+      {sendable && <Push job={job} onTake={onTake} onReload={onReload} />}
+
       {owner && job.has_private_copy && <PrivateCopy id={job.id} />}
     </Box>
   );
 };
 
-ExportReview.propTypes = { job: PropTypes.object.isRequired, owner: PropTypes.bool.isRequired };
+ExportReview.propTypes = {
+  job: PropTypes.object.isRequired,
+  owner: PropTypes.bool.isRequired,
+  onTake: PropTypes.func.isRequired,
+  onReload: PropTypes.func.isRequired,
+  onNewName: PropTypes.func.isRequired,
+};
 
 export default ExportReview;
