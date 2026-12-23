@@ -87,6 +87,16 @@ describe("formFileText", () => {
     expect(text).toBe('{\n  "format": 1,\n  "title": "A"\n}\n');
   });
 
+  test("leaves room for the words the request puts around it", () => {
+    // indented, this is within the file limit but over the request limit once it is wrapped
+    const filler = "a".repeat(MAX_FORM_BYTES - 20);
+    const schema = { title: filler };
+    const indented = bytes(`${JSON.stringify(schema, null, 2)}\n`);
+    expect(indented).toBeLessThanOrEqual(MAX_FORM_BYTES);
+    expect(indented).toBeGreaterThan(MAX_FORM_BYTES - '{"schema":}'.length);
+    expect(formFileText(schema)).toBe(JSON.stringify(schema));
+  });
+
   test("is written without spaces when spaces would take it over the limit", () => {
     const schema = { title: "x", list: Array.from({ length: 4000 }, () => ({ a: 1 })) };
     expect(bytes(JSON.stringify(schema, null, 2))).toBeGreaterThan(MAX_FORM_BYTES);
@@ -114,8 +124,16 @@ describe("formFileName", () => {
 
 describe("readFormFile", () => {
   test("gives the document of a JSON file, with or without a byte order mark", async () => {
-    await expect(readFormFile(fileOf('{"title":"A"}'))).resolves.toEqual({ ok: true, document: { title: "A" } });
-    await expect(readFormFile(fileOf('\uFEFF{"title":"ব"}'))).resolves.toEqual({ ok: true, document: { title: "ব" } });
+    await expect(readFormFile(fileOf('{"title":"A"}'))).resolves.toEqual({
+      ok: true,
+      document: { title: "A" },
+      text: '{"title":"A"}',
+    });
+    await expect(readFormFile(fileOf('\uFEFF{"title":"ব"}'))).resolves.toEqual({
+      ok: true,
+      document: { title: "ব" },
+      text: '{"title":"ব"}',
+    });
   });
 
   test("refuses a file over 64 KB without reading it", async () => {
