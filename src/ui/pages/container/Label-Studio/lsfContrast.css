@@ -1,0 +1,18 @@
+/* Four things Label Studio 1.4.0 draws below 4.5:1 (K-p7-1-3): the initials, the row id, the annotation counter and
+   the primary button. Both copies of Label Studio use these class names. Label Studio adds its own styles as it loads,
+   so each rule is more specific than those. */
+.label-studio-root .lsf-userpic .lsf-userpic__username {
+  color: #595959;
+  opacity: 1;
+}
+.label-studio-root .lsf-annotations-list .lsf-annotations-list__entity-id,
+.label-studio-root .lsf-annotations-list .lsf-annotations-list__counter {
+  color: #666666;
+  opacity: 1;
+}
+.label-studio-root .lsf-button.lsf-button_look_primary:not([disabled]) {
+  background-color: #0070c0;
+}
+.label-studio-root .lsf-button.lsf-button_look_primary:not([disabled]):hover {
+  background-color: #005f99;
+}
