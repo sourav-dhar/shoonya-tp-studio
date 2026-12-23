@@ -2,7 +2,7 @@
  * Export to Hugging Face, the preparation (card P5-4a): what is asked for, what the build reports before anything
  * could go out, the private copy and the exclusion list. There is no publishing yet (P5-3b, P5-4b).
  */
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
 import { mockHttp } from "../../../../test-utils/http";
@@ -471,4 +471,170 @@ it("stays on the tab that was pressed while the exports were still being read", 
   await waitFor(() => expect(tab("Exports")).toHaveTextContent("Exports (1)"));
   expect(tab("New export")).toHaveAttribute("aria-selected", "true");
   expect(await screen.findByRole("textbox", { name: /^Repository name/ })).toBeInTheDocument();
+});
+
+// what an independent review of the branch found
+describe("what the screen says stays true", () => {
+  const addRatan = async (user) => {
+    await user.click(tab("Left-out people"));
+    await user.type(await screen.findByRole("combobox", { name: "Person" }), "Ratan");
+    await user.click(await screen.findByRole("option", { name: /Ratan Tripura/ }));
+    await user.click(screen.getByRole("button", { name: "Add to the list" }));
+    await screen.findByText("Ratan Tripura was added to the list.");
+  };
+
+  it("a changed exclusion list reads the figures again and takes the tick away", async () => {
+    let people = 0;
+    const { user } = await open({
+      options: () => ({ body: optionsOf({ excluded_people: people }) }),
+      routes: {
+        "POST /hub/exclusions/": () => {
+          people = 1;
+          return { status: 201, body: exclusionOf() };
+        },
+      },
+    });
+    await screen.findByRole("textbox", { name: /^Repository name/ });
+    await user.click(consent());
+    await addRatan(user);
+    await user.click(tab("New export"));
+    expect(await screen.findByText(/1 person is on the exclusion list/)).toBeInTheDocument();
+    expect(consent()).not.toBeChecked();
+    expect(build()).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("builds nothing while the licences shown do not belong to what is ticked", async () => {
+    let fail = true;
+    const { user } = await open({
+      options: ({ url }) => {
+        const community = url.includes("community_texts=true");
+        if (community && fail) return { status: 500, body: {} };
+        return { body: optionsOf({ own_texts: 12, licensing: community ? COMMUNITY : PRIVATE_ONLY }) };
+      },
+    });
+    await screen.findByRole("textbox", { name: /^Repository name/ });
+    await user.type(nameBox(), "keep-or-drop");
+    await user.click(screen.getByRole("checkbox", { name: /12 texts that are not from Hugging Face/ }));
+    await screen.findByText("The server answered with an error (500).");
+    await user.click(consent());
+    expect(build()).toHaveAttribute("aria-disabled", "true");
+    await user.click(build());
+    expect(sent("POST")).toHaveLength(0);
+
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("radio", { name: "cc-by-nc-4.0" })).toBeChecked();
+    expect(build()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("does not say an export was not started when no answer came", async () => {
+    const { user } = await open({ routes: { "POST /hub/exports/": { status: 504, body: {} } } });
+    await screen.findByRole("textbox", { name: /^Repository name/ });
+    await user.type(nameBox(), "keep-or-drop");
+    await user.click(consent());
+    await user.click(build());
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("It is not known whether the export was started");
+    expect(alert).not.toHaveTextContent("The export was not started");
+  });
+
+  it("keeps what was learnt of an export on its line when another is opened", async () => {
+    const older = jobOf({ id: 4, state: "failed", repo_id: "tripura-data/first-try", error_message: "It failed." });
+    const { user } = await open({
+      jobs: [jobOf({ state: "queued" }), older],
+      routes: { "GET /hub/exports/5/": { body: builtOf() } },
+    });
+    await screen.findByRole("region", { name: "Consent" });
+    await user.click(screen.getByRole("button", { name: /first-try/ }));
+    await screen.findByText("It failed.");
+    const line = screen.getByRole("button", { name: /keep-or-drop/ });
+    expect(line).toHaveTextContent("Ready to review");
+    expect(line).not.toHaveTextContent("Waiting");
+  });
+
+  it("asks again about an unfinished export that is not the open one", async () => {
+    jest.useFakeTimers();
+    let state = "building";
+    const older = jobOf({ id: 4, state: "failed", repo_id: "tripura-data/first-try", error_message: "It failed." });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    http = mockHttp({
+      "GET /hub/exports/options/*": { body: optionsOf() },
+      "GET /hub/exports/": () => ({ body: pageOf([listedOf(jobOf({ state })), listedOf(older)]) }),
+      "GET /hub/exports/5/": () => ({ body: jobOf({ state }) }),
+      "GET /hub/exports/4/": { body: older },
+    });
+    renderWithProviders(<HubExportButton projectId="9" />, { role: 5 });
+    await user.click(screen.getByRole("button", { name: "Export to Hugging Face" }));
+    await user.click(await screen.findByRole("button", { name: /first-try/ }));
+    state = "built";
+    await act(async () => {
+      jest.advanceTimersByTime(11000);
+    });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /keep-or-drop/ })).toHaveTextContent("Ready to review")
+    );
+  });
+
+  it("says that the members could not be read, and can ask again", async () => {
+    let fail = true;
+    const { user } = await open({
+      routes: { "GET /organizations/2/users/": () => (fail ? { status: 500, body: {} } : { body: MEMBERS }) },
+    });
+    await user.click(tab("Left-out people"));
+    expect(await screen.findByText(/The members could not be read/)).toBeInTheDocument();
+    fail = false;
+    await user.click(screen.getByRole("button", { name: "Read the members again" }));
+    await user.type(screen.getByRole("combobox", { name: "Person" }), "Mina");
+    expect(await screen.findByRole("option", { name: /Mina Reang/ })).toBeInTheDocument();
+    expect(screen.queryByText(/The members could not be read/)).not.toBeInTheDocument();
+  });
+
+  it("does not show one export's error under another", async () => {
+    const older = jobOf({ id: 4, state: "failed", repo_id: "tripura-data/first-try", error_message: "It failed." });
+    const { user } = await open({
+      jobs: [builtOf(), older],
+      routes: { "GET /hub/exports/5/": { status: 404, body: { message: "Not found." } } },
+    });
+    await screen.findByText("Not found.");
+    const answered = global.fetch;
+    global.fetch = (url, init) =>
+      String(url).endsWith("/exports/4/") ? new Promise(() => {}) : answered(url, init);
+    await user.click(screen.getByRole("button", { name: /first-try/ }));
+    expect(screen.queryByText("Not found.")).not.toBeInTheDocument();
+  });
+
+  it("does not claim that nothing was left out when the form's guidance was", async () => {
+    const report = reportOf({
+      left_out: { without_final_answer: 0, withdrawn: 0, without_record: 0, excluded: 0, restricted_source: 0 },
+      contacts: { email: 0, phone: 0 },
+    });
+    const job = builtOf({ report, options: { leave_out_guidance: true } });
+    await open({ jobs: [job] });
+    const list = await screen.findByRole("list", { name: "What was left out" });
+    expect(within(list).getByText("The form's instructions, descriptions and placeholders")).toBeInTheDocument();
+  });
+
+  it("takes a person off the list once, however often the button is pressed", async () => {
+    const { user } = await open({
+      routes: {
+        "GET /hub/exclusions/": { body: pageOf([exclusionOf()]) },
+        "DELETE /hub/exclusions/3/": { status: 204, body: null },
+      },
+    });
+    const errors = jest.spyOn(console, "error");
+    const thrown = [];
+    const caught = (event) => thrown.push(event.error);
+    window.addEventListener("error", caught);
+    await user.click(tab("Left-out people"));
+    await user.click(await screen.findByRole("button", { name: "Remove Ratan Tripura" }));
+    const take = screen.getByRole("button", { name: "Take off the list" });
+    fireEvent.click(take);
+    // the window is still fading out: a second press lands on it
+    fireEvent.click(take);
+    expect(screen.queryByText(/A deleted account/)).not.toBeInTheDocument();
+    await waitFor(() => expect(sent("DELETE")).toHaveLength(1));
+    window.removeEventListener("error", caught);
+    expect(thrown).toEqual([]);
+    errors.mockRestore();
+  });
 });
