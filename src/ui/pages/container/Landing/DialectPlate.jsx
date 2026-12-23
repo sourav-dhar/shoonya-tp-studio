@@ -20,7 +20,7 @@ const ONE_ROW = "@media (min-width: 672px) and (max-width: 1023px), (min-width: 
  */
 export default function DialectPlate({ sx }) {
   const plateRef = useRef(null);
-  const selection = useSelection();
+  const selection = useSelection("bn-x-agartala");
 
   return (
     <Box

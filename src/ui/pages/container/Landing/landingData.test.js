@@ -7,6 +7,7 @@ const EXPECTED_CODES = [
   "rmz",
   "lus",
   "grt",
+  "mni",
   "bpy",
   "x-halam",
   "x-reang",
@@ -19,8 +20,8 @@ const EXPECTED_CODES = [
 ];
 
 describe("landing data", () => {
-  it("lists the 14 fork languages in order starting with Kokborok", () => {
-    expect(LANGUAGES).toHaveLength(14);
+  it("lists the 15 fork languages in order starting with Kokborok", () => {
+    expect(LANGUAGES).toHaveLength(15);
     expect(LANGUAGES[0].code).toBe("trp");
     expect(LANGUAGES.map((l) => l.code)).toEqual(EXPECTED_CODES);
   });

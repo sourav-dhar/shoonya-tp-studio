@@ -26,6 +26,7 @@ export const LANGUAGES = [
   { code: "rmz", name: "Mog", datasets: [] },
   { code: "lus", name: "Mizo", datasets: [] },
   { code: "grt", name: "Garo", datasets: [] },
+  { code: "mni", name: "Manipuri", datasets: [] },
   {
     code: "bpy",
     name: "Bishnupriya",
@@ -53,7 +54,15 @@ export const DIALECTS = [
   ["oak", "Noakhali"],
   ["ctg", "Chittagonian"],
   ["bn-x-cumilla", "Cumilla"],
-].map(([code, name]) => ({ code, name, kind: "dialect", datasets: [] }));
+].map(([code, name]) => ({
+  code,
+  name,
+  kind: "dialect",
+  datasets: [],
+  // Shown in the marker colour and open on arrival, as Kokborok is among the languages (the owner's choice; it has
+  // no data yet, and its detail says so).
+  ...(code === "bn-x-agartala" && { featured: true }),
+}));
 
 export const totalItems = (language) =>
   language.datasets.reduce((sum, dataset) => sum + dataset.count, 0);
