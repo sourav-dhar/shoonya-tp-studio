@@ -97,18 +97,18 @@ test("the Bengali dialects are their own group, and a press shows the dialect", 
 });
 
 // Every dialect name fits on one line of its own cell at the default text size.
-for (const [width, height] of [
-  [1440, 900],
-  [1024, 768],
-  [768, 1024],
-  [390, 844],
-  [360, 740],
-]) {
-  test(`dialect names are not broken across lines at ${width}x${height}`, async ({ page }) => {
-    test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
+// One test that sets each size itself, so it runs (never skips) on both projects.
+test("dialect names are not broken across lines at any width", async ({ page }) => {
+  const plots = page.getByRole("group", { name: "Bengali dialects" }).getByRole("button");
+  await expect(plots).toHaveCount(7);
+  for (const [width, height] of [
+    [1440, 900],
+    [1024, 768],
+    [768, 1024],
+    [390, 844],
+    [360, 740],
+  ]) {
     await page.setViewportSize({ width, height });
-    const plots = page.getByRole("group", { name: "Bengali dialects" }).getByRole("button");
-    await expect(plots).toHaveCount(7);
     const broken = await plots.evaluateAll((buttons) =>
       buttons
         .map((button) => button.querySelector('span[lang="en"]'))
@@ -119,9 +119,9 @@ for (const [width, height] of [
         })
         .map((name) => name.textContent)
     );
-    expect(broken).toEqual([]);
-  });
-}
+    expect(broken, `broken names at ${width}px`).toEqual([]);
+  }
+});
 
 test("onboarding steps sit below the sheet", async ({ page }) => {
   const steps = page.getByRole("list", { name: "Steps to take part" });
