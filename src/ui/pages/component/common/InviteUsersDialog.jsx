@@ -1,3 +1,4 @@
+import { useSelector } from "react-redux";
 import Autocomplete from "@mui/material/Autocomplete";
 import Button from "@mui/material/Button";
 import CircularProgress from "@mui/material/CircularProgress";
@@ -16,6 +17,7 @@ import AddIcon from '@mui/icons-material/Add';
 import CustomButton from "./Button";
 import DatasetStyle from "../../../styles/Dataset";
 import UserRolesList from "../../../../utils/UserMappedByRole/UserRolesList";
+import assignableRoles from "../../../../utils/UserMappedByRole/assignableRoles";
 
 const InviteUsersDialog = ({
   handleDialogClose,
@@ -40,6 +42,7 @@ const InviteUsersDialog = ({
 
   
   const classes = DatasetStyle();
+  const signedInRole = useSelector((state) => state.fetchLoggedInUserData.data?.role);
 
 
   const handleFileChange = (event) => {
@@ -181,7 +184,7 @@ const InviteUsersDialog = ({
             onChange={(e) => setUserType(e.target.value)}
             label="Select user role"
           >
-            {Object.keys(UserRolesList).map((el) => (
+            {assignableRoles(signedInRole).map((el) => (
               <MenuItem key={el} value={el}>
                 {UserRolesList[el]}
               </MenuItem>

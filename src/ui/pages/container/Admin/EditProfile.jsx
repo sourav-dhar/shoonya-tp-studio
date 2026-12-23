@@ -20,6 +20,7 @@ import APITransport from "../../../../redux/actions/apitransport/apitransport";
 import FetchLanguagesAPI from "../../../../redux/actions/api/UserManagement/FetchLanguages.js";
 import { MenuProps } from "../../../../utils/utils";
 import UserRolesList from "../../../../utils/UserMappedByRole/UserRolesList";
+import assignableRoles from "../../../../utils/UserMappedByRole/assignableRoles";
 
 const participationTypes = [
   { name: "FULL TIME", value: 1 },
@@ -51,6 +52,9 @@ const EditProfile = (props) => {
   const classes = DatasetStyle();
   const dispatch = useDispatch();
   const [languageOptions, setLanguageOptions] = useState([]);
+  // The role the person had when the form opened: what may be offered does not change while it is edited.
+  const [roleOnOpen] = useState(Role);
+  const signedInRole = useSelector((state) => state.fetchLoggedInUserData.data?.role);
 
   const LanguageList = useSelector((state) => state.fetchLanguages.data);
 
@@ -222,7 +226,7 @@ const EditProfile = (props) => {
               }}
               MenuProps={MenuProps}
             >
-              {Object.keys(UserRolesList).map((el) => (
+              {assignableRoles(signedInRole, roleOnOpen).map((el) => (
                 <MenuItem key={el} value={el}>
                   {UserRolesList[el]}
                 </MenuItem>
