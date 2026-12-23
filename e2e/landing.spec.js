@@ -80,7 +80,8 @@ test("join shows the invitation text", async ({ page }) => {
   // The e2e build has no REACT_APP_JOIN_EMAIL: no link, but no dead end either.
   await expect(dialog.getByText(/ask the person who invited you/i)).toBeVisible();
   await expect(dialog.getByText(/not set up yet/i)).toBeVisible();
-  await expect(dialog.getByRole("link", { name: "Email us to join" })).toHaveCount(0);
+  await expect(dialog.getByRole("link")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Copy address" })).toHaveCount(0);
 });
 
 test("onboarding steps sit below the sheet", async ({ page }) => {

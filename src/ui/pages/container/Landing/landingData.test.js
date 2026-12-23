@@ -57,21 +57,29 @@ describe("landing data", () => {
 
 describe("getJoinContact", () => {
   it("returns nulls when unset", () => {
-    expect(getJoinContact({})).toEqual({ email: null, href: null });
-    expect(getJoinContact({ REACT_APP_JOIN_EMAIL: "  " })).toEqual({
-      email: null,
-      href: null,
-    });
-    expect(getJoinContact({ REACT_APP_JOIN_EMAIL: "" })).toEqual({
-      email: null,
-      href: null,
-    });
+    const none = { email: null, href: null, gmailHref: null };
+    expect(getJoinContact({})).toEqual(none);
+    expect(getJoinContact({ REACT_APP_JOIN_EMAIL: "  " })).toEqual(none);
+    expect(getJoinContact({ REACT_APP_JOIN_EMAIL: "" })).toEqual(none);
   });
 
   it("builds a mailto link", () => {
     expect(getJoinContact({ REACT_APP_JOIN_EMAIL: " team@example.org " })).toEqual({
       email: "team@example.org",
       href: "mailto:team@example.org",
+      gmailHref:
+        "https://mail.google.com/mail/?view=cm&fs=1&to=team%40example.org",
     });
+  });
+
+  it("encodes the address in the Gmail compose URL", () => {
+    const { gmailHref } = getJoinContact({
+      REACT_APP_JOIN_EMAIL: "team+join&x=1@example.org",
+    });
+    const url = new URL(gmailHref);
+    expect(url.origin + url.pathname).toBe("https://mail.google.com/mail/");
+    expect(url.searchParams.get("to")).toBe("team+join&x=1@example.org");
+    expect([...url.searchParams.keys()]).toEqual(["view", "fs", "to"]);
+    expect(gmailHref).toContain("to=team%2Bjoin%26x%3D1%40example.org");
   });
 });

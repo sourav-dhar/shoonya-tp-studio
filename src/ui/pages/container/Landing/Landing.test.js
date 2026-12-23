@@ -160,25 +160,100 @@ describe("Landing", () => {
     expect(
       within(dialog).getByText(/contact address .* is not set up yet/i)
     ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
     expect(
-      within(dialog).queryByRole("link", { name: "Email us to join" })
+      within(dialog).queryByRole("button", { name: "Copy address" })
     ).not.toBeInTheDocument();
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
-  it("Join a language links to the configured address", async () => {
+  const openJoinPanel = async () => {
     process.env.REACT_APP_JOIN_EMAIL = "team@example.org";
     const user = userEvent.setup();
     renderLanding();
-
     await user.click(screen.getByRole("button", { name: "Join a language" }));
+    return { user, dialog: await screen.findByRole("dialog") };
+  };
 
-    const dialog = await screen.findByRole("dialog");
+  it("Join a language shows the address as text, with Gmail and mail-app links", async () => {
+    const { dialog } = await openJoinPanel();
+
+    expect(within(dialog).getByText("team@example.org")).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("link", { name: "Email us to join" })
+      within(dialog).getByRole("link", { name: "Open in mail app" })
     ).toHaveAttribute("href", "mailto:team@example.org");
+    const gmail = within(dialog).getByRole("link", { name: /Open in Gmail/ });
+    expect(gmail).toHaveAttribute(
+      "href",
+      "https://mail.google.com/mail/?view=cm&fs=1&to=team%40example.org"
+    );
+    expect(gmail).toHaveAttribute("target", "_blank");
+    expect(gmail).toHaveAttribute("rel", "noopener noreferrer");
     expect(within(dialog).getByText(/tell the project team/i)).toBeInTheDocument();
     expect(within(dialog).queryByText(/not set up yet/i)).not.toBeInTheDocument();
+  });
+
+  it("Copy address writes the address to the clipboard and confirms", async () => {
+    const { user, dialog } = await openJoinPanel();
+    const writeText = jest.spyOn(navigator.clipboard, "writeText");
+    // The live region is there before the press, so the change is announced.
+    expect(within(dialog).getByRole("status")).toBeEmptyDOMElement();
+
+    await user.click(within(dialog).getByRole("button", { name: "Copy address" }));
+
+    expect(writeText).toHaveBeenCalledWith("team@example.org");
+    expect(await within(dialog).findByText("Address copied.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Address copied.");
+  });
+
+  it("says how to copy by hand, with the address selected, when the clipboard refuses", async () => {
+    const { user, dialog } = await openJoinPanel();
+    jest
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValue(new Error("denied"));
+
+    await user.click(within(dialog).getByRole("button", { name: "Copy address" }));
+
+    expect(
+      await within(dialog).findByText(/could not copy/i)
+    ).toBeInTheDocument();
+    expect(window.getSelection().toString()).toBe("team@example.org");
+    expect(within(dialog).queryByText("Address copied.")).not.toBeInTheDocument();
+  });
+
+  it("still copies where there is no clipboard API, using the selection", async () => {
+    const { user, dialog } = await openJoinPanel();
+    const original = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    let copied;
+    document.execCommand = jest.fn(() => {
+      copied = window.getSelection().toString();
+      return true;
+    });
+    try {
+      await user.click(within(dialog).getByRole("button", { name: "Copy address" }));
+
+      expect(document.execCommand).toHaveBeenCalledWith("copy");
+      expect(copied).toBe("team@example.org");
+      expect(await within(dialog).findByText("Address copied.")).toBeInTheDocument();
+    } finally {
+      delete document.execCommand;
+      Object.defineProperty(navigator, "clipboard", { value: original, configurable: true });
+    }
+  });
+
+  it("forgets the copy confirmation when the panel is opened again", async () => {
+    const { user, dialog } = await openJoinPanel();
+    await user.click(within(dialog).getByRole("button", { name: "Copy address" }));
+    await within(dialog).findByText("Address copied.");
+
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    await user.click(screen.getByRole("button", { name: "Join a language" }));
+
+    expect(screen.queryByText("Address copied.")).not.toBeInTheDocument();
   });
 
   it("onboarding lists three ordered steps", () => {
