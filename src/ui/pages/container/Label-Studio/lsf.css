@@ -34046,6 +34046,18 @@
  
  
 
+/* The app's own row above the task (Next, Draft, Revise, Accept...). Its buttons are 160 px wide at least, so five of
+   them take a second line in a narrower window. Label Studio's rules above give every button the whole height of the
+   row, which pushed that line out of the row and under what follows. */
+div.lsf-controls:not(.label-studio-root *),
+div.lsf-controls:not(.label-studio-root *) .MuiGrid-item {
+  height: auto;
+}
+div.lsf-controls:not(.label-studio-root *) button.lsf-button {
+  height: auto;
+  min-height: 44px;
+}
+
 /* Narrow screens (release gate P7-2). Label Studio 1.4.0 lays its top bar out in one row some 830 px wide, and the card
    around it clips what does not fit: on a phone Update, Skip and the end of every answer box could not be reached. */
 @media (max-width: 600px) {
