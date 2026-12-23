@@ -6,7 +6,7 @@ import { LANGUAGES } from "./landingData";
 import PlotField from "./PlotField";
 import LanguageDetail from "./LanguageDetail";
 import ContourField from "./ContourField";
-import { SHAPES } from "./plotShapes";
+import { DIALECT_SHAPES, SHAPES } from "./plotShapes";
 
 const kokborok = LANGUAGES[0];
 const chakma = LANGUAGES[1];
@@ -205,6 +205,14 @@ describe("LanguageDetail", () => {
     expect(plot).toHaveFocus();
   });
 
+  it("lets a long name wrap inside the detail, beside Close", () => {
+    renderWithProviders(<LanguageDetail language={chakma} onClose={() => {}} />);
+    expect(screen.getByRole("heading", { level: 3 })).toHaveStyle({
+      overflowWrap: "anywhere",
+      minWidth: "0",
+    });
+  });
+
   it("tags the detail heading by language, never as Bengali", () => {
     renderWithProviders(<LanguageDetail language={kokborok} onClose={() => {}} />);
     expect(screen.getByText(kokborok.nativeName)).toHaveAttribute("lang", "trp-Beng");
@@ -279,6 +287,19 @@ describe("plot shapes", () => {
     const aspects = SHAPES.map((d) => parseShape(d).aspect);
     expect(Math.min(...aspects)).toBeLessThan(0.65);
     expect(Math.max(...aspects)).toBeGreaterThan(1.7);
+  });
+});
+
+describe("dialect plot shapes", () => {
+  it("has 5 closed shapes of 9 to 14 vertices, none repeating a language plot", () => {
+    expect(DIALECT_SHAPES).toHaveLength(5);
+    expect(new Set([...SHAPES, ...DIALECT_SHAPES]).size).toBe(19);
+    DIALECT_SHAPES.forEach((d) => {
+      const { subpaths, mainVertices } = parseShape(d);
+      expect(subpaths.every((sub) => sub.trim().endsWith("Z"))).toBe(true);
+      expect(mainVertices).toBeGreaterThanOrEqual(9);
+      expect(mainVertices).toBeLessThanOrEqual(14);
+    });
   });
 });
 

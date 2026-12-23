@@ -20,4 +20,14 @@ export const SHAPES = [
   "M3 37 L23 31 L38 35 L52 27 L70 30 L83 25 L97 38 L91 50 L72 49 L60 57 L44 53 L28 60 L9 54Z M56 67 L66 66 L68 73 L58 75Z",
 ];
 
+// Five further parcels for the Bengali dialect group, so that no silhouette on
+// the sheet appears twice. Same rules as above: abstract, no geographic claim.
+export const DIALECT_SHAPES = [
+  "M18 16 L44 9 L57 19 L81 14 L88 38 L76 49 L86 68 L66 86 L48 77 L27 87 L13 66 L22 48 L10 33Z",
+  "M4 39 L19 28 L42 33 L55 22 L73 29 L93 27 L96 46 L80 55 L84 68 L61 73 L45 64 L26 71 L9 58Z",
+  "M41 3 L63 12 L59 29 L72 44 L67 61 L76 82 L53 97 L36 86 L40 66 L25 54 L32 37 L27 18Z",
+  "M8 21 L30 24 L46 12 L68 20 L90 16 L86 39 L97 57 L79 66 L71 82 L49 71 L30 79 L22 60 L5 49Z",
+  "M2 47 L17 39 L36 44 L52 36 L69 41 L86 34 L98 48 L84 62 L63 58 L47 67 L29 60 L11 64Z",
+];
+
 export default SHAPES;

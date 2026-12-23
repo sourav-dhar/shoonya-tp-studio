@@ -33,7 +33,7 @@ test("the shipped bundle loads the landing page without the network, under the e
 
   await page.goto("/#/");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Every language of Tripura, on one sheet." })
+    page.getByRole("heading", { level: 1, name: "Every language of Tripura, on one map." })
   ).toBeVisible();
   // Let late work (lazy chunks, timers, fonts) finish before reading the counters.
   await page.waitForTimeout(1500);
