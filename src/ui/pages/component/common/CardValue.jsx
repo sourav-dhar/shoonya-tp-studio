@@ -23,7 +23,6 @@ const CardValue = ({ children, labelledBy }) => {
   return (
     <Typography
       ref={box}
-      component="div"
       variant="body2"
       color="black"
       className={classes.modelValue}

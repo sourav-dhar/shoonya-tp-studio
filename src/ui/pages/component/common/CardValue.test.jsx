@@ -30,5 +30,7 @@ test("a value that fits takes no tab stop", () => {
   size(22, 22);
   card("ছোট");
   expect(screen.queryByRole("group")).toBeNull();
+  // a plain paragraph, as the specs against the real backend find it
+  expect(screen.getByText("ছোট").tagName).toBe("P");
   expect(screen.getByText("ছোট")).not.toHaveAttribute("tabindex");
 });
