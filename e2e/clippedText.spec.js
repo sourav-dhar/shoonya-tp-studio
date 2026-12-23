@@ -3,6 +3,7 @@
 // is a touch phone at 360 px.
 const { test, expect } = require("@playwright/test");
 const { mockApi } = require("./support/mockApi");
+const { openScreen, textarea, annotationOf, TRANSLATION } = require("./support/annotationScreen");
 
 const BENGALI = "এই প্রকল্পে ত্রিপুরার বাংলা উপভাষার বাক্যগুলি পড়ে প্রমিত বাংলার সঙ্গে মিলিয়ে দেখতে হবে। ";
 const HINDI = "इस परियोजना में हर वाक्य को ध्यान से पढ़ें और वर्तनी की जाँच करें। ";
@@ -134,3 +135,53 @@ test("leaving the project page for a task raises no error", async ({ page }) => 
   await page.waitForTimeout(2000);
   expect(errors.filter((message) => message.includes("scrollHeight"))).toEqual([]);
 });
+
+// The row of buttons above a labelling screen (Next, Draft, Reject, Validate...). Five do not fit a phone in one line.
+const line = (id, completed_by, annotation_type, annotation_status, parent_annotation) =>
+  annotationOf(id, {
+    completed_by,
+    annotation_type,
+    annotation_status,
+    parent_annotation,
+    result: [textarea("output_text", "t1", ["a"], "input_text")],
+  });
+const LABELLING = [
+  ["annotator", { screen: "task", role: 1, stage: 1 }, () => [line(21, 1, 1, "draft", null)]],
+  ["reviewer", { screen: "review", role: 2, stage: 2 }, () => [line(21, 2, 1, "labeled", null), line(22, 1, 2, "draft", 21)]],
+  [
+    "super checker",
+    { screen: "SuperChecker", role: 3, stage: 3, task: { revision_loop_count: { super_check_count: 0 } } },
+    () => [line(21, 2, 1, "labeled", null), line(22, 3, 2, "accepted", 21), line(23, 1, 3, "draft", 22)],
+  ],
+];
+
+for (const [name, screen, rows] of LABELLING) {
+  test(`${name}: every button above the task is on a 360px screen`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openScreen(page, {
+      ...screen,
+      type: "TranslationEditing",
+      config: TRANSLATION,
+      project: { tgt_language: "Bengali" },
+      data: { machine_translation: "" },
+      rows: rows(),
+    });
+    const buttons = page.locator("div.lsf-controls:not(.label-studio-root *) button");
+    expect(await buttons.count()).toBeGreaterThanOrEqual(3);
+    for (const button of await buttons.all()) {
+      await button.scrollIntoViewIfNeeded();
+      const cut = await button.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const row = el.closest("div.lsf-controls").getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return {
+          outside: Math.round(Math.max(row.left - r.left, r.right - row.right, 0)),
+          label: el.scrollWidth - el.clientWidth,
+          covered: !el.contains(hit),
+        };
+      });
+      expect(cut, await button.textContent()).toMatchObject({ outside: 0, covered: false });
+      expect(cut.label).toBeLessThanOrEqual(0);
+    }
+  });
+}
