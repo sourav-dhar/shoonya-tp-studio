@@ -42,10 +42,10 @@ async function addMember(page, projectId, tab, username) {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("combobox").fill(username);
   await page.getByRole("option", { name: username, exact: true }).click();
-  await page.keyboard.press("Escape");
   const added = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes(`/projects/${projectId}/add_project_`));
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   expect((await added).status()).toBeLessThan(300);
+  await expect(dialog).toHaveCount(0);
 }
 
 async function openSettings(page, projectId) {
