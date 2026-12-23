@@ -82,9 +82,9 @@ describe("DialectMapBand", () => {
     expect(items()[1]).toHaveTextContent(/Khas Bangla.*Agartala, and Udaipur/);
     expect(items()[2]).toHaveTextContent(/Noakhali.*Sepahijala, South Tripura/);
     expect(items()[3]).toHaveTextContent(/Chittagonian.*far south around Sabroom/);
-    expect(items()[4]).toHaveTextContent(/Cumilla.*not placed on the map/);
+    expect(items()[4]).toHaveTextContent(/Cumilla.*Not placed on the map/);
     expect(chips().map((c) => c.textContent)).toEqual(["Sylheti", "Khas Bangla", "Noakhali", "Chittagonian"]);
-    expect(band()).toHaveTextContent(/Kokborok, 25.9%/);
+    expect(band()).toHaveTextContent(/Kokborok, 24.2%/);
     expect(band()).toHaveTextContent(/2011 Census/);
     expect(band()).toHaveTextContent(/mostly heard/);
     expect(band()).toHaveTextContent(/approximate/);

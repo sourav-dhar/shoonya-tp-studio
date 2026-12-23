@@ -5,11 +5,11 @@
 // Sylheti in the north, Khas Bangla in the west (and Udaipur, the owner's correction), Noakhali in the south-west and
 // south, Chittagonian an influence in the far south. Cumilla is listed but not placed.
 //
-// The other languages (second chapter) are placed by town or hill range from published accounts:
-// IGNOU eGyanKosh, "Tribes of Tripura" (egyankosh.ac.in/bitstream/123456789/69433/1/Unit-3.pdf) for Jamatia, Reang,
-// Halam, Noatia, Mog, Chakma, Uchai, Mizo (Lushai), Garo, Orang (Oraon); Wikipedia "Darlong language" and
-// "Darchawi" for Darlong; community and travel sources (weaker) for Bishnupriya. Kuki has no single area.
-// Shares are Census of India 2011, table C-16 (mother tongue). The census counts no Bengali dialect separately.
+// The other languages (second chapter) are placed from the mother-tongue rows of Census of India 2011, table C-16
+// (district and sub-division), and from the Tribal Research and Cultural Institute (trci.tripura.gov.in) and IGNOU
+// eGyanKosh "Tribes of Tripura" (egyankosh.ac.in/bitstream/123456789/69433/1/Unit-3.pdf). Darlong follows
+// Wikipedia. Bishnupriya's places rest on the census and weak community sources. Kuki has no single area.
+// Shares are the C-16 mother-tongue rows (not the language-group totals). The census counts no Bengali dialect.
 import { DIALECTS, LANGUAGES } from "./landingData";
 import { INDIA_BOUNDS, PROJECTION, TRIPURA_BOUNDS } from "./mapPaths";
 
@@ -106,25 +106,25 @@ export const REGIONS = [
 ];
 
 export const UNPLACED = [
-  { ...dialect("bn-x-cumilla"), area: "Spoken by families from the Comilla side; not placed on the map." },
+  { ...dialect("bn-x-cumilla"), area: "Not placed on the map." },
 ];
 
 const language = (code, share) => ({ code, name: LANGUAGES.find((l) => l.code === code).name, share });
 
 export const OTHERS = [
-  { ...language("trp", "25.9%"), area: "Across the state, above all in the hills." },
-  { ...language("ccp", "2.3%"), area: "Belonia, Sabroom and Amarpur; Chawmanu, Gandacherra and Kanchanpur." },
+  { ...language("trp", "24.2%"), area: "Across the state, with many in West Tripura." },
+  { ...language("ccp", "2.3%"), area: "Mostly Dhalai and North Tripura; also the south." },
   { ...language("rmz", "1.0%"), area: "Mostly Sabroom and Belonia in the south." },
-  { ...language("x-halam", "0.6%"), area: "Across the state, many in the south, Kamalpur and Ambassa." },
+  { ...language("x-halam", "0.4%"), area: "North Tripura, the south and Dhalai." },
   { ...language("bpy", "0.6%"), area: "Kailashahar, Dharmanagar, Kumarghat and Kamalpur." },
-  { ...language("grt", "0.6%"), area: "South Tripura and Dhalai." },
-  { ...language("x-reang"), area: "Mostly the south; also the north and west." },
+  { ...language("grt", "0.3%"), area: "South Tripura and Dhalai." },
+  { ...language("x-reang"), area: "Mostly North Tripura and Dhalai; also the south." },
   { ...language("x-jamatia"), area: "Udaipur, Amarpur, Khowai and Sadar." },
   { ...language("x-noatia"), area: "The south and the Longtharai Valley." },
-  { ...language("x-uchai"), area: "Amarpur and Belonia; some in the Jampui Hills." },
+  { ...language("x-uchai"), area: "Amarpur and Belonia; some in North Tripura." },
   { ...language("x-darlong"), area: "Unakoti (Kumarghat, Darchawi), Dhalai and North Tripura." },
   { ...language("lus"), area: "The Jampui Hills in North Tripura." },
-  { ...language("x-orang"), area: "Forest areas of Khowai, Kamalpur and Sadar." },
+  { ...language("x-orang"), area: "Forest areas of Khowai, Kamalpur and Sadar, and near Kailashahar." },
   { ...language("x-kuki"), area: "A name for several hill communities; no single area." },
 ];
 
@@ -132,12 +132,12 @@ export const OTHERS = [
 const area = (code, names, at, side, y) => ({ code, names, at, chip: { side, y } });
 export const AREAS = [
   area("hills", ["Kokborok", "across the state"], [91.62, 23.72], "left", 50),
-  area("jampui", ["Mizo"], [92.25, 24.02], "right", 36),
+  area("jampui", ["Mizo", "Reang"], [92.25, 24.02], "right", 36),
   area("unakoti", ["Darlong", "Bishnupriya"], [92.02, 24.22], "left", 11),
   area("khowai", ["Orang"], [91.62, 24.05], "left", 29),
-  area("dhalai", ["Halam", "Noatia", "Garo"], [91.86, 23.92], "right", 54),
+  area("dhalai", ["Chakma", "Halam", "Garo"], [91.86, 23.92], "right", 54),
   area("gomati", ["Jamatia", "Uchai"], [91.62, 23.52], "right", 74),
-  area("south", ["Mog", "Chakma", "Reang"], [91.52, 23.27], "left", 82),
+  area("south", ["Mog", "Noatia"], [91.52, 23.27], "left", 82),
 ];
 
 export const ZOOM = { start: 1600, end: 4000 };
