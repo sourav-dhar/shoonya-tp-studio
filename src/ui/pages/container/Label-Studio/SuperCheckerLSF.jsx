@@ -40,7 +40,7 @@ import LightTooltip from "../../component/common/Tooltip";
 import PhoneticBar from "../../component/phonetic/PhoneticBar";
 import PhoneticScope from "../../component/phonetic/PhoneticScope";
 import { typesPhonetically } from "../../../../utils/phonetic/store";
-import keymap from "./keymap";
+import { keymapFor } from "./keymap";
 import {
   getProjectsandTasks,
   getNextProject,
@@ -424,7 +424,7 @@ useEffect(() => {
           id: taskData.id,
           data: taskData.data,
         },
-        keymap: keymap,
+        keymap: keymapFor(projectType),
 
         onLabelStudioLoad: function (ls) {
           // if (taskData.correct_annotation) {
