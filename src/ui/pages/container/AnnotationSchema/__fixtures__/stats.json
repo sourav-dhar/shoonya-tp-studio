@@ -1,0 +1,208 @@
+{
+  "schema_version": 2,
+  "generated_at": "2026-12-23T06:30:00Z",
+  "required_annotators_per_task": 2,
+  "min_tasks_for_agreement": 30,
+  "complete": true,
+  "tasks": 214,
+  "annotations": 428,
+  "reviews": 40,
+  "median_seconds_per_task": 95.4,
+  "questions": [
+    {
+      "name": "decision",
+      "title": "Keep this document?",
+      "type": "single_choice",
+      "retired": false,
+      "answers": 428,
+      "tasks_with_two_or_more": 214,
+      "pairs": 214,
+      "options": [
+        {
+          "code": "keep",
+          "label": "Keep",
+          "deprecated": false,
+          "count": 300
+        },
+        {
+          "code": "drop",
+          "label": "Drop",
+          "deprecated": false,
+          "count": 128
+        }
+      ],
+      "agreement": {
+        "percent_agreement": {
+          "value": 0.9252336448598131,
+          "reason": null
+        },
+        "alpha": {
+          "value": 0.8234,
+          "reason": null
+        }
+      },
+      "review": {
+        "compared": 40,
+        "changed": 6,
+        "rate": 0.15
+      }
+    },
+    {
+      "name": "drop_reasons",
+      "title": "Why drop it?",
+      "type": "multi_choice",
+      "retired": false,
+      "answers": 128,
+      "tasks_with_two_or_more": 61,
+      "pairs": 61,
+      "options": [
+        {
+          "code": "spam_ads",
+          "label": "Spam or advertising",
+          "deprecated": false,
+          "count": 64
+        },
+        {
+          "code": "boilerplate",
+          "label": "Menus, cookie notices, boilerplate",
+          "deprecated": false,
+          "count": 48
+        },
+        {
+          "code": "adult",
+          "label": "Adult content",
+          "deprecated": true,
+          "count": 0
+        },
+        {
+          "code": "other",
+          "label": "Other",
+          "deprecated": false,
+          "count": 1
+        }
+      ],
+      "agreement": {
+        "jaccard": {
+          "value": 0.7412,
+          "reason": null
+        },
+        "alpha_by_option": {
+          "spam_ads": {
+            "value": 0.71,
+            "reason": null
+          },
+          "boilerplate": {
+            "value": 0.402,
+            "reason": null
+          },
+          "adult": {
+            "value": null,
+            "reason": "fewer than 30 tasks with two or more answers"
+          },
+          "other": {
+            "value": null,
+            "reason": "no variation"
+          }
+        }
+      },
+      "review": {
+        "compared": 12,
+        "changed": 0,
+        "rate": 0.0
+      }
+    },
+    {
+      "name": "quality",
+      "title": "Content quality",
+      "type": "rating",
+      "retired": false,
+      "answers": 428,
+      "tasks_with_two_or_more": 214,
+      "pairs": 214,
+      "options": [
+        {
+          "code": "1",
+          "label": "Very poor",
+          "deprecated": false,
+          "count": 10
+        },
+        {
+          "code": "2",
+          "label": "2",
+          "deprecated": false,
+          "count": 30
+        },
+        {
+          "code": "3",
+          "label": "Acceptable",
+          "deprecated": false,
+          "count": 120
+        },
+        {
+          "code": "4",
+          "label": "4",
+          "deprecated": false,
+          "count": 200
+        },
+        {
+          "code": "5",
+          "label": "Excellent",
+          "deprecated": false,
+          "count": 68
+        }
+      ],
+      "agreement": {
+        "alpha_ordinal": {
+          "value": 0.6912,
+          "reason": null
+        },
+        "alpha_interval": {
+          "value": -0.0391,
+          "reason": null
+        },
+        "mean_absolute_difference": {
+          "value": 0.6214,
+          "reason": null
+        }
+      },
+      "review": {
+        "compared": 40,
+        "changed": 10,
+        "rate": 0.25
+      }
+    },
+    {
+      "name": "note",
+      "title": "Comment (optional)",
+      "type": "text",
+      "retired": false,
+      "answers": 37,
+      "tasks_with_two_or_more": 5,
+      "pairs": 5,
+      "options": null,
+      "agreement": {},
+      "review": {
+        "compared": 0,
+        "changed": 0,
+        "rate": null
+      }
+    },
+    {
+      "name": "corrected",
+      "title": "Corrected text",
+      "type": "text",
+      "retired": true,
+      "answers": 12,
+      "tasks_with_two_or_more": 4,
+      "pairs": 4,
+      "options": null,
+      "agreement": {
+        "mean_edit_distance": {
+          "value": null,
+          "reason": "fewer than 30 tasks with two or more answers"
+        }
+      },
+      "review": null
+    }
+  ]
+}
