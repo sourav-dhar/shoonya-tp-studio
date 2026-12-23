@@ -436,3 +436,132 @@ test("a failed load can be tried again", async () => {
   await user.click(await screen.findByText("Try again", { selector: "button" }));
   expect(await loaded()).toBeInTheDocument();
 });
+
+// ---- after the independent review ----
+
+test("a new question does not take the name of one removed in this draft, and its answers with it", async () => {
+  const user = open({ [DIFF_PATH]: { body: diffAnswer([]) } });
+  await loaded();
+  await user.click(icon("Remove question 2"));
+  await user.click(button("Remove it", screen.getByRole("dialog")));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  await user.click(button("Add question"));
+  await replaceText(user, box("Question", question(2)), "Why");
+  expect(box("Name", question(2)).value).toBe("why_2");
+  // typed by hand it is said what it would do
+  await replaceText(user, box("Name", question(2)), "why");
+  expect(within(question(2)).getByText(/answers are stored under it/)).toBeInTheDocument();
+});
+
+test("a new option does not take the code of a removed one, unless it is the same answer again", async () => {
+  const user = open();
+  await loaded();
+  // question 2's, the second "Remove option 2" of the page
+  await user.click(option(2, 2).querySelector('button[aria-label="Remove option 2"]'));
+  await user.click(button("Add option", question(2)));
+  await replaceText(user, box("Label", option(2, 2)), "Adult!");
+  expect(box("Code (a-z, 0-9, _)", option(2, 2)).value).toBe("adult_2");
+  await replaceText(user, box("Code (a-z, 0-9, _)", option(2, 2)), "adult");
+  expect(within(option(2, 2)).getByText(/had this code/)).toBeInTheDocument();
+});
+
+test("a condition removed by mistake can be added again, as it was", async () => {
+  const user = open({ [DIFF_PATH]: { body: diffAnswer([]) } });
+  await loaded();
+  await user.click(button("Remove condition", question(2)));
+  await user.click(button("Add the condition again", question(2)));
+  const body = await checkChanges(user);
+  expect(body.schema.questions[1].visible_when).toEqual({ question: "decision", any_of: ["drop"] });
+});
+
+const titleChange = { [DIFF_PATH]: { body: diffAnswer([change("title_changed", "title")]) } };
+
+async function publishATitle(user) {
+  await loaded();
+  await replaceText(user, box("Form title"), "New title");
+  await checkChanges(user);
+  await user.click(publishButton());
+}
+
+test("a reload that fails says so and keeps the draft", async () => {
+  let loads = 0;
+  const user = open({
+    ...titleChange,
+    [SCHEMA_PATH]: () => {
+      loads += 1;
+      return loads === 1 ? { body: schemaAnswer() } : { status: 500, body: {} };
+    },
+    [PUBLISH_PATH]: { status: 409, body: { message: "changed", current_version: 2 } },
+  });
+  await publishATitle(user);
+  await user.click(await screen.findByText("Reload the latest version", { selector: "button" }));
+  await user.click(button("Reload", screen.getByRole("dialog")));
+  expect(await screen.findByText(/could not be loaded. Try again/)).toBeInTheDocument();
+  expect(box("Form title").value).toBe("New title");
+});
+
+test("a version that was published but cannot be read back keeps Publish off", async () => {
+  let loads = 0;
+  const user = open({
+    ...titleChange,
+    [SCHEMA_PATH]: () => {
+      loads += 1;
+      return loads === 1 ? { body: schemaAnswer() } : { status: 500, body: {} };
+    },
+    [PUBLISH_PATH]: { status: 201, body: { version: 2 } },
+  });
+  await publishATitle(user);
+  expect(await screen.findByText("Version 2 is published.")).toBeInTheDocument();
+  expect(await screen.findByText(/could not be read back/)).toBeInTheDocument();
+  expect(publishButton()).toBeDisabled();
+  expect(screen.queryByText("Publishing…")).not.toBeInTheDocument();
+});
+
+test("what is typed while the version is being published is not thrown away", async () => {
+  let release;
+  const user = open({ ...titleChange, [PUBLISH_PATH]: { status: 201, body: { version: 2 } } });
+  const through = global.fetch;
+  global.fetch = (url, init) => {
+    if (init?.method !== "POST" || !String(url).endsWith("/projects/7/schema/")) return through(url, init);
+    return new Promise((resolve) => {
+      release = () => resolve(through(url, init));
+    });
+  };
+  await publishATitle(user);
+  // the button keeps the keyboard focus while it is busy
+  expect(screen.getByText("Publishing…", { selector: "button" })).toHaveFocus();
+  await replaceText(user, box("Form title"), "Typed meanwhile");
+  release();
+  expect(await screen.findByText("Version 2 is published.")).toBeInTheDocument();
+  expect(screen.getByText(/after you pressed Publish is not in it/)).toBeInTheDocument();
+  expect(box("Form title").value).toBe("Typed meanwhile");
+  expect(screen.getByText("Publish version 2", { selector: "button" })).toBeDisabled();
+});
+
+test("a publish refused because annotations arrived offers to reload, without false counts", async () => {
+  const user = open({
+    [SCHEMA_PATH]: { body: schemaAnswer({ has_annotations: false }) },
+    [DIFF_PATH]: {
+      body: diffAnswer([change("title_changed", "title")], { has_annotations: false, usage: {}, answers: { decision: 0 } }),
+    },
+    [PUBLISH_PATH]: {
+      status: 409,
+      body: {
+        message: "Some of these changes cannot be made now that there are annotations.",
+        changes: [change("question_changed", "questions.decision.type", { allowed: false, reason: "Not now." })],
+      },
+    },
+  });
+  await publishATitle(user);
+  expect(await screen.findByText(/Annotations have been saved since this page was loaded/)).toBeInTheDocument();
+  expect(screen.queryByText(/No annotations/)).not.toBeInTheDocument();
+});
+
+test("after Discard the focus is on the page's heading", async () => {
+  const user = open();
+  await loaded();
+  await user.click(icon("Remove option 2"));
+  await user.click(button("Discard my changes"));
+  await user.click(button("Discard", screen.getByRole("dialog")));
+  await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
+});
