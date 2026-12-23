@@ -45,6 +45,7 @@ jest.mock("./ui/pages/container/Workspace/AnnotationProject", () => mockPage("cr
 jest.mock("./ui/pages/container/Workspace/CollectionProject", () => mockPage("create-collection-project"));
 jest.mock("./ui/pages/container/AnnotationSchema/SchemaBuilder", () => mockPage("form-builder"));
 jest.mock("./ui/pages/container/AnnotationSchema/ProjectQuestionsPage", () => mockPage("project-questions"));
+jest.mock("./ui/pages/container/AnnotationSchema/AnswersPage", () => mockPage("project-answers"));
 jest.mock("./ui/pages/container/Organization/MyOrganization", () => mockPage("my-organization"));
 jest.mock("./ui/pages/container/Dataset/DatasetList", () => mockPage("datasets"));
 jest.mock("./ui/pages/container/Dataset/DatasetDetails", () => mockPage("dataset-details"));
@@ -72,6 +73,7 @@ const ROUTES = [
   ["/projects/9", "project-details", ALL],
   ["/projects/9/projectsetting", "project-settings", [4, 5, 6]],
   ["/projects/9/questions", "project-questions", [4, 5, 6]],
+  ["/projects/9/answers", "project-answers", [4, 5, 6]],
   ["/analytics", "analytics", ALL],
   ["/workspaces", "workspaces", [4, 5, 6]],
   ["/workspaces/3", "workspace-details", [4, 5, 6]],

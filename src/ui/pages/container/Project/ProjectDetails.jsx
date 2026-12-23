@@ -248,6 +248,10 @@ const Projects = () => {
   };
 
 
+  // custom questions have their own figures; the store may still hold another project's details
+  const offerAnswers =
+    allTask && ProjectDetails?.project_type === "CustomAnnotation" && String(ProjectDetails.id) === id;
+
   let projectValue = "Unassigned Super Check Tasks"
   const filterdata = projectData.filter(item => item.name !== projectValue)
   const projectFilterData = isSuperChecker ? projectData : filterdata
@@ -453,9 +457,14 @@ const Projects = () => {
             alignItems="center"
             sx={{ mb: 3 }}
           >
-            <Grid item xs={12} sm={12} md={10} lg={10} xl={10} sx={{ display: 'flex', alignItems: 'center' }}>
+            <Grid item xs={12} sm={12} md={10} lg={10} xl={10} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center' }}>
               <Typography variant="h3" sx={{ mr: 2 }}>{ProjectDetails.title}</Typography>
               {id && <BookmarkButton projectId={id} isBookmarked={ProjectDetails.is_bookmarked} />}
+              {offerAnswers && (
+                <Button variant="outlined" component={Link} to={`/projects/${id}/answers`} sx={{ ml: 2 }}>
+                  Answers
+                </Button>
+              )}
             </Grid>
 
             {(userRole.WorkspaceManager === loggedInUserData?.role ||
