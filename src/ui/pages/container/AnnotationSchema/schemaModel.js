@@ -12,7 +12,10 @@
  * whose source was moved below it, or is no longer a choice question) stays, so that its problem appears beside it.
  *
  * A form that is already in use has removed questions and options, which cannot be put back (card P2-3). Their names
- * and codes (`reserved`, given when the form is loaded) are not suggested for new rows.
+ * and codes (`reserved`, given when the form is loaded) are not suggested for new rows. Once it has annotations
+ * (`locked`), answers are stored under the names and codes of the rows it has: removing one and adding another in the
+ * same draft must not hand them over, so those are not suggested either. An option's code is still suggested for the
+ * same label: that is the same answer again.
  */
 
 const HOTKEYS = "abcdefghijklmnopqrstvwxyz0123456789".split(""); // no "u": Label Studio uses it
@@ -200,8 +203,14 @@ function pick(node, keys) {
   return out;
 }
 
+/** Whether answers already given under `code` would count for an option of `question` with this label. */
+export function takesOldCode(question, code, label) {
+  if (question.reservedCodes?.includes(code)) return true;
+  return Boolean(question.keptCodes?.has(code)) && question.keptCodes.get(code) !== String(label).toLowerCase();
+}
+
 /** A preset (or any document the server has accepted) as a state. The server's marks are not read. */
-function load(state, schema, reserved) {
+function load(state, schema, reserved, locked) {
   const makeId = idMaker(state);
   const fieldIds = new Map();
   const fields = schema.fields.map((field) => {
@@ -231,20 +240,24 @@ function load(state, schema, reserved) {
       if (source) {
         const anyOf = row.visible_when.any_of.map((code) => source.codeIds.get(code)).filter(Boolean);
         row.visible_when = { question: source.id, any_of: anyOf };
+        // removing it can be taken back: a running project's question is given no other condition
+        if (locked) row.keptCondition = row.visible_when;
       } else delete row.visible_when;
     }
     sources.set(row.name, { id: row.id, codeIds });
     const codes = reserved?.codes?.[row.name];
     if (codes) row.reservedCodes = codes;
+    if (locked) row.keptCodes = new Map((row[list] || []).map((o) => [o.code, String(o.label).toLowerCase()]));
     return row;
   });
+  const names = [...(reserved?.questions || []), ...(locked ? questions.map((q) => q.name) : [])];
   return {
     nextId: makeId.next(),
     title: schema.title || "",
     instructions: schema.instructions || "",
     fields,
     questions,
-    ...(reserved?.questions?.length ? { reservedNames: reserved.questions } : {}),
+    ...(names.length ? { reservedNames: names } : {}),
   };
 }
 
@@ -253,7 +266,7 @@ function load(state, schema, reserved) {
 export function schemaReducer(state, action) {
   switch (action.type) {
     case "loadPreset":
-      return load(state, action.schema, action.reserved);
+      return load(state, action.schema, action.reserved, action.locked);
 
     case "setDetails":
       return merge(state, action.changes, TOP_KEYS);
@@ -349,7 +362,8 @@ export function schemaReducer(state, action) {
           if ("code" in changes) next.codeTyped = Boolean(changes.code);
           else if ("label" in changes && !next.codeTyped) {
             const code = suggestCode(next.label);
-            next.code = code && unique(code, new Set(question.reservedCodes));
+            const old = new Set([...(question.reservedCodes || []), ...(question.keptCodes?.keys() || [])]);
+            next.code = code && takesOldCode(question, code, next.label) ? unique(code, old) : code;
           }
           return next;
         }),

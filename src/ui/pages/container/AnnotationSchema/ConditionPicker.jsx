@@ -28,7 +28,26 @@ const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
   const set = (next) => dispatch({ type: "setCondition", questionId: question.id, condition: next });
 
   if (!condition) {
-    if (!sources.length || locked) return null;
+    if (locked) {
+      // the one it was loaded with, if its question still allows it
+      const kept = question.keptCondition;
+      if (!kept || !sources.some((q) => q.id === kept.question)) return null;
+      return (
+        <Box sx={{ mt: 2 }}>
+          <Button
+            id={addId}
+            variant="text"
+            onClick={() => {
+              focus(sourceId);
+              set(kept);
+            }}
+          >
+            Add the condition again
+          </Button>
+        </Box>
+      );
+    }
+    if (!sources.length) return null;
     const dependents = state.questions.flatMap((q, i) => (q.visible_when?.question === question.id ? [i + 1] : []));
     if (dependents.length) {
       // a condition here would break them: only a question that is always shown can be depended on

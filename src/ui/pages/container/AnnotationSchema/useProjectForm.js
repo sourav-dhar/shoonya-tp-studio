@@ -51,23 +51,25 @@ async function read(id) {
 }
 
 /**
- * `[form, reload]`. `form.load` counts what was read, so that the builder starts again from each. `reload()` reads the
- * version in use again and resolves to whether it could; a failed reload keeps what is on the screen.
+ * `[form, reload, retry]`. `form.load` counts what was read, so that the builder starts again from each. `reload()` reads
+ * the version in use again and resolves to whether the screen now shows it: a failed reload keeps what is on the
+ * screen, and so does one that `wanted()` turns down once the answer is here.
  */
 export default function useProjectForm(id) {
   const [form, setForm] = useState({ status: "loading", load: 0 });
   const latest = useRef(0);
 
-  const reload = useCallback(async () => {
+  const reload = useCallback(async (wanted) => {
     latest.current += 1;
     const mine = latest.current;
     const next = await read(id);
-    if (mine !== latest.current) return false;
+    if (mine !== latest.current || (wanted && !wanted())) return false;
+    // only the first load may end in "could not be loaded": later the form stays
     setForm((before) => {
       if (next.status === "failed" && before.status === "ready") return before;
       return { ...next, load: before.load + 1 };
     });
-    return next.status === "ready";
+    return next.status !== "failed";
   }, [id]);
 
   useEffect(() => {

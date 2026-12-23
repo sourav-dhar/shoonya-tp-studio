@@ -137,8 +137,9 @@ Section.propTypes = { id: PropTypes.string.isRequired, title: PropTypes.string.i
 const NO_CHECK = { busy: false, result: null, schema: null, of: null };
 
 /** The builder's first state: empty, or the form that is being changed. */
-function firstState({ initial, reserved }) {
-  return initial ? schemaReducer(emptySchema(), { type: "loadPreset", schema: initial, reserved }) : emptySchema();
+function firstState({ initial, reserved, locked }) {
+  if (!initial) return emptySchema();
+  return schemaReducer(emptySchema(), { type: "loadPreset", schema: initial, reserved, locked });
 }
 
 /** Which rows are locked: those the form had when it was loaded, if it has annotations. */
@@ -175,7 +176,7 @@ const SchemaBuilder = ({
   const evolve = mode === "evolve";
   const [params] = useSearchParams();
   const datasetId = embedded || evolve ? chosen || null : params.get("dataset");
-  const [state, dispatch] = useReducer(schemaReducer, { initial, reserved }, firstState);
+  const [state, dispatch] = useReducer(schemaReducer, { initial, reserved, locked }, firstState);
   const locks = useLockedRows(state, locked);
   const focus = useFocusAfterChange(state);
   const [presets, retryPresets] = usePresets(!evolve);

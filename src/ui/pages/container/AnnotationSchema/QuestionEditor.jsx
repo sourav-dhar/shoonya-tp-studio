@@ -32,7 +32,11 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
   const rowSlot = controlId(question, "row");
   const rowProblem = useProblems()(rowSlot);
   const titleError = tooLong(question.title, 200);
-  const nameError = tooLong(question.name, 40);
+  // a new question under an old name would be given that question's answers
+  const oldName = !locked && state.reservedNames?.includes(question.name);
+  const nameError = oldName
+    ? "Another question had this name, and answers are stored under it. Choose another name."
+    : tooLong(question.name, 40);
   const helpError = tooLong(question.description, 500);
 
   return (

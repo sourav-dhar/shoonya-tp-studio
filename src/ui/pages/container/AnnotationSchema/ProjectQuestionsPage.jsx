@@ -33,13 +33,16 @@ function summary({ changes }, version) {
 }
 
 /** The two buttons, what the server said about the draft, and what happened to the last publish. */
-const Publishing = ({ projectId, form, draft, onDiscard, onReload, onProblems }) => {
+const Publishing = ({ projectId, form, draft, onDiscard, onReload, onPublished, onProblems }) => {
   const { active, annotated, unchanged } = form;
   const version = active.version;
   const [check, setCheck] = useState(null); // {of: draft, result} or {of, message}
   const [busy, setBusy] = useState("");
   const [stale, setStale] = useState("");
   const [ask, setAsk] = useState(null);
+  const [notRead, setNotRead] = useState(false);
+  const latestDraft = useRef(draft);
+  latestDraft.current = draft;
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -69,6 +72,7 @@ const Publishing = ({ projectId, form, draft, onDiscard, onReload, onProblems })
 
   const runCheck = async () => {
     const of = draft;
+    setNotRead(false);
     setBusy("check");
     setCheck(null);
     onProblems(null);
@@ -88,13 +92,24 @@ const Publishing = ({ projectId, form, draft, onDiscard, onReload, onProblems })
     if (status === 201) {
       const after = JSON.parse(of);
       const said = result.changes.map((change) => describeChange(change, form.schema, after, result).title);
-      // the page starts again from the new version, which takes this part with it
-      await onReload({ version: data.version, changes: said });
+      onPublished({ version: data.version, changes: said });
+      // the page starts again from the new version, which takes this part with it: not over what was typed since
+      const shown = await onReload(() => latestDraft.current === of);
+      if (shown || !mounted.current) return;
+      setBusy("");
+      setCheck(null);
+      setStale(
+        latestDraft.current === of
+          ? `Version ${data.version} is published, but it could not be read back. Reload the latest version before changing more.`
+          : `Version ${data.version} is published. What you changed after you pressed Publish is not in it. Reload the latest version before changing more.`
+      );
       return;
     }
     setBusy("");
     if (status === 409 && Array.isArray(data?.changes)) {
-      setCheck({ of, result: { ...result, allowed: false, changes: data.changes }, message: data.message });
+      // refused changes mean there are annotations now; the counts of the dry run were made without them
+      const late = result.has_annotations ? {} : { has_annotations: true, usage: {}, answers: {} };
+      setCheck({ of, result: { ...result, ...late, allowed: false, changes: data.changes }, message: data.message });
     } else if (status === 0) setStale(NO_ANSWER_TO_PUBLISH);
     else refused(of, status, data, "The version was not published.");
   };
@@ -121,9 +136,11 @@ const Publishing = ({ projectId, form, draft, onDiscard, onReload, onProblems })
     });
 
   const reload = () => {
-    const go = () => {
+    const go = async () => {
       setAsk(null);
-      onReload();
+      setNotRead(false);
+      const shown = await onReload();
+      if (!shown && mounted.current) setNotRead(true);
     };
     if (!dirty) return go();
     return setAsk({
@@ -156,6 +173,11 @@ const Publishing = ({ projectId, form, draft, onDiscard, onReload, onProblems })
           </Box>
         </Alert>
       )}
+      {notRead && (
+        <Alert severity="error" sx={{ alignSelf: "stretch" }}>
+          The latest version could not be loaded. Try again.
+        </Alert>
+      )}
       {check?.message && (
         <Alert severity="error" sx={{ alignSelf: "stretch" }}>
           {check.message}
@@ -176,12 +198,18 @@ const Publishing = ({ projectId, form, draft, onDiscard, onReload, onProblems })
       {result?.changes.length > 0 && result.has_annotations && (
         <Typography variant="caption">Counts are of annotations, including drafts, reviews and super checks.</Typography>
       )}
-      {/* not `disabled` while checking: that would drop the keyboard focus */}
+      {/* not `disabled` while busy: that would drop the keyboard focus */}
       <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
         <Button variant="outlined" aria-disabled={Boolean(busy)} onClick={busy || draft === null ? undefined : runCheck}>
           {busy === "check" ? "Checking…" : "Check changes"}
         </Button>
-        <Button variant="contained" disabled={!mayPublish} aria-describedby="schema-publish-help" onClick={confirmPublish}>
+        <Button
+          variant="contained"
+          disabled={!mayPublish && busy !== "publish"}
+          aria-disabled={!mayPublish}
+          aria-describedby="schema-publish-help"
+          onClick={mayPublish ? confirmPublish : undefined}
+        >
           {busy === "publish" ? "Publishing…" : `Publish version ${version + 1}`}
         </Button>
         {dirty && !busy && (
@@ -218,6 +246,7 @@ Publishing.propTypes = {
   draft: PropTypes.string,
   onDiscard: PropTypes.func.isRequired,
   onReload: PropTypes.func.isRequired,
+  onPublished: PropTypes.func.isRequired,
   onProblems: PropTypes.func.isRequired,
 };
 
@@ -235,13 +264,12 @@ const Published = ({ published }) => {
           <li key={change}>{change}</li>
         ))}
       </Box>
-      {published.unread && <Box sx={{ mt: 1 }}>It could not be read back. Reload the page before changing more.</Box>}
     </Alert>
   );
 };
 
 Published.propTypes = {
-  published: PropTypes.shape({ version: PropTypes.number, changes: PropTypes.array, unread: PropTypes.bool }).isRequired,
+  published: PropTypes.shape({ version: PropTypes.number, changes: PropTypes.array }).isRequired,
 };
 
 /** The page of one project; it is made anew for another one. */
@@ -251,23 +279,37 @@ const Questions = ({ id }) => {
   const [problems, setProblems] = useState(null);
   const [published, setPublished] = useState(null);
   const [discards, setDiscards] = useState(0);
+  const heading = useRef(null);
   const ready = form.status === "ready";
+
+  // the button that was pressed is gone with the old form
+  useEffect(() => {
+    if (discards) heading.current.focus();
+  }, [discards]);
 
   const startAgain = () => {
     setDraft(null);
     setProblems(null);
   };
 
-  const onReload = async (done) => {
-    const read = await reload();
-    if (read) startAgain();
-    setPublished(done ? { ...done, unread: !read } : null);
+  /** Resolves to whether the page shows the version just read. */
+  const onReload = async (wanted) => {
+    const shown = await reload(wanted);
+    if (shown) {
+      startAgain();
+      // after a publish the success message stays, and has the focus
+      if (!wanted) {
+        setPublished(null);
+        heading.current.focus();
+      }
+    }
+    return shown;
   };
 
   return (
     <Card component="main" sx={pageStyle}>
       <Box sx={{ maxWidth: 960 }}>
-        <Typography component="h1" variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
+        <Typography component="h1" variant="h3" ref={heading} tabIndex={-1} sx={{ fontWeight: 700, mb: 1 }}>
           Questions
         </Typography>
         {form.status === "loading" && (
@@ -322,6 +364,7 @@ const Questions = ({ id }) => {
               draft={draft}
               onProblems={setProblems}
               onReload={onReload}
+              onPublished={setPublished}
               onDiscard={() => {
                 startAgain();
                 setDiscards((n) => n + 1);
