@@ -21,7 +21,7 @@ test("landing renders the atlas", async ({ page }) => {
     })
   ).toBeVisible();
   const plots = page.getByRole("group", { name: "Languages" }).getByRole("button");
-  await expect(plots).toHaveCount(14);
+  await expect(plots).toHaveCount(15);
   await expect(
     page.getByRole("button", { name: /Kokborok, 6,724 items/ })
   ).toBeVisible();
@@ -89,9 +89,12 @@ test("the Bengali dialects are their own group, and a press shows the dialect", 
   const plots = section.getByRole("group", { name: "Bengali dialects" }).getByRole("button");
   await expect(plots).toHaveCount(5);
 
-  await section.getByRole("button", { name: /Chittagonian/ }).click();
+  // Khas Bangla is open on arrival, so pressing another switches the card and focus stays on the plot.
+  await expect(section.getByRole("region", { name: "Khas Bangla" })).toBeVisible();
+  const plot = section.getByRole("button", { name: /Chittagonian/ });
+  await plot.click();
   const detail = section.getByRole("region", { name: "Chittagonian" });
-  await expect(detail).toBeFocused();
+  await expect(plot).toBeFocused();
   await expect(detail).toBeInViewport();
   await expect(detail.getByText(/annotated in this dialect yet/)).toBeVisible();
 });
@@ -338,7 +341,7 @@ for (const [width, height] of [
     test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
     await page.setViewportSize({ width, height });
     for (const [group, count] of [
-      ["Languages", 14],
+      ["Languages", 15],
       ["Bengali dialects", 5],
     ]) {
       const plots = page.getByRole("group", { name: group }).getByRole("button");
@@ -421,7 +424,7 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await page.addStyleTag({ content: "html{font-size:32px}" });
     const plots = page.getByRole("group", { name: "Languages" }).getByRole("button");
-    await expect(plots).toHaveCount(14);
+    await expect(plots).toHaveCount(15);
 
     const spills = await plots.evaluateAll((buttons) => {
       const out = [];

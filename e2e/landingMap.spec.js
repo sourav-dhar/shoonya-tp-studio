@@ -123,7 +123,7 @@ test("the map is readable and nothing scrolls sideways at any width", async ({ p
       expect.arrayContaining(
         chapter === "Bengali dialects"
           ? ["Sylheti", "Khas Bangla", "Noakhali", "Chittagonian", "Agartala", "Dharmanagar", "Udaipur", "Sabroom"]
-          : ["Kokborokacross the state", "MizoReang", "DarlongBishnupriya", "ChakmaHalamGaro", "JamatiaUchai", "MogNoatia", "Orang"]
+          : ["Kokborokacross the state", "MizoReang", "DarlongBishnupriya", "ChakmaHalamGaro", "OrangManipuri", "JamatiaUchai", "MogNoatia"]
       )
     );
     expect(problems.out, `outside the map at ${width} (${root || 16}px text)`).toEqual([]);

@@ -45,13 +45,13 @@ function Harness() {
 }
 
 describe("PlotField", () => {
-  it("renders 14 plots with accessible names", () => {
+  it("renders 15 plots with accessible names", () => {
     renderWithProviders(
       <PlotField languages={LANGUAGES} selectedCode={null} onSelect={() => {}} />
     );
     const group = screen.getByRole("group", { name: "Languages" });
     expect(group).toBeInTheDocument();
-    expect(screen.getAllByRole("button")).toHaveLength(14);
+    expect(screen.getAllByRole("button")).toHaveLength(15);
     expect(screen.getByRole("button", { name: /Kokborok, 6,?724 items/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Chakma, open for the first annotators/ })).toBeInTheDocument();
   });
@@ -267,9 +267,9 @@ const parseShape = (d) => {
 };
 
 describe("plot shapes", () => {
-  it("has 14 distinct, closed shapes with 9 to 14 vertices", () => {
-    expect(SHAPES).toHaveLength(14);
-    expect(new Set(SHAPES).size).toBe(14);
+  it("has 15 distinct, closed shapes with 9 to 14 vertices", () => {
+    expect(SHAPES).toHaveLength(15);
+    expect(new Set(SHAPES).size).toBe(15);
     SHAPES.forEach((d) => {
       const { subpaths, mainVertices } = parseShape(d);
       expect(subpaths.every((sub) => sub.trim().endsWith("Z"))).toBe(true);
@@ -280,7 +280,7 @@ describe("plot shapes", () => {
 
   it("no two shapes share a bounding-box aspect ratio (to 0.05), so bubbles cannot return", () => {
     const rounded = SHAPES.map((d) => Math.round(parseShape(d).aspect / 0.05));
-    expect(new Set(rounded).size).toBe(14);
+    expect(new Set(rounded).size).toBe(15);
   });
 
   it("includes tall, wide and roughly square silhouettes", () => {
@@ -293,7 +293,7 @@ describe("plot shapes", () => {
 describe("dialect plot shapes", () => {
   it("has 5 closed shapes of 9 to 14 vertices, none repeating a language plot", () => {
     expect(DIALECT_SHAPES).toHaveLength(5);
-    expect(new Set([...SHAPES, ...DIALECT_SHAPES]).size).toBe(19);
+    expect(new Set([...SHAPES, ...DIALECT_SHAPES]).size).toBe(20);
     DIALECT_SHAPES.forEach((d) => {
       const { subpaths, mainVertices } = parseShape(d);
       expect(subpaths.every((sub) => sub.trim().endsWith("Z"))).toBe(true);

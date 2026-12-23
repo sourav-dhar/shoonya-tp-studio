@@ -42,14 +42,14 @@ describe("Landing", () => {
     }
   });
 
-  it("shows the headline and the 14 language plots", () => {
+  it("shows the headline and the 15 language plots", () => {
     renderLanding();
 
     expect(
       screen.getByRole("heading", { level: 1, name: HEADLINE })
     ).toBeInTheDocument();
     const group = screen.getByRole("group", { name: "Languages" });
-    expect(within(group).getAllByRole("button")).toHaveLength(14);
+    expect(within(group).getAllByRole("button")).toHaveLength(15);
   });
 
   it("renders exactly one plot field", () => {
@@ -121,7 +121,7 @@ describe("Landing", () => {
     renderLanding();
 
     expect(screen.queryByText(/no data yet/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Be the first")).toHaveLength(18);
+    expect(screen.getAllByText("Be the first")).toHaveLength(19);
     expect(screen.getByText("Waiting for its first annotators")).toBeInTheDocument();
   });
 
@@ -300,9 +300,11 @@ describe("Landing", () => {
     // Not mixed into the languages.
     const languages = screen.getByRole("group", { name: "Languages" });
     expect(within(languages).queryByText("Sylheti")).not.toBeInTheDocument();
-    expect(
-      within(section).getByText("Press a dialect to see where it stands.")
-    ).toBeInTheDocument();
+    // Khas Bangla is open on arrival and marked in the same colour as Kokborok, without taking focus.
+    const first = within(section).getByRole("region", { name: "Khas Bangla" });
+    expect(first).not.toHaveFocus();
+    expect(first).toHaveTextContent("Waiting for its first annotators");
+    expect(within(group).getByRole("button", { name: /Khas Bangla/ })).toHaveAttribute("data-territory", "data");
   });
 
   it("selecting a dialect shows its waiting state beside the dialects and leaves the language detail", async () => {
@@ -313,8 +315,9 @@ describe("Landing", () => {
 
     await user.click(plot);
 
+    // Switching from the card that is open keeps focus on the pressed plot, as among the languages.
     const detail = within(section).getByRole("region", { name: "Sylheti" });
-    expect(detail).toHaveFocus();
+    expect(plot).toHaveFocus();
     expect(detail).toHaveTextContent(
       "Waiting for its first annotators. Nothing is annotated in this dialect yet, so you could be the first."
     );

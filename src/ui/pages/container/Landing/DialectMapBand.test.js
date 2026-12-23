@@ -89,7 +89,7 @@ describe("DialectMapBand", () => {
     expect(band()).toHaveTextContent(/mostly heard/);
     expect(band()).toHaveTextContent(/approximate/);
     expect(band()).toHaveTextContent("Made with Natural Earth");
-    expect(within(within(band()).getByRole("list", { name: "Other languages" })).getAllByRole("listitem")).toHaveLength(14);
+    expect(within(within(band()).getByRole("list", { name: "Other languages" })).getAllByRole("listitem")).toHaveLength(15);
   });
 
   it("waits until it is in view, then lights the dialects one after another", () => {
