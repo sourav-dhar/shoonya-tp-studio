@@ -2,6 +2,7 @@ import axios from "axios";
 import store from "../redux/store/store";
 import Logout from "../redux/actions/UserManagement/Logout";
 import configs from "../config/config";
+import { forgetAdvice } from "./answerAdvice";
 
 /**
  * What happens when the API says the session is no longer valid (a 401: the access token expired after a
@@ -46,6 +47,8 @@ export const goToLanding = () => {
  */
 export const handleUnauthorized = (url, redirect = goToLanding) => {
   if (!isApiUrl(url) || isPublicCall(url)) return false;
+  // before the next line: a Log out in another tab has taken the token, and this tab still holds its advice
+  forgetAdvice();
   if (!localStorage.getItem("shoonya_access_token")) return false;
 
   store.dispatch(Logout());
