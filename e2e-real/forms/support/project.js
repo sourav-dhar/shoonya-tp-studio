@@ -29,14 +29,14 @@ async function createProject(page, { workspaceId, datasetId, title, form, stage,
  * The project page. Its tabs are numbered, and their number changes when the project's details arrive (a finding): a
  * click before that lands on another tab, so the details are waited for.
  */
-async function openProject(page, projectId) {
+async function openProject(page, projectId, type = "CustomAnnotation") {
   await page.goto(`/#/projects/${projectId}`);
-  await expect(page.getByRole("paragraph").filter({ hasText: /^CustomAnnotation$/ })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("paragraph").filter({ hasText: new RegExp(`^${type}$`) })).toBeVisible({ timeout: 30000 });
 }
 
 /** Adds one person on the Annotators, Reviewers or Super Checkers tab. */
-async function addMember(page, projectId, tab, username) {
-  await openProject(page, projectId);
+async function addMember(page, projectId, tab, username, type) {
+  await openProject(page, projectId, type);
   await page.getByRole("tab", { name: tab, exact: true }).click();
   await page.getByRole("button", { name: /^Add .*to Project$/i }).click();
   const dialog = page.getByRole("dialog");
@@ -61,8 +61,8 @@ async function publish(page, projectId) {
 }
 
 /** Gets the list's own pull buttons ready. The returned function presses "Pull New Batch" and gives the answer. */
-async function readyToPull(page, projectId, tab) {
-  await openProject(page, projectId);
+async function readyToPull(page, projectId, tab, type) {
+  await openProject(page, projectId, type);
   if (tab) await page.getByRole("tab", { name: tab, exact: true }).click();
   const panel = page.locator('[role="tabpanel"]:visible').first();
   await choose(page, panel.getByRole("button", { name: /^Pull Size/ }), "15");
@@ -74,8 +74,8 @@ async function readyToPull(page, projectId, tab) {
 }
 
 /** Pulls up to 15 tasks with the list's own buttons, from the tab of the person's work. */
-async function pull(page, projectId, tab) {
-  const press = await readyToPull(page, projectId, tab);
+async function pull(page, projectId, tab, type) {
+  const press = await readyToPull(page, projectId, tab, type);
   expect((await press()).status()).toBe(200);
 }
 
