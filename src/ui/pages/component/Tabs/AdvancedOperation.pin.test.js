@@ -115,3 +115,9 @@ test("an owner sees the task status choice and no panel of custom answers", asyn
   expect(screen.queryByRole("heading", { name: "Download answers" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /JSONL/ })).not.toBeInTheDocument();
 });
+
+// card P5-4a: only a project with custom questions can be exported to Hugging Face
+test("a project of a fixed type has no export to Hugging Face", async () => {
+  await open(5);
+  expect(screen.queryByRole("button", { name: "Export to Hugging Face" })).not.toBeInTheDocument();
+});
