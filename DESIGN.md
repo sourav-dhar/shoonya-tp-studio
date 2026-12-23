@@ -1,6 +1,6 @@
 ---
 name: Shoonya TP Studio, Language Atlas
-description: One forest-green survey sheet of Tripura's languages, where every language is a territory that fills in as people annotate it.
+description: One forest-green survey map of Tripura's languages, Bengali and its dialects among them, where each is a territory that fills in as people annotate it.
 colors:
   forest-sheet: "#0F4C3A"
   forest-deep: "#0A3629"
@@ -17,7 +17,7 @@ colors:
 typography:
   display:
     fontFamily: "\"Bricolage Grotesque Variable\", \"Anek Bangla Variable\", \"Noto Sans Chakma\", sans-serif"
-    fontSize: "clamp(3rem, calc(7.69vw - 1.42rem), 5.5rem)"
+    fontSize: "clamp(3rem, calc(3.85vw + 1rem), 4.5rem)"
     fontWeight: 800
     lineHeight: 0.98
     letterSpacing: "-0.035em"
@@ -130,7 +130,7 @@ components:
 
 **Creative North Star: "The Survey Sheet"**
 
-The first page is one survey sheet of Tripura's languages. A deep forest-green ground carries lighter-green contour rings, ochre grid-reference ticks, and fourteen plots, one per language, each drawn as an irregular land parcel with its name lettered below it in its own script. A language with real data is a vermilion territory; a language still waiting for its first annotators is pale water. Pressing a plot lifts the sheet and fills the territory. The sheet does not end at the fold: onboarding and the platform description continue on the same forest ground, with the contours running on at lower contrast.
+The first page is one survey map of Tripura's languages (the visible copy says "map"; "sheet" below is this document's name for the ground). A deep forest-green ground carries lighter-green contour rings, ochre grid-reference ticks, fourteen plots, one per language, and five more for the dialects of Bengali as Tripura speaks it, each drawn as an irregular land parcel with its name lettered below it in its own script. A language with real data is a vermilion territory; a language still waiting for its first annotators is pale water. Pressing a plot lifts the sheet and fills the territory. The sheet does not end at the fold: onboarding and the platform description continue on the same forest ground, with the contours running on at lower contrast.
 
 The system is a map's, not an app's. Colour is spent on meaning (data, openness, the call to action), type is large and confident, and depth is a lifted sheet, never a card stack. Working surfaces (the login sheet, the auth cards, dialogs, the language detail) are the one place the ground changes: they are paper, a cool pale-water light, and carry ink text. The authenticated app interior is not yet restyled and inherits this world through restraint; its legacy theme values are outside this system (see Do's and Don'ts).
 
@@ -189,12 +189,12 @@ White on forest 9.93, on deep forest 13.35. Paper on forest 8.83, on deep 11.88.
 **Character:** A heavy, slightly quirky grotesque for everything that is lettering on the sheet, paired with plain Roboto for reading. The Bengali and Chakma faces are in every stack so scripts render correctly and never fall to a system face. All faces are self-hosted from `@fontsource` packages (no Google Fonts requests, and the landing and sign-in pages make no request to any AI4Bharat host; see the privacy notes in `FORK_NOTES.md`). Roboto is loaded at 300, 400, 500 and 700.
 
 ### Hierarchy
-- **Display** (800, clamp(2.75rem, 1rem + 5vw, 5.5rem) stacked; from 1024px clamp(3rem, calc(7.69vw - 1.42rem), 5.5rem), 0.98, -0.035em): The landing headline only, max 8em wide. 56px at 1024px, 88px (the cap) from 1440px.
+- **Display** (800, clamp(2.75rem, 1rem + 5vw, 5.5rem) stacked; from 1024px clamp(3rem, calc(3.85vw + 1rem), 4.5rem), 0.98, -0.035em): The landing headline only, max 8em wide. 55px at 1024px, 72px (the cap) from 1440px.
 - **Headline** (700, 1.75rem, 1.1, -0.01em; 2.25rem from md for onboarding and platform sections): Section titles. Login sheet and join panel titles use 1.75rem. Auth card titles are 800 at clamp(1.75rem, 1.25rem + 2vw, 2.25rem), 1.1, -0.02em.
 - **Title** (700, 1.375rem, 1.2): Onboarding step titles. Language detail heading is 700 at 1.5rem.
 - **Numeral** (800, 3.5rem, 5rem from md, 1, -0.04em): The onboarding step numbers, in ochre.
 - **Plate lettering** (700 at 1.5rem for a native-script name, line height 1.15; 700 at 1.125rem for a language with no native name; the Latin name under a native name is 0.875rem; the status line is 0.8125rem, weight 400 for data and 600 for "Be the first"): Names sit below each plot, white, with `lang` set to the language's own tag (for example trp-Beng, ccp-Cakm).
-- **Lede** (400, 1.375rem from md and 1.125rem below, 1.45, max 30ch): The sentence under the headline, in paper.
+- **Lede** (400, 1.25rem from md and 1.125rem below, 1.45, max 36ch): The sentence under the headline, in paper.
 - **Body** (400, 1rem, 1.5; 1.0625rem and max 46ch in the platform section, 32ch for step text): Reading text. Notes and the footer link are 0.9375rem; the legend is 0.8125rem.
 - **Label** (700, 1rem; 1.1875rem for the large key): Key-button labels. Wordmark is 800 at 1.5rem, -0.01em.
 
@@ -209,7 +209,9 @@ Counts use `tabular-nums` (the `.tabular` class) so figures line up.
 
 The page is a single sheet. A centered column (max 1360px) with 16px side padding below md and 48px from md. The masthead is drawn over the top of the sheet; the content clears it by 108px (xs) or 92px (md).
 
-**Side by side from 1024px.** A 12-column grid (24px column gap, 40px row gap): the headline and Join in columns 1 to 7, with a viewport-relative 14vh top offset so both stay in the first viewport; the plate (heading, legend, detail slot, plot field) in columns 8 to 12. Below 1024px everything stacks: headline, Join, then the plate. The 1024px threshold is chosen so the plot field has 3 columns and Kokborok, the first plot, is inside the first viewport at 1024x768 (4 columns from about 1350px).
+**Side by side from 1024px.** A 12-column grid (24px column gap, 40px row gap). Columns 1 to 7 hold the headline (2vh top offset), the lede and Join (sharing a row where there is room), then the Bengali plate under a 2px ochre rule. Columns 8 to 12 hold the languages plate (heading, legend, detail slot, plot field). The two plates are peers: the same heading size, plots and detail slot, and both start in the first viewport. Below 1024px everything stacks: headline, lede, Join, Bengali, then the languages. The 1024px threshold is chosen so the language field has 3 columns and Kokborok, the first plot, is inside the first viewport at 1024x768 (4 columns from about 1350px).
+
+**The Bengali plate** places its detail slot beside the heading from 1280px and under it below that. Its five plots stand in one row where the plate is at least 632px wide (viewports 672 to 1023px, and from 1220px), otherwise three and two, or two, two and one on phones.
 
 **The plot field** is `repeat(auto-fill, minmax(6.5rem, 1fr))`, 8px column gap and 20px row gap. Because the track minimum is in rem, columns widen with larger text and labels keep room.
 
@@ -275,7 +277,7 @@ Ticked ochre and contour edges with A to G lettering, described in Layout. They 
 An ordered list of three steps (Get invited, Pick a language, Do your first task). Each sits under a 2px ochre rule with a large ochre numeral, a white title and paper text; from md a wordless ochre arrow (48 by 16, 2px stroke, round caps) points to the next step. Decorative arrows and numerals are hidden from assistive technology.
 
 ### Platform section
-Two columns under ochre rules: the four task types (bold white lead, paper text) and the real Kokborok dataset counts in white tabular figures, then "Every other language is waiting for its first annotators."
+Two columns under ochre rules: the four task types (bold white lead, paper text) and the real Kokborok dataset counts in white tabular figures, then "Every other language, and every Bengali dialect, is waiting for its first annotators."
 
 ### Auth shell and card
 The forest sheet with contour rings, the wordmark ("Shoonya", 800, 1.5rem) linking back to the landing page, and a centered paper card (12px corner, 40px padding from sm, 24px below, max 30rem) as the page's main. The card's buttons are 48px minimum height, 12px corner, label font 700 1rem; its links are forest, underlined.
@@ -284,7 +286,7 @@ The forest sheet with contour rings, the wordmark ("Shoonya", 800, 1.5rem) linki
 A modal right-hand drawer (paper, ink, 420px, 32px padding from sm; full width on phones) with an h2 "Log in" (1.75rem, 600), a Close icon button, email and password fields (password reveal toggle), a forest underlined "forgot password" link, and a forest full-width submit with a 12px corner in the label font. MUI's modal supplies the focus trap, Escape and backdrop handling; the first field is auto-focused; Enter submits.
 
 ### Join panel
-A dialog (paper, ink, 12px corner, 24px padding, max xs) with the title "Join a language" (700, 1.75rem). It states sign-up is by invitation. The email link appears only when a contact address is configured at build time; otherwise the panel says the address is not set up yet. An outlined forest Close button sits at the end.
+A dialog (paper, ink, 12px corner, 24px padding, max xs) with the title "Join a language" (700, 1.75rem). It states sign-up is by invitation. When a contact address is configured at build time, a framed block shows it as selectable text with a "Copy address" button and its status line, followed by "Open in Gmail" (new tab) and "Open in mail app"; otherwise the panel says the address is not set up yet. An outlined forest Close button sits at the end.
 
 ### Inputs / Fields
 Outlined MUI fields on paper or white. Border Field Border (#667770), placeholder Field Placeholder (#5B6B65), error Field Error (#C62828) for label, message and border; the error helper text is a live region. The caret is forest. MUI text fields show MUI's own focused border (the input element itself carries no ring).
