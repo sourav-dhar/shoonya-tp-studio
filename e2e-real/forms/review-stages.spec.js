@@ -51,6 +51,18 @@ async function refused(page, send, question) {
   expect(await page.evaluate(() => window.__stayed), "the page was not reloaded").toBe(true);
 }
 
+/** M1-15: on a 360 px phone each of these buttons of the review screens is wholly on the screen and not covered. */
+async function onPhone(as, key, id, names) {
+  const phone = await as(key, { viewport: { width: 360, height: 740 }, hasTouch: true });
+  await phone.goto(`/#/projects/${projectId}/${ROUTE[key]}/${tasks[id]}`);
+  await s.ready(phone, MARKER[id]);
+  for (const name of names) await phone.getByRole("button", { name }).last().click({ trial: true, timeout: 5000 });
+  for (const name of names) {
+    const box = await phone.getByRole("button", { name }).last().boundingBox();
+    expect([box.x >= 0, box.x + box.width <= 360], `${key}: ${name} at ${box.x} + ${box.width}`).toEqual([true, true]);
+  }
+}
+
 const checked = (page, label) => expect(s.option(page, label).locator("input")).toBeChecked();
 const statusOf = async (id) => (await read("owner", `/task/${tasks[id]}/`)).body.task_status;
 
@@ -103,6 +115,7 @@ test("M1-8 and M1-9 (reviewer): accept, accept with changes, send back", async (
   const reviewer = await as("reviewer");
   await pull(reviewer, projectId, "Review Tasks");
 
+  await onPhone(as, "reviewer", "s-plain", [/Accept/, /Revise/, "Save task for later", "Go to next task"]);
   await open(as, "reviewer", "s-plain");
   await checked(reviewer, "Keep");
   await checked(reviewer, "4");
@@ -154,6 +167,7 @@ test("M1-8 and M1-9 (super checker): validate, validate with changes, reject", a
   const checker = await as("superchecker");
   await pull(checker, projectId, "Super Check Tasks");
 
+  await onPhone(as, "superchecker", "s-plain", [/Validate/, /Reject/, "Save task for later", "Go to next task"]);
   await open(as, "superchecker", "s-plain");
   await checked(checker, "Keep");
   await stored(await s.validate(checker));
