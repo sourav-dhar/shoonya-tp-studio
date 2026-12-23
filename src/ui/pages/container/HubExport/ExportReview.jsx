@@ -23,12 +23,10 @@ const FormText = ({ entries }) => (
       go out too and are not listed here.
     </Typography>
     <Box
-      component="dl"
       role="group"
       aria-label="Form text"
       tabIndex={0}
       sx={{
-        m: 0,
         p: 1.5,
         maxHeight: 320,
         overflowY: "auto",
@@ -37,16 +35,18 @@ const FormText = ({ entries }) => (
         borderRadius: tokens.radius.sm,
       }}
     >
-      {entries.map((entry) => (
-        <Box key={entry.where} sx={{ mb: 1.5, "&:last-of-type": { mb: 0 } }}>
-          <Typography component="dt" variant="caption" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
-            {placeOf(entry.where)}
-          </Typography>
-          <Typography component="dd" variant="body2" sx={{ m: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-            <bdi>{entry.text}</bdi>
-          </Typography>
-        </Box>
-      ))}
+      <Box component="dl" sx={{ m: 0 }}>
+        {entries.map((entry) => (
+          <Box key={entry.where} sx={{ mb: 1.5, "&:last-of-type": { mb: 0 } }}>
+            <Typography component="dt" variant="caption" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
+              {placeOf(entry.where)}
+            </Typography>
+            <Typography component="dd" variant="body2" sx={{ m: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+              <bdi>{entry.text}</bdi>
+            </Typography>
+          </Box>
+        ))}
+      </Box>
     </Box>
   </Part>
 );

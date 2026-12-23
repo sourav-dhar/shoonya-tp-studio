@@ -224,7 +224,11 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
             <Check
               checked={community}
               onChange={(event) => onCommunity(event.target.checked)}
-              label={`Our community wrote the ${count(data.own_texts)} texts that are not from Hugging Face`}
+              label={
+                data.own_texts === 1
+                  ? "Our community wrote the 1 text that is not from Hugging Face"
+                  : `Our community wrote the ${count(data.own_texts)} texts that are not from Hugging Face`
+              }
               hint="Say so only if it is true: it decides which licence is possible."
             />
           )}

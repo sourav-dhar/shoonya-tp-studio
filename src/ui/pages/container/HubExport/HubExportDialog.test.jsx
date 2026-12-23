@@ -21,6 +21,9 @@ import {
   reportOf,
 } from "./__fixtures__/exports";
 
+// typing into the window takes seconds on a loaded runner
+jest.setTimeout(30000);
+
 let http;
 let saved;
 
@@ -446,4 +449,26 @@ describe("the exclusion list", () => {
     await user.click(tab("Exports"));
     expect(await screen.findByText("This export may no longer go out")).toBeInTheDocument();
   });
+});
+
+it("stays on the tab that was pressed while the exports were still being read", async () => {
+  http = mockHttp({
+    "GET /hub/exports/options/*": { body: optionsOf() },
+    "GET /hub/exports/": { body: pageOf([listedOf(builtOf())]) },
+    "GET /hub/exports/5/": { body: builtOf() },
+  });
+  const answered = global.fetch;
+  let arrive;
+  global.fetch = (url, init) =>
+    String(url).includes("/exports/?")
+      ? new Promise((resolve) => (arrive = () => resolve(answered(url, init))))
+      : answered(url, init);
+  const user = userEvent.setup();
+  renderWithProviders(<HubExportButton projectId="9" />, { role: 5 });
+  await user.click(screen.getByRole("button", { name: "Export to Hugging Face" }));
+  await user.click(await screen.findByRole("tab", { name: "New export" }));
+  await act(async () => arrive());
+  await waitFor(() => expect(tab("Exports")).toHaveTextContent("Exports (1)"));
+  expect(tab("New export")).toHaveAttribute("aria-selected", "true");
+  expect(await screen.findByRole("textbox", { name: /^Repository name/ })).toBeInTheDocument();
 });

@@ -45,7 +45,7 @@ const Exports = ({ list, selected, onSelect, changes, owner }) => {
           <bdi>{list.error}</bdi>
         </Alert>
       )}
-      {!list.error && !jobs.length && (
+      {!list.error && !jobs.length && !selected && (
         <Typography variant="body2">This project has not been exported yet.</Typography>
       )}
       {jobs.length > 0 && (

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useSelector } from "react-redux";
 import {
@@ -39,6 +39,8 @@ const tabStyle = {
   fontFamily: tokens.font.label,
   color: tokens.color.ink,
   "&.Mui-selected": { color: tokens.color.forest },
+  // the theme sets 1rem for narrow screens, which breaks the three names onto two lines at 360 px
+  "@media (max-width:550px)": { fontSize: "0.875rem", mr: 0 },
 };
 
 const NewExport = ({ owner, projectId, options, community, onCommunity, onBuilt, onUnsure }) => {
@@ -113,7 +115,12 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
     if (list.jobs.length) setSelected(list.jobs[0].id);
   }, [chosen, list.jobs]);
 
-  const tab = chosen || "new";
+  // the tabs share one scrolling part: each starts at its top
+  const content = useRef(null);
+  useLayoutEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [chosen]);
+
   const show = (value) => {
     setTab(value);
     if (value === "people") setVisited(true);
@@ -131,7 +138,7 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
   };
 
   const panel = (value, children) => (
-    <Box role="tabpanel" id={`hub-export-${value}`} aria-labelledby={`hub-export-tab-${value}`} hidden={tab !== value}>
+    <Box role="tabpanel" id={`hub-export-${value}`} aria-labelledby={`hub-export-tab-${value}`} hidden={chosen !== value}>
       {children}
     </Box>
   );
@@ -172,12 +179,9 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
           <CloseIcon />
         </IconButton>
       </Box>
-      <Typography variant="body2" sx={{ ...textStyle, px: { xs: 2, sm: 3 }, pt: 1 }}>
-        Build the files here and read what they would hold. Nothing is sent to Hugging Face: publishing is not available
-        in this version.
-      </Typography>
+      {/* none is selected until it is known where to start, so that a press on any of them counts */}
       <Tabs
-        value={tab}
+        value={chosen || false}
         onChange={(event, value) => show(value)}
         variant="fullWidth"
         aria-label="Export"
@@ -195,7 +199,12 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
           />
         ))}
       </Tabs>
-      <DialogContent sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
+      <DialogContent ref={content} sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
+        {/* inside the part that scrolls: on a phone the fixed head stays short */}
+        <Typography variant="body2" sx={{ ...textStyle, mb: 2 }}>
+          Build the files here and read what they would hold. Nothing is sent to Hugging Face: publishing is not
+          available in this version.
+        </Typography>
         {chosen === null && <LinearProgress aria-label="Reading the exports" />}
         {panel(
           "new",
