@@ -18,7 +18,8 @@ export const ROUTE_ACCESS = Object.freeze([
   row("/workspaces/:id/workspacesetting", [4, 5, 6]),
   // The backend lets a manager (4) read the organisation too; the page is the owners' (P-124).
   row("/my-organization/:orgId", [5, 6]),
-  // The backend refuses a role 6 that is not a superuser the dataset list (K-57); the page shows what it shows today.
+  // Role 6 reads the datasets of their organisation (to import from Hugging Face). Changing one stays with role 5,
+  // a role 4 added to the dataset, and a superuser.
   row("/datasets", [4, 5, 6]),
   row("/datasets/:datasetId", [4, 5, 6]),
   row("/datasets/:datasetId/datasetsetting", [4, 5, 6]),
