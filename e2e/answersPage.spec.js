@@ -28,6 +28,31 @@ const PROJECT = {
   review_supercheckers: [],
 };
 const CSV = "task_id,answers.decision\r\n1,keep\r\n";
+// The list of card P8-4, two pages, with a long title as a person could write one.
+const LONG = "Is this document about agriculture, fishing or forestry in any part of the state?";
+const QUESTIONS = [
+  { name: "decision", title: "Keep this document?" },
+  { name: "drop_reasons", title: LONG },
+];
+const PAGES = {
+  0: {
+    schema_version: 2,
+    questions: QUESTIONS,
+    tasks: [
+      { task_id: 104233, annotations: 2, questions: ["decision", "drop_reasons"] },
+      { task_id: 104240, annotations: 3, questions: ["drop_reasons"] },
+    ],
+    checked: 120,
+    next: 104240,
+  },
+  104240: {
+    schema_version: 2,
+    questions: QUESTIONS,
+    tasks: [{ task_id: 104301, annotations: 2, questions: ["decision"] }],
+    checked: 30,
+    next: null,
+  },
+};
 
 async function open(page, { role = 5, path = "/#/projects/9/answers", answer } = {}) {
   await mockApi(page, {
@@ -36,6 +61,8 @@ async function open(page, { role = 5, path = "/#/projects/9/answers", answer } =
       "GET /projects/9": PROJECT,
       "GET /projects/9/schema/": { active: { version: 2, schema } },
       "GET /projects/9/schema/stats/": answer || stats,
+      "GET /projects/9/schema/disagreements/": (request) =>
+        PAGES[new URL(request.url()).searchParams.get("after")],
     },
   });
   await page.addInitScript(() => {
@@ -77,6 +104,32 @@ test("the figures are on the page, axe finds nothing and nothing is wider than t
   expect(axe.violations).toEqual([]);
   expect(await tooWide(page)).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("the tasks where annotators disagree: pages, links, and back to the page left", async ({ page }) => {
+  await open(page);
+  const list = page.getByRole("region", { name: "Tasks where annotators disagree" });
+  await expect(list.getByRole("link")).toHaveText(["Task 104233", "Task 104240"]);
+  await expect(list.getByRole("row", { name: /Task 104233/ })).toContainText(LONG);
+  expect(await tooWide(page)).toEqual([]);
+
+  const next = list.getByRole("button", { name: "Next page" });
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("link")).toHaveText(["Task 104301"]);
+  await expect(list.getByRole("heading", { level: 2 })).toBeFocused();
+  await expect(list.getByRole("button", { name: "Previous page" })).toBeVisible();
+  await expect(next).toHaveCount(0);
+
+  const axe = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa"]).analyze();
+  expect(axe.violations).toEqual([]);
+  expect(await tooWide(page)).toEqual([]);
+
+  await list.getByRole("link", { name: "Task 104301" }).click();
+  await expect(page).toHaveURL(/#\/projects\/9\/Alltask\/104301$/);
+  await page.goBack();
+  await expect(list.getByRole("link")).toHaveText(["Task 104301"]);
+  await expect(list).toContainText("Page 2");
 });
 
 test("the keyboard reaches both download buttons, and CSV saves the file", async ({ page }) => {
