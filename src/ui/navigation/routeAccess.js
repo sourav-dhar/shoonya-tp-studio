@@ -32,6 +32,8 @@ export const ROUTE_ACCESS = Object.freeze([
   row("/datasets/automate", [5, 6]),
   row("/datasets/create-dataset-and-project", [5, 6]),
   row("/projects/:id/projectsetting", [4, 5, 6]),
+  // The Answers page of a custom project (P3-5b): the server gives its figures to those who may change the project.
+  row("/projects/:id/answers", [4, 5, 6]),
   row("/create-annotation-project/:id", [4, 5, 6]),
   row("/create-collection-project/:id", [4, 5, 6]),
   // The form builder (data pipeline P2-1b): the roles that may create a custom project.

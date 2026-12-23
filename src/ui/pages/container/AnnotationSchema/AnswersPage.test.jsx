@@ -27,7 +27,7 @@ function open({ role = 5, answer = { body: stats }, form, project = { body: PROJ
   http = mockHttp({
     "GET /projects/9/schema/stats/": answer,
     "GET /projects/9/schema/": form || { body: { active: { version: 2, schema: keepDrop } } },
-    "GET /projects/9/": project,
+    "GET /projects/9": project,
     ...extra,
   });
   return renderWithProviders(<AnswersPage />, { route: "/projects/9/answers", path: "/projects/:id/answers", role });
@@ -48,10 +48,10 @@ test("sums the project up in figures", async () => {
   open();
   await card("Keep this document?");
   const summary = screen.getByRole("group", { name: "Summary" });
-  expect(within(summary).getByText("Tasks with answers").closest("div")).toHaveTextContent("214");
-  expect(within(summary).getByText("Answers handed in").closest("div")).toHaveTextContent("428");
-  expect(within(summary).getByText("Reviews accepted").closest("div")).toHaveTextContent("40");
-  expect(within(summary).getByText("Median time per answer").closest("div")).toHaveTextContent("1 min 35 s");
+  expect(summary).toHaveTextContent("Tasks with answers214");
+  expect(summary).toHaveTextContent("Answers handed in428");
+  expect(summary).toHaveTextContent("Reviews accepted40");
+  expect(summary).toHaveTextContent("Median time per answer1 min 35 s");
 });
 
 test("renders counts and shares for each option, with colour names", async () => {
@@ -177,6 +177,7 @@ test("a project nobody has answered yet", async () => {
     d.questions = [{ ...question(d, "decision"), answers: 0, tasks_with_two_or_more: 0 }];
     d.questions[0].options.forEach((o) => (o.count = 0));
     d.questions[0].agreement = { alpha: { value: null, reason: TOO_FEW } };
+    d.questions[0].review = { compared: 0, changed: 0, rate: null };
   });
   open({ answer: { body: data } });
   const region = await card("Keep this document?");
@@ -237,4 +238,20 @@ test("a manager sees the figures, with the downloads switched off", async () => 
   open({ role: 4 });
   await card("Keep this document?");
   expect(screen.getByRole("button", { name: "Download CSV" })).toBeDisabled();
+});
+
+test("one reason for every option is said once, not on a row each", async () => {
+  const data = copy((d) => {
+    const drop = question(d, "drop_reasons");
+    drop.tasks_with_two_or_more = 10;
+    const none = { value: null, reason: TOO_FEW };
+    drop.agreement = {
+      jaccard: none,
+      alpha_by_option: Object.fromEntries(drop.options.map((o) => [o.code, none])),
+    };
+  });
+  open({ answer: { body: data } });
+  const region = await card("Why drop it?");
+  expect(region).toHaveTextContent(`Agreement on each option is not shown for any option: ${TOO_FEW}.`);
+  expect(within(region).queryByRole("table", { name: "Agreement on each option" })).not.toBeInTheDocument();
 });

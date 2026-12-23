@@ -50,6 +50,9 @@ const CollectionProject = React.lazy(() =>
 const SchemaBuilder = React.lazy(() =>
   import("./ui/pages/container/AnnotationSchema/SchemaBuilder")
 );
+const AnswersPage = React.lazy(() =>
+  import("./ui/pages/container/AnnotationSchema/AnswersPage")
+);
 const DatasetList = React.lazy(() =>
   import("./ui/pages/container/Dataset/DatasetList")
 );
@@ -174,6 +177,13 @@ const App = () => {
             path="projects/:id/projectsetting"
             element={ProtectedRouteWrapper(
               <Layout component={<RoleRoute><ProjectSetting /></RoleRoute>} Backbutton={true} />
+            )}
+          />
+
+          <Route
+            path="projects/:id/answers"
+            element={ProtectedRouteWrapper(
+              <Layout component={<RoleRoute><AnswersPage /></RoleRoute>} Backbutton={true} />
             )}
           />
 

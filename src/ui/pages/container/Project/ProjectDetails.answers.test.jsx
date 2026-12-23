@@ -28,7 +28,7 @@ let http;
 afterEach(() => http.restore());
 
 async function open({ role = 5, details = project() } = {}) {
-  http = mockHttp({ "GET /projects/9/": { body: details } }, { unmatched: "empty" });
+  http = mockHttp({ "GET /projects/9": { body: details } }, { unmatched: "empty" });
   renderWithProviders(<ProjectDetails />, {
     route: "/projects/9",
     path: "/projects/:id",
