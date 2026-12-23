@@ -1,4 +1,4 @@
-import { LANGUAGES, isFilled, totalItems } from "./landingData";
+import { DIALECTS, LANGUAGES, isFilled, totalItems } from "./landingData";
 import { getJoinContact } from "./joinContact";
 
 const EXPECTED_CODES = [
@@ -52,6 +52,34 @@ describe("landing data", () => {
       ["Chakma", "chakma"],
       ["Bishnupriya", "bengali"],
     ]);
+  });
+});
+
+describe("Bengali dialect data", () => {
+  it("lists the seven dialects in order, with the codes the app already uses", () => {
+    expect(DIALECTS.map((d) => [d.name, d.code])).toEqual([
+      ["Khas Bangla", "bn-x-agartala"],
+      ["Sylheti", "syl"],
+      ["Noakhali", "oak"],
+      ["Chittagonian", "ctg"],
+      ["Cumilla", "bn-x-cumilla"],
+      ["Mymensingh", "bn-x-mymensin"],
+      ["Dhakaiya", "bn-x-dhakaiya"],
+    ]);
+    expect(DIALECTS.every((d) => d.kind === "dialect")).toBe(true);
+  });
+
+  it("claims no datasets and no unverified native names", () => {
+    expect(DIALECTS.filter(isFilled)).toEqual([]);
+    expect(DIALECTS.every((d) => d.datasets.length === 0)).toBe(true);
+    expect(DIALECTS.some((d) => d.nativeName || d.nativeScript)).toBe(false);
+  });
+
+  it("keeps dialects out of the list of languages, with codes unique across both", () => {
+    const names = LANGUAGES.map((l) => l.name);
+    DIALECTS.forEach((d) => expect(names).not.toContain(d.name));
+    const codes = [...LANGUAGES, ...DIALECTS].map((l) => l.code);
+    expect(new Set(codes).size).toBe(codes.length);
   });
 });
 

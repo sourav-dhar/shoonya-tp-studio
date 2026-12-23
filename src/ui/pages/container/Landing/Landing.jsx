@@ -5,7 +5,8 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import themeDefault from "../../../theme/theme";
 import tokens from "../../../theme/tokens";
 import ContourField from "./ContourField";
-import LanguageDetail from "./LanguageDetail";
+import DetailSlot, { PLOT_SCROLL_CLEARANCE, useSelection } from "./DetailSlot";
+import DialectSection from "./DialectSection";
 import JoinPanel from "./JoinPanel";
 import KeyButton from "./KeyButton";
 import LoginSheet from "./LoginSheet";
@@ -29,9 +30,6 @@ const MASTHEAD_CLEARANCE = { xs: 108, md: 92 };
 // a 1007px layout width. Below it the plate stacks under the headline and Join
 // (and spreads across the full width).
 const SIDE_BY_SIDE = "@media (min-width: 1024px)";
-// Space kept clear above a focused plot: the sticky detail slot's top offset,
-// its measured height (set as a CSS variable by Landing) and some air.
-const SLOT_HEIGHT_VAR = "--detail-slot-height";
 
 const UPSTREAM_URL = "https://github.com/AI4Bharat/Shoonya";
 
@@ -119,17 +117,15 @@ const keyChip = (fill, outline) => ({
 });
 
 /**
- * The landing page at `/`: one survey sheet of Tripura's languages with the log
- * in sheet and the join panel hanging off it. It is the only host of LoginSheet,
- * so the "already logged in, go to /projects" redirect in useLogin lives here.
+ * The landing page at `/`: one survey sheet of Tripura's languages and the
+ * Bengali dialects, with the log in sheet and the join panel hanging off it. It
+ * is the only host of LoginSheet, so the "already logged in, go to /projects"
+ * redirect in useLogin lives here.
  */
 export default function Landing() {
   useSheetScrollbars();
   const animated = !useReducedMotion();
-  const [selectedCode, setSelectedCode] = useState("trp");
-  // The default detail is shown on page load without taking focus; once the
-  // visitor has pressed a plot, opening the detail moves focus into it.
-  const [interacted, setInteracted] = useState(false);
+  const selection = useSelection("trp");
   const [loginOpen, setLoginOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(false);
   // Set when an expired session sent the visitor back here (see utils/sessionExpiry.js).
@@ -140,30 +136,6 @@ export default function Landing() {
   }, []);
 
   const plateRef = useRef(null);
-  const slotRef = useRef(null);
-
-  // Publish the slot's measured height so focused plots can be scrolled clear of
-  // it. The variable follows the slot as text size or width change its height.
-  useEffect(() => {
-    const plate = plateRef.current;
-    const slot = slotRef.current;
-    if (!plate || !slot || typeof ResizeObserver === "undefined")
-      return undefined;
-    const publish = () =>
-      plate.style.setProperty(SLOT_HEIGHT_VAR, `${slot.offsetHeight}px`);
-    publish();
-    const observer = new ResizeObserver(publish);
-    observer.observe(slot);
-    return () => observer.disconnect();
-  }, []);
-
-  const selected = LANGUAGES.find((language) => language.code === selectedCode);
-
-  // Pressing the selected plot again closes its detail, as aria-pressed implies.
-  const handleSelect = (code) => {
-    setInteracted(true);
-    setSelectedCode((current) => (current === code ? null : code));
-  };
 
   return (
     <ThemeProvider theme={themeDefault}>
@@ -283,8 +255,8 @@ export default function Landing() {
                       color: tokens.color.paper,
                     }}
                   >
-                    We are building verified datasets for Kokborok and the other
-                    languages of Tripura.
+                    We are building verified datasets for Kokborok, the other
+                    languages of Tripura and seven Bengali dialects.
                   </Typography>
                   <Box
                     sx={{ ...enter(animated, 3), marginTop: tokens.space(5) }}
@@ -365,78 +337,23 @@ export default function Landing() {
                       {OPEN_STATUS}
                     </Box>
                   </Typography>
-                  {/* One slot for the detail, always rendered. Every language's detail is
-                    also laid out, invisibly, in the same grid cell, so the slot is as
-                    tall as the tallest one at any text size: opening, switching or
-                    closing never moves anything below it and no text spills out. It
-                    stays pinned in view while plots further down are pressed. */}
-                  <Box
-                    ref={slotRef}
-                    data-detail-slot=""
+                  <DetailSlot
+                    languages={LANGUAGES}
+                    selection={selection}
+                    hint="Press a language to see its data."
+                    containerRef={plateRef}
                     sx={{
-                      position: "sticky",
-                      top: tokens.space(1),
-                      zIndex: 2,
                       marginBottom: tokens.space(3),
-                      display: "grid",
-                      borderRadius: tokens.radius.sm,
-                      // A single soft shadow, only where the slot pins over plots
-                      // scrolling beneath it (the stacked layout).
-                      boxShadow: "0 8px 20px rgba(0, 0, 0, 0.3)",
                       [SIDE_BY_SIDE]: { boxShadow: "none" },
-                      "& > *": { gridArea: "1 / 1", boxSizing: "border-box" },
                     }}
-                  >
-                    {LANGUAGES.map((language) => (
-                      <Box
-                        key={language.code}
-                        aria-hidden="true"
-                        sx={{ visibility: "hidden", pointerEvents: "none" }}
-                      >
-                        <LanguageDetail
-                          language={language}
-                          onClose={() => {}}
-                          autoFocus={false}
-                        />
-                      </Box>
-                    ))}
-                    {selected ? (
-                      <LanguageDetail
-                        language={selected}
-                        onClose={() => setSelectedCode(null)}
-                        autoFocus={interacted}
-                      />
-                    ) : (
-                      <Box
-                        sx={{
-                          display: "flex",
-                          alignItems: "center",
-                          padding: tokens.space(1.5),
-                          border: `1px dashed ${tokens.color.contour}`,
-                          borderRadius: tokens.radius.sm,
-                          background: tokens.color.forestDeep,
-                          color: tokens.color.paper,
-                        }}
-                      >
-                        <Typography sx={{ fontSize: "1rem" }}>
-                          Press a language to see its data.
-                        </Typography>
-                      </Box>
-                    )}
-                  </Box>
+                  />
                   {/* A focused plot is scrolled clear of the sticky detail slot. */}
-                  <Box
-                    sx={{
-                      "& [data-plot-code]": {
-                        scrollMarginTop: `calc(var(${SLOT_HEIGHT_VAR}, 140px) + ${tokens.space(3)})`,
-                      },
-                    }}
-                  >
+                  <Box sx={PLOT_SCROLL_CLEARANCE}>
                     <PlotField
                       languages={LANGUAGES}
-                      selectedCode={selectedCode}
-                      onSelect={handleSelect}
-                      onEscape={() => setSelectedCode(null)}
+                      selectedCode={selection.selectedCode}
+                      onSelect={selection.select}
+                      onEscape={selection.close}
                     />
                   </Box>
                 </Box>
@@ -445,7 +362,8 @@ export default function Landing() {
           </Box>
 
           {/* Below the fold the sheet carries on: the contours run on at low
-              contrast under the onboarding and the researcher section. */}
+              contrast under the dialects, the onboarding and the researcher
+              section. */}
           <Box sx={{ position: "relative" }}>
             <Box
               aria-hidden="true"
@@ -460,6 +378,7 @@ export default function Landing() {
             >
               <ContourField />
             </Box>
+            <DialectSection />
             <OnboardingSteps />
             <PlatformSection />
           </Box>

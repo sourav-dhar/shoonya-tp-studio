@@ -174,8 +174,8 @@ export default function JoinPanel({ open, onClose }) {
       </Typography>
       <Typography sx={{ marginTop: tokens.space(2), fontSize: "1rem" }}>
         {email
-          ? "Shoonya is open by invitation only. Tell the project team which language you read and write, and they will invite you to work on it."
-          : "Shoonya is open by invitation only. Ask the person who invited you, or the project owner, to add you to the language you read and write."}
+          ? "Shoonya is open by invitation only. Tell the project team which language or Bengali dialect you know, and they will invite you to work on it."
+          : "Shoonya is open by invitation only. Ask the person who invited you, or the project owner, to add you to your language or Bengali dialect."}
       </Typography>
       {email ? (
         <ContactAddress {...contact} />

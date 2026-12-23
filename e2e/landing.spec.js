@@ -84,6 +84,45 @@ test("join shows the invitation text", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Copy address" })).toHaveCount(0);
 });
 
+test("the Bengali dialects are their own group, and a press shows the dialect", async ({ page }) => {
+  const section = page.getByRole("region", { name: "Bengali dialects" });
+  const plots = section.getByRole("group", { name: "Bengali dialects" }).getByRole("button");
+  await expect(plots).toHaveCount(7);
+
+  await section.getByRole("button", { name: /Chittagonian/ }).click();
+  const detail = section.getByRole("region", { name: "Chittagonian" });
+  await expect(detail).toBeFocused();
+  await expect(detail).toBeInViewport();
+  await expect(detail.getByText(/annotated in this dialect yet/)).toBeVisible();
+});
+
+// Every dialect name fits on one line of its own cell at the default text size.
+for (const [width, height] of [
+  [1440, 900],
+  [1024, 768],
+  [768, 1024],
+  [390, 844],
+  [360, 740],
+]) {
+  test(`dialect names are not broken across lines at ${width}x${height}`, async ({ page }) => {
+    test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
+    await page.setViewportSize({ width, height });
+    const plots = page.getByRole("group", { name: "Bengali dialects" }).getByRole("button");
+    await expect(plots).toHaveCount(7);
+    const broken = await plots.evaluateAll((buttons) =>
+      buttons
+        .map((button) => button.querySelector('span[lang="en"]'))
+        .filter((name) => {
+          const range = document.createRange();
+          range.selectNodeContents(name);
+          return range.getClientRects().length > 1;
+        })
+        .map((name) => name.textContent)
+    );
+    expect(broken).toEqual([]);
+  });
+}
+
 test("onboarding steps sit below the sheet", async ({ page }) => {
   const steps = page.getByRole("list", { name: "Steps to take part" });
   await expect(steps.getByRole("listitem")).toHaveCount(3);

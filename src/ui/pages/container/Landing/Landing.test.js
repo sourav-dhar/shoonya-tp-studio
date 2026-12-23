@@ -97,6 +97,7 @@ describe("Landing", () => {
     expect(within(section).getByText("4,210")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "The languages",
+      "Bengali dialects",
       "How to take part",
       "What the platform does",
     ]);
@@ -106,7 +107,7 @@ describe("Landing", () => {
     renderLanding();
 
     expect(screen.queryByText(/no data yet/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Be the first")).toHaveLength(13);
+    expect(screen.getAllByText("Be the first")).toHaveLength(20);
     expect(screen.getByText("Waiting for its first annotators")).toBeInTheDocument();
   });
 
@@ -254,6 +255,73 @@ describe("Landing", () => {
     await user.click(screen.getByRole("button", { name: "Join a language" }));
 
     expect(screen.queryByText("Address copied.")).not.toBeInTheDocument();
+  });
+
+  it("shows the seven Bengali dialects as their own labelled group", () => {
+    renderLanding();
+
+    const section = screen.getByRole("region", { name: "Bengali dialects" });
+    expect(
+      within(section).getByText(/written in Bengali script/)
+    ).toHaveTextContent(/standard written Bengali/);
+    const group = within(section).getByRole("group", { name: "Bengali dialects" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label"))
+    ).toEqual(
+      [
+        "Khas Bangla",
+        "Sylheti",
+        "Noakhali",
+        "Chittagonian",
+        "Cumilla",
+        "Mymensingh",
+        "Dhakaiya",
+      ].map((name) => `${name}, open for the first annotators`)
+    );
+    expect(within(group).getAllByText("Be the first")).toHaveLength(7);
+    // Not mixed into the languages.
+    const languages = screen.getByRole("group", { name: "Languages" });
+    expect(within(languages).queryByText("Sylheti")).not.toBeInTheDocument();
+    expect(
+      within(section).getByText("Press a dialect to see its data.")
+    ).toBeInTheDocument();
+  });
+
+  it("selecting a dialect shows its waiting state beside the dialects and leaves the language detail", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    const section = screen.getByRole("region", { name: "Bengali dialects" });
+    const plot = within(section).getByRole("button", { name: /Sylheti/ });
+
+    await user.click(plot);
+
+    const detail = within(section).getByRole("region", { name: "Sylheti" });
+    expect(detail).toHaveFocus();
+    expect(detail).toHaveTextContent(
+      "Waiting for its first annotators. Nothing is annotated in this dialect yet, so you could be the first."
+    );
+    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("region", { name: "Sylheti" })).not.toBeInTheDocument();
+    expect(plot).toHaveFocus();
+  });
+
+  it("names the Bengali dialects wherever the copy named only languages", () => {
+    renderLanding();
+
+    expect(
+      screen.getByText(/Tripura and seven Bengali dialects/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/every Bengali dialect, is waiting/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: "Steps to take part" })
+    ).toHaveTextContent(/Bengali dialect/);
   });
 
   it("onboarding lists three ordered steps", () => {

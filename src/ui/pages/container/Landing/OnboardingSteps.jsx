@@ -8,7 +8,7 @@ const STEPS = [
   },
   {
     title: "Pick a language",
-    text: "Choose the Tripura language you read and write best.",
+    text: "Choose the Tripura language or Bengali dialect you know best.",
   },
   {
     title: "Do your first task",

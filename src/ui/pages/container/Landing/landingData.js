@@ -1,5 +1,6 @@
 // Static data for the landing page. Real figures only: Kokborok is the one
-// language with datasets; every other language is listed with none yet.
+// language with datasets; every other language and every Bengali dialect is
+// listed with none yet.
 // Native names below must be verified by native speakers (see FORK_NOTES.md).
 
 const KOKBOROK_DATASETS = [
@@ -41,6 +42,20 @@ export const LANGUAGES = [
   { code: "x-orang", name: "Orang", datasets: [] },
   { code: "x-uchai", name: "Uchai", datasets: [] },
 ];
+
+// Bengali dialects, written in Bengali script, with datasets to be converted
+// from standard written Bengali. A group of their own, never mixed into
+// LANGUAGES. Codes match src/utils/LanguageCode.js. No native-script names:
+// none has been verified by a speaker.
+export const DIALECTS = [
+  ["bn-x-agartala", "Khas Bangla"],
+  ["syl", "Sylheti"],
+  ["oak", "Noakhali"],
+  ["ctg", "Chittagonian"],
+  ["bn-x-cumilla", "Cumilla"],
+  ["bn-x-mymensin", "Mymensingh"],
+  ["bn-x-dhakaiya", "Dhakaiya"],
+].map(([code, name]) => ({ code, name, kind: "dialect", datasets: [] }));
 
 export const totalItems = (language) =>
   language.datasets.reduce((sum, dataset) => sum + dataset.count, 0);

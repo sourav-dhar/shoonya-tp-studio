@@ -6,7 +6,7 @@ import { LANGUAGES } from "./landingData";
 import PlotField from "./PlotField";
 import LanguageDetail from "./LanguageDetail";
 import ContourField from "./ContourField";
-import { SHAPES } from "./plotShapes";
+import { DIALECT_SHAPES, SHAPES } from "./plotShapes";
 
 const kokborok = LANGUAGES[0];
 const chakma = LANGUAGES[1];
@@ -279,6 +279,19 @@ describe("plot shapes", () => {
     const aspects = SHAPES.map((d) => parseShape(d).aspect);
     expect(Math.min(...aspects)).toBeLessThan(0.65);
     expect(Math.max(...aspects)).toBeGreaterThan(1.7);
+  });
+});
+
+describe("dialect plot shapes", () => {
+  it("has 7 closed shapes of 9 to 14 vertices, none repeating a language plot", () => {
+    expect(DIALECT_SHAPES).toHaveLength(7);
+    expect(new Set([...SHAPES, ...DIALECT_SHAPES]).size).toBe(21);
+    DIALECT_SHAPES.forEach((d) => {
+      const { subpaths, mainVertices } = parseShape(d);
+      expect(subpaths.every((sub) => sub.trim().endsWith("Z"))).toBe(true);
+      expect(mainVertices).toBeGreaterThanOrEqual(9);
+      expect(mainVertices).toBeLessThanOrEqual(14);
+    });
   });
 });
 

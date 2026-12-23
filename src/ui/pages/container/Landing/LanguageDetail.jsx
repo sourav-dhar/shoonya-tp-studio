@@ -107,8 +107,9 @@ export default function LanguageDetail({ language, onClose, autoFocus = true }) 
         </>
       ) : (
         <Typography sx={{ marginTop: tokens.space(0.5), fontSize: "1rem" }}>
-          {OPEN_STATUS}. Nothing is annotated in this language yet, so you could
-          be the first.
+          {OPEN_STATUS}. Nothing is annotated in this{" "}
+          {language.kind === "dialect" ? "dialect" : "language"} yet, so you
+          could be the first.
         </Typography>
       )}
     </Box>

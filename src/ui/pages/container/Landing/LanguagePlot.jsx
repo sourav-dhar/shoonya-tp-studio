@@ -45,13 +45,19 @@ export const territoryState = (language, selected) => {
 
 const EASE_OUT = "cubic-bezier(0.16, 1, 0.3, 1)";
 
-export default function LanguagePlot({ language, selected, onSelect, index = 0 }) {
+export default function LanguagePlot({
+  language,
+  selected,
+  onSelect,
+  index = 0,
+  shapes = SHAPES,
+}) {
   const reducedMotion = useReducedMotion();
   const filled = isFilled(language);
   const animated = !reducedMotion;
   const hasNative = Boolean(language.nativeName);
   const territory = territoryState(language, selected);
-  const shape = SHAPES[index % SHAPES.length];
+  const shape = shapes[index % shapes.length];
 
   return (
     <ButtonBase
