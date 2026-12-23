@@ -63,9 +63,13 @@ async function readyToPull(page, projectId, tab, type) {
   if (tab) await page.getByRole("tab", { name: tab, exact: true }).click();
   const panel = page.locator('[role="tabpanel"]:visible').first();
   // the Pull Size goes back to half of the project's batch whenever the project's details arrive (a finding,
-  // K-core-pin-1): choose once the page's own reads are over, and check below what was really asked for
-  await page.waitForLoadState("networkidle");
-  await choose(page, panel.getByRole("button", { name: /^Pull Size/ }), "15");
+  // K-core-pin-1): choose until the choice stays, and check below what was really asked for
+  const size = panel.getByRole("button", { name: /^Pull Size/ });
+  await expect(async () => {
+    await choose(page, size, "15");
+    await page.waitForTimeout(1000);
+    await expect(size).toHaveText("15", { timeout: 1000 });
+  }).toPass({ timeout: 30000 });
   return async () => {
     const pulled = page.waitForResponse((r) => r.request().method() === "POST" && /\/projects\/\d+\/assign_new/.test(r.url()));
     await panel.getByRole("button", { name: "Pull New Batch" }).click();
