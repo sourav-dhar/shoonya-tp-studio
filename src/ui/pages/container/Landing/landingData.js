@@ -53,8 +53,6 @@ export const DIALECTS = [
   ["oak", "Noakhali"],
   ["ctg", "Chittagonian"],
   ["bn-x-cumilla", "Cumilla"],
-  ["bn-x-mymensin", "Mymensingh"],
-  ["bn-x-dhakaiya", "Dhakaiya"],
 ].map(([code, name]) => ({ code, name, kind: "dialect", datasets: [] }));
 
 export const totalItems = (language) =>

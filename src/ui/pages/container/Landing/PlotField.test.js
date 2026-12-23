@@ -283,9 +283,9 @@ describe("plot shapes", () => {
 });
 
 describe("dialect plot shapes", () => {
-  it("has 7 closed shapes of 9 to 14 vertices, none repeating a language plot", () => {
-    expect(DIALECT_SHAPES).toHaveLength(7);
-    expect(new Set([...SHAPES, ...DIALECT_SHAPES]).size).toBe(21);
+  it("has 5 closed shapes of 9 to 14 vertices, none repeating a language plot", () => {
+    expect(DIALECT_SHAPES).toHaveLength(5);
+    expect(new Set([...SHAPES, ...DIALECT_SHAPES]).size).toBe(19);
     DIALECT_SHAPES.forEach((d) => {
       const { subpaths, mainVertices } = parseShape(d);
       expect(subpaths.every((sub) => sub.trim().endsWith("Z"))).toBe(true);

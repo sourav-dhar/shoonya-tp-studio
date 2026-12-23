@@ -17,7 +17,7 @@ test("landing renders the atlas", async ({ page }) => {
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "Every language of Tripura, on one sheet.",
+      name: "Every language of Tripura, on one map.",
     })
   ).toBeVisible();
   const plots = page.getByRole("group", { name: "Languages" }).getByRole("button");
@@ -85,9 +85,9 @@ test("join shows the invitation text", async ({ page }) => {
 });
 
 test("the Bengali dialects are their own group, and a press shows the dialect", async ({ page }) => {
-  const section = page.getByRole("region", { name: "Bengali dialects" });
+  const section = page.getByRole("region", { name: "Bengali, as Tripura speaks it" });
   const plots = section.getByRole("group", { name: "Bengali dialects" }).getByRole("button");
-  await expect(plots).toHaveCount(7);
+  await expect(plots).toHaveCount(5);
 
   await section.getByRole("button", { name: /Chittagonian/ }).click();
   const detail = section.getByRole("region", { name: "Chittagonian" });
@@ -100,7 +100,7 @@ test("the Bengali dialects are their own group, and a press shows the dialect", 
 // One test that sets each size itself, so it runs (never skips) on both projects.
 test("dialect names are not broken across lines at any width", async ({ page }) => {
   const plots = page.getByRole("group", { name: "Bengali dialects" }).getByRole("button");
-  await expect(plots).toHaveCount(7);
+  await expect(plots).toHaveCount(5);
   for (const [width, height] of [
     [1440, 900],
     [1024, 768],
@@ -123,7 +123,7 @@ test("dialect names are not broken across lines at any width", async ({ page }) 
   }
 });
 
-test("onboarding steps sit below the sheet", async ({ page }) => {
+test("onboarding steps sit below the map", async ({ page }) => {
   const steps = page.getByRole("list", { name: "Steps to take part" });
   await expect(steps.getByRole("listitem")).toHaveCount(3);
   await expect(steps).toContainText("Get invited");
@@ -233,6 +233,15 @@ for (const [width, height] of [
     expect(box.x + box.width).toBeLessThanOrEqual(width);
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(height);
+
+    // Bengali is not below the fold: its heading is there too, and from 1280px
+    // its dialects as well.
+    const bengali = [page.getByRole("heading", { level: 2, name: "Bengali, as Tripura speaks it" })];
+    if (width >= 1280) bengali.push(page.getByRole("button", { name: /Khas Bangla/ }));
+    for (const part of bengali) {
+      const found = await part.boundingBox();
+      expect(found.y + found.height).toBeLessThanOrEqual(height);
+    }
   });
 }
 
@@ -242,8 +251,13 @@ for (const width of [768, 900, 1023, 1024, 1100, 1280, 1349, 1366, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const join = await page.getByRole("button", { name: "Join a language" }).boundingBox();
     const plate = await page.getByRole("region", { name: "The languages" }).boundingBox();
+    const bengali = await page.getByRole("region", { name: "Bengali, as Tripura speaks it" }).boundingBox();
     const sideBySide = plate.y < join.y + join.height;
     expect(sideBySide).toBe(width >= 1024);
+    // Bengali follows Join; the other languages are beside it, or under it when stacked.
+    expect(bengali.y).toBeGreaterThanOrEqual(join.y + join.height);
+    if (width >= 1024) expect(bengali.x + bengali.width).toBeLessThanOrEqual(plate.x);
+    else expect(plate.y).toBeGreaterThanOrEqual(bengali.y + bengali.height);
 
     const plots = await page
       .getByRole("group", { name: "Languages" })
@@ -323,25 +337,30 @@ for (const [width, height] of [
   test(`Shift+Tab through the plots keeps focus clear of the detail slot at ${width}x${height}`, async ({ page }) => {
     test.skip(test.info().project.name !== "desktop", "sizes set explicitly");
     await page.setViewportSize({ width, height });
-    const plots = page.getByRole("group", { name: "Languages" }).getByRole("button");
-    await plots.last().focus();
-    for (let i = 0; i < 14; i++) {
-      const { plot, slot, name } = await page.evaluate(() => {
-        const el = document.activeElement;
-        const r = el.getBoundingClientRect();
-        const s = document.querySelector("[data-detail-slot]").getBoundingClientRect();
-        return {
-          name: el.getAttribute("data-plot-code"),
-          plot: { top: r.top, bottom: r.bottom },
-          slot: { top: s.top, bottom: s.bottom },
-        };
-      });
-      expect(name, `step ${i} focus is on a plot`).not.toBeNull();
-      expect(plot.bottom, `${name} inside viewport`).toBeLessThanOrEqual(height);
-      expect(plot.top, `${name} inside viewport`).toBeGreaterThanOrEqual(0);
-      const clear = plot.top >= slot.bottom - 0.5 || plot.bottom <= slot.top + 0.5;
-      expect(clear, `${name} not under the slot (plot ${plot.top}-${plot.bottom}, slot ${slot.top}-${slot.bottom})`).toBe(true);
-      if (i < 13) await page.keyboard.press("Shift+Tab");
+    for (const [group, count] of [
+      ["Languages", 14],
+      ["Bengali dialects", 5],
+    ]) {
+      const plots = page.getByRole("group", { name: group }).getByRole("button");
+      await plots.last().focus();
+      for (let i = 0; i < count; i++) {
+        const { plot, slot, name } = await page.evaluate(() => {
+          const el = document.activeElement;
+          const r = el.getBoundingClientRect();
+          const s = el.closest("section").querySelector("[data-detail-slot]").getBoundingClientRect();
+          return {
+            name: el.getAttribute("data-plot-code"),
+            plot: { top: r.top, bottom: r.bottom },
+            slot: { top: s.top, bottom: s.bottom },
+          };
+        });
+        expect(name, `step ${i} focus is on a plot`).not.toBeNull();
+        expect(plot.bottom, `${name} inside viewport`).toBeLessThanOrEqual(height);
+        expect(plot.top, `${name} inside viewport`).toBeGreaterThanOrEqual(0);
+        const clear = plot.top >= slot.bottom - 0.5 || plot.bottom <= slot.top + 0.5;
+        expect(clear, `${name} not under the slot (plot ${plot.top}-${plot.bottom}, slot ${slot.top}-${slot.bottom})`).toBe(true);
+        if (i < count - 1) await page.keyboard.press("Shift+Tab");
+      }
     }
   });
 }

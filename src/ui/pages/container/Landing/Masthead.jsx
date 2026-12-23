@@ -61,7 +61,7 @@ export default function Masthead({ onLogin, sx }) {
               color: tokens.color.ochre,
             }}
           >
-            Tripura language sheet
+            Tripura language map
           </Typography>
         </Box>
         <KeyButton

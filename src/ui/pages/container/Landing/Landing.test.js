@@ -10,7 +10,8 @@ import Landing from "./Landing";
 // it pending so the tests never touch the network.
 jest.mock("axios", () => ({ get: jest.fn() }));
 
-const HEADLINE = "Every language of Tripura, on one sheet.";
+const HEADLINE = "Every language of Tripura, on one map.";
+const BENGALI = "Bengali, as Tripura speaks it";
 
 // renderWithProviders makes a fresh store for every render, so a signed-in user is passed in, never dispatched.
 const renderLanding = (options) =>
@@ -96,8 +97,8 @@ describe("Landing", () => {
     expect(within(section).getByText("2,514")).toBeInTheDocument();
     expect(within(section).getByText("4,210")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Bengali, as Tripura speaks it",
       "The languages",
-      "Bengali dialects",
       "How to take part",
       "What the platform does",
     ]);
@@ -107,7 +108,7 @@ describe("Landing", () => {
     renderLanding();
 
     expect(screen.queryByText(/no data yet/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Be the first")).toHaveLength(20);
+    expect(screen.getAllByText("Be the first")).toHaveLength(18);
     expect(screen.getByText("Waiting for its first annotators")).toBeInTheDocument();
   });
 
@@ -257,10 +258,10 @@ describe("Landing", () => {
     expect(screen.queryByText("Address copied.")).not.toBeInTheDocument();
   });
 
-  it("shows the seven Bengali dialects as their own labelled group", () => {
+  it("shows Bengali and its five dialects as their own labelled group", () => {
     renderLanding();
 
-    const section = screen.getByRole("region", { name: "Bengali dialects" });
+    const section = screen.getByRole("region", { name: BENGALI });
     expect(
       within(section).getByText(/written in Bengali script/)
     ).toHaveTextContent(/standard written Bengali/);
@@ -276,11 +277,11 @@ describe("Landing", () => {
         "Noakhali",
         "Chittagonian",
         "Cumilla",
-        "Mymensingh",
-        "Dhakaiya",
       ].map((name) => `${name}, open for the first annotators`)
     );
-    expect(within(group).getAllByText("Be the first")).toHaveLength(7);
+    expect(within(group).getAllByText("Be the first")).toHaveLength(5);
+    // Dialects of Bangladesh are not on a page about Tripura.
+    expect(document.body).not.toHaveTextContent(/Dhakaiya|Mymensingh|seven/i);
     // Not mixed into the languages.
     const languages = screen.getByRole("group", { name: "Languages" });
     expect(within(languages).queryByText("Sylheti")).not.toBeInTheDocument();
@@ -292,7 +293,7 @@ describe("Landing", () => {
   it("selecting a dialect shows its waiting state beside the dialects and leaves the language detail", async () => {
     const user = userEvent.setup();
     renderLanding();
-    const section = screen.getByRole("region", { name: "Bengali dialects" });
+    const section = screen.getByRole("region", { name: BENGALI });
     const plot = within(section).getByRole("button", { name: /Sylheti/ });
 
     await user.click(plot);
@@ -310,11 +311,33 @@ describe("Landing", () => {
     expect(plot).toHaveFocus();
   });
 
-  it("names the Bengali dialects wherever the copy named only languages", () => {
+  it("puts Bengali beside the other languages, ahead of them in reading order", () => {
+    renderLanding();
+
+    const bengali = screen.getByRole("region", { name: BENGALI });
+    const languages = screen.getByRole("region", { name: "The languages" });
+    expect(
+      bengali.compareDocumentPosition(languages) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // In the hero, with the headline and Join, not down the page.
+    const hero = screen.getByRole("heading", { level: 1 }).closest("[data-hero]");
+    expect(hero).toContainElement(bengali);
+    expect(hero).toContainElement(languages);
+  });
+
+  it("calls the page a map, not a sheet, and quotes no share of speakers", () => {
+    renderLanding();
+
+    expect(screen.getByText("Tripura language map")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/sheet/i);
+    expect(document.body).not.toHaveTextContent(/%|per ?cent/i);
+  });
+
+  it("names Bengali wherever the copy named only languages", () => {
     renderLanding();
 
     expect(
-      screen.getByText(/Tripura and seven Bengali dialects/)
+      screen.getByText(/for Bengali as Tripura speaks it, for Kokborok/)
     ).toBeInTheDocument();
     expect(
       screen.getByText(/every Bengali dialect, is waiting/)

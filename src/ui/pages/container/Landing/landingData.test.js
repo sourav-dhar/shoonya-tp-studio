@@ -56,15 +56,13 @@ describe("landing data", () => {
 });
 
 describe("Bengali dialect data", () => {
-  it("lists the seven dialects in order, with the codes the app already uses", () => {
+  it("lists the five Tripura dialects in order, with the codes the app already uses", () => {
     expect(DIALECTS.map((d) => [d.name, d.code])).toEqual([
       ["Khas Bangla", "bn-x-agartala"],
       ["Sylheti", "syl"],
       ["Noakhali", "oak"],
       ["Chittagonian", "ctg"],
       ["Cumilla", "bn-x-cumilla"],
-      ["Mymensingh", "bn-x-mymensin"],
-      ["Dhakaiya", "bn-x-dhakaiya"],
     ]);
     expect(DIALECTS.every((d) => d.kind === "dialect")).toBe(true);
   });

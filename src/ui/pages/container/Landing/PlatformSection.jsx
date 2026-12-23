@@ -72,8 +72,9 @@ export default function PlatformSection() {
         >
           <Box sx={column}>
             <Typography sx={{ fontSize: "1.0625rem", lineHeight: 1.5, maxWidth: "46ch" }}>
-              Invited annotators review, edit and verify text in the languages
-              of Tripura and in Bengali dialects, in four kinds of task.
+              Invited annotators review, edit and verify text in Bengali as
+              Tripura speaks it and in the other languages of Tripura, in four
+              kinds of task.
             </Typography>
             <Box
               component="ul"

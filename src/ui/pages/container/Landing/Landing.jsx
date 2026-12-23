@@ -6,7 +6,7 @@ import themeDefault from "../../../theme/theme";
 import tokens from "../../../theme/tokens";
 import ContourField from "./ContourField";
 import DetailSlot, { PLOT_SCROLL_CLEARANCE, useSelection } from "./DetailSlot";
-import DialectSection from "./DialectSection";
+import DialectPlate from "./DialectPlate";
 import JoinPanel from "./JoinPanel";
 import KeyButton from "./KeyButton";
 import LoginSheet from "./LoginSheet";
@@ -117,8 +117,8 @@ const keyChip = (fill, outline) => ({
 });
 
 /**
- * The landing page at `/`: one survey sheet of Tripura's languages and the
- * Bengali dialects, with the log in sheet and the join panel hanging off it. It
+ * The landing page at `/`: one survey map of Tripura's languages, Bengali and
+ * its dialects among them, with the log in sheet and the join panel hanging off it. It
  * is the only host of LoginSheet, so the "already logged in, go to /projects"
  * redirect in useLogin lives here.
  */
@@ -152,6 +152,7 @@ export default function Landing() {
         <Masthead onLogin={() => setLoginOpen(true)} sx={enter(animated, 0)} />
         <Box component="main" sx={{ position: "relative" }}>
           <Box
+            data-hero=""
             sx={{
               position: "relative",
               minHeight: "100vh",
@@ -213,9 +214,9 @@ export default function Landing() {
                   sx={{
                     [SIDE_BY_SIDE]: {
                       gridColumn: "1 / span 7",
-                      // Top-aligned with a viewport-relative offset, so the headline and
-                      // Join stay inside the first viewport however tall the plate is.
-                      paddingTop: "14vh",
+                      // A small viewport-relative offset: the headline, Join and
+                      // the Bengali plate share the first viewport.
+                      paddingTop: "2vh",
                     },
                   }}
                 >
@@ -226,10 +227,11 @@ export default function Landing() {
                       fontFamily: tokens.font.display,
                       fontWeight: 800,
                       fontSize: "clamp(2.75rem, 1rem + 5vw, 5.5rem)",
-                      // From 1024px the headline shrinks with the viewport (56px at
-                      // 1024, 88px, the cap, from 1440) so it fits beside the plate.
+                      // From 1024px the headline shrinks with the viewport (55px at
+                      // 1024, 72px, the cap, from 1440): it fits beside the languages
+                      // and leaves room below for Bengali.
                       [SIDE_BY_SIDE]: {
-                        fontSize: "clamp(3rem, calc(7.69vw - 1.42rem), 5.5rem)",
+                        fontSize: "clamp(3rem, calc(3.85vw + 1rem), 4.5rem)",
                       },
                       lineHeight: 0.98,
                       letterSpacing: "-0.035em",
@@ -242,45 +244,60 @@ export default function Landing() {
                       component="span"
                       sx={{ color: tokens.color.ochre, whiteSpace: "nowrap" }}
                     >
-                      one sheet.
+                      one map.
                     </Box>
                   </Typography>
-                  <Typography
+                  {/* The lede and Join share a row where there is room, which
+                      leaves the first viewport to the Bengali plate. */}
+                  <Box
                     sx={{
-                      ...enter(animated, 2),
-                      marginTop: tokens.space(4),
-                      maxWidth: "30ch",
-                      fontSize: { xs: "1.125rem", md: "1.375rem" },
-                      lineHeight: 1.45,
-                      color: tokens.color.paper,
+                      marginTop: tokens.space(3),
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "flex-start",
+                      columnGap: tokens.space(4),
+                      rowGap: tokens.space(3),
                     }}
                   >
-                    We are building verified datasets for Kokborok, the other
-                    languages of Tripura and seven Bengali dialects.
-                  </Typography>
-                  <Box
-                    sx={{ ...enter(animated, 3), marginTop: tokens.space(5) }}
-                  >
-                    <KeyButton
-                      large
-                      onClick={() => setJoinOpen(true)}
-                      swatch={tokens.color.water}
-                      swatchOutline={tokens.color.contour}
-                      frame={tokens.color.ochre}
-                      endIcon={<ArrowForward aria-hidden="true" />}
-                    >
-                      Join a language
-                    </KeyButton>
                     <Typography
                       sx={{
-                        marginTop: tokens.space(2),
-                        fontSize: "0.9375rem",
+                        ...enter(animated, 2),
+                        flex: "1 1 18rem",
+                        maxWidth: "36ch",
+                        fontSize: { xs: "1.125rem", md: "1.25rem" },
+                        lineHeight: 1.45,
                         color: tokens.color.paper,
                       }}
                     >
-                      Sign-up is by invitation.
+                      We are building verified datasets for Bengali as Tripura
+                      speaks it, for Kokborok and for the other languages of
+                      Tripura.
                     </Typography>
+                    <Box sx={enter(animated, 3)}>
+                      <KeyButton
+                        large
+                        onClick={() => setJoinOpen(true)}
+                        swatch={tokens.color.water}
+                        swatchOutline={tokens.color.contour}
+                        frame={tokens.color.ochre}
+                        endIcon={<ArrowForward aria-hidden="true" />}
+                      >
+                        Join a language
+                      </KeyButton>
+                      <Typography
+                        sx={{
+                          marginTop: tokens.space(1),
+                          fontSize: "0.9375rem",
+                          color: tokens.color.paper,
+                        }}
+                      >
+                        Sign-up is by invitation.
+                      </Typography>
+                    </Box>
                   </Box>
+                  <DialectPlate
+                    sx={{ ...enter(animated, 3), marginTop: tokens.space(3) }}
+                  />
                 </Box>
 
                 <Box
@@ -362,8 +379,7 @@ export default function Landing() {
           </Box>
 
           {/* Below the fold the sheet carries on: the contours run on at low
-              contrast under the dialects, the onboarding and the researcher
-              section. */}
+              contrast under the onboarding and the researcher section. */}
           <Box sx={{ position: "relative" }}>
             <Box
               aria-hidden="true"
@@ -378,7 +394,6 @@ export default function Landing() {
             >
               <ContourField />
             </Box>
-            <DialectSection />
             <OnboardingSteps />
             <PlatformSection />
           </Box>
