@@ -2,7 +2,7 @@
  * "Tasks where annotators disagree" on the Answers page (card P8-4): a list of task numbers with links, a page at a
  * time, over GET /projects/<id>/schema/disagreements/.
  */
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
 import { mockHttp } from "../../../../test-utils/http";
@@ -131,8 +131,10 @@ test("a second press while a page is loading asks once", async () => {
   await within(section()).findByRole("link", { name: "Task 17" });
   const button = next();
   // both presses happen before the answer of the first can arrive
-  button.click();
-  button.click();
+  act(() => {
+    button.click();
+    button.click();
+  });
   await within(section()).findByRole("link", { name: "Task 31" });
   await waitFor(() => expect(asked()).toEqual([url(0), url(30)]));
 });

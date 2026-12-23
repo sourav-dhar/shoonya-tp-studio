@@ -2,7 +2,7 @@
  * The "Answers" page of a project with custom questions (card P3-5b), read only: per question the counts and shares,
  * how far annotators agree, how often reviewers changed the answer, and the downloads. All figures come from the
  * server's statistics route; the form is read only for the options' colours and the project for its title, and the
- * page does without either.
+ * page does without either. At the end, the tasks where annotators disagree (card P8-4, `Disagreements.jsx`).
  */
 import React, { useEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
@@ -14,6 +14,7 @@ import GetProjectSchemaAPI from "../../../../redux/actions/api/AnnotationSchema/
 import GetProjectDetailsAPI from "../../../../redux/actions/api/ProjectDetails/GetProjectDetails";
 import { DownloadAnswers } from "../Project/CustomAnswers";
 import AgreementBadge from "./AgreementBadge";
+import Disagreements from "./Disagreements";
 import QuestionStatsTable, { share } from "./QuestionStatsTable";
 import callApi from "./callApi";
 
@@ -265,6 +266,7 @@ const AnswersPage = () => {
             <DownloadAnswers key={id} projectId={id} role={role} />
           </Box>
           <Figures stats={stats} colours={colours} />
+          <Disagreements key={id} projectId={id} />
         </>
       )}
     </Card>
