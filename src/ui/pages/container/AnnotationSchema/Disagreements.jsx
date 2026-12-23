@@ -24,9 +24,19 @@ const failure = (status) =>
 
 const nothingFound = ({ next, checked }, first) => {
   if (next !== null) return `No disagreement in the ${checked} tasks just checked. There are more to check.`;
-  if (!first) return "No more disagreements.";
+  if (!first) return "Nothing more to list.";
   if (!checked) return "No task has answers from two or more annotators yet.";
   return `No disagreement found in ${checked} ${checked === 1 ? "task" : "tasks"} with two or more answers.`;
+};
+
+/** For screen readers only. Sizes in px: a bare 1 is 100% to `sx`. */
+const hidden = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
 };
 
 function TaskTable({ projectId, list }) {
@@ -115,14 +125,25 @@ const Disagreements = ({ projectId }) => {
         Tasks where annotators disagree
       </Typography>
       <Typography variant="body2" sx={{ mt: 1, mb: 2, maxWidth: "75ch" }}>
-        A task is listed when two or more annotators handed in different answers to a question. A question one of them
-        left empty is not compared, nor are comments or removed questions. Open a task to see the answers.
+        A task is listed when two or more annotators handed in different answers to a question. Only annotators who
+        answered a question are compared; nothing ticked and a pre-filled box left as it was count as answers. Comments
+        and removed questions are left out. Open a task to see the answers. If you annotate this project yourself, it
+        may show only your own.
       </Typography>
-      {!list && !error && (
-        <Box role="status" sx={{ display: "flex", alignItems: "center", gap: 1.5, typography: "body2" }}>
-          <CircularProgress size={20} aria-hidden="true" /> Looking for disagreements.
-        </Box>
-      )}
+      {/* one element that stays, so that a screen reader hears each page arrive */}
+      <Box role="status" sx={{ typography: "body2" }}>
+        {!list && !error && (
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+            <CircularProgress size={20} aria-hidden="true" /> Looking for disagreements.
+          </Box>
+        )}
+        {list && !list.tasks.length && nothingFound(list, first)}
+        {list && list.tasks.length > 0 && (
+          <Box component="span" sx={hidden}>
+            Page {trail.length}: {list.tasks.length} {list.tasks.length === 1 ? "task" : "tasks"} listed.
+          </Box>
+        )}
+      </Box>
       {error && (
         <Box>
           <Alert severity="error">{error}</Alert>
@@ -131,12 +152,7 @@ const Disagreements = ({ projectId }) => {
           </Button>
         </Box>
       )}
-      {list &&
-        (list.tasks.length ? (
-          <TaskTable projectId={projectId} list={list} />
-        ) : (
-          <Typography variant="body2">{nothingFound(list, first)}</Typography>
-        ))}
+      {list && list.tasks.length > 0 && <TaskTable projectId={projectId} list={list} />}
       {(!first || (list && list.next !== null)) && (
         <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1.5, mt: 2 }}>
           {!first && (
