@@ -133,10 +133,41 @@ describe("sending a version", () => {
     expect(alert).not.toHaveTextContent("Nothing was sent");
   });
 
-  it("says that the last push did not happen", async () => {
-    await open(builtOf({ error_message: "No answer came about this push. Look at the repository before trying again." }));
-    expect(screen.getByText("The last push did not happen")).toBeInTheDocument();
+  it("does not claim that an unconfirmed push did not happen, and leads to the repository", async () => {
+    const message = "No answer came about this push. Look at the repository before trying again.";
+    const user = await open(builtOf({ version: 1, error_message: message }));
+    expect(screen.getByText("The last push was not confirmed")).toBeInTheDocument();
+    expect(screen.queryByText(/did not happen/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Nothing has been sent to Hugging Face/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Look at the repository on Hugging Face" }));
+    expect(window.open).toHaveBeenCalledWith(`https://huggingface.co/datasets/${REPO}`, "_blank", "noopener,noreferrer");
+    const history = within(screen.getByRole("region", { name: "History of this repository" }));
+    expect(history.getByText(/push was not confirmed: No answer came/)).toBeInTheDocument();
+  });
+
+  it("can ask again where the export stands after an unknown outcome", async () => {
+    let job = builtOf();
+    const user = await open(job, {
+      detail: () => job,
+      routes: { "POST /hub/exports/5/push/": { status: 503, body: { message: "Try again later." } } },
+    });
+    await user.click(sendButton());
+    await screen.findByText("It is not known whether the push was started");
+    job = pushedOf();
+    await user.click(screen.getByRole("button", { name: "Check again" }));
+    expect(await screen.findByRole("region", { name: "Who can see the repository" })).toBeInTheDocument();
+  });
+
+  it("does not read an accepted push with an unreadable answer as a refusal", async () => {
+    const user = await open(builtOf(), { routes: { "POST /hub/exports/5/push/": { status: 202, body: null } } });
+    await user.click(sendButton());
+    expect(await screen.findByText("It is not known whether the push was started")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing was sent")).not.toBeInTheDocument();
+  });
+
+  it("does not call an opened repository private where it sends", async () => {
+    await open(builtOf({ repository_visibility: "gated" }));
+    expect(screen.queryByText(/into the private repository/)).not.toBeInTheDocument();
   });
 
   it("warns that nothing more goes into a repository that is open to others", async () => {
@@ -190,6 +221,8 @@ describe("a version that was sent", () => {
     let job = pushedOf({ publications: [publicationOf()] });
     await open(job, { user, detail: () => job });
     expect(who().getByText(/It cannot be cancelled/)).toBeInTheDocument();
+    // no promise about who can see it while that is being changed
+    expect(who().queryByText(/Only members of its namespace/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Publish…" })).not.toBeInTheDocument();
     job = pushedOf({
       repository_visibility: "gated",
@@ -220,6 +253,15 @@ describe("a version that was sent", () => {
     expect(history.getByText(/Made gated under cc-by-4\.0.*Asha Debbarma/)).toBeInTheDocument();
   });
 
+  it("says in the history that a failed publication may have left it open, and that older exports are not listed", async () => {
+    const failed = publicationOf({ state: "failed", may_be_public: true, error_message: "The publication timed out." });
+    const job = pushedOf({ repository_visibility: "unknown", publications: [failed] });
+    await open(job, { routes: { "GET /hub/exports/": { body: pageOf([listedOf(job)], { count: 14 }) } } });
+    const history = within(screen.getByRole("region", { name: "History of this repository" }));
+    expect(history.getByText(/The publication timed out\. It may be open\./)).toBeInTheDocument();
+    expect(history.getByText(/Older exports are not listed here/)).toBeInTheDocument();
+  });
+
   it("is not offered for publishing to an Admin", async () => {
     await open(pushedOf(), { role: 6 });
     expect(screen.queryByRole("button", { name: "Publish…" })).not.toBeInTheDocument();
@@ -228,13 +270,18 @@ describe("a version that was sent", () => {
 
   it("shows what stands in the way, in the server's words, and leads to a new name", async () => {
     const user = await open(
-      pushedOf({ publish: { statement: PUBLISH_STATEMENT, license: "cc-by-4.0", visibility_choices: ["gated"], blockers: [HISTORY] } })
+      pushedOf({ publish: { statement: PUBLISH_STATEMENT, license: "cc-by-4.0", visibility_choices: ["gated"], blockers: [HISTORY] } }),
+      { routes: { "GET /hub/exports/options/*": { body: optionsOf({ repositories: [REPO] }) } } }
     );
     expect(who().getByText("This version cannot be published")).toBeInTheDocument();
     expect(who().getByText(HISTORY)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Publish…" })).not.toBeInTheDocument();
     await user.click(who().getByRole("button", { name: "Build under a new name" }));
     expect(screen.getByRole("tab", { name: "New export" })).toHaveAttribute("aria-selected", "true");
+    const name = screen.getByRole("textbox", { name: /^Repository name/ });
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name).toHaveValue("");
+    expect(name).toHaveAccessibleDescription(new RegExp(`other than ${REPO}`));
   });
 
   it("explains the rule about the history", async () => {
@@ -336,6 +383,61 @@ describe("publishing", () => {
     expect(posts()).toHaveLength(0);
   });
 
+  it.each(["radio", "checkbox", "textbox"])("is not sent by Enter on a %s", async (kind) => {
+    const user = await open(pushedOf());
+    await user.click(publishOpener());
+    await fill(user);
+    const control = {
+      radio: () => dialog().getByRole("radio", { name: /^Gated/ }),
+      checkbox: report,
+      textbox: typed,
+    }[kind]();
+    control.focus();
+    await user.keyboard("{Enter}");
+    expect(posts()).toHaveLength(0);
+    expect(http.calls.filter((call) => call.url.includes("acknowledge_scrub"))).toHaveLength(0);
+  });
+
+  it("asks for the statement again when another reach is chosen", async () => {
+    const user = await open(pushedOf());
+    await user.click(publishOpener());
+    await fill(user);
+    await user.click(dialog().getByRole("radio", { name: /^Public/ }));
+    expect(statement()).not.toBeChecked();
+    expect(dialog().getByRole("button", { name: "Publish as public" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("asks nothing and clears every confirmation when the repository turns out to have changed", async () => {
+    let job = pushedOf();
+    const user = await open(job, {
+      routes: {
+        "GET /hub/exports/5/": () => ({ body: job }),
+        "GET /hub/exports/5/?acknowledge_scrub=1": () => ({ body: { ...job, scrub_acknowledged: true } }),
+      },
+    });
+    await user.click(publishOpener());
+    await fill(user);
+    // published from elsewhere since the window was opened
+    job = pushedOf({ repository_visibility: "gated" });
+    await user.click(confirm());
+    expect(await dialog().findByText("What you were shown has changed")).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+    expect(statement()).not.toBeChecked();
+    expect(report()).not.toBeChecked();
+    expect(typed()).toHaveValue("");
+    expect(dialog().getByRole("button", { name: "Publish as public" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("names the version and says why the button is off", async () => {
+    const user = await open(pushedOf());
+    await user.click(publishOpener());
+    expect(dialog().getByRole("alert")).toHaveTextContent("shoonya-export-1");
+    expect(dialog().getByRole("alert")).toHaveTextContent(/earlier versions/);
+    expect(dialog().getByText(/tick both boxes and type the name/)).toBeInTheDocument();
+    await fill(user);
+    expect(dialog().queryByText(/tick both boxes and type the name/)).not.toBeInTheDocument();
+  });
+
   it.each([
     [400, "Someone was added to the exclusion list after this export was built: build it again."],
     [409, "Another publication of this repository is waiting for an answer."],
@@ -347,7 +449,9 @@ describe("publishing", () => {
     await fill(user);
     await user.click(confirm());
     expect(await dialog().findByText(message)).toBeInTheDocument();
-    expect(dialog().getByText("Nothing was published")).toBeInTheDocument();
+    // another publication may be opening the repository: a 409 does not say nothing was published
+    expect(dialog().getByText(status === 409 ? "This request was not accepted" : "Nothing was published")).toBeInTheDocument();
+    expect(dialog().getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 
   it("says in plain words that the report has to be looked at", async () => {
@@ -386,6 +490,15 @@ describe("publishing", () => {
     expect(screen.queryByText("Nothing was published")).not.toBeInTheDocument();
     expect(await who().findByText("The last publication is recorded as failed")).toBeInTheDocument();
     expect(who().getByText("Private")).toBeInTheDocument();
+  });
+
+  it("does not read an accepted publication with an unreadable answer as a refusal", async () => {
+    const user = await open(pushedOf(), { routes: { "POST /hub/exports/5/publish/": { status: 202, body: null } } });
+    await user.click(publishOpener());
+    await fill(user);
+    await user.click(confirm());
+    expect(await who().findByText("It is not known whether this will be published")).toBeInTheDocument();
+    expect(screen.queryByText("Nothing was published")).not.toBeInTheDocument();
   });
 
   it("offers only the wider step for a gated repository, and none for a public one", async () => {
