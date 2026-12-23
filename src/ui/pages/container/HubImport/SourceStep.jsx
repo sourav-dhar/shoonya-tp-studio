@@ -9,7 +9,7 @@ import { configsOf, count, repoIdOk, revisionOk } from "./hubModel";
 const plural = (number, word) => `${count(number)} ${word}${number === 1 ? "" : "s"}`;
 
 /** What the check found. Everything here was written on Hugging Face: text only, each value in its own direction. */
-const Found = ({ repo, inspect }) => {
+const Found = ({ repo, revision, inspect }) => {
   const access = [inspect.private && "Private", inspect.gated && "Gated"].filter(Boolean);
   const splits = inspect.splits || [];
   return (
@@ -36,15 +36,19 @@ const Found = ({ repo, inspect }) => {
       )}
       {!inspect.viewer && (
         <Typography variant="body2">
-          Hugging Face's dataset viewer cannot read this repository, so it cannot be imported yet. The viewer reads
-          only the latest version of the main branch: if you named a revision, try without it.
+          Hugging Face's dataset viewer cannot read this repository, so it cannot be imported yet.
+          {revision && " The viewer reads only the latest version of the main branch: try the check without the revision."}
         </Typography>
       )}
     </>
   );
 };
 
-Found.propTypes = { repo: PropTypes.string.isRequired, inspect: PropTypes.object.isRequired };
+Found.propTypes = {
+  repo: PropTypes.string.isRequired,
+  revision: PropTypes.string,
+  inspect: PropTypes.object.isRequired,
+};
 
 /**
  * Step 1: the repository and, if wanted, a branch, tag or commit of it. `onEdit` drops what was found for the
@@ -123,7 +127,7 @@ const SourceStep = ({ source, onEdit, onCheck, task }) => {
       />
       {inspect && (
         <Box sx={{ mt: 2 }}>
-          <Found repo={task.job.repo_id} inspect={inspect} />
+          <Found repo={task.job.repo_id} revision={task.job.revision} inspect={inspect} />
         </Box>
       )}
     </Section>

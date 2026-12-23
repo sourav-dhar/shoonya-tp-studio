@@ -350,6 +350,23 @@ it("says when the dataset viewer cannot read the repository, and offers no subse
   expect(screen.queryByRole("heading", { name: "2. Subset" })).toBeNull();
 });
 
+it("does not suggest leaving the revision out when none was given", async () => {
+  const inspect = inspectOf({ viewer: false, splits: [], gated: true });
+  const { user } = open({ routes: { "GET /hub/imports/11/": inTurn(checked({ inspect })) } });
+  await check(user);
+  expect(screen.getByText(/dataset viewer cannot read this repository/)).toBeInTheDocument();
+  expect(screen.queryByText(/try without/)).toBeNull();
+});
+
+it("suggests leaving the revision out when the check named one", async () => {
+  const inspect = inspectOf({ viewer: false, splits: [] });
+  const job = checked({ inspect, revision: "v1.0" });
+  const { user } = open({ routes: { "GET /hub/imports/11/": inTurn(job) } });
+  await user.type(screen.getByRole("textbox", { name: /^Revision/ }), "v1.0");
+  await check(user);
+  expect(screen.getByText(/try the check without the revision/)).toBeInTheDocument();
+});
+
 it("renders only some of a very long list of configs, and finds the others by typing", async () => {
   const splits = Array.from({ length: 300 }, (_, i) => ({ config: `lang_${i}`, split: "train", num_rows: i }));
   const { user } = open({ routes: { "GET /hub/imports/11/": inTurn(checked({ inspect: inspectOf({ splits }) })) } });
