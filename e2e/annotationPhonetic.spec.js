@@ -292,3 +292,9 @@ test("nothing typed leaves the app: no request while typing", async ({ page }) =
   const sent = requests.map((request) => `${decodeURIComponent(request.url())} ${request.postData() || ""}`).join("\n");
   expect(sent).not.toMatch(/tumi|তুমি/);
 });
+
+test("the script's name is not cut off in its box on the labelling screen", async ({ page }) => {
+  await open(page);
+  const list = bar(page).getByRole("combobox", { name: "Script" });
+  expect(await list.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+});

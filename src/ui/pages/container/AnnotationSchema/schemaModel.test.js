@@ -525,3 +525,72 @@ describe("names and codes of what was removed (card P2-3)", () => {
     expect(last(state.questions).name).toBe("question_1");
   });
 });
+
+// card P8-2: the two keys of a suggestion (spec.py, _SUGGESTION_KEYS) name fields of the form
+describe("suggestions", () => {
+  const TYPES = {
+    single_choice: { options: [{ code: "a", label: "A" }, { code: "b", label: "B" }] },
+    multi_choice: { options: [{ code: "a", label: "A" }] },
+    rating: {},
+  };
+  const form = (question) => ({
+    format: 1,
+    title: "F",
+    fields: [
+      { name: "text", title: "Text", type: "text" },
+      { name: "guess", title: "Guess", type: "metadata", source: "predicted_label" },
+      { name: "sure", title: "Sure", type: "metadata" },
+    ],
+    questions: [{ name: "q", title: "Q", suggestion_field: "guess", suggestion_score_field: "sure", ...question }],
+  });
+  const fieldIds = (state) => state.fields.map((f) => f.id);
+
+  it.each(Object.keys(TYPES))("a %s question keeps them through load and send", (type) => {
+    const schema = form({ type, ...TYPES[type] });
+    expect(toSchema(load(schema)).questions[0]).toEqual(schema.questions[0]);
+  });
+
+  it("follow a field that is renamed", () => {
+    let state = load(form({ type: "rating" }));
+    state = run(state, { type: "updateField", id: fieldIds(state)[1], changes: { name: "predicted" } });
+    expect(toSchema(state).questions[0]).toMatchObject({ suggestion_field: "predicted", suggestion_score_field: "sure" });
+  });
+
+  it("go with their field: a score without its suggestion goes too", () => {
+    const state = load(form({ type: "rating" }));
+    const [, guess, sure] = fieldIds(state);
+    const noScore = toSchema(run(state, { type: "removeField", id: sure })).questions[0];
+    expect(noScore.suggestion_field).toBe("guess");
+    expect(noScore).not.toHaveProperty("suggestion_score_field");
+    const neither = toSchema(run(state, { type: "removeField", id: guess })).questions[0];
+    expect(neither).not.toHaveProperty("suggestion_field");
+    expect(neither).not.toHaveProperty("suggestion_score_field");
+  });
+
+  it("are set and taken away by the owner; without a suggestion there is no score", () => {
+    let state = load(form({ type: "rating" }));
+    const { id } = state.questions[0];
+    state = set(state, id, { suggestion_field: undefined });
+    expect(toSchema(state).questions[0]).toEqual({ name: "q", title: "Q", type: "rating" });
+    const [text] = fieldIds(state);
+    state = set(state, id, { suggestion_field: text });
+    expect(toSchema(state).questions[0]).toEqual({ name: "q", title: "Q", type: "rating", suggestion_field: "text" });
+  });
+
+  it("are not sent for a type that takes none, and are still there on the way back", () => {
+    let state = load(form({ type: "rating" }));
+    const { id } = state.questions[0];
+    state = run(state, { type: "setQuestionType", id, questionType: "number" });
+    expect(toSchema(state).questions[0]).not.toHaveProperty("suggestion_field");
+    state = run(state, { type: "setQuestionType", id, questionType: "rating" });
+    expect(toSchema(state).questions[0].suggestion_field).toBe("guess");
+  });
+
+  it("mark a question of an annotated project that was loaded with one", () => {
+    const schema = form({ type: "rating" });
+    const locked = run(emptySchema(), { type: "loadPreset", schema, locked: true });
+    expect(locked.questions[0].keptSuggestion).toBe(true);
+    expect(load(schema).questions[0]).not.toHaveProperty("keptSuggestion");
+    expect(toSchema(locked).questions[0]).toEqual(schema.questions[0]);
+  });
+});

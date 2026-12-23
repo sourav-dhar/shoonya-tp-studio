@@ -50,6 +50,23 @@ test("the toolbar and the spelling help fit the screen", async ({ page }) => {
   await expect(help).toBeHidden();
 });
 
+// The chosen script's name is drawn whole: a box lower than its line of text cut the letters' lower half.
+test("the script's name is not cut off in its box", async ({ page }) => {
+  await open(page);
+  const list = bar(page).getByRole("combobox", { name: "Script" });
+  for (const script of ["bengali", "devanagari"]) {
+    await list.selectOption(script);
+    const cut = await list.evaluate((el) => ({
+      down: el.scrollHeight - el.clientHeight,
+      line: parseFloat(getComputedStyle(el).lineHeight) - parseFloat(getComputedStyle(el).height),
+      across: el.scrollWidth - el.clientWidth,
+    }));
+    expect(cut.down).toBeLessThanOrEqual(0);
+    expect(cut.line).toBeLessThanOrEqual(0.5);
+    expect(cut.across).toBeLessThanOrEqual(0);
+  }
+});
+
 test("the rules arrive as their own files, and a failed load is said, not hidden", async ({ page }) => {
   // Every script file asked for after the page is up is refused: the rules cannot load.
   const api = await open(page);

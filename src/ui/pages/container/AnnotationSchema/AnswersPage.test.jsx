@@ -28,6 +28,9 @@ function open({ role = 5, answer = { body: stats }, form, project = { body: PROJ
     "GET /projects/9/schema/stats/": answer,
     "GET /projects/9/schema/": form || { body: { active: { version: 2, schema: keepDrop } } },
     "GET /projects/9": project,
+    "GET /projects/9/schema/disagreements/": {
+      body: { schema_version: 2, questions: [], tasks: [{ task_id: 17, annotations: 2, questions: [] }], next: null, checked: 1 },
+    },
     ...extra,
   });
   return renderWithProviders(<AnswersPage />, { route: "/projects/9/answers", path: "/projects/:id/answers", role });
@@ -293,4 +296,17 @@ test("trying again keeps the keyboard on the page", async () => {
   await screen.findByRole("alert");
   await userEvent.click(screen.getByRole("button", { name: "Try again" }));
   expect(screen.getByRole("heading", { level: 1, name: "Answers" })).toHaveFocus();
+});
+
+test("ends with the tasks where annotators disagree", async () => {
+  open();
+  await card("Keep this document?");
+  const list = screen.getByRole("region", { name: "Tasks where annotators disagree" });
+  expect(await within(list).findByRole("link", { name: "Task 17" })).toHaveAttribute("href", "/projects/9/Alltask/17");
+});
+
+test("the list is not asked for when the figures are refused", async () => {
+  open({ answer: { status: 403, body: {} } });
+  await screen.findByRole("alert");
+  expect(http.calls.map((c) => c.key).join()).not.toContain("disagreements");
 });

@@ -73,6 +73,8 @@ import {
 import { saveErrorMessage } from "../../../../utils/annotationRefusal";
 import Guidelines from "../../component/guidelines/Guidelines";
 import { customProjectId } from "../../../../utils/guidelines";
+import { markForm } from "../../../../utils/suggestions";
+import Suggestions from "../../component/suggestions/Suggestions";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -253,6 +255,7 @@ const LabelStudioWrapper = ({
   const review_status = useRef();
   const LabelStudio = useRef();
   const rootRef = useRef();
+  const [suggestedTask, setSuggestedTask] = useState(null);
   // this reference will be populated when LSF initialized and can be used somewhere else
   const lsfRef = useRef();
   const dispatch = useDispatch();
@@ -501,7 +504,7 @@ useEffect(() => {
       }
       lsfRef.current = new LabelStudio.current(rootRef.current, {
         /* all the options according to the docs */
-        config: labelConfig,
+        config: markForm(labelConfig, projectType),
 
         interfaces: interfaces,
 
@@ -1012,6 +1015,7 @@ useEffect(() => {
           setAnnotations(annotations);
           setTaskData(taskData);
           onProject(customProjectId(labelConfig));
+          setSuggestedTask(customProjectId(labelConfig) === null ? null : taskData.id);
           getTaskData(taskData);
           LSFRoot(
             rootRef,
@@ -1921,6 +1925,7 @@ useEffect(() => {
         </div>
       )}
       <Box sx={{ border: "1px solid rgb(224 224 224)" }}>
+        <Suggestions taskId={suggestedTask} rootRef={rootRef} />
         <PhoneticBar language={ProjectDetails?.tgt_language} sx={{ px: 1 }} />
         <PhoneticScope language={ProjectDetails?.tgt_language} fields="labelStudio">
           <div

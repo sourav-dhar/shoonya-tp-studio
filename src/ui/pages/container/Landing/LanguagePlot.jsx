@@ -39,7 +39,7 @@ export const plotLabel = (language) =>
 // The state of the territory, readable from tests and styles: filled with data,
 // pressed while empty ("invited"), or plain open water.
 export const territoryState = (language, selected) => {
-  if (isFilled(language)) return "data";
+  if (isFilled(language) || language.featured) return "data";
   return selected ? "invited" : "open";
 };
 
@@ -157,8 +157,8 @@ export default function LanguagePlot({
                 : tokens.color.contour
           }
           strokeWidth="1.5"
-          strokeDasharray={filled ? undefined : "3 3"}
-          opacity={filled ? 0.7 : 1}
+          strokeDasharray={territory === "data" ? undefined : "3 3"}
+          opacity={territory === "data" ? 0.7 : 1}
         />
       </svg>
       <span

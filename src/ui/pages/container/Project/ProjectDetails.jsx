@@ -488,7 +488,7 @@ const Projects = () => {
           <Grid item xs={12} sm={12} md={12} lg={12} xl={12} sx={{ mb: 2 }}>
             <Grid container spacing={2}>
               {projectFilterData?.map((des, i) => (
-                <Grid item xs={isSuperChecker?3:4} sm={isSuperChecker?3:4} md={isSuperChecker?3:4} lg={isSuperChecker?3:4} xl={isSuperChecker?3:4}>
+                <Grid item xs={12} sm={6} md={isSuperChecker?3:4}>
                   <ProjectDescription
                     name={des.name}
                     value={des.value}

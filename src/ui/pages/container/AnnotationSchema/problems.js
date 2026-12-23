@@ -26,6 +26,8 @@ const PARTS = {
     required: "required",
     publishable: "publishable",
     target: "target",
+    suggestion_field: "suggestion_field",
+    suggestion_score_field: "suggestion_score_field",
     layout: "layout",
     min_selected: "min_selected",
     max_selected: "max_selected",
