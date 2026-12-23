@@ -141,20 +141,7 @@ test("M1-15: at 360 px every control is on the screen and a task can be saved", 
   expect((await s.update(phone)).status).toBe(200);
 });
 
-// DEFECT: Label Studio 1.4.0 draws the number box and the text box of a custom question with no accessible name (the
-// question's title is a heading beside them), and draws four of its own labels and buttons in low contrast. Naming the
-// boxes needs a patch of Label Studio. The list is exact: a new finding fails here, and so does a fixed one, which is
-// then taken off the list.
-const KNOWN_AXE = [
-  "color-contrast: .lsf-annotations-list__counter",
-  "color-contrast: .lsf-annotations-list__entity-id",
-  "color-contrast: .lsf-button_look_primary",
-  "color-contrast: .lsf-userpic__username",
-  'label: input[type="number"]',
-  "label: textarea",
-];
-
-test("M1-15: the annotation screen at 360 px has no serious accessibility finding beyond the known ones", async ({ as }) => {
+test("M1-15: the annotation screen at 360 px has no serious accessibility finding", async ({ as }) => {
   const phone = await as("annotator", NARROW);
   await phone.goto(`/#/projects/${projectId}/task/${tasks["s-reject"]}`);
   await s.ready(phone, "Kailashahar");
@@ -162,7 +149,7 @@ test("M1-15: the annotation screen at 360 px has no serious accessibility findin
   const serious = axe.violations
     .filter((v) => ["serious", "critical"].includes(v.impact))
     .flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
-  expect(serious.sort()).toEqual(KNOWN_AXE);
+  expect(serious).toEqual([]);
 });
 
 // the app's own buttons on that screen: all named
@@ -201,6 +188,34 @@ test("M1-15: the form can be filled and saved with the keyboard alone", async ({
   expect((await saved).status()).toBe(200);
   const stored = (await storedRows(tasks["s-plain"]))[0];
   expect(stored.result.map((r) => r.from_name).sort()).toEqual(["q_keep", "q_meaning", "q_quality"]);
+});
+
+// K-p7-1-4: the number box, through the real server.
+test("an emptied number box stores no answer, and a typed 0 stays 0", async ({ as }) => {
+  const page = await as("annotator");
+  await page.goto(`/#/projects/${projectId}/task/${tasks["s-reject"]}`);
+  await s.ready(page, "Kailashahar");
+  const box = s.numberBox(page);
+  const year = async () =>
+    (await storedRows(tasks["s-reject"]))[0].result.filter((r) => r.from_name === "q_year").map((r) => r.value.number);
+  // nothing answered: nothing shown
+  await expect(box).toHaveValue("");
+  await s.pick(page, "Keep");
+  await s.pick(page, "3");
+  for (const [typed, stored] of [
+    ["1947", [1947]],
+    ["", []],
+    ["0", [0]],
+  ]) {
+    await box.press("ControlOrMeta+a");
+    await box.press("Backspace");
+    await box.pressSequentially(typed);
+    expect((await s.update(page)).status).toBe(200);
+    // the screen has loaded again, and shows what was stored
+    await expect(box).toHaveValue(typed, { timeout: 30000 });
+    expect(await year()).toEqual(stored);
+    await page.waitForTimeout(1500);
+  }
 });
 
 // DEFECT: Label Studio numbers the choices that have no key of their own, hidden questions included, in the order of

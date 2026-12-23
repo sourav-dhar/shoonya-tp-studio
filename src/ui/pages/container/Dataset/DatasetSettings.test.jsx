@@ -42,3 +42,20 @@ test("the Upload button stays disabled until a file is chosen", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Upload Data" }));
   expect(await screen.findByRole("button", { name: "Upload" })).toBeDisabled();
 });
+
+// Choosing a file sends nothing: the upload dialog must not say it has (K-p7-1-9).
+test("a chosen file is named as not sent yet", async () => {
+  renderSettings();
+  await userEvent.click(screen.getByRole("button", { name: "Upload Data" }));
+  const dialog = await screen.findByRole("presentation");
+  expect(dialog).toHaveTextContent("Choose a file or drop it here");
+  // the dialog is drawn outside the render container, and the box hides its input from the pointer
+  const chooser = userEvent.setup({ pointerEventsCheck: 0 });
+  // a file input has no role, and the library gives it no label to find it by
+  // eslint-disable-next-line testing-library/no-node-access
+  await chooser.upload(document.querySelector('input[type="file"]'), new File(["a,b"], "records.csv"));
+  expect(dialog).toHaveTextContent("records.csv is chosen. Press Upload to send it.");
+  expect(dialog).not.toHaveTextContent(/uploaded/i);
+  expect(http.calls.filter((c) => c.method === "POST")).toEqual([]);
+  expect(screen.getByRole("button", { name: "Upload" })).toBeEnabled();
+});

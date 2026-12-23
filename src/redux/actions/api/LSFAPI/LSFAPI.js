@@ -25,6 +25,21 @@ const cleanOcrBidiIsolates = (value) => {
   return isOcrBidiEditor ? stripBidiIsolates(value) : value;
 };
 
+// A number box holding text that is no number ("1947-", "e") reports no value, so what would be sent is not what is on
+// screen. Such a save is not sent: it is refused in the shape of the server's refusal, so each screen keeps the form and
+// says why. A box of a hidden question is left alone: nothing of it is stored.
+const unreadNumber = () => {
+  const box = Array.from(document.querySelectorAll('.label-studio-root input[type="number"]')).find(
+    (input) => input.validity.badInput && input.offsetParent !== null,
+  );
+  return (
+    box && {
+      status: 400,
+      data: { message: `${box.getAttribute("aria-label")}: this is not a number. Correct it or empty the box.` },
+    }
+  );
+};
+
 const fetchProject = async (projectID) => {
   try {
     let response = await axiosInstance.get(`/projects/${projectID}`);
@@ -70,6 +85,8 @@ const postAnnotation = async (
   annotation_status,
   notes
 ) => {
+  const refused = unreadNumber();
+  if (refused) return refused;
   try {
     const res = await axiosInstance.post(`/annotation/`, {
       result: cleanOcrBidiIsolates(result),
@@ -97,6 +114,8 @@ const postReview = async (
   annotation_notes,
   review_notes
 ) => {
+  const refused = unreadNumber();
+  if (refused) return refused;
   try {
     const res = await axiosInstance.post(`/annotation/`, {
       result: cleanOcrBidiIsolates(result),
@@ -130,6 +149,9 @@ const patchAnnotation = async (
   languages,
   ocr_domain
 ) => {
+  // Skip sends no answers, so it is not held back
+  const refused = (annotation_status !== "skipped" || autoSave) && unreadNumber();
+  if (refused) return refused;
   try {
     const res = await axiosInstance.patch(`/annotation/${annotationID}/`, {
       // Skip sends no answers; auto-save of a skipped row does (the backend reads them on every auto-save)
@@ -166,6 +188,9 @@ const patchReview = async (
   languages,
   ocr_domain
 ) => {
+  // Skip sends no answers, so it is not held back
+  const refused = (review_status !== "skipped" || autoSave) && unreadNumber();
+  if (refused) return refused;
   // Skip sends no answers; auto-save of a skipped row does (the backend reads them on every auto-save)
   const answers = (review_status !== "skipped" || autoSave) && {
     result: cleanOcrBidiIsolates(result),
@@ -217,6 +242,9 @@ const patchSuperChecker = async (
   languages,
   ocr_domain
 ) => {
+  // Skip sends no answers, so it is not held back
+  const refused = (review_status !== "skipped" || autoSave) && unreadNumber();
+  if (refused) return refused;
   console.log(superchecknotes,"superchecknotes")
   // as in patchReview: Skip sends no answers, auto-save of a skipped row does
   const answers = (review_status !== "skipped" || autoSave) && {

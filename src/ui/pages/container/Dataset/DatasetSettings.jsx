@@ -234,11 +234,19 @@ export default function DatasetSettings() {
                           </Typography>
                         </Grid>
                         <Grid item xs={12} md={8} lg={8} xl={8} sm={12}>
+                          {/* the box's own text says "Uploaded Successfully!" as soon as a file is chosen, when nothing
+                              has been sent (K-p7-1-9): the children replace it */}
                           <FileUploader
                             multiple={true}
                             handleChange={handleChange}
                             name="file"
-                          />
+                          >
+                            <Box sx={{ border: "2px dashed", borderColor: "primary.main", borderRadius: 1, p: 2, cursor: "pointer" }}>
+                              <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                                {file?.name ? `${file.name} is chosen. Press Upload to send it.` : "Choose a file or drop it here"}
+                              </Typography>
+                            </Box>
+                          </FileUploader>
                         </Grid>
                       </Grid>
                       <Grid

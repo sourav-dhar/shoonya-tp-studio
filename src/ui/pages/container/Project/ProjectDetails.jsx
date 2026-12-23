@@ -498,7 +498,9 @@ const Projects = () => {
               ))}
             </Grid>
           </Grid>
-          {renderTabs()}
+          {/* which tabs there are depends on the details, and the choice is kept as a position: a tab pressed
+              before this project's details are in would show another one after (K-p7-1-8) */}
+          {String(ProjectDetails?.id) === id && renderTabs()}
         </Card>
       </Grid>
     </ThemeProvider>
