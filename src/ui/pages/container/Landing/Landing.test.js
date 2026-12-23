@@ -42,14 +42,14 @@ describe("Landing", () => {
     }
   });
 
-  it("shows the headline and the 14 language plots", () => {
+  it("shows the headline and the 15 language plots", () => {
     renderLanding();
 
     expect(
       screen.getByRole("heading", { level: 1, name: HEADLINE })
     ).toBeInTheDocument();
     const group = screen.getByRole("group", { name: "Languages" });
-    expect(within(group).getAllByRole("button")).toHaveLength(14);
+    expect(within(group).getAllByRole("button")).toHaveLength(15);
   });
 
   it("renders exactly one plot field", () => {
@@ -79,7 +79,7 @@ describe("Landing", () => {
     const languages = screen.getByRole("heading", { level: 2, name: "The languages" });
     expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThanOrEqual(2);
     const section = languages.closest("section");
-    const detailHeading = screen.getByRole("heading", { level: 3 });
+    const detailHeading = within(section).getByRole("heading", { level: 3 });
     expect(section).toContainElement(detailHeading);
     expect(section).toContainElement(screen.getByRole("group", { name: "Languages" }));
   });
@@ -99,16 +99,29 @@ describe("Landing", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Bengali, as Tripura speaks it",
       "The languages",
+      "Tripura's languages, place by place",
       "How to take part",
       "What the platform does",
     ]);
+  });
+
+  it("puts the dialect map in its own band, directly below the first screen", () => {
+    renderLanding();
+
+    const band = screen.getByRole("region", { name: "Tripura's languages, place by place" });
+    const hero = document.querySelector("[data-hero]");
+    expect(hero).not.toContainElement(band);
+    expect(hero.nextElementSibling).toContainElement(band);
+    expect(
+      band.compareDocumentPosition(screen.getByRole("heading", { name: "How to take part" }))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("describes empty languages as an invitation, never as a gap", () => {
     renderLanding();
 
     expect(screen.queryByText(/no data yet/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Be the first")).toHaveLength(18);
+    expect(screen.getAllByText("Be the first")).toHaveLength(19);
     expect(screen.getByText("Waiting for its first annotators")).toBeInTheDocument();
   });
 
@@ -287,9 +300,11 @@ describe("Landing", () => {
     // Not mixed into the languages.
     const languages = screen.getByRole("group", { name: "Languages" });
     expect(within(languages).queryByText("Sylheti")).not.toBeInTheDocument();
-    expect(
-      within(section).getByText("Press a dialect to see where it stands.")
-    ).toBeInTheDocument();
+    // Khas Bangla is open on arrival and marked in the same colour as Kokborok, without taking focus.
+    const first = within(section).getByRole("region", { name: "Khas Bangla" });
+    expect(first).not.toHaveFocus();
+    expect(first).toHaveTextContent("Waiting for its first annotators");
+    expect(within(group).getByRole("button", { name: /Khas Bangla/ })).toHaveAttribute("data-territory", "data");
   });
 
   it("selecting a dialect shows its waiting state beside the dialects and leaves the language detail", async () => {
@@ -300,8 +315,9 @@ describe("Landing", () => {
 
     await user.click(plot);
 
+    // Switching from the card that is open keeps focus on the pressed plot, as among the languages.
     const detail = within(section).getByRole("region", { name: "Sylheti" });
-    expect(detail).toHaveFocus();
+    expect(plot).toHaveFocus();
     expect(detail).toHaveTextContent(
       "Waiting for its first annotators. Nothing is annotated in this dialect yet, so you could be the first."
     );
@@ -327,12 +343,16 @@ describe("Landing", () => {
     expect(hero).toContainElement(languages);
   });
 
-  it("calls the page a map, not a sheet, and quotes no share of speakers", () => {
+  it("calls the page a map, not a sheet, and quotes shares only in the map band, from the census", () => {
     renderLanding();
 
     expect(screen.getByText("Tripura language map")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/sheet/i);
-    expect(document.body).not.toHaveTextContent(/%|per ?cent/i);
+    const band = screen.getByRole("region", { name: "Tripura's languages, place by place" });
+    expect(band).toHaveTextContent(/2011 Census/);
+    const rest = document.body.cloneNode(true);
+    rest.querySelector('[aria-labelledby="dialect-map-heading"]').remove();
+    expect(rest).not.toHaveTextContent(/%|per ?cent/i);
   });
 
   it("names Bengali wherever the copy named only languages", () => {

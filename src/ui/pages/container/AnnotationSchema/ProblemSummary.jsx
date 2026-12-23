@@ -32,6 +32,8 @@ const WORDS = {
   source: "column",
   span_granularity: "marking",
   step: "step",
+  suggestion_field: "suggestion",
+  suggestion_score_field: "suggestion's score",
   target: "text marked",
   title: "title",
   type: "type",

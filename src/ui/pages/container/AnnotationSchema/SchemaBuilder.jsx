@@ -298,11 +298,19 @@ const SchemaBuilder = ({
       focus(ADD_FIELD);
       dispatch({ type: "removeField", id: field.id });
     };
-    const users = state.questions.flatMap((q, i) => (q.target === field.id || q.prefill_field === field.id ? [i + 1] : []));
-    if (!users.length) return remove();
+    const numbers = (keys) => state.questions.flatMap((q, i) => (keys.some((key) => q[key] === field.id) ? [i + 1] : []));
+    const pointing = numbers(["target", "prefill_field"]);
+    const suggested = numbers(["suggestion_field", "suggestion_score_field"]);
+    if (!pointing.length && !suggested.length) return remove();
+    const named = (list) => `question${list.length > 1 ? "s" : ""} ${list.join(", ")}`;
+    const said = [
+      pointing.length &&
+        `It is used by ${named(pointing)}. Without it they point at the main text and lose any text filled in from it.`,
+      suggested.length && `It holds the suggestion or its score of ${named(suggested)}, which lose it.`,
+    ];
     return setAsk({
       title: `Remove field ${index + 1}?`,
-      text: `It is used by question${users.length > 1 ? "s" : ""} ${users.join(", ")}. Without it they point at the main text and lose any text filled in from it.`,
+      text: said.filter(Boolean).join(" "),
       yes: "Remove it",
       no: "Keep it",
       onYes: remove,

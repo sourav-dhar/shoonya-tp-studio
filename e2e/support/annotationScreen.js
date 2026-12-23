@@ -104,6 +104,8 @@ async function openScreen(
     project: projectExtra = {},
     // what an earlier visit to a project's task list left in localStorage.projectData: false for none (a direct load)
     stored,
+    // runs once the mock is set up and before the page is opened: a route added here is asked before the mock's
+    routes,
   }
 ) {
   // The task above is a Kokborok one; phonetic typing follows the project's target language, so say it here too.
@@ -137,6 +139,7 @@ async function openScreen(
     localStorage.setItem("email_id", "test@example.com");
     if (stored) localStorage.setItem("projectData", JSON.stringify(stored));
   }, stored ?? project);
+  await routes?.();
   await page.goto(`/#/projects/1/${screen}/5`);
   await page.locator(".lsf-main-view, .lsf-editor").first().waitFor({ timeout: 20000 });
   // Label Studio draws the controls, then fills them from the row: give it the second half too.
