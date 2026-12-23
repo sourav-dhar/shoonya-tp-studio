@@ -1,5 +1,5 @@
-import { builtOf, jobOf, licensingOf } from "./__fixtures__/exports";
-import { creditsOf, placeOf, repoNameProblem, standingOf, warningsOf } from "./exportModel";
+import { builtOf, jobOf, licensingOf, publicationOf, pushedOf } from "./__fixtures__/exports";
+import { creditsOf, isWorking, offeredOf, placeOf, repoNameProblem, standingOf, warningsOf } from "./exportModel";
 
 const NOW = new Date("2026-12-30T00:00:00Z").getTime();
 
@@ -50,4 +50,29 @@ it("reads one credit from each line that has text", () => {
 
 it("keeps the fixtures to the licences the server has", () => {
   expect(licensingOf().choices).toHaveLength(4);
+});
+
+it.each([
+  ["a publication waiting", pushedOf({ publications: [publicationOf()] }), "Publishing"],
+  ["gated", pushedOf({ repository_visibility: "gated" }), "Gated"],
+  ["public", pushedOf({ repository_visibility: "public" }), "Public"],
+  ["not known", pushedOf({ repository_visibility: "unknown" }), "May be public"],
+])("says where a sent job stands: %s", (_name, job, word) => {
+  expect(standingOf(job, NOW).word).toBe(word);
+});
+
+it("is still being worked on while a publication waits", () => {
+  expect(isWorking(jobOf({ state: "pushing" }))).toBe(true);
+  expect(isWorking(pushedOf())).toBe(false);
+  expect(isWorking(pushedOf({ publications: [publicationOf()] }))).toBe(true);
+  expect(isWorking(pushedOf({ publications: [publicationOf({ state: "failed" })] }))).toBe(false);
+});
+
+it.each([
+  ["private", ["gated", "public"]],
+  ["unknown", ["gated", "public"]],
+  ["gated", ["public"]],
+  ["public", []],
+])("offers for a repository that is %s: %j", (visibility, offered) => {
+  expect(offeredOf(pushedOf({ repository_visibility: visibility }))).toEqual(offered);
 });

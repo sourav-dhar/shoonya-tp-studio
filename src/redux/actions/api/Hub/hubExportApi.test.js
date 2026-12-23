@@ -1,4 +1,5 @@
 import {
+  AcknowledgeScrubAPI,
   AddExclusionAPI,
   CreateExportAPI,
   GetExportAPI,
@@ -6,6 +7,8 @@ import {
   ListExclusionsAPI,
   ListExportsAPI,
   PrivateCopyAPI,
+  PublishExportAPI,
+  PushExportAPI,
   RemoveExclusionAPI,
 } from "./HubExportAPI";
 
@@ -21,6 +24,7 @@ it.each([
   ["the options with community texts", new GetExportOptionsAPI(9, true), "GET", /\/hub\/exports\/options\/\?project_id=9&community_texts=true$/],
   ["a project's exports", new ListExportsAPI(9, 2), "GET", /\/hub\/exports\/\?project_id=9&records=10&page=2$/],
   ["one export", new GetExportAPI(5), "GET", /\/hub\/exports\/5\/$/],
+  ["one export, saying its scrub report was seen", new AcknowledgeScrubAPI(5), "GET", /\/hub\/exports\/5\/\?acknowledge_scrub=1$/],
   ["the private copy", new PrivateCopyAPI(5), "GET", /\/hub\/exports\/5\/private_copy\/$/],
   ["the exclusion list", new ListExclusionsAPI(3), "GET", /\/hub\/exclusions\/\?records=200&page=3$/],
   ["a removal from the list", new RemoveExclusionAPI(3), "DELETE", /\/hub\/exclusions\/3\/$/],
@@ -37,6 +41,15 @@ it("asks for an export and an exclusion with the body it was given", () => {
   const added = new AddExclusionAPI({ user_id: 21, reason: "said no" });
   expect([added.method, added.getBody()]).toEqual(["POST", { user_id: 21, reason: "said no" }]);
   expect(added.apiEndPoint()).toMatch(/\/hub\/exclusions\/$/);
+});
+
+it("asks for a push with no values and for a publication with the body it was given", () => {
+  const push = new PushExportAPI(5);
+  expect([push.method, push.getBody()]).toEqual(["POST", {}]);
+  expect(push.apiEndPoint()).toMatch(/\/hub\/exports\/5\/push\/$/);
+  const publish = new PublishExportAPI(5, { visibility: "gated" });
+  expect([publish.method, publish.getBody()]).toEqual(["POST", { visibility: "gated" }]);
+  expect(publish.apiEndPoint()).toMatch(/\/hub\/exports\/5\/publish\/$/);
 });
 
 it("keeps an id from an answer inside its own path segment", () => {
