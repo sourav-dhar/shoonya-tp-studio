@@ -2,10 +2,15 @@
 // drawing is in DialectMapStage and the clock in useMapPlayer.
 //
 // The places are approximate, from the district towns (no district data, so no district or region border is drawn):
-// Sylheti in the north (North Tripura, Unakoti, northern Dhalai), Khas Bangla in the west (West Tripura, Khowai),
-// Noakhali in the south-west and south (Sepahijala, Gomati, South Tripura), Chittagonian an influence in the far south.
-// Where Cumilla is mostly heard is not known, so it is not placed.
-import { DIALECTS } from "./landingData";
+// Sylheti in the north, Khas Bangla in the west (and Udaipur, the owner's correction), Noakhali in the south-west and
+// south, Chittagonian an influence in the far south. Cumilla is listed but not placed.
+//
+// The other languages (second chapter) are placed by town or hill range from published accounts:
+// IGNOU eGyanKosh, "Tribes of Tripura" (egyankosh.ac.in/bitstream/123456789/69433/1/Unit-3.pdf) for Jamatia, Reang,
+// Halam, Noatia, Mog, Chakma, Uchai, Mizo (Lushai), Garo, Orang (Oraon); Wikipedia "Darlong language" and
+// "Darchawi" for Darlong; community and travel sources (weaker) for Bishnupriya. Kuki has no single area.
+// Shares are Census of India 2011, table C-16 (mother tongue). The census counts no Bengali dialect separately.
+import { DIALECTS, LANGUAGES } from "./landingData";
 import { INDIA_BOUNDS, PROJECTION, TRIPURA_BOUNDS } from "./mapPaths";
 
 const dialect = (code) => ({ code, name: DIALECTS.find((d) => d.code === code).name });
@@ -41,13 +46,20 @@ export const onStage = (place) => {
 };
 
 export const AGARTALA = [91.29, 23.845];
+// Towns named on the map; `end` puts the name to the left of its dot.
+export const TOWNS = [
+  { name: "Agartala", at: AGARTALA },
+  { name: "Dharmanagar", at: [92.15, 24.36], end: true },
+  { name: "Udaipur", at: [91.49, 23.535] },
+  { name: "Sabroom", at: [91.7, 23.02], end: true },
+];
 
 // `chip` is where the label sits, in percent of the stage: `left` labels grow rightwards from x, `right` labels
 // leftwards. `leader` is the place its line points at.
 export const REGIONS = [
   {
     ...dialect("syl"),
-    area: "In the north: North Tripura, Unakoti and northern Dhalai.",
+    area: "In the north: North Tripura with Dharmanagar, Unakoti and northern Dhalai.",
     tone: "water",
     chip: { side: "left", y: 13 },
     leader: [92.0, 24.25],
@@ -59,30 +71,31 @@ export const REGIONS = [
   },
   {
     ...dialect("bn-x-agartala"),
-    area: "In the west: West Tripura and Khowai, with Agartala.",
+    area: "In the west: West Tripura and Khowai with Agartala, and Udaipur.",
     tone: "ochre",
     chip: { side: "left", y: 28 },
     leader: [91.45, 23.93],
     glows: [
       { at: [91.33, 23.86], r: 0.3 },
       { at: [91.6, 24.02], r: 0.24 },
+      { at: [91.49, 23.55], r: 0.16 },
     ],
   },
   {
     ...dialect("oak"),
-    area: "In the south-west and south: Sepahijala, Gomati and South Tripura.",
+    area: "In the south-west and south: Sepahijala, South Tripura and parts of Gomati.",
     tone: "contour",
-    chip: { side: "left", y: 91 },
+    chip: { side: "left", y: 79 },
     leader: [91.44, 23.37],
     glows: [
       { at: [91.32, 23.5], r: 0.27 },
-      { at: [91.5, 23.52], r: 0.27 },
+      { at: [91.46, 23.4], r: 0.27 },
       { at: [91.48, 23.27], r: 0.28 },
     ],
   },
   {
     ...dialect("ctg"),
-    area: "An influence in the far south, beside Noakhali.",
+    area: "An influence in the far south around Sabroom, beside Noakhali.",
     tone: "paper",
     // Drawn dashed: an influence, not a place where it is the main speech.
     influence: true,
@@ -93,14 +106,49 @@ export const REGIONS = [
 ];
 
 export const UNPLACED = [
-  { ...dialect("bn-x-cumilla"), area: "Not on the map: where it is mostly heard is not known." },
+  { ...dialect("bn-x-cumilla"), area: "Spoken by families from the Comilla side; not placed on the map." },
+];
+
+const language = (code, share) => ({ code, name: LANGUAGES.find((l) => l.code === code).name, share });
+
+export const OTHERS = [
+  { ...language("trp", "25.9%"), area: "Across the state, above all in the hills." },
+  { ...language("ccp", "2.3%"), area: "Belonia, Sabroom and Amarpur; Chawmanu, Gandacherra and Kanchanpur." },
+  { ...language("rmz", "1.0%"), area: "Mostly Sabroom and Belonia in the south." },
+  { ...language("x-halam", "0.6%"), area: "Across the state, many in the south, Kamalpur and Ambassa." },
+  { ...language("bpy", "0.6%"), area: "Kailashahar, Dharmanagar, Kumarghat and Kamalpur." },
+  { ...language("grt", "0.6%"), area: "South Tripura and Dhalai." },
+  { ...language("x-reang"), area: "Mostly the south; also the north and west." },
+  { ...language("x-jamatia"), area: "Udaipur, Amarpur, Khowai and Sadar." },
+  { ...language("x-noatia"), area: "The south and the Longtharai Valley." },
+  { ...language("x-uchai"), area: "Amarpur and Belonia; some in the Jampui Hills." },
+  { ...language("x-darlong"), area: "Unakoti (Kumarghat, Darchawi), Dhalai and North Tripura." },
+  { ...language("lus"), area: "The Jampui Hills in North Tripura." },
+  { ...language("x-orang"), area: "Forest areas of Khowai, Kamalpur and Sadar." },
+  { ...language("x-kuki"), area: "A name for several hill communities; no single area." },
+];
+
+// Where the second chapter names them on the map, a few to a label.
+const area = (code, names, at, side, y) => ({ code, names, at, chip: { side, y } });
+export const AREAS = [
+  area("hills", ["Kokborok", "across the state"], [91.62, 23.72], "left", 50),
+  area("jampui", ["Mizo"], [92.25, 24.02], "right", 36),
+  area("unakoti", ["Darlong", "Bishnupriya"], [92.02, 24.22], "left", 11),
+  area("khowai", ["Orang"], [91.62, 24.05], "left", 29),
+  area("dhalai", ["Halam", "Noatia", "Garo"], [91.86, 23.92], "right", 54),
+  area("gomati", ["Jamatia", "Uchai"], [91.62, 23.52], "right", 74),
+  area("south", ["Mog", "Chakma", "Reang"], [91.52, 23.27], "left", 82),
 ];
 
 export const ZOOM = { start: 1600, end: 4000 };
 const FIRST_REGION = 4200;
 const BETWEEN_REGIONS = 900;
 const RAMP = 800;
-export const DURATION = FIRST_REGION + BETWEEN_REGIONS * (REGIONS.length - 1) + RAMP;
+export const BENGALI_END = FIRST_REGION + BETWEEN_REGIONS * (REGIONS.length - 1) + RAMP;
+// The Bengali picture is held before it gives way to the other languages.
+const SWAP = BENGALI_END + 2600;
+const BETWEEN_AREAS = 700;
+export const DURATION = SWAP + 600 + BETWEEN_AREAS * (AREAS.length - 1) + RAMP;
 
 const clamp = (v) => Math.min(1, Math.max(0, v));
 const ease = (v) => (v < 0.5 ? 4 * v ** 3 : 1 - (-2 * v + 2) ** 3 / 2);
@@ -128,7 +176,11 @@ export function frameAt(t) {
   const starts = REGIONS.map((_, i) => FIRST_REGION + BETWEEN_REGIONS * i);
   // Two rings go out from Tripura before the camera moves.
   const pulse = time < ZOOM.start ? (time % (ZOOM.start / 2)) / (ZOOM.start / 2) : 1;
+  const swap = clamp((time - SWAP) / 600);
+  const areaStarts = AREAS.map((_, i) => SWAP + 600 + BETWEEN_AREAS * i);
   return {
+    chapter: time >= SWAP ? "others" : "bengali",
+    areas: Object.fromEntries(AREAS.map((a, i) => [a.code, easeOut(clamp((time - areaStarts[i]) / RAMP))])),
     camera: cameraAt(zoom),
     pulse,
     layers: {
@@ -141,8 +193,13 @@ export function frameAt(t) {
       wide: 1 - clamp(zoom / 0.6),
       near: clamp((zoom - 0.4) / 0.6),
       places: clamp((zoom - 0.85) / 0.15),
+      wash: swap,
+      // Town names and degrees make room for the languages.
+      towns: clamp((zoom - 0.85) / 0.15) * (1 - swap),
     },
-    regions: Object.fromEntries(REGIONS.map((r, i) => [r.code, easeOut(clamp((time - starts[i]) / RAMP))])),
+    regions: Object.fromEntries(
+      REGIONS.map((r, i) => [r.code, easeOut(clamp((time - starts[i]) / RAMP)) * (1 - swap)])
+    ),
     lit: starts.filter((start) => time >= start).length,
   };
 }

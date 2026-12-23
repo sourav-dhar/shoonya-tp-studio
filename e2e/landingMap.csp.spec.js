@@ -20,7 +20,7 @@ test("the dialect map plays under the enforced policy", async ({ page }) => {
   await mockApi(page);
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/#/");
-  const band = page.getByRole("region", { name: "Tripura's Bengali, place by place" });
+  const band = page.getByRole("region", { name: "Tripura's languages, place by place" });
   await band.locator("[data-stage]").scrollIntoViewIfNeeded();
   await expect(band).toHaveAttribute("data-state", "done", { timeout: 25000 });
 

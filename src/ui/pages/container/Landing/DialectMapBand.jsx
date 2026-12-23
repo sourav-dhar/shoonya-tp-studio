@@ -5,7 +5,7 @@ import PlayArrow from "@mui/icons-material/PlayArrow";
 import Replay from "@mui/icons-material/Replay";
 import tokens from "../../../theme/tokens";
 import DialectMapStage, { drawFrame, swatch } from "./DialectMapStage";
-import { REGIONS, STAGE, UNPLACED, frameAt } from "./mapView";
+import { BENGALI_END, DURATION, OTHERS, REGIONS, STAGE, UNPLACED, frameAt } from "./mapView";
 import useMapPlayer from "./useMapPlayer";
 import useReducedMotion from "./useReducedMotion";
 
@@ -32,6 +32,14 @@ const control = {
   '&[aria-disabled="true"]': { opacity: 0.45, cursor: "default", background: color.forestDeep },
 };
 
+const heading3 = {
+  paddingX: tokens.space(1.5),
+  fontFamily: tokens.font.display,
+  fontWeight: 700,
+  fontSize: "1.375rem",
+  color: color.ochre,
+};
+
 function Control({ name, icon: Icon, children, ...props }) {
   return (
     <Box component="button" type="button" aria-label={name} sx={control} {...props}>
@@ -48,13 +56,15 @@ function Control({ name, icon: Icon, children, ...props }) {
 export default function DialectMapBand() {
   const stageRef = useRef(null);
   const [lit, setLit] = useState(0);
+  const [chapter, setChapter] = useState("bengali");
   const reduced = useReducedMotion();
   const draw = useCallback((t) => {
     const frame = frameAt(t);
     drawFrame(stageRef.current, frame);
     setLit(frame.lit);
+    setChapter(frame.chapter);
   }, []);
-  const { status, play, pause, replay, moving } = useMapPlayer(stageRef, draw, reduced);
+  const { status, play, pause, replay, show, moving } = useMapPlayer(stageRef, draw, reduced);
   const playing = status === "playing";
   const done = status === "done";
 
@@ -98,16 +108,37 @@ export default function DialectMapBand() {
               textWrap: "balance",
             }}
           >
-            Tripura&apos;s Bengali, place by place
+            Tripura&apos;s languages, place by place
           </Typography>
           <Typography
             sx={{ marginTop: tokens.space(1.5), maxWidth: "46ch", lineHeight: 1.5, color: color.paper }}
           >
-            Roughly where each dialect is mostly heard. The places are approximate, and they are not borders.
+            Roughly where each is mostly heard, first Bengali and its dialects, then the other languages. The places are
+            approximate, and they are not borders.
           </Typography>
         </Box>
 
         <Box sx={{ gridArea: "map", width: "100%", maxWidth: MAP_WIDTH, justifySelf: "center" }}>
+          <Box role="group" aria-label="What the map shows" sx={{ display: "flex", flexWrap: "wrap", gap: tokens.space(1), mb: 1.5 }}>
+            {[
+              ["bengali", "Bengali dialects", BENGALI_END],
+              ["others", "Other languages", DURATION],
+            ].map(([key, label, at]) => (
+              <Box
+                component="button"
+                type="button"
+                key={key}
+                aria-pressed={chapter === key}
+                onClick={() => show(at)}
+                sx={{
+                  ...control,
+                  '&[aria-pressed="true"]': { background: color.paper, color: color.ink },
+                }}
+              >
+                {label}
+              </Box>
+            ))}
+          </Box>
           <DialectMapStage ref={stageRef} />
           <Box
             sx={{
@@ -142,6 +173,9 @@ export default function DialectMapBand() {
         </Box>
 
         <Box sx={{ gridArea: "list" }}>
+          <Typography component="h3" sx={heading3}>
+            Bengali, 63.4%
+          </Typography>
           <Box component="ul" sx={{ listStyle: "none", margin: 0, padding: 0 }}>
             {[...REGIONS, ...UNPLACED].map((region, i) => {
               const on = i < lit && i < REGIONS.length;
@@ -194,18 +228,40 @@ export default function DialectMapBand() {
               );
             })}
           </Box>
+          <Typography component="h3" sx={{ ...heading3, marginTop: tokens.space(3) }}>
+            Other languages
+          </Typography>
+          <Box component="ul" aria-label="Other languages" sx={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {OTHERS.map((item) => (
+              <Box component="li" key={item.code} sx={{ padding: `4px ${tokens.space(1.5)}` }}>
+                <Typography
+                  component="span"
+                  sx={{ fontFamily: tokens.font.display, fontWeight: 700, color: color.white }}
+                >
+                  {item.name}
+                  {item.share && `, ${item.share}`}
+                </Typography>
+                <Typography
+                  component="span"
+                  sx={{ display: "block", fontSize: "0.875rem", lineHeight: 1.45, color: color.paper }}
+                >
+                  {item.area}
+                </Typography>
+              </Box>
+            ))}
+          </Box>
           <Typography
             sx={{
               marginTop: tokens.space(2),
               paddingX: tokens.space(1.5),
               maxWidth: "46ch",
-              fontSize: "0.9375rem",
+              fontSize: "0.8125rem",
               lineHeight: 1.5,
               color: color.paper,
             }}
           >
-            Kokborok and the other languages of Tripura are spoken across the state, so the map gives them no area of
-            their own.
+            Percentages are each mother tongue&apos;s share of the state&apos;s people in the 2011 Census, which does not
+            count the Bengali dialects separately. No separate figure is shown for the other languages.
           </Typography>
         </Box>
       </Box>

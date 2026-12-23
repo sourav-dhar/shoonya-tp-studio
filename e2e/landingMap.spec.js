@@ -10,7 +10,7 @@ const open = async (page, motion) => {
   await page.emulateMedia({ reducedMotion: motion });
   await page.goto("/#/");
   await page.evaluate(() => document.fonts.ready);
-  const band = page.getByRole("region", { name: "Tripura's Bengali, place by place" });
+  const band = page.getByRole("region", { name: "Tripura's languages, place by place" });
   await expect(band).toBeAttached();
   return { band, stage: band.locator("[data-stage]") };
 };
@@ -22,7 +22,7 @@ test("with reduced motion the map is one still, final picture", async ({ page })
   const { band, stage } = await open(page, "reduce");
   await expect(band).toHaveAttribute("data-state", "done");
   await expect(lit(band)).toHaveCount(4);
-  await expect(band.getByRole("button")).toHaveCount(0);
+  await expect(band.getByRole("button", { name: /the map/ })).toHaveCount(0);
   await stage.scrollIntoViewIfNeeded();
   const before = await camera(band);
   await page.waitForTimeout(600);
@@ -65,7 +65,7 @@ test("the map sits in its own band below the first screen, and plays when it is 
 test("the map is readable and nothing scrolls sideways at any width", async ({ page }) => {
   const { band, stage } = await open(page, "reduce");
   // The last two with larger browser text: the list grows, and the labels stay on their map.
-  for (const [width, height, root] of [
+  for (const chapter of ["Bengali dialects", "Other languages"]) for (const [width, height, root] of [
     [1440, 900],
     [1024, 768],
     [768, 1024],
@@ -79,6 +79,7 @@ test("the map is readable and nothing scrolls sideways at any width", async ({ p
       document.documentElement.style.fontSize = size ? `${size}px` : "";
     }, root);
     await stage.scrollIntoViewIfNeeded();
+    await band.getByRole("button", { name: chapter }).click();
     // With the larger text only the band is judged: the headline above it is wider than a 360px screen at 32px.
     const overflow = await band.evaluate(
       (el, whole) => {
@@ -96,8 +97,12 @@ test("the map is readable and nothing scrolls sideways at any width", async ({ p
       const inside = el.getBoundingClientRect();
       // A place label holds its swatch and its name; the swatch itself has no text.
       const labels = [...el.querySelectorAll("[aria-hidden] span")]
-        .filter((span) => span.textContent.trim())
-        .filter((span) => getComputedStyle(span.closest("[data-layer]") || span).opacity !== "0")
+        .filter((span) => span.textContent.trim() && !span.parentElement.closest("[data-area-chip]"))
+        .filter((span) => {
+          for (let node = span; node && node !== el; node = node.parentElement)
+            if (getComputedStyle(node).opacity === "0") return false;
+          return true;
+        })
         .map((span) => ({ text: span.textContent, box: span.getBoundingClientRect() }));
       const out = labels.filter(
         ({ box }) =>
@@ -115,12 +120,16 @@ test("the map is readable and nothing scrolls sideways at any width", async ({ p
       return { names: labels.map((l) => l.text), out: out.map((l) => l.text), over, width: inside.width };
     });
     expect(problems.names).toEqual(
-      expect.arrayContaining(["Sylheti", "Khas Bangla", "Noakhali", "Chittagonian", "Agartala"])
+      expect.arrayContaining(
+        chapter === "Bengali dialects"
+          ? ["Sylheti", "Khas Bangla", "Noakhali", "Chittagonian", "Agartala", "Dharmanagar", "Udaipur", "Sabroom"]
+          : ["Kokborokacross the state", "Mizo", "DarlongBishnupriya", "HalamNoatiaGaro", "JamatiaUchai", "MogChakmaReang", "Orang"]
+      )
     );
     expect(problems.out, `outside the map at ${width} (${root || 16}px text)`).toEqual([]);
     expect(problems.over, `overlapping at ${width} (${root || 16}px text)`).toEqual([]);
     expect(problems.width).toBeGreaterThanOrEqual(280);
-    await expect(band.getByRole("listitem")).toHaveCount(5);
+    await expect(band.locator("li[data-dialect]")).toHaveCount(5);
   }
 });
 

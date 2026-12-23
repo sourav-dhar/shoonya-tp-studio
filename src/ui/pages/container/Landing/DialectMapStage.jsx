@@ -3,10 +3,11 @@ import { Box } from "@mui/material";
 import tokens from "../../../theme/tokens";
 import { INDIA_PATH, TRIPURA_PATH } from "./mapPaths";
 import {
-  AGARTALA,
+  AREAS,
   INDIA_CAMERA,
   REGIONS,
   STAGE,
+  TOWNS,
   TRIPURA_CAMERA,
   degrees,
   onStage,
@@ -104,12 +105,13 @@ const DialectMapStage = forwardRef(function DialectMapStage({ sx }, ref) {
         sx={{ position: "absolute", inset: 0, width: "100%", height: "100%" }}
       >
         <title id={`${id}-title`}>
-          Map of India and Tripura: where Tripura&apos;s Bengali dialects are mostly heard
+          Map of India and Tripura: where Tripura&apos;s languages are mostly heard
         </title>
         <desc id={`${id}-desc`}>
           India, with Tripura marked in the north-east, then a closer map of Tripura. Sylheti is mostly heard in the
           north; Khas Bangla in the west, around Agartala; Noakhali in the south-west and south; Chittagonian is an
-          influence in the far south. The places are approximate and are not borders. Cumilla is not placed.
+          influence in the far south. A second view places Kokborok across the state and names the other languages of
+          Tripura by the areas where they are mostly heard. The places are approximate and are not borders.
         </desc>
         <defs>
           <clipPath id={tripura}>
@@ -138,6 +140,7 @@ const DialectMapStage = forwardRef(function DialectMapStage({ sx }, ref) {
             vectorEffect="non-scaling-stroke"
           />
           <path data-layer="state" d={TRIPURA_PATH} fill={color.forest} />
+          <path data-layer="wash" d={TRIPURA_PATH} fill={color.ochre} fillOpacity="0.28" />
           <g clipPath={`url(#${tripura})`}>
             {REGIONS.flatMap((region) =>
               region.glows.map(({ at, r }) => {
@@ -214,15 +217,31 @@ const DialectMapStage = forwardRef(function DialectMapStage({ sx }, ref) {
           );
         })}
 
-        <g data-layer="places">
-          <circle
-            cx={toStage(project(AGARTALA), TRIPURA_CAMERA)[0]}
-            cy={toStage(project(AGARTALA), TRIPURA_CAMERA)[1]}
-            r="5"
-            fill={color.ink}
-            stroke={color.white}
-            strokeWidth="2"
-          />
+        {AREAS.map((item) => {
+          const [x, y] = toStage(project(item.at), TRIPURA_CAMERA);
+          return (
+            <g key={item.code} data-area={item.code}>
+              <line
+                x1={LEADER_FROM[item.chip.side]}
+                y1={(item.chip.y / 100) * STAGE.height}
+                x2={x}
+                y2={y}
+                stroke={color.paper}
+                strokeWidth="1"
+                vectorEffect="non-scaling-stroke"
+              />
+              <circle cx={x} cy={y} r="3.5" fill={color.paper} />
+            </g>
+          );
+        })}
+
+        <g data-layer="towns">
+          {TOWNS.map((town) => {
+            const [cx, cy] = toStage(project(town.at), TRIPURA_CAMERA);
+            return (
+              <circle key={town.name} cx={cx} cy={cy} r="4.5" fill={color.ink} stroke={color.white} strokeWidth="2" />
+            );
+          })}
         </g>
       </Box>
 
@@ -251,22 +270,29 @@ const DialectMapStage = forwardRef(function DialectMapStage({ sx }, ref) {
             Tripura
           </Box>
         </Box>
-        <Box data-layer="places" sx={{ position: "absolute", inset: 0 }}>
-          <Box
-            component="span"
-            sx={{
-              ...overlay,
-              left: `calc(${onStage(AGARTALA).left}% + 10px)`,
-              top: `${onStage(AGARTALA).top}%`,
-              transform: "translateY(-50%)",
-              color: color.white,
-              fontSize: lettering("0.75rem", 3.8),
-              fontWeight: 500,
-              textShadow: `0 0 3px ${color.ink}, 0 0 6px ${color.ink}`,
-            }}
-          >
-            Agartala
-          </Box>
+        <Box data-layer="towns" sx={{ position: "absolute", inset: 0 }}>
+          {TOWNS.map((town) => {
+            const { left, top } = onStage(town.at);
+            return (
+              <Box
+                component="span"
+                key={town.name}
+                data-town=""
+                sx={{
+                  ...overlay,
+                  left: town.end ? `calc(${left}% - 10px)` : `calc(${left}% + 10px)`,
+                  top: `${top}%`,
+                  transform: town.end ? "translate(-100%, -50%)" : "translateY(-50%)",
+                  color: color.white,
+                  fontSize: lettering("0.75rem", 3.4),
+                  fontWeight: 500,
+                  textShadow: `0 0 3px ${color.ink}, 0 0 6px ${color.ink}`,
+                }}
+              >
+                {town.name}
+              </Box>
+            );
+          })}
           {DEGREES.map((degree) => (
             <Box
               component="span"
@@ -288,6 +314,27 @@ const DialectMapStage = forwardRef(function DialectMapStage({ sx }, ref) {
           >
             <Box component="span" sx={swatch(region.tone, region)} />
             {region.name}
+          </Box>
+        ))}
+        {AREAS.map((item) => (
+          <Box
+            component="span"
+            key={item.code}
+            data-area-chip=""
+            data-area={item.code}
+            sx={{
+              ...chip,
+              flexDirection: "column",
+              alignItems: item.chip.side === "left" ? "flex-start" : "flex-end",
+              gap: 0,
+              [item.chip.side]: "2%",
+              top: `${item.chip.y}%`,
+              fontSize: { xs: lettering("0.75rem", 3.5), sm: lettering("0.9375rem", 3.5) },
+            }}
+          >
+            {item.names.map((name) => (
+              <span key={name}>{name}</span>
+            ))}
           </Box>
         ))}
       </Box>
@@ -314,6 +361,9 @@ export function drawFrame(stage, frame) {
     part.style.opacity = String(lit);
     // A glow spreads as it comes up.
     if (part.dataset.r) part.setAttribute("r", String(Number(part.dataset.r) * (0.4 + 0.6 * lit)));
+  });
+  stage.querySelectorAll("[data-area]").forEach((part) => {
+    part.style.opacity = String(frame.areas[part.dataset.area]);
   });
   const pulse = stage.querySelector("[data-pulse]");
   pulse.setAttribute("r", String(24 + 40 * frame.pulse));

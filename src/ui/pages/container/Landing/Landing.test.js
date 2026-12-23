@@ -79,7 +79,7 @@ describe("Landing", () => {
     const languages = screen.getByRole("heading", { level: 2, name: "The languages" });
     expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThanOrEqual(2);
     const section = languages.closest("section");
-    const detailHeading = screen.getByRole("heading", { level: 3 });
+    const detailHeading = within(section).getByRole("heading", { level: 3 });
     expect(section).toContainElement(detailHeading);
     expect(section).toContainElement(screen.getByRole("group", { name: "Languages" }));
   });
@@ -99,7 +99,7 @@ describe("Landing", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Bengali, as Tripura speaks it",
       "The languages",
-      "Tripura's Bengali, place by place",
+      "Tripura's languages, place by place",
       "How to take part",
       "What the platform does",
     ]);
@@ -108,7 +108,7 @@ describe("Landing", () => {
   it("puts the dialect map in its own band, directly below the first screen", () => {
     renderLanding();
 
-    const band = screen.getByRole("region", { name: "Tripura's Bengali, place by place" });
+    const band = screen.getByRole("region", { name: "Tripura's languages, place by place" });
     const hero = document.querySelector("[data-hero]");
     expect(hero).not.toContainElement(band);
     expect(hero.nextElementSibling).toContainElement(band);
@@ -340,12 +340,16 @@ describe("Landing", () => {
     expect(hero).toContainElement(languages);
   });
 
-  it("calls the page a map, not a sheet, and quotes no share of speakers", () => {
+  it("calls the page a map, not a sheet, and quotes shares only in the map band, from the census", () => {
     renderLanding();
 
     expect(screen.getByText("Tripura language map")).toBeInTheDocument();
     expect(document.body).not.toHaveTextContent(/sheet/i);
-    expect(document.body).not.toHaveTextContent(/%|per ?cent/i);
+    const band = screen.getByRole("region", { name: "Tripura's languages, place by place" });
+    expect(band).toHaveTextContent(/2011 Census/);
+    const rest = document.body.cloneNode(true);
+    rest.querySelector('[aria-labelledby="dialect-map-heading"]').remove();
+    expect(rest).not.toHaveTextContent(/%|per ?cent/i);
   });
 
   it("names Bengali wherever the copy named only languages", () => {

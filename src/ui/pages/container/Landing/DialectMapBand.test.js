@@ -3,9 +3,9 @@ import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
 import DialectMapBand from "./DialectMapBand";
-import { DURATION } from "./mapView";
+import { BENGALI_END, DURATION } from "./mapView";
 
-const HEADING = "Tripura's Bengali, place by place";
+const HEADING = "Tripura's languages, place by place";
 
 const realMatchMedia = window.matchMedia;
 const reduceMotion = (reduce) => {
@@ -36,7 +36,7 @@ const step = (ms) =>
   });
 
 const band = () => screen.getByRole("region", { name: HEADING });
-const items = () => within(band()).getAllByRole("listitem");
+const items = () => [...band().querySelectorAll("li[data-dialect]")];
 const litNames = () => items().filter((i) => i.dataset.lit === "true").map((i) => i.dataset.dialect);
 const chips = () => [...band().querySelectorAll("[data-chip]")];
 
@@ -69,26 +69,27 @@ describe("DialectMapBand", () => {
     expect(within(band()).getByRole("heading", { level: 2, name: HEADING })).toBeInTheDocument();
     const map = within(band()).getByRole("img");
     expect(map).toHaveAccessibleName(/India.*Tripura/);
-    for (const said of [/Sylheti.*north/i, /Khas Bangla.*west/i, /Noakhali.*south/i, /Chittagonian.*far south/i, /approximate/i, /Cumilla is not placed/]) {
+    for (const said of [/Sylheti.*north/i, /Khas Bangla.*west/i, /Noakhali.*south/i, /Chittagonian.*far south/i, /approximate/i, /other languages/i]) {
       expect(map).toHaveAccessibleDescription(said);
     }
   });
 
-  it("lists the five dialects with their rough areas, and gives Cumilla and the other languages none", () => {
+  it("lists the dialects and the other languages with their rough areas and census shares", () => {
     renderWithProviders(<DialectMapBand />);
 
     expect(items().map((i) => i.dataset.dialect)).toEqual(["syl", "bn-x-agartala", "oak", "ctg", "bn-x-cumilla"]);
-    expect(items()[0]).toHaveTextContent(/Sylheti.*North Tripura, Unakoti and northern Dhalai/);
-    expect(items()[1]).toHaveTextContent(/Khas Bangla.*West Tripura and Khowai.*Agartala/);
-    expect(items()[2]).toHaveTextContent(/Noakhali.*Sepahijala, Gomati and South Tripura/);
-    expect(items()[3]).toHaveTextContent(/Chittagonian.*influence in the far south/);
-    expect(items()[4]).toHaveTextContent(/Cumilla.*Not on the map/);
+    expect(items()[0]).toHaveTextContent(/Sylheti.*Dharmanagar, Unakoti and northern Dhalai/);
+    expect(items()[1]).toHaveTextContent(/Khas Bangla.*Agartala, and Udaipur/);
+    expect(items()[2]).toHaveTextContent(/Noakhali.*Sepahijala, South Tripura/);
+    expect(items()[3]).toHaveTextContent(/Chittagonian.*far south around Sabroom/);
+    expect(items()[4]).toHaveTextContent(/Cumilla.*not placed on the map/);
     expect(chips().map((c) => c.textContent)).toEqual(["Sylheti", "Khas Bangla", "Noakhali", "Chittagonian"]);
-    expect(band()).toHaveTextContent(/Kokborok and the other languages of Tripura are spoken across the state/);
+    expect(band()).toHaveTextContent(/Kokborok, 25.9%/);
+    expect(band()).toHaveTextContent(/2011 Census/);
     expect(band()).toHaveTextContent(/mostly heard/);
     expect(band()).toHaveTextContent(/approximate/);
     expect(band()).toHaveTextContent("Made with Natural Earth");
-    expect(band()).not.toHaveTextContent(/%|per cent|percent|population|speakers/i);
+    expect(within(within(band()).getByRole("list", { name: "Other languages" })).getAllByRole("listitem")).toHaveLength(14);
   });
 
   it("waits until it is in view, then lights the dialects one after another", () => {
@@ -103,8 +104,11 @@ describe("DialectMapBand", () => {
     expect(litNames()).toEqual(["syl"]);
     step(900);
     expect(litNames()).toEqual(["syl", "bn-x-agartala"]);
-    step(DURATION);
+    step(BENGALI_END - 5300);
     expect(litNames()).toEqual(["syl", "bn-x-agartala", "oak", "ctg"]);
+    expect(screen.getByRole("button", { name: "Bengali dialects" })).toHaveAttribute("aria-pressed", "true");
+    step(DURATION);
+    expect(screen.getByRole("button", { name: "Other languages" })).toHaveAttribute("aria-pressed", "true");
     expect(band()).toHaveAttribute("data-state", "done");
     expect(frames).toHaveLength(0);
   });
@@ -154,7 +158,9 @@ describe("DialectMapBand", () => {
     expect(chips().map((c) => c.style.opacity)).toEqual(["1", "1", "1", "1"]);
     scroll(true);
     expect(frames).toHaveLength(0);
-    expect(within(band()).queryByRole("button")).not.toBeInTheDocument();
+    expect(within(band()).queryByRole("button", { name: /the map/ })).not.toBeInTheDocument();
+    act(() => screen.getByRole("button", { name: "Other languages" }).click());
+    expect(chips().map((c) => c.style.opacity)).toEqual(["0", "0", "0", "0"]);
   });
 
   it("shows the last picture where the browser cannot tell what is in view", () => {

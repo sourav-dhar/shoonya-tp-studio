@@ -2,10 +2,13 @@ import { PROJECTION as SCRIPT_PROJECTION, project as scriptProject } from "../..
 import { DIALECTS } from "./landingData";
 import { PROJECTION, TRIPURA_PATH } from "./mapPaths";
 import {
-  AGARTALA,
+  AREAS,
+  BENGALI_END,
   DURATION,
+  OTHERS,
   REGIONS,
   STAGE,
+  TOWNS,
   UNPLACED,
   ZOOM,
   frameAt,
@@ -50,7 +53,7 @@ describe("dialect map view", () => {
 
   it("puts every glow, town and leader end inside Tripura", () => {
     const ring = outline();
-    const places = [AGARTALA, ...REGIONS.flatMap((r) => [...lonLat(r), r.leader])];
+    const places = [...TOWNS.map((t) => t.at), ...AREAS.map((a) => a.at), ...REGIONS.flatMap((r) => [...lonLat(r), r.leader])];
     for (const place of places) {
       expect([place, inside(project(place), ring)]).toEqual([place, true]);
     }
@@ -61,14 +64,16 @@ describe("dialect map view", () => {
     const lons = (name) => lonLat(byName(name)).map(([lon]) => lon);
     expect(Math.min(...lats("Sylheti"))).toBeGreaterThan(Math.max(...lats("Khas Bangla")) - 0.05);
     expect(Math.max(...lons("Khas Bangla"))).toBeLessThan(91.75);
-    expect(Math.max(...lats("Noakhali"))).toBeLessThan(Math.min(...lats("Khas Bangla")));
+    // Udaipur is a Khas Bangla pocket further south, so the comparison is with the middle of each.
+    const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
+    expect(mean(lats("Noakhali"))).toBeLessThan(mean(lats("Khas Bangla")));
     expect(Math.max(...lats("Chittagonian"))).toBeLessThan(Math.min(...lats("Noakhali")));
     expect(byName("Chittagonian").influence).toBe(true);
   });
 
   it("starts on India and ends on Tripura", () => {
     const start = frameAt(0);
-    const end = frameAt(DURATION);
+    const end = frameAt(BENGALI_END);
     // Tripura is a speck of the national map, and most of the stage at the end.
     const width = (frame) => 1100 * frame.camera.scale;
     expect(width(start)).toBeLessThan(STAGE.width * 0.06);
@@ -94,6 +99,9 @@ describe("dialect map view", () => {
     expect(new Set(steps.map((s) => s.lit))).toEqual(new Set([0, 1]));
     expect(all.filter((frame) => frame.t < ZOOM.end && frame.lit > 0)).toEqual([]);
     expect(all[all.length - 1].lit).toBe(4);
+    const last = frameAt(DURATION);
+    expect(Object.values(last.regions)).toEqual([0, 0, 0, 0]);
+    expect(Object.values(last.areas)).toEqual(AREAS.map(() => 1));
   });
 
   it("keeps Tripura on the stage all through the zoom", () => {
@@ -104,6 +112,11 @@ describe("dialect map view", () => {
       expect(y).toBeGreaterThan(0);
       expect(y).toBeLessThan(STAGE.height);
     }
+  });
+
+  it("names every other language on the map or in the list, Kuki only in the list", () => {
+    const named = AREAS.flatMap((a) => a.names);
+    expect(OTHERS.map((o) => o.name).filter((name) => !named.includes(name))).toEqual(["Kuki"]);
   });
 
   it("holds still outside its own time", () => {

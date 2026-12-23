@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DURATION } from "./mapView";
+import { BENGALI_END, DURATION } from "./mapView";
 
 // How much of the stage must be on screen for the sequence to run.
 const IN_VIEW = 0.35;
@@ -16,11 +16,11 @@ export default function useMapPlayer(stageRef, draw, reduced) {
   const [status, setStatus] = useState(still ? "done" : "idle");
   const [inView, setInView] = useState(false);
   const [run, setRun] = useState(0);
-  const elapsed = useRef(still ? DURATION : 0);
+  const elapsed = useRef(still ? BENGALI_END : 0);
 
   useLayoutEffect(() => {
     if (still) {
-      elapsed.current = DURATION;
+      elapsed.current = BENGALI_END;
       setStatus("done");
     }
     draw(elapsed.current);
@@ -70,5 +70,15 @@ export default function useMapPlayer(stageRef, draw, reduced) {
     play();
   }, [draw, play]);
 
-  return { status, play, pause, replay, moving: !still };
+  // Jumps to a finished picture and holds it.
+  const show = useCallback(
+    (t) => {
+      elapsed.current = t;
+      draw(t);
+      setStatus(still || t >= DURATION ? "done" : "paused");
+    },
+    [still, draw]
+  );
+
+  return { status, play, pause, replay, show, moving: !still };
 }
