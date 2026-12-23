@@ -3,7 +3,8 @@
 //   - mark offsets: it counts the text before a mark in UTF-16 units and the mark itself in code points, so a mark
 //     that follows emoji or Chakma letters on an earlier line, or before an earlier mark, is stored (and highlighted)
 //     at the wrong place. Both are code points.
-//   - number box: it shows 0 where there is no answer, and reads an emptied box as 0.
+//   - number box: it shows 0 where there is no answer, and reads an emptied box as 0. A box whose text is no number
+//     ("1947-") also reports "": it is not emptied, it is marked, and LSFAPI.js refuses to save it.
 //   - number and text boxes: they have no accessible name (a question's title is a heading beside its control). The
 //     name is the first heading just before the control, else the placeholder, else the control's name.
 // It runs after `npm install`, again before every build and start, and as its own step of the release build, which
@@ -38,7 +39,14 @@ const EDITS = [
   {
     name: "an emptied number box removes its answer",
     from: "onChange(t){const n=+t.target.value;isNaN(n)||e.setNumber(n)}",
-    to: 'onChange(t){const s=t.target.value;if(""===s){const t=e.result;e.number=null,t&&t.area.removeResult(t);return}const n=+s;isNaN(n)||e.setNumber(n)}',
+    // number = null even when the answer is kept: the box is then not written over
+    to: 'onChange(t){const s=t.target.value;if(""===s){const r=e.result;e.number=null,r&&!t.target.validity.badInput&&r.area.removeResult(r);return}const n=+s;isNaN(n)||e.setNumber(n)}',
+  },
+  {
+    // onChange is not told when wrong text gives way to an empty box: both report ""
+    name: "a number box with wrong text is marked",
+    from: "Number(e.defaultvalue),onChange:e.onChange}",
+    to: 'Number(e.defaultvalue),onChange:e.onChange,onInput:t=>{const s=t.target;s.validity.badInput?s.setAttribute("aria-invalid","true"):(s.removeAttribute("aria-invalid"),""===s.value&&e.onChange(t))}}',
   },
   {
     name: "the boxes are named by their heading",

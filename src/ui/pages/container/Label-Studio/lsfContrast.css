@@ -16,3 +16,7 @@
 .label-studio-root .lsf-button.lsf-button_look_primary:not([disabled]):hover {
   background-color: #005f99;
 }
+/* A number box whose text is no number (scripts/patch-label-studio.js sets the attribute). */
+.label-studio-root input[type="number"][aria-invalid="true"] {
+  outline: 2px solid #c62828;
+}
