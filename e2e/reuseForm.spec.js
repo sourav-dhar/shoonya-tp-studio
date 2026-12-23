@@ -107,9 +107,12 @@ test("a file the server refuses changes nothing, and its markup stays text", asy
 test("the new controls have no axe violations", async ({ page }) => {
   await open(page);
   await copyProject(page);
-  const found = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa"]).analyze();
-  const own = found.violations.flatMap((violation) =>
-    violation.nodes.map((node) => `${violation.id} ${node.target}`).filter((line) => /schema-reuse|schema-file/.test(line))
-  );
-  expect(own).toEqual([]);
+  await page.getByRole("button", { name: "Save the form as a file" }).press("Enter");
+  await expect(page.getByText(/^Saved as/)).toBeVisible();
+  const found = await new AxeBuilder({ page })
+    .include('section[aria-labelledby="schema-reuse"]')
+    .include('section[aria-labelledby="schema-check"]')
+    .withTags(["wcag2a", "wcag2aa"])
+    .analyze();
+  expect(found.violations.flatMap((v) => v.nodes.map((node) => `${v.id} ${node.target}`))).toEqual([]);
 });

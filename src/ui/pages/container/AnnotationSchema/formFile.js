@@ -8,6 +8,8 @@
 export const MAX_FORM_BYTES = 64 * 1024;
 
 const NOT_JSON = "This file is not a JSON file.";
+// what the request to the server puts around the text of a file
+const WRAPPER_BYTES = '{"schema":}'.length;
 
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -48,10 +50,10 @@ export function withoutServerMarks(document) {
   return { document: { ...document, questions }, ...removed };
 }
 
-/** The text of a saved form: indented to be read, unless that alone takes it over the limit. */
+/** The text of a saved form: indented to be read, unless that alone takes its request over the limit. */
 export function formFileText(schema) {
   const text = `${JSON.stringify(schema, null, 2)}\n`;
-  return new Blob([text]).size > MAX_FORM_BYTES ? JSON.stringify(schema) : text;
+  return new Blob([text]).size > MAX_FORM_BYTES - WRAPPER_BYTES ? JSON.stringify(schema) : text;
 }
 
 /** A file name from the form's title: letters (of any script) and digits, joined by hyphens. */
@@ -69,14 +71,16 @@ const textOf = (file) =>
     reader.readAsText(file);
   });
 
-/** `{ok: true, document}` for a JSON file within the limit, else `{ok: false, message}`. Never throws. */
+/** `{ok: true, document, text}` for a JSON file within the limit, else `{ok: false, message}`. Never throws. */
 export async function readFormFile(file) {
   if (file.size > MAX_FORM_BYTES) {
     return { ok: false, message: "This file is larger than 64 KB, the most a form may be." };
   }
   try {
-    const text = await textOf(file);
-    return { ok: true, document: JSON.parse(text.replace(/^\uFEFF/, "")) };
+    const text = (await textOf(file)).replace(/^\uFEFF/, "");
+    // what a byte that is not UTF-8 is read as
+    if (text.includes("\uFFFD")) return { ok: false, message: "This file is not UTF-8 text." };
+    return { ok: true, document: JSON.parse(text), text };
   } catch (error) {
     return { ok: false, message: NOT_JSON };
   }

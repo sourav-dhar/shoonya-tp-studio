@@ -204,7 +204,8 @@ describe("loading a file", () => {
       "1 removed question and 1 removed option were left out."
     );
     expect(box(/^Form title/)).toHaveValue("A form");
-    const [check] = calls("POST");
+    // checked as written, then as it is taken
+    const check = calls("POST").pop();
     expect(Object.keys(check.body)).toEqual(["schema"]);
     expect(JSON.stringify(check.body)).not.toMatch(/retired|deprecated/);
     // nothing was asked about projects
@@ -421,7 +422,7 @@ describe("answers that arrive late", () => {
     expect(held.waiting).toHaveLength(1);
     await held.release();
     await screen.findByText(/Loaded the form of/);
-    expect(useProject()).toHaveAttribute("aria-disabled", "false");
+    expect(useProject()).not.toHaveAttribute("aria-disabled");
   });
 });
 

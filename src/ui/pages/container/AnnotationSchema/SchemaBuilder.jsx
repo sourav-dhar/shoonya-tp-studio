@@ -153,7 +153,8 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
   const checks = useRef(0); // only the answer to the latest check of the form on screen is shown
   const asked = useRef(0); // the latest form asked for, so that a late answer does not take its place
   const [note, setNote] = useState(""); // what was last loaded from a project or a file
-  const [saved, setSaved] = useState(null); // {name} of the file made, or {refused: true}
+  const [saved, setSaved] = useState(null); // {name, of} of the file made, or {refused, of}
+  const [arrived, setArrived] = useState(null); // {name, form} from a project or a file, not yet taken up
 
   useEffect(() => {
     if (loading.current) {
@@ -194,6 +195,11 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
     setSaved(null);
     setNote(said);
     setUsed(preset);
+    // a ready-made form taken after a project or file was asked for is the later choice
+    if (preset) {
+      startForm();
+      setArrived(null);
+    }
     dispatch({ type: "loadPreset", schema });
   };
 
@@ -208,10 +214,14 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
     });
   };
 
-  const choosePreset = (preset) => {
-    startForm();
-    return chooseForm(preset.title, { schema: preset.schema, preset });
-  };
+  const choosePreset = (preset) => chooseForm(preset.title, { schema: preset.schema, preset });
+
+  // a form that arrives while a question is open waits for the answer, and is judged against the form as it is then
+  useEffect(() => {
+    if (!arrived || ask) return;
+    setArrived(null);
+    chooseForm(arrived.name, arrived.form);
+  }, [arrived, ask]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const removeQuestion = (question, index) => {
     const remove = () => {
@@ -263,20 +273,24 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
     if (mine !== checks.current) return null;
     const result = ValidateSchemaAPI.readResult(status, data);
     setCheck({ busy: false, result, schema, of });
-    return { result, schema };
+    return { result, schema, of };
   };
 
   // only what the server takes is saved, so that every saved file can be loaded again
   const save = async () => {
     const checked = await runCheck();
     if (!checked) return;
-    if (!checked.result.valid) {
-      setSaved({ refused: true });
+    const { result, schema, of } = checked;
+    if (!result.valid) {
+      const refused = result.problems.length
+        ? "The form was not saved: a file is made only from a form without problems."
+        : "The form was not saved, because the server did not check it.";
+      setSaved({ refused, of });
       return;
     }
-    const name = formFileName(checked.schema.title);
-    download(name, formFileText(checked.schema));
-    setSaved({ name });
+    const name = formFileName(schema.title);
+    download(name, formFileText(schema));
+    setSaved({ name, of });
   };
 
   const goTo = (ids) => {
@@ -333,7 +347,12 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
         </Section>
 
         <Section id="schema-reuse" title="Start from another project or a file">
-          <ReuseForm onStart={startForm} onForm={({ name, ...form }) => chooseForm(name, form)} note={note} />
+          <ReuseForm
+            onStart={startForm}
+            onForm={({ name, ...form }) => setArrived({ name, form })}
+            note={note}
+            formKey={loaded}
+          />
         </Section>
 
         <Section id="schema-about" title="About the form">
@@ -438,12 +457,13 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
               </Button>
             </Box>
             <Box role="status" sx={{ overflowWrap: "anywhere", "&:empty": { position: "absolute" } }}>
-              {saved?.name && check.of === state && <Typography variant="body2">{`Saved as ${saved.name}.`}</Typography>}
-              {saved?.refused && check.of === state && (
+              {saved?.name && (
                 <Typography variant="body2">
-                  The form was not saved: a file is made only from a form without problems.
+                  {`Saved as ${saved.name}.`}
+                  {saved.of !== state && " Changes made since you pressed Save are not in it."}
                 </Typography>
               )}
+              {saved?.refused && saved.of === state && <Typography variant="body2">{saved.refused}</Typography>}
             </Box>
           </Box>
         </Section>
