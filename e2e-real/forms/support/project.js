@@ -25,10 +25,7 @@ async function createProject(page, { workspaceId, datasetId, title, form, stage,
   return Number(/(\d+)$/.exec(page.url())[1]);
 }
 
-/**
- * The project page. Its tabs are numbered, and their number changes when the project's details arrive (a finding): a
- * click before that lands on another tab, so the details are waited for.
- */
+/** The project page, once its details are in: the tabs are drawn then. */
 async function openProject(page, projectId, type = "CustomAnnotation") {
   await page.goto(`/#/projects/${projectId}`);
   await expect(page.getByRole("paragraph").filter({ hasText: new RegExp(`^${type}$`) })).toBeVisible({ timeout: 30000 });

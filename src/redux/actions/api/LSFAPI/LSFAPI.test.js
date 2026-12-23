@@ -56,3 +56,38 @@ describe("postAnnotation", () => {
     await expect(call()).resolves.toEqual({ status });
   });
 });
+
+describe("a number box whose text is no number", () => {
+  afterEach(() => (document.body.innerHTML = ""));
+
+  // jsdom knows neither bad input nor what is shown: both are set on the element
+  const box = ({ badInput, shown }) => {
+    document.body.innerHTML = '<div class="label-studio-root"><input type="number" aria-label="Year"></div>';
+    const input = document.querySelector("input");
+    Object.defineProperty(input, "validity", { value: { badInput } });
+    Object.defineProperty(input, "offsetParent", { value: shown ? document.body : null });
+  };
+  const refusal = { status: 400, data: { message: "Year: this is not a number. Correct it or empty the box." } };
+  const save = (status, autoSave) =>
+    patchReview("5", 22, new Date(), 1, status, answers, undefined, "", autoSave);
+
+  it("holds back every save that carries the answers", async () => {
+    box({ badInput: true, shown: true });
+    axiosInstance.post.mockReset();
+    await expect(save("draft")).resolves.toEqual(refusal);
+    await expect(save("skipped", true)).resolves.toEqual(refusal);
+    await expect(postAnnotation(answers, 5, 1, new Date(), 1, "labeled", "")).resolves.toEqual(refusal);
+    expect(axiosInstance.patch).not.toHaveBeenCalled();
+    expect(axiosInstance.post).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["on Skip, which sends none", { badInput: true, shown: true }, "skipped"],
+    ["in a hidden question", { badInput: true, shown: false }, "draft"],
+    ["when the box reads as a number or is empty", { badInput: false, shown: true }, "draft"],
+  ])("lets a save go %s", async (_, state, status) => {
+    box(state);
+    axiosInstance.patch.mockResolvedValue({ status: 200 });
+    await expect(save(status)).resolves.toEqual({ status: 200 });
+  });
+});
