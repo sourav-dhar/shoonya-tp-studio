@@ -8,6 +8,7 @@ import { mockHttp } from "../../../../test-utils/http";
 import {
   box,
   button,
+  choose,
   field,
   icon,
   list,
@@ -589,6 +590,16 @@ describe("suggested answers", () => {
     expect(button("Add option", question(2))).toBeEnabled();
     expect(question(2)).toHaveTextContent(/A suggestion cannot be added/);
     expect(question(2).querySelector("label[id*='suggestion']")).toBeNull();
+  });
+
+  test("a new question of an annotated project is told that publishing fixes its suggestion", async () => {
+    open({ [SCHEMA_PATH]: { body: answer() } });
+    await screen.findByText("Question 1", { selector: "h3" });
+    const user = userEvent.setup();
+    await user.click(button("Add question"));
+    await choose(user, question(3), /^Suggested answer from/, "Guess");
+    expect(question(3)).toHaveTextContent(/This project already has annotations: once published, these lists are locked/);
+    expect(question(3)).not.toHaveTextContent(/Once someone has annotated/);
   });
 
   test("before the first annotation they can be changed, and the builder sends them as they were", async () => {

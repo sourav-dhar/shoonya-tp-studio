@@ -2,7 +2,7 @@ import React from "react";
 import PropTypes from "prop-types";
 import { Box, MenuItem, Typography } from "@mui/material";
 import { CheckedField } from "./Checked";
-import { LockNote } from "./locks";
+import { LockNote, useLocks } from "./locks";
 import { controlId, grid, groupLabel } from "./layout";
 
 /** What a column may hold to be read as an answer (backend annotation_schema/suggestions.py). */
@@ -24,6 +24,8 @@ const ALSO_FIXED = {
  */
 const SuggestionSettings = ({ state, question, update, locked }) => {
   const { type, suggestion_field: from, suggestion_score_field: score } = question;
+  // a new question of a project with annotations: publishing it is what fixes its suggestion
+  const annotated = useLocks().on;
   if (locked && !question.keptSuggestion) {
     return (
       <Box sx={{ gridColumn: "1 / -1", "& > div": { mb: 0 } }}>
@@ -74,7 +76,9 @@ const SuggestionSettings = ({ state, question, update, locked }) => {
       )}
       {!locked && from && (
         <Typography variant="body2" sx={{ mt: 1 }}>
-          {`Once someone has annotated, these two lists are locked and ${ALSO_FIXED[type]}.`}
+          {annotated
+            ? `This project already has annotations: once published, these lists are locked and ${ALSO_FIXED[type]}.`
+            : `Once someone has annotated, these two lists are locked and ${ALSO_FIXED[type]}.`}
         </Typography>
       )}
     </Box>

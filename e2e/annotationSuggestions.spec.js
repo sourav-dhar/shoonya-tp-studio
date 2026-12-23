@@ -13,6 +13,7 @@ const FORM = `<View>
     <Text name="f_text" value="$f_text"/>
     <Header value="Predicted label - $f_guess" size="6"/>
     <Header value="Source address - $f_url" size="6"/>
+    <Header value="Predicted reasons - $f_why" size="6"/>
   </View>
   <View>
     <Header value="Keep this document?" size="4"/>
@@ -34,7 +35,7 @@ const FORM = `<View>
   </View>
 </View>`;
 
-const DATA = { f_text: "A line of text.", f_guess: "drop", f_url: "https://example.invalid/a" };
+const DATA = { f_text: "A line of text.", f_guess: "drop", f_why: "spam", f_url: "https://example.invalid/a" };
 const SUGGESTIONS = {
   schema_version: 1,
   ignored: 0,
@@ -192,6 +193,24 @@ test("the detail line of a suggested value is not said a second time; other deta
   await expect(form(page).getByText(DECISION)).toBeVisible();
   await expect(detail(page)).toBeHidden();
   await expect(page.getByText("Source address - https://example.invalid/a")).toBeVisible();
+});
+
+test("the detail line of a conditional question's column goes only while the question is shown", async ({ page }) => {
+  await open(page);
+  await expect(form(page).getByText(DECISION)).toBeVisible();
+  const line = page.getByText("Predicted reasons - spam");
+  await expect(line).toBeVisible();
+  await answer(page, "Drop").click();
+  await expect(form(page).getByText(REASONS)).toBeVisible();
+  await expect(line).toBeHidden();
+  await answer(page, "Keep").click();
+  await expect(line).toBeVisible();
+});
+
+test("detail lines stay when the server left a value out", async ({ page }) => {
+  await open(page, "annotator", { answer: (route) => fulfil(route, 200, { ...SUGGESTIONS, ignored: 1 }) });
+  await expect(form(page).getByText(DECISION)).toBeVisible();
+  await expect(detail(page)).toBeVisible();
 });
 
 test("a project without custom questions on the server shows nothing and no warning (404)", async ({ page }) => {

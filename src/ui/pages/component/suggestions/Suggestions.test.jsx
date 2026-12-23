@@ -20,21 +20,24 @@ afterEach(() => {
 });
 
 // the screen: Label Studio's root, which the screen keeps and Label Studio fills
-const Screen = ({ taskId, places }) => {
+const Screen = ({ taskId, places, gone }) => {
   const root = useRef(null);
   return (
     <>
       <Suggestions taskId={taskId} rootRef={root} />
       <div ref={root}>
         {places.map((name) => (
-          <div key={name} className={`shoonya-suggest-${name}`} data-testid={name} />
+          // as Label Studio hides a conditional question: the view stays, with a style
+          <div key={name} style={name === gone ? { display: "none" } : undefined}>
+            <div className={`shoonya-suggest-${name}`} data-testid={name} />
+          </div>
         ))}
         <div className="shoonya-detail-guess">Predicted label - drop</div>
       </div>
     </>
   );
 };
-Screen.propTypes = { taskId: PropTypes.number, places: PropTypes.array };
+Screen.propTypes = { taskId: PropTypes.number, places: PropTypes.array, gone: PropTypes.string };
 Screen.defaultProps = { taskId: 5, places: ["decision", "other"] };
 
 const detail = () => screen.getByText("Predicted label - drop");
@@ -62,6 +65,23 @@ it("leaves out the detail line that would say a shown value a second time", asyn
   render(<Screen />);
   await screen.findByText(DROP);
   expect(detail()).not.toBeVisible();
+});
+
+it("keeps a detail line while the question of its suggestion is hidden", async () => {
+  const { rerender } = render(<Screen gone="decision" />);
+  await answered();
+  expect(detail()).toBeVisible();
+  rerender(<Screen />);
+  await waitFor(() => expect(detail()).not.toBeVisible());
+  rerender(<Screen gone="decision" />);
+  await waitFor(() => expect(detail()).toBeVisible());
+});
+
+it("keeps the detail lines when the server left a value out: the line is then the only place that says it", async () => {
+  global.fetch = jest.fn(() => answer(200, { ...body({ decision: entry }), ignored: 1 }));
+  render(<Screen />);
+  expect(await screen.findByText(DROP)).toBeVisible();
+  expect(detail()).toBeVisible();
 });
 
 it("asks for nothing and shows nothing where there is no custom task", () => {

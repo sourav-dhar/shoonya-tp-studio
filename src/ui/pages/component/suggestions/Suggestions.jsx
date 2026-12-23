@@ -3,7 +3,7 @@
 // nothing to press. It is drawn into the places `markForm` puts into the form, so Label Studio hides it with its
 // question. A request that fails changes nothing on the screen but one line saying so.
 import PropTypes from "prop-types";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { GlobalStyles, Typography } from "@mui/material";
 import GetTaskSuggestionsAPI from "../../../../redux/actions/api/AnnotationSchema/GetTaskSuggestions";
@@ -13,7 +13,7 @@ import callApi from "../../container/AnnotationSchema/callApi";
 
 const TIMEOUT_MS = 15000;
 
-/** `{found: [[question, entry]], failed}` for the task on screen; nothing until its own answer is in. */
+/** `{found: [[question, entry]], whole, failed}` for the task on screen; nothing until its own answer is in. */
 const useSuggestions = (taskId) => {
   const [state, setState] = useState(null);
   useEffect(() => {
@@ -23,7 +23,8 @@ const useSuggestions = (taskId) => {
     callApi(new GetTaskSuggestionsAPI(taskId), { timeoutMs: TIMEOUT_MS }).then(({ status, ok, data }) => {
       const found = ok ? readSuggestions(data) : null;
       // 404: the project has no custom questions, or the server is from before suggestions
-      if (!left) setState({ taskId, found: found || [], failed: !found && status !== 404 });
+      // whole: the server left no value of any column out
+      if (!left) setState({ taskId, found: found || [], whole: data?.ignored === 0, failed: !found && status !== 404 });
     });
     return () => {
       left = true;
@@ -33,7 +34,15 @@ const useSuggestions = (taskId) => {
   return state?.taskId === taskId ? state : null;
 };
 
-const same = (a, b) => a.length === b.length && a.every((place, i) => place.node === b[i].node && place.entry === b[i].entry);
+// Label Studio keeps a hidden conditional question's views and gives the outermost `display: none`
+const onScreen = (node, root) => {
+  for (let at = node; at && at !== root; at = at.parentElement) if (at.style.display === "none") return false;
+  return true;
+};
+
+const same = (a, b) =>
+  a.length === b.length &&
+  a.every((place, i) => place.node === b[i].node && place.entry === b[i].entry && place.shown === b[i].shown);
 
 // Label Studio draws the form itself and draws it again when a question appears or goes: the places are looked up
 // again on every change under its root.
@@ -48,13 +57,13 @@ const usePlaces = (rootRef, found) => {
     const look = () => {
       const next = found.flatMap(([name, entry]) => {
         const node = root.querySelector(`.${PLACE}${name}`);
-        return node ? [{ name, entry, node }] : [];
+        return node ? [{ name, entry, node, shown: onScreen(node, root) }] : [];
       });
       setPlaces((now) => (same(now, next) ? now : next));
     };
     look();
     const observer = new MutationObserver(look);
-    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+    observer.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
     return () => observer.disconnect();
   }, [rootRef, found]);
   return found?.length ? places : [];
@@ -74,10 +83,11 @@ const look = {
 const Suggestions = ({ taskId, rootRef }) => {
   const current = useSuggestions(taskId);
   const places = usePlaces(rootRef, current?.found);
-  // a detail line is left out only while its value is shown as a suggestion, for this task
-  const hidden = useMemo(
-    () => Object.fromEntries(hiddenDetails(current?.found || []).map((field) => [`.${DETAIL}${field}`, { display: "none" }])),
-    [current]
+  // a detail line is left out only while all it says is on screen as a suggestion: not while the question is hidden,
+  // and not when the server left a value out
+  const shown = current?.whole ? places.filter((place) => place.shown) : [];
+  const hidden = Object.fromEntries(
+    hiddenDetails(shown.map(({ name, entry }) => [name, entry])).map((field) => [`.${DETAIL}${field}`, { display: "none" }])
   );
   return (
     <>
