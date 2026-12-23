@@ -73,12 +73,13 @@ const LEFT_OUT = [
   ["restricted_source", "row of a source that is not public", "rows of a source that is not public"],
 ];
 
-/** What the build left out, one line each. */
-export function leftOutLines(report) {
+/** What the build left out, one line each. `options` are those the export was asked with. */
+export function leftOutLines(report, options = {}) {
   const lines = LEFT_OUT.filter(([key]) => report.left_out?.[key] > 0).map(([key, one, many]) =>
     counted(report.left_out[key], one, many)
   );
   if (report.left_out_fields?.length) lines.push(`Fields: ${report.left_out_fields.join(", ")}`);
+  if (options.leave_out_guidance) lines.push("The form's instructions, descriptions and placeholders");
   const { email = 0, phone = 0 } = report.contacts || {};
   if (email || phone) {
     lines.push(

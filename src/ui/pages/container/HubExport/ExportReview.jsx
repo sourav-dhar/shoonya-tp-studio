@@ -116,7 +116,7 @@ const Report = ({ job }) => {
   const { report, manifest } = job;
   const leftOutTitle = useId();
   const warnings = warningsOf(job);
-  const lines = leftOutLines(report);
+  const lines = leftOutLines(report, job.options);
   const contactsOff = manifest?.contact_removal?.on === false;
   const cannotCatch = manifest?.contact_removal?.cannot_catch || [];
   const credits = manifest?.credits || [];
@@ -149,7 +149,7 @@ const Report = ({ job }) => {
         {lines.length ? (
           <Lines lines={lines} labelledBy={leftOutTitle} />
         ) : (
-          <Typography variant="body2">Nothing was left out.</Typography>
+          <Typography variant="body2">No finished task, field or contact was left out.</Typography>
         )}
         {!contactsOff && cannotCatch.length > 0 && (
           <Box component="details" sx={{ mt: 1.5 }}>

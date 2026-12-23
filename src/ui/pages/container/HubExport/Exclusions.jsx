@@ -47,11 +47,13 @@ async function readAll() {
 /** The people whose work never leaves in an export of the organisation (owner decision D3). */
 const Exclusions = ({ organizationId, onChanged }) => {
   const [list, setList] = useState({ entries: null, error: "" });
-  const [members, setMembers] = useState([]);
+  const [members, setMembers] = useState({ found: [], error: "" });
   const [person, setPerson] = useState(null);
   const [reason, setReason] = useState("");
   const [result, setResult] = useState(null);
-  const [asking, setAsking] = useState(null);
+  /** `entry` stays while the window fades out, so that its words do not change; `taken` is its one answer */
+  const [asking, setAsking] = useState({ open: false, entry: null });
+  const taken = useRef(true);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const live = useRef(true);
@@ -69,18 +71,22 @@ const Exclusions = ({ organizationId, onChanged }) => {
     }
   }, [organizationId]);
 
+  const readMembers = useCallback(async () => {
+    if (!organizationId) return;
+    const answer = await callApi(new GetOragnizationUsersAPI(organizationId), PATIENCE);
+    if (!live.current) return;
+    if (answer.ok && Array.isArray(answer.data)) setMembers({ found: answer.data, error: "" });
+    else setMembers({ found: [], error: messageOf(answer) });
+  }, [organizationId]);
+
   useEffect(() => {
     live.current = true;
     read();
-    if (organizationId) {
-      callApi(new GetOragnizationUsersAPI(organizationId), PATIENCE).then(({ ok, data }) => {
-        if (live.current && ok && Array.isArray(data)) setMembers(data);
-      });
-    }
+    readMembers();
     return () => {
       live.current = false;
     };
-  }, [read, organizationId]);
+  }, [read, readMembers]);
 
   /** One change at a time; the list is read again from the server after it. */
   const change = async (api, done) => {
@@ -113,16 +119,26 @@ const Exclusions = ({ organizationId, onChanged }) => {
     }
   };
 
+  const ask = (entry) => {
+    // one change at a time: a removal asked for during another would be dropped
+    if (sending.current) return;
+    taken.current = false;
+    setAsking({ open: true, entry });
+  };
+  const keep = () => setAsking((before) => ({ ...before, open: false }));
+
   const remove = async () => {
-    const entry = asking;
-    setAsking(null);
+    if (taken.current) return;
+    taken.current = true;
+    const { entry } = asking;
+    keep();
     const ok = await change(new RemoveExclusionAPI(entry.id), `${nameOf(entry.user)} was taken off the list.`);
     // the button that asked is gone with its line
     if (ok) heading.current?.focus();
   };
 
   const listed = new Set((list.entries || []).map((entry) => entry.user?.id));
-  const offered = members.filter((member) => !listed.has(member.id));
+  const offered = members.found.filter((member) => !listed.has(member.id));
 
   return (
     <>
@@ -150,6 +166,11 @@ const Exclusions = ({ organizationId, onChanged }) => {
             />
           )}
         />
+        {members.error && (
+          <Alert severity="error" action={<Button onClick={readMembers}>Read the members again</Button>}>
+            The members could not be read, so nobody can be picked. <bdi>{members.error}</bdi>
+          </Alert>
+        )}
         <TextField
           size="small"
           label="Reason (optional)"
@@ -226,7 +247,12 @@ const Exclusions = ({ organizationId, onChanged }) => {
                   )}
                 </Typography>
               </Box>
-              <Button variant="outlined" aria-label={`Remove ${nameOf(entry.user)}`} onClick={() => setAsking(entry)}>
+              <Button
+                variant="outlined"
+                aria-label={`Remove ${nameOf(entry.user)}`}
+                aria-disabled={busy}
+                onClick={() => ask(entry)}
+              >
                 Remove
               </Button>
             </Box>
@@ -234,9 +260,9 @@ const Exclusions = ({ organizationId, onChanged }) => {
         </Box>
       )}
 
-      <Dialog open={Boolean(asking)} onClose={() => setAsking(null)} aria-labelledby="hub-remove-title">
+      <Dialog open={asking.open} onClose={keep} aria-labelledby="hub-remove-title">
         <DialogTitle id="hub-remove-title" sx={{ ...headingStyle, overflowWrap: "anywhere" }}>
-          Take <bdi>{nameOf(asking?.user)}</bdi> off the list?
+          Take <bdi>{nameOf(asking.entry?.user)}</bdi> off the list?
         </DialogTitle>
         <DialogContent>
           <Typography variant="body2" sx={{ ...textStyle, mb: 1.5 }}>
@@ -247,7 +273,7 @@ const Exclusions = ({ organizationId, onChanged }) => {
           </Typography>
         </DialogContent>
         <DialogActions sx={{ flexWrap: "wrap", gap: 1 }}>
-          <Button autoFocus onClick={() => setAsking(null)}>
+          <Button autoFocus onClick={keep}>
             Keep on the list
           </Button>
           <Button variant="contained" color="error" onClick={remove}>

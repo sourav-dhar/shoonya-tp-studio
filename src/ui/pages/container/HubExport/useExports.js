@@ -16,7 +16,7 @@ export function messageOf({ status, data }) {
 
 /** What the form needs. What was read before stays on the screen while it is read again. */
 export function useExportOptions(projectId, communityTexts) {
-  const [view, setView] = useState({ data: null, error: "", loading: true });
+  const [view, setView] = useState({ data: null, error: "", loading: true, community: false });
   const [round, setRound] = useState(0);
   useEffect(() => {
     let live = true;
@@ -24,9 +24,10 @@ export function useExportOptions(projectId, communityTexts) {
     callApi(new GetExportOptionsAPI(projectId, communityTexts), PATIENCE).then((answer) => {
       if (!live) return;
       if (answer.status === 200 && answer.data?.consent) {
-        setView({ data: answer.data, error: "", loading: false });
+        // `community`: the tick these licences answer, which is not the one on the screen after a failed read
+        setView({ data: answer.data, error: "", loading: false, community: communityTexts });
       } else {
-        setView((before) => ({ data: before.data, error: messageOf(answer), loading: false }));
+        setView((before) => ({ ...before, error: messageOf(answer), loading: false }));
       }
     });
     return () => {
@@ -68,12 +69,41 @@ export function useExportList(projectId) {
     };
   }, [read]);
 
-  return { ...view, reload: () => read(1), more: () => read(view.page + 1) };
+  /** What was read of one export on its own goes onto its line. */
+  const note = useCallback((known) => {
+    setView((before) =>
+      before.jobs ? { ...before, jobs: before.jobs.map((job) => (job.id === known.id ? known : job)) } : before
+    );
+  }, []);
+
+  // only the open export is watched closely: the others' lines are read again while the server works on them
+  const unfinished = Boolean(view.jobs?.some((job) => ACTIVE.includes(job.state)));
+  useEffect(() => {
+    if (!unfinished) return undefined;
+    let live = true;
+    let timer;
+    const again = () => {
+      timer = setTimeout(async () => {
+        const answer = await callApi(new ListExportsAPI(projectId, 1), PATIENCE);
+        if (!live) return;
+        const fresh = new Map((answer.data?.results || []).map((job) => [job.id, job]));
+        setView((before) => ({ ...before, jobs: before.jobs.map((job) => fresh.get(job.id) || job) }));
+        again();
+      }, LONGEST_DELAY);
+    };
+    again();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [unfinished, projectId]);
+
+  return { ...view, note, reload: () => read(1), more: () => read(view.page + 1) };
 }
 
 /** One export with its report, asked for again every 2 s (backing off to 10 s) while the server works on it. */
 export function useExportJob(id) {
-  const [view, setView] = useState({ job: null, error: "" });
+  const [view, setView] = useState({ id: null, job: null, error: "" });
   const [round, setRound] = useState(0);
 
   useEffect(() => {
@@ -83,8 +113,8 @@ export function useExportJob(id) {
       const answer = await callApi(new GetExportAPI(id), PATIENCE);
       if (!live) return;
       const read = answer.status === 200 && answer.data?.state;
-      if (read) setView({ job: answer.data, error: "" });
-      else setView((before) => ({ ...before, error: messageOf(answer) }));
+      if (read) setView({ id, job: answer.data, error: "" });
+      else setView((before) => ({ id, job: before.job, error: messageOf(answer) }));
       // an export that may not be read will not become readable by asking again
       const goOn = read ? ACTIVE.includes(answer.data.state) : ![401, 403, 404].includes(answer.status);
       if (goOn) timer = setTimeout(() => ask(Math.min(delay * 1.5, LONGEST_DELAY)), delay);
@@ -99,5 +129,5 @@ export function useExportJob(id) {
   const reload = useCallback(() => setRound((number) => number + 1), []);
   // nothing of the export that was open before is shown under this one
   const job = view.job?.id === id ? view.job : null;
-  return { job, error: view.error, reload };
+  return { job, error: view.id === id ? view.error : "", reload };
 }

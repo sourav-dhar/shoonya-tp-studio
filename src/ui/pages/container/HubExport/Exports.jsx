@@ -29,13 +29,17 @@ const rowStyle = {
 const Exports = ({ list, selected, onSelect, changes, owner }) => {
   const open = useExportJob(selected);
   const { reload } = open;
+  const { note } = list;
+  useEffect(() => {
+    if (open.job) note(open.job);
+  }, [open.job, note]);
   // the exclusion list changed: the open export may be out of date now
   useEffect(() => {
     if (changes) reload();
   }, [changes, reload]);
 
   if (list.jobs === null) return <LinearProgress aria-label="Reading the exports" />;
-  // the list is read once; what is known better of the open export is shown in its line too
+  // the open export is shown in its line as it is read, without waiting for the note above
   const jobs = list.jobs.map((job) => (job.id === open.job?.id ? open.job : job));
 
   return (
@@ -96,6 +100,7 @@ Exports.propTypes = {
     error: PropTypes.string,
     reload: PropTypes.func,
     more: PropTypes.func,
+    note: PropTypes.func,
   }).isRequired,
   selected: PropTypes.number,
   onSelect: PropTypes.func.isRequired,

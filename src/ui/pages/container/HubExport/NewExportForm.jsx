@@ -47,7 +47,7 @@ Summary.propTypes = { data: PropTypes.object.isRequired };
  * The questions before a build, and the confirmation of consent the server asks for with each one. Building makes
  * files on this server only.
  */
-const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, onUnsure }) => {
+const NewExportForm = ({ projectId, options, community, listChanges, onCommunity, onBuilt, onUnsure }) => {
   const { data, loading } = options;
   const [repoName, setRepoName] = useState("");
   const [namespace, setNamespace] = useState("");
@@ -57,10 +57,10 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
   const [leftOut, setLeftOut] = useState([]);
   const [credits, setCredits] = useState("");
   const [picked, setPicked] = useState(null);
-  /** the version of the statement that was ticked: a new statement is not confirmed by the old tick */
+  /** what was ticked: neither a new statement nor a changed exclusion list is confirmed by an old tick */
   const [confirmed, setConfirmed] = useState(null);
   const [nameProblem, setNameProblem] = useState("");
-  const [refusal, setRefusal] = useState("");
+  const [refusal, setRefusal] = useState(null);
   const [busy, setBusy] = useState(false);
   const sending = useRef(false);
   const nameField = useRef(null);
@@ -80,8 +80,11 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
   const space = data.namespaces.includes(namespace) ? namespace : data.namespaces[0];
   const { licensing, consent } = data;
   const license = licensing.choices.includes(picked) ? picked : licensing.default;
-  const agreed = confirmed === consent.statement_version;
-  const blocked = !agreed || loading || data.finished_tasks === 0;
+  const statement = `${consent.statement_version}:${listChanges}`;
+  const agreed = confirmed === statement;
+  // the figures and licences on the screen must be those of what is ticked
+  const outOfStep = loading || Boolean(options.error) || options.community !== community;
+  const blocked = !agreed || outOfStep || data.finished_tasks === 0;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -94,7 +97,7 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
     }
     sending.current = true;
     setBusy(true);
-    setRefusal("");
+    setRefusal(null);
     const answer = await callApi(
       new CreateExportAPI({
         project_id: Number(projectId),
@@ -121,9 +124,12 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
       return;
     }
     if ([0, 502, 504].includes(answer.status)) {
-      setRefusal(`${messageOf(answer)} The export may have been asked for: look under Exports before asking again.`);
+      setRefusal({
+        title: "It is not known whether the export was started",
+        message: `${messageOf(answer)} Look under Exports before asking again.`,
+      });
     } else {
-      setRefusal(messageOf(answer));
+      setRefusal({ title: "The export was not started", message: messageOf(answer) });
     }
     // the statement, the lists or the licences may have changed since they were read
     onUnsure();
@@ -253,7 +259,7 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
       <Part title="Consent" level="h3">
         <Check
           checked={agreed}
-          onChange={(event) => setConfirmed(event.target.checked ? consent.statement_version : null)}
+          onChange={(event) => setConfirmed(event.target.checked ? statement : null)}
           label={consent.statement}
         />
         <Typography variant="caption" component="p" sx={{ ...textStyle, pl: 4 }}>
@@ -264,8 +270,8 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
       <Box sx={{ mt: 3, display: "flex", flexDirection: "column", gap: 1.5, alignItems: "flex-start" }}>
         {refusal && (
           <Alert severity="error" sx={{ alignSelf: "stretch" }}>
-            <AlertTitle>The export was not started</AlertTitle>
-            <bdi>{refusal}</bdi>
+            <AlertTitle>{refusal.title}</AlertTitle>
+            <bdi>{refusal.message}</bdi>
           </Alert>
         )}
         {busy && <LinearProgress aria-label="Asking for the export" sx={{ alignSelf: "stretch" }} />}
@@ -279,9 +285,9 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
           Build the export
         </Button>
         <Typography variant="body2" sx={textStyle}>
-          {agreed
-            ? "This makes the files on this server, for you to read through."
-            : "Confirm the statement above to build."}
+          {!agreed && "Confirm the statement above to build."}
+          {agreed && outOfStep && "What is shown above is not up to date yet, so nothing can be built."}
+          {agreed && !outOfStep && "This makes the files on this server, for you to read through."}
         </Typography>
       </Box>
     </Box>
@@ -290,8 +296,15 @@ const NewExportForm = ({ projectId, options, community, onCommunity, onBuilt, on
 
 NewExportForm.propTypes = {
   projectId: PropTypes.string.isRequired,
-  options: PropTypes.shape({ data: PropTypes.object.isRequired, loading: PropTypes.bool }).isRequired,
+  options: PropTypes.shape({
+    data: PropTypes.object.isRequired,
+    loading: PropTypes.bool,
+    error: PropTypes.string,
+    community: PropTypes.bool,
+  }).isRequired,
   community: PropTypes.bool.isRequired,
+  /** how often the exclusion list was changed while the window was open */
+  listChanges: PropTypes.number.isRequired,
   onCommunity: PropTypes.func.isRequired,
   onBuilt: PropTypes.func.isRequired,
   onUnsure: PropTypes.func.isRequired,

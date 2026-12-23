@@ -43,7 +43,7 @@ const tabStyle = {
   "@media (max-width:550px)": { fontSize: "0.875rem", mr: 0 },
 };
 
-const NewExport = ({ owner, projectId, options, community, onCommunity, onBuilt, onUnsure }) => {
+const NewExport = ({ owner, projectId, options, community, listChanges, onCommunity, onBuilt, onUnsure }) => {
   if (!owner) {
     return (
       <Alert severity="info">
@@ -66,6 +66,7 @@ const NewExport = ({ owner, projectId, options, community, onCommunity, onBuilt,
             projectId={projectId}
             options={options}
             community={community}
+            listChanges={listChanges}
             onCommunity={onCommunity}
             onBuilt={onBuilt}
             onUnsure={onUnsure}
@@ -86,6 +87,7 @@ NewExport.propTypes = {
   projectId: PropTypes.string.isRequired,
   options: PropTypes.object.isRequired,
   community: PropTypes.bool.isRequired,
+  listChanges: PropTypes.number.isRequired,
   onCommunity: PropTypes.func.isRequired,
   onBuilt: PropTypes.func.isRequired,
   onUnsure: PropTypes.func.isRequired,
@@ -130,6 +132,12 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
     setSelected(job.id);
     setTab("exports");
     list.reload();
+  };
+
+  // the figures, the licences and the open export may all be different now
+  const listChanged = () => {
+    setChanges((number) => number + 1);
+    options.reload();
   };
 
   const unsure = () => {
@@ -214,6 +222,7 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
               projectId={projectId}
               options={options}
               community={community}
+              listChanges={changes}
               onCommunity={setCommunity}
               onBuilt={built}
               onUnsure={unsure}
@@ -226,7 +235,7 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
         )}
         {panel(
           "people",
-          visited && <Exclusions organizationId={organization} onChanged={() => setChanges((number) => number + 1)} />
+          visited && <Exclusions organizationId={organization} onChanged={listChanged} />
         )}
       </DialogContent>
     </Dialog>
