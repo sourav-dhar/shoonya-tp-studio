@@ -1,16 +1,17 @@
-// The app ships the Label Studio of node_modules with one expression changed by scripts/patch-label-studio.js: without
-// it a mark that follows emoji or Chakma letters on an earlier line, or before an earlier mark, is stored at the wrong
-// place. e2e/annotationCustom.spec.js proves the offsets in the browser; this names the cause when they are wrong.
+// The app ships the Label Studio of node_modules with a few expressions changed by scripts/patch-label-studio.js (marks
+// stored at the wrong place, an emptied number box stored as 0). The e2e specs prove each in the browser; this names
+// the cause when they fail.
 const fs = require("fs");
 const path = require("path");
+const { EDITS } = require("../scripts/patch-label-studio");
 
 const bundle = fs.readFileSync(
   path.join(__dirname, "../node_modules/@heartexlabs/label-studio/build/static/js/main.js"),
   "utf8"
 );
 
-it("the installed Label Studio counts the text before a mark in code points", () => {
+it.each(EDITS.map((edit) => [edit.name, edit]))("in the installed Label Studio %s", (name, { from, to }) => {
   // booleans, so that a failure does not print the two megabytes of the bundle
-  expect(bundle.includes("let e=r?[...s.textContent].length:1;")).toBe(true);
-  expect(bundle.includes("let e=null!==(l=s.length)&&void 0!==l?l:1;")).toBe(false);
+  expect(bundle.includes(to)).toBe(true);
+  expect(bundle.includes(from)).toBe(false);
 });

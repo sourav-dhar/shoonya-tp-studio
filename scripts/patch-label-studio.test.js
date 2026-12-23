@@ -8,8 +8,11 @@ const { execFileSync, spawnSync } = require("node:child_process");
 
 const ROOT = path.join(__dirname, "..");
 const SCRIPT = path.join(__dirname, "patch-label-studio.js");
-const BROKEN = "let e=null!==(l=s.length)&&void 0!==l?l:1;";
-const FIXED = "let e=r?[...s.textContent].length:1;";
+const { EDITS } = require("./patch-label-studio");
+
+// The file as published, and as the script leaves it: only the expressions it looks for.
+const BROKEN = EDITS.map((edit) => edit.from).join(";");
+const FIXED = EDITS.map((edit) => edit.to).join(";");
 
 // A checkout with only the files the script touches.
 function checkout({ source, version = "1.4.0" }) {
@@ -29,7 +32,7 @@ function checkout({ source, version = "1.4.0" }) {
 
 const run = (root) => spawnSync(process.execPath, [SCRIPT, root], { encoding: "utf8" });
 
-test("changes the one expression, and drops the build cache that holds the old file", () => {
+test("changes each expression, and drops the build cache that holds the old file", () => {
   const c = checkout({ source: `a();${BROKEN}b();` });
   assert.equal(run(c.root).status, 0);
   assert.equal(c.main(), `a();${FIXED}b();`);
@@ -43,8 +46,20 @@ test("run twice it changes nothing and keeps the cache", () => {
   assert.equal(c.cached(), true);
 });
 
+test("finishes a copy that an older script changed only in part", () => {
+  const c = checkout({ source: `${EDITS[0].to};${EDITS.slice(1).map((edit) => edit.from).join(";")}` });
+  assert.equal(run(c.root).status, 0);
+  assert.equal(c.main(), FIXED);
+  assert.equal(c.cached(), false);
+});
+
+test("no replacement holds the expression it replaces, so that a second run can tell them apart", () => {
+  for (const { name, from, to } of EDITS) assert.ok(!to.includes(from) && !from.includes(to), name);
+});
+
 for (const [name, options] of [
   ["neither expression is there", { source: "a();" }],
+  ["one expression of several is missing", { source: EDITS.slice(1).map((edit) => edit.from).join(";") }],
   ["the expression is there twice", { source: `${BROKEN}${BROKEN}` }],
   ["both forms are there", { source: `${BROKEN}${FIXED}` }],
   ["another version is installed", { source: `a();${BROKEN}`, version: "1.5.0" }],
