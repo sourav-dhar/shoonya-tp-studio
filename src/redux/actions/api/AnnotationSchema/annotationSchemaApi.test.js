@@ -1,6 +1,8 @@
 import GetDatasetColumnsAPI from "./GetDatasetColumns";
 import GetSchemaPresetsAPI from "./GetSchemaPresets";
 import ValidateSchemaAPI from "./ValidateSchema";
+import DiffProjectSchemaAPI from "./DiffProjectSchema";
+import PublishProjectSchemaAPI from "./PublishProjectSchema";
 import constants from "../../../constants";
 import { emptySchema, schemaReducer, toSchema } from "../../../../ui/pages/container/AnnotationSchema/schemaModel";
 import keepDrop from "../../../../ui/pages/container/AnnotationSchema/__fixtures__/presets/web_text_keep_drop.json";
@@ -172,5 +174,21 @@ describe("GetDatasetColumns", () => {
 
   it("keeps a dataset id from a link inside its own path segment", () => {
     expect(new GetDatasetColumnsAPI("7/../../users").apiEndPoint()).toMatch(/\/data\/instances\/7%2F..%2F..%2Fusers\/columns\/$/);
+  });
+});
+
+describe("a project's schema (card P2-3)", () => {
+  const schema = { format: 1, title: "A form", fields: [], questions: [] };
+
+  it.each([
+    [DiffProjectSchemaAPI, "/projects/9%2F../schema/diff/", constants.DIFF_PROJECT_SCHEMA],
+    [PublishProjectSchemaAPI, "/projects/9%2F../schema/", constants.PUBLISH_PROJECT_SCHEMA],
+  ])("sends the draft with the version it was loaded from", (Api, path, type) => {
+    const api = new Api("9/..", schema, 4);
+    expect(api.method).toBe("POST");
+    expect(api.apiEndPoint().endsWith(path)).toBe(true);
+    expect(api.getBody()).toEqual({ schema, expected_version: 4 });
+    expect(api.type).toBe(type);
+    expectJsonWithToken(api);
   });
 });

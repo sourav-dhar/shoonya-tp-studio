@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState } from "react";
 import PropTypes from "prop-types";
 import { Box, Button, Checkbox, FormControl, FormControlLabel, FormHelperText, Radio, TextField } from "@mui/material";
+import LockOutlinedIcon from "@mui/icons-material/LockOutlined";
 import { readableLabel } from "./layout";
 
 /** `(id) => the server's message for the control with that id, or ""`. */
@@ -11,8 +12,28 @@ const useProblem = (id) => useProblems()(id);
 
 export const helperId = (id) => `${id}-helper-text`;
 
-/** A text box or list. `hint` is what the screen itself has to say (a length, a missing code), `help` a description. */
-export const CheckedField = ({ id, hint, help, ...props }) => {
+/** A box that can be read and focused but not changed: it looks filled, and a list has no arrow. */
+const lockedLook = { "& .MuiInputBase-root": { bgcolor: "action.hover" }, "& .MuiSelect-icon": { display: "none" } };
+
+const Locked = () => (
+  <>
+    <LockOutlinedIcon sx={{ fontSize: "0.875rem", mr: 0.5, verticalAlign: "text-bottom" }} />
+    Locked
+  </>
+);
+
+/** What makes a text box or list read-only. A list's button is told where to read why. */
+const lockedProps = (id, { InputProps, SelectProps, sx }) => ({
+  InputProps: { ...InputProps, readOnly: true },
+  SelectProps: { ...SelectProps, SelectDisplayProps: { "aria-describedby": helperId(id) } },
+  sx: [lockedLook, ...[sx].flat()],
+});
+
+/**
+ * A text box or list. `hint` is what the screen itself has to say (a length, a missing code), `help` a description,
+ * `locked` that it can no longer be changed.
+ */
+export const CheckedField = ({ id, hint, help, locked, ...props }) => {
   const problem = useProblem(id);
   const error = problem || hint;
   return (
@@ -20,13 +41,22 @@ export const CheckedField = ({ id, hint, help, ...props }) => {
       id={id}
       size="small"
       {...props}
+      {...(locked ? lockedProps(id, props) : {})}
       error={Boolean(error)}
-      helperText={error || help || undefined}
+      helperText={error || (locked ? <Locked /> : help || undefined)}
     />
   );
 };
 
-CheckedField.propTypes = { id: PropTypes.string.isRequired, hint: PropTypes.string, help: PropTypes.string };
+CheckedField.propTypes = {
+  id: PropTypes.string.isRequired,
+  hint: PropTypes.string,
+  help: PropTypes.string,
+  locked: PropTypes.bool,
+  InputProps: PropTypes.object,
+  SelectProps: PropTypes.object,
+  sx: PropTypes.oneOfType([PropTypes.object, PropTypes.array]),
+};
 
 const NUMBER = /^-?(\d+(\.\d*)?|\.\d+)$/;
 
