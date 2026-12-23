@@ -228,14 +228,14 @@ const DatasetStyle = makeStyles({
     fontWeight: 400,
     lineHeight: "22px",
     "&:first-letter": { textTransform: "capitalize" },
-    display: "-webkit-box",
-    "-webkit-line-clamp": "4",
-    "-webkit-box-orient": "vertical",
-    overflow: "hidden",
-    "@media (max-width:400px)": {
-      marginLeft: "-14px",
-      fontSize: "12px",
-    },
+    // A long value scrolls after eight lines: nothing of it is cut off.
+    maxHeight: "176px",
+    overflowY: "auto",
+    overflowWrap: "anywhere",
+    paddingRight: "8px",
+    // drawn whenever there is more to read, also where the system hides scrollbars until one scrolls
+    "&::-webkit-scrollbar": { width: "8px" },
+    "&::-webkit-scrollbar-thumb": { backgroundColor: "rgba(0, 0, 0, 0.45)", borderRadius: "4px" },
   },
   descCardIcon: {
     display: "flex",

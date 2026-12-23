@@ -49,7 +49,9 @@ const PhoneticBar = ({ language, sx }) => {
         onChange={(event) => setPhonetic(language, { script: event.target.value })}
         SelectProps={{ native: true }}
         inputProps={{ "aria-label": "Script" }}
-        sx={{ "& select": { py: 0.5, fontSize: "0.875rem" } }}
+        // The size goes on the box, not on the list alone: the line height is taken there (from the 20 px body text,
+        // it would stand taller than the list and cut the lower half of the letters off).
+        sx={{ "& .MuiInputBase-root": { fontSize: "0.875rem" }, "& select": { py: 0.5 } }}
       >
         {Object.entries(SCRIPTS).map(([id, { label }]) => (
           <option key={id} value={id}>

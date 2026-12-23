@@ -3,6 +3,8 @@ import { makeStyles } from "@mui/styles";
 const GlobalStyles = makeStyles({
   container: {
     width: "100%",
+    // the padding is part of the width: without this every page was 40 px wider than the screen
+    boxSizing: "border-box",
 padding:"0 20px",
     margin: "-20px auto",
     // background: theme.palette.background.default,
