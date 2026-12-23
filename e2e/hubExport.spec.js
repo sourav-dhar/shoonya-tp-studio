@@ -3,9 +3,9 @@ const AxeBuilder = require("@axe-core/playwright").default;
 const { mockApi } = require("./support/mockApi");
 const { pwnedAnywhere } = require("./support/frames");
 
-// Export to Hugging Face, the preparation (pipeline card P5-4a): the questions before a build, the build's states, what
-// it reports, the private copy and the exclusion list, on the production build with recorded answers, on the desktop
-// and the 360 px phone. There is no publishing yet.
+// Export to Hugging Face (pipeline cards P5-4a and P5-4b): the questions before a build, the build's states, what it
+// reports, the private copy, the exclusion list, sending to a private repository and publishing, on the production
+// build with recorded answers, on the desktop and the 360 px phone. Nothing reaches Hugging Face.
 
 const ME = (role) => ({
   id: 1,
@@ -175,7 +175,7 @@ async function press(page, locator) {
 const window_ = (page) => page.getByRole("dialog", { name: "Export to Hugging Face" });
 
 /** Nothing in the window reaches past the screen's edge (what a scroll box holds may be wider than the box). */
-async function expectNoSideScroll(page) {
+async function expectNoSideScroll(page, dialog = window_(page)) {
   const wide = await page.evaluate(() => {
     const limit = document.documentElement.clientWidth;
     return [...document.querySelectorAll('[role="dialog"], [role="dialog"] *')]
@@ -183,7 +183,7 @@ async function expectNoSideScroll(page) {
       .map((el) => `${el.tagName} ${el.className} ${el.textContent.slice(0, 40)}`);
   });
   expect(wide).toEqual([]);
-  const scroll = await window_(page)
+  const scroll = await dialog
     .locator(".MuiDialogContent-root")
     .evaluate((el) => el.scrollWidth - el.clientWidth);
   expect(scroll).toBeLessThanOrEqual(0);
@@ -191,7 +191,8 @@ async function expectNoSideScroll(page) {
 
 const analyze = async (page) => {
   // not while the window is still fading in: axe would measure the blend with what is behind it
-  await expect(page.locator(".MuiDialog-container").first()).toHaveCSS("opacity", "1");
+  // the last one: the confirmation before publishing opens over the window
+  await expect(page.locator(".MuiDialog-container").last()).toHaveCSS("opacity", "1");
   return (await new AxeBuilder({ page }).include('[role="dialog"]').withTags(["wcag2a", "wcag2aa"]).analyze()).violations;
 };
 
@@ -360,4 +361,213 @@ test("an Admin reads the exports and cannot build one", async ({ page }) => {
   await expect(dialog.getByRole("button", { name: "Download the private copy" })).toHaveCount(0);
   await press(page, dialog.getByRole("tab", { name: "New export" }));
   await expect(dialog.getByText(/Only the organisation's owner can build an export/)).toBeVisible();
+});
+
+// ---- sending and publishing (P5-4b) ----
+
+const PUBLISH_STATEMENT = {
+  text_version: 1,
+  text:
+    "I have read the dataset card and the report of what was removed as personal data. The people whose answers are " +
+    "in this version agreed to it being shared this way, and I have the right to publish it under this licence. What " +
+    "others have downloaded cannot be taken back.",
+};
+const publishBlock = (over) => ({
+  statement: PUBLISH_STATEMENT,
+  license: "cc-by-nc-4.0",
+  visibility_choices: ["gated"],
+  blockers: [],
+  ...over,
+});
+const READY = {
+  ...BUILT,
+  repository_visibility: "private",
+  publications: [],
+  scrub_acknowledged: false,
+  publish: publishBlock(),
+};
+const SENT = {
+  ...READY,
+  state: "pushed",
+  version: 1,
+  tag: "shoonya-export-1",
+  commit_sha: "0123456789abcdef0123456789abcdef01234567",
+  pushed_at: "2026-12-23T09:00:00Z",
+  files_until: null,
+};
+const PUBLICATION = {
+  id: 1,
+  visibility: "gated",
+  license: "cc-by-nc-4.0",
+  state: "pending",
+  requested_by: "Asha Debbarma",
+  requested_at: "2026-12-23T09:10:00Z",
+  finished_at: null,
+  error_message: "",
+  may_be_public: false,
+};
+
+/** The open export goes through `server.job`; `answers.push` and `answers.publish` change it. */
+async function openSent(page, start, answers = {}, over = {}) {
+  const server = { job: start };
+  const opened = await open(page, { listed: [start], builds: [start], ...over });
+  await page.route("http://api.test/hub/exports/5/**", (route) => {
+    const request = route.request();
+    if (request.method() === "OPTIONS") return route.fallback();
+    const url = new URL(request.url());
+    const step = url.pathname.split("/")[4] || "";
+    let status = 200;
+    let body = server.job;
+    if (request.method() === "POST") {
+      opened.sent.push({ method: "POST", path: url.pathname, body: request.postDataJSON() });
+      [status, body] = answers[step](server);
+    } else if (url.searchParams.get("acknowledge_scrub") === "1") {
+      opened.sent.push({ method: "SEEN", path: url.pathname });
+      server.job = { ...server.job, scrub_acknowledged: true };
+      body = server.job;
+    }
+    return route.fulfill({
+      status,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify(body),
+    });
+  });
+  await press(page, page.getByRole("button", { name: "Export to Hugging Face" }));
+  await expect(window_(page).getByRole("region", { name: "Consent" })).toBeVisible();
+  return { ...opened, server };
+}
+
+const who = (page) => window_(page).getByRole("region", { name: "Who can see the repository" });
+
+test("an owner sends a built export and publishes it, with the keyboard", async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__opened = [];
+    window.open = (...args) => window.__opened.push(args);
+  });
+  const { sent, server } = await openSent(page, READY, {
+    push: (server_) => {
+      server_.job = SENT;
+      return [202, { ...READY, state: "pushing", version: 1 }];
+    },
+    publish: (server_) => {
+      server_.job = { ...SENT, publications: [PUBLICATION] };
+      return [202, server_.job];
+    },
+  });
+  const dialog = window_(page);
+  const send = dialog.getByRole("button", { name: "Send to a private repository" });
+  await send.scrollIntoViewIfNeeded();
+  await shot(page, "13-send");
+  expect(await analyze(page)).toEqual([]);
+  await press(page, send);
+  await expect(who(page).getByText("shoonya-export-1")).toBeVisible({ timeout: 15000 });
+  await expectNoSideScroll(page);
+  expect(await analyze(page)).toEqual([]);
+  await who(page).scrollIntoViewIfNeeded();
+  await shot(page, "14-sent");
+
+  await press(page, who(page).getByRole("button", { name: "Open on Hugging Face" }));
+  expect(await page.evaluate(() => window.__opened)).toEqual([
+    ["https://huggingface.co/datasets/tripura-data/keep-or-drop", "_blank", "noopener,noreferrer"],
+  ]);
+
+  await press(page, who(page).getByRole("button", { name: "Publish…" }));
+  const ask = page.getByRole("dialog", { name: "Publish tripura-data/keep-or-drop" });
+  await expect(ask.getByRole("alert")).toContainText("There is no unpublish here");
+  await expect(ask.getByRole("radio", { name: /^Gated/ })).toBeChecked();
+  await expectNoSideScroll(page, ask);
+  expect(await analyze(page)).toEqual([]);
+  await shot(page, "15-publish-top");
+
+  const confirm = ask.getByRole("button", { name: "Publish as gated" });
+  await expect(confirm).toHaveAttribute("aria-disabled", "true");
+  await tabTo(page, ask.getByRole("checkbox", { name: /looked at what was removed/ }));
+  await page.keyboard.press("Space");
+  await tabTo(page, ask.getByRole("checkbox", { name: PUBLISH_STATEMENT.text }));
+  await page.keyboard.press("Space");
+  await tabTo(page, ask.getByRole("textbox", { name: /^Type the repository name/ }));
+  await page.keyboard.type("tripura-data/keep-or-drop");
+  await expect(confirm).not.toHaveAttribute("aria-disabled", "true");
+  await shot(page, "16-publish-confirm");
+  await tabTo(page, confirm);
+  await page.keyboard.press("Enter");
+
+  await expect(ask).toHaveCount(0);
+  await expect(who(page).getByText(/It cannot be cancelled/)).toBeVisible();
+  expect(sent.map((call) => `${call.method} ${call.path}`)).toEqual([
+    "POST /hub/exports/5/push/",
+    "SEEN /hub/exports/5/",
+    "POST /hub/exports/5/publish/",
+  ]);
+  expect(sent[0].body).toEqual({});
+  expect(sent[2].body).toEqual({
+    confirm_repo_id: "tripura-data/keep-or-drop",
+    visibility: "gated",
+    license: "cc-by-nc-4.0",
+    attestation: PUBLISH_STATEMENT,
+  });
+  await who(page).scrollIntoViewIfNeeded();
+  await shot(page, "17-publishing");
+
+  server.job = {
+    ...SENT,
+    repository_visibility: "gated",
+    publications: [{ ...PUBLICATION, state: "done", finished_at: "2026-12-23T09:12:00Z" }],
+  };
+  await expect(who(page).getByText("Gated", { exact: true })).toBeVisible({ timeout: 20000 });
+  const history = dialog.getByRole("region", { name: "History of this repository" });
+  await expect(history.getByText(/Made gated under cc-by-nc-4.0/)).toBeVisible();
+  await history.scrollIntoViewIfNeeded();
+  await shot(page, "18-history");
+  expect(await analyze(page)).toEqual([]);
+  await expectNoSideScroll(page);
+  expect(await pwnedAnywhere(page)).toEqual([]);
+});
+
+test("a repository that may be public, a blocker about the history and an unknown outcome are said", async ({ page }) => {
+  const history =
+    "The history of this repository holds what this version does not: 1 row(s) that are not in this one as they are. " +
+    "Hugging Face keeps every earlier version, and publishing would publish them too. Build again into a new " +
+    "repository name and publish that one.";
+  const failed = {
+    ...PUBLICATION,
+    state: "failed",
+    may_be_public: true,
+    error_message: "Hugging Face did not change the visibility of the repository.",
+  };
+  const { server } = await openSent(
+    page,
+    { ...SENT, repository_visibility: "unknown", publications: [failed], publish: publishBlock({ blockers: [history] }) },
+    {
+      publish: (server_) => {
+        server_.job = { ...SENT, publications: [{ ...failed, may_be_public: false }] };
+        return [503, { message: "The publication could not be started. Try again later." }];
+      },
+    }
+  );
+  await expect(window_(page).getByText("This repository may be public")).toBeVisible();
+  await expect(who(page).getByText(history)).toBeVisible();
+  await expectNoSideScroll(page);
+  expect(await analyze(page)).toEqual([]);
+  await shot(page, "19-may-be-public");
+  await press(page, who(page).getByRole("button", { name: "Build under a new name" }));
+  await expect(window_(page).getByRole("tab", { name: "New export" })).toHaveAttribute("aria-selected", "true");
+
+  server.job = SENT;
+  await page.keyboard.press("Escape");
+  await press(page, page.getByRole("button", { name: "Export to Hugging Face" }));
+  await press(page, who(page).getByRole("button", { name: "Publish…" }));
+  const ask = page.getByRole("dialog", { name: "Publish tripura-data/keep-or-drop" });
+  await ask.getByRole("checkbox", { name: /looked at what was removed/ }).focus();
+  await page.keyboard.press("Space");
+  await ask.getByRole("checkbox", { name: PUBLISH_STATEMENT.text }).focus();
+  await page.keyboard.press("Space");
+  await ask.getByRole("textbox", { name: /^Type the repository name/ }).fill("tripura-data/keep-or-drop");
+  await press(page, ask.getByRole("button", { name: "Publish as gated" }));
+  await expect(who(page).getByText("It is not known whether this will be published")).toBeVisible();
+  await expect(who(page).getByText("The last publication is recorded as failed")).toBeVisible();
+  await who(page).scrollIntoViewIfNeeded();
+  await shot(page, "20-unknown-outcome");
+  expect(await analyze(page)).toEqual([]);
 });

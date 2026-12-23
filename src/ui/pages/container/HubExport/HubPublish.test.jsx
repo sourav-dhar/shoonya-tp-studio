@@ -395,6 +395,36 @@ describe("publishing", () => {
     expect(dialog().getByRole("radio", { name: /^Public/ })).toBeChecked();
   });
 
+  it("says that a gated version which may only be gated goes no further", async () => {
+    await open(
+      pushedOf({
+        repository_visibility: "gated",
+        publish: { statement: PUBLISH_STATEMENT, license: "cc-by-nc-4.0", visibility_choices: ["gated"], blockers: [] },
+      })
+    );
+    expect(who().getByText(/It is gated, and this version cannot be made public/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Publish…" })).not.toBeInTheDocument();
+  });
+
+  it("drops the warning of an unknown outcome once the repository is what was asked for", async () => {
+    let job = pushedOf();
+    const user = await open(job, {
+      detail: () => job,
+      routes: { "POST /hub/exports/5/publish/": { status: 503, body: { message: "Try again later." } } },
+    });
+    await user.click(publishOpener());
+    await fill(user);
+    await user.click(confirm());
+    expect(await who().findByText("It is not known whether this will be published")).toBeInTheDocument();
+    job = pushedOf({
+      repository_visibility: "gated",
+      publications: [publicationOf({ state: "done", finished_at: "2026-12-23T09:12:00Z" })],
+    });
+    await user.click(who().getByRole("button", { name: "Check again" }));
+    expect(await who().findByText("Gated")).toBeInTheDocument();
+    expect(who().queryByText("It is not known whether this will be published")).not.toBeInTheDocument();
+  });
+
   it("offers nothing more for a public repository", async () => {
     await open(pushedOf({ repository_visibility: "public" }));
     expect(screen.queryByRole("button", { name: "Publish…" })).not.toBeInTheDocument();
