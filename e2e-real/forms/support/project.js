@@ -48,4 +48,13 @@ async function publish(page, projectId) {
   expect((await published).status()).toBe(200);
 }
 
-module.exports = { createProject, addMember, openSettings, publish };
+/** Pulls up to 15 tasks with the list's own buttons. */
+async function pull(page, projectId) {
+  await page.goto(`/#/projects/${projectId}`);
+  await choose(page, page.getByRole("button", { name: /^Pull Size/ }), "15");
+  const pulled = page.waitForResponse((r) => /\/assign_new(_review|_and_reviewed)?_tasks\/|assign_new_tasks|assign_new_review_tasks|super_check/.test(r.url()) && r.request().method() === "POST");
+  await page.getByRole("button", { name: "Pull New Batch" }).click();
+  expect((await pulled).status()).toBe(200);
+}
+
+module.exports = { createProject, addMember, openSettings, publish, pull };

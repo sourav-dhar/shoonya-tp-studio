@@ -25,7 +25,6 @@ const textBox = (page) => screen(page).locator("textarea").first();
 /** Picks the label, then drags the mouse over the nth (0 first) occurrence of `word` in the shown text. */
 async function mark(page, label, word, nth = 0) {
   await screen(page).locator(".lsf-label").filter({ hasText: label }).first().click();
-  await shownText(page).evaluate((el) => el.scrollIntoView({ block: "nearest" }));
   const box = await shownText(page).evaluate(
     (el, [needle, skip]) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -36,7 +35,12 @@ async function mark(page, label, word, nth = 0) {
           const range = document.createRange();
           range.setStart(node, at);
           range.setEnd(node, at + needle.length);
-          range.startContainer.parentElement.scrollIntoView({ block: "center" });
+          // a long text is one text node: bring the word itself, not its box, to the middle of the window
+          for (let box = el; box; box = box.parentElement) {
+            if (box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))
+              box.scrollTop += range.getBoundingClientRect().top - box.getBoundingClientRect().top - box.clientHeight / 2;
+          }
+          window.scrollBy(0, range.getBoundingClientRect().top - window.innerHeight / 2);
           const rects = [...range.getClientRects()].filter((r) => r.width > 0);
           const first = rects[0];
           const last = rects[rects.length - 1];
@@ -51,11 +55,12 @@ async function mark(page, label, word, nth = 0) {
     [word, nth]
   );
   expect(box, `"${word}" is in the shown text`).not.toBeNull();
+  const before = (await highlighted(page)).length;
   await page.mouse.move(box.from.x, box.from.y);
   await page.mouse.down();
   await page.mouse.move(box.to.x, box.to.y, { steps: 8 });
   await page.mouse.up();
-  await page.waitForTimeout(300);
+  await expect.poll(async () => (await highlighted(page)).length, `"${word}" is marked`).toBeGreaterThan(before);
 }
 
 /** The marked words on screen, in text order (the label's name is generated content, not text). */

@@ -7,7 +7,7 @@ const { test, expect, read, runId } = require("./support/test");
 const { API, manifest } = require("../support/accounts");
 const { apiToken } = require("../support/login");
 const { createDataset, uploadCsv } = require("./support/owner");
-const { createProject, addMember, publish, openSettings } = require("./support/project");
+const { createProject, addMember, publish, openSettings, pull } = require("./support/project");
 const s = require("./support/annotate");
 const { FORM } = require("./support/form");
 const { records, byRecord, taskIds, storedRows } = require("./support/data");
@@ -35,7 +35,8 @@ const open = async (page, id, marker) => {
 /** Saves with the screen's button: the row must be updated (M1-3), and the reloaded screen is waited for. */
 async function save(page, marker, how = s.update) {
   const result = await how(page);
-  expect(result.status, await result.response.text()).toBe(200);
+  // the body of a stored save is gone with the reload; a refusal stays on the page
+  expect(result.status, result.status === 200 ? "" : await result.response.text()).toBe(200);
   expect(result.response.request().method()).toBe("PATCH");
   await page.waitForLoadState("load");
   await s.ready(page, marker);
@@ -104,16 +105,14 @@ test("M1-3: publish, pull and annotate; the preview was the annotation screen", 
   await publish(owner, projectId);
 
   const annotator = await as("annotator");
-  await annotator.goto(`/#/projects/${projectId}`);
-  await annotator.getByRole("button", { name: /^Pull Size/ }).click();
-  await annotator.getByRole("option").last().click();
-  await annotator.getByRole("button", { name: "Pull New Batch" }).click();
+  await pull(annotator, projectId);
   await expect(annotator.getByRole("button", { name: "Start Labelling Now" })).toBeEnabled();
   tasks = await taskIds(projectId, rows);
   expect(Object.keys(tasks).sort()).toEqual(Object.keys(rows).sort());
 
   await open(annotator, "r-bengali", "যুক্তাক্ষর");
-  expect(await s.screen(annotator).innerText()).toBe(preview);
+  // the screen adds only the task's number under the form
+  expect((await s.screen(annotator).innerText()).replace(/\n+Task #\d+$/, "")).toBe(preview);
   await s.pick(annotator, "Keep");
   await s.pick(annotator, "4");
   // typed and not "added": Update must still take it
