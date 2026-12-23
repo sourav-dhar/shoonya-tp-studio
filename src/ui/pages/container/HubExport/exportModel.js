@@ -14,6 +14,40 @@ export function repoNameProblem(name) {
 /** The states in which the server is still working. */
 export const ACTIVE = ["queued", "building", "pushing"];
 
+/** The publication that is waiting for an answer, or undefined. */
+export const pendingOf = (job) => job.publications?.find((each) => each.state === "pending");
+
+/** Whether the server may still change this export: it is being asked again. */
+export const isWorking = (job) => ACTIVE.includes(job.state) || Boolean(pendingOf(job));
+
+/** Who can see a repository (`repository_visibility`): as last set from this server. */
+export const VISIBILITY = {
+  private: { word: "Private", tone: "default", says: "Only members of its namespace on Hugging Face can see it." },
+  gated: {
+    word: "Gated",
+    tone: "success",
+    says: "Anyone can see its page and dataset card. The files go to people who ask and are approved.",
+  },
+  public: { word: "Public", tone: "success", says: "Anyone can see and download it." },
+  unknown: { word: "May be public", tone: "warning", says: "It may be open to anyone. Look at it on Hugging Face." },
+};
+
+/** A server from before publishing says nothing about it; a word this screen does not know is taken as unknown. */
+export const visibilityOf = (job) =>
+  job.repository_visibility === undefined ? null : VISIBILITY[job.repository_visibility] || VISIBILITY.unknown;
+
+/** What can still be asked for: a repository is only ever opened further from here. */
+export function offeredOf(job) {
+  const choices = job.publish?.visibility_choices || [];
+  if (job.repository_visibility === "public") return [];
+  if (job.repository_visibility === "gated") return choices.filter((choice) => choice === "public");
+  return choices;
+}
+
+/** The address of a dataset repository on Hugging Face. Open it with `openSafeUrl` only. */
+export const repoUrl = (repoId) =>
+  `https://huggingface.co/datasets/${String(repoId).split("/").map(encodeURIComponent).join("/")}`;
+
 const STANDING = {
   queued: { word: "Waiting", tone: "default" },
   building: { word: "Building", tone: "default" },
@@ -30,6 +64,11 @@ export const hasExpired = (job, now = Date.now()) =>
 
 export function standingOf(job, now = Date.now()) {
   if (hasExpired(job, now)) return EXPIRED;
+  if (job.state === "pushed") {
+    if (pendingOf(job)) return { word: "Publishing", tone: "default" };
+    const reach = job.repository_visibility;
+    if (reach && reach !== "private") return visibilityOf(job);
+  }
   return STANDING[job.state] || { word: job.state, tone: "default" };
 }
 

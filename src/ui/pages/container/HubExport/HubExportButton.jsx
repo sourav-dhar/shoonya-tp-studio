@@ -9,7 +9,8 @@ const HubExportDialog = React.lazy(() => import("./HubExportDialog"));
 
 /**
  * The way to the Hugging Face export from the settings of a project with custom questions. The server lets the
- * organisation's owner and admins see exports and the exclusion list, and only the owner build one.
+ * organisation's owner and admins see exports and the exclusion list and send a built one to a private repository;
+ * only the owner builds and publishes one.
  */
 const HubExportButton = ({ projectId, projectTitle, organizationId }) => {
   const role = useSelector((state) => state?.fetchLoggedInUserData?.data?.role);

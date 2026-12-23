@@ -94,8 +94,8 @@ NewExport.propTypes = {
 };
 
 /**
- * Export to Hugging Face, the preparation (card P5-4a): build the files on this server, read what they hold, and keep
- * the list of people who are left out. Publishing has no route yet (P5-3b), so there is no way to publish here.
+ * Export to Hugging Face (cards P5-4a, P5-4b): build the files on this server, read what they hold, send them to a
+ * private repository, let the owner make it gated or public, and keep the list of people who are left out.
  */
 const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClose }) => {
   const theme = useTheme();
@@ -210,8 +210,8 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
       <DialogContent ref={content} sx={{ px: { xs: 2, sm: 3 }, py: 2 }}>
         {/* inside the part that scrolls: on a phone the fixed head stays short */}
         <Typography variant="body2" sx={{ ...textStyle, mb: 2 }}>
-          Build the files here and read what they would hold. Nothing is sent to Hugging Face: publishing is not
-          available in this version.
+          Build the files here and read what they hold. Building sends nothing to Hugging Face. A built version can
+          then go to a private repository, and the organisation&apos;s owner can make that gated or public.
         </Typography>
         {chosen === null && <LinearProgress aria-label="Reading the exports" />}
         {panel(
@@ -231,7 +231,14 @@ const HubExportDialog = ({ projectId, projectTitle, organizationId, owner, onClo
         )}
         {panel(
           "exports",
-          <Exports list={list} selected={selected} onSelect={setSelected} changes={changes} owner={owner} />
+          <Exports
+            list={list}
+            selected={selected}
+            onSelect={setSelected}
+            changes={changes}
+            owner={owner}
+            onNewName={() => show("new")}
+          />
         )}
         {panel(
           "people",
