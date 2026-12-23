@@ -12,8 +12,10 @@ import FieldListEditor from "./FieldListEditor";
 import PresetPicker from "./PresetPicker";
 import ProblemSummary from "./ProblemSummary";
 import QuestionEditor from "./QuestionEditor";
+import ReuseForm from "./ReuseForm";
 import SchemaPreview from "./SchemaPreview";
 import callApi from "./callApi";
+import { formFileName, formFileText } from "./formFile";
 import { ADD_FIELD, ADD_QUESTION, inputId, sectionTitle, tooLong } from "./layout";
 import { messageAt, placeProblems, stillThere } from "./problems";
 import { emptySchema, schemaReducer, toSchema } from "./schemaModel";
@@ -108,6 +110,17 @@ function useColumns(datasetId, noDataset) {
   return columns;
 }
 
+/** Hands `text` to the browser as a file to keep. */
+function download(name, text) {
+  const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  // not at once: some browsers read the address after the click
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 const Section = ({ id, title, children }) => (
   <Box component="section" aria-labelledby={id} sx={{ borderTop: 1, borderColor: "divider", pt: 3, mt: 4 }}>
     <Typography id={id} component="h2" variant="h5" sx={sectionTitle}>
@@ -138,6 +151,9 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
   const [used, setUsed] = useState(null); // the ready-made form the draft started from
   const loading = useRef(false);
   const checks = useRef(0); // only the answer to the latest check of the form on screen is shown
+  const asked = useRef(0); // the latest form asked for, so that a late answer does not take its place
+  const [note, setNote] = useState(""); // what was last loaded from a project or a file
+  const [saved, setSaved] = useState(null); // {name} of the file made, or {refused: true}
 
   useEffect(() => {
     if (loading.current) {
@@ -163,24 +179,38 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
   const changed =
     state !== loaded && Boolean(state.title || state.instructions || state.fields.length || state.questions.length);
 
-  const loadPreset = (preset) => {
+  const startForm = () => {
+    asked.current += 1;
+    const mine = asked.current;
+    return () => mine === asked.current;
+  };
+
+  /** Puts `form` in the builder: `preset` is the ready-made one it is, if it is one. */
+  const loadForm = ({ schema, preset = null, note: said = "" }) => {
     loading.current = true;
     checks.current += 1;
     setAsk(null);
     setCheck({ busy: false, result: null, schema: null, of: null });
+    setSaved(null);
+    setNote(said);
     setUsed(preset);
-    dispatch({ type: "loadPreset", schema: preset.schema });
+    dispatch({ type: "loadPreset", schema });
+  };
+
+  const chooseForm = (name, form) => {
+    if (!changed) return loadForm(form);
+    return setAsk({
+      title: "Replace your form?",
+      text: `“${name}” takes the place of the form you have. Your changes are not saved anywhere.`,
+      yes: "Replace it",
+      no: "Keep my form",
+      onYes: () => loadForm(form),
+    });
   };
 
   const choosePreset = (preset) => {
-    if (!changed) return loadPreset(preset);
-    return setAsk({
-      title: "Replace your form?",
-      text: `“${preset.title}” takes the place of the form you have. Your changes are not saved anywhere.`,
-      yes: "Replace it",
-      no: "Keep my form",
-      onYes: () => loadPreset(preset),
-    });
+    startForm();
+    return chooseForm(preset.title, { schema: preset.schema, preset });
   };
 
   const removeQuestion = (question, index) => {
@@ -228,9 +258,25 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
     checks.current += 1;
     const mine = checks.current;
     setCheck({ busy: true, result: null, schema: null, of: null });
+    setSaved(null);
     const { status, data } = await callApi(new ValidateSchemaAPI(schema));
-    if (mine !== checks.current) return;
-    setCheck({ busy: false, result: ValidateSchemaAPI.readResult(status, data), schema, of });
+    if (mine !== checks.current) return null;
+    const result = ValidateSchemaAPI.readResult(status, data);
+    setCheck({ busy: false, result, schema, of });
+    return { result, schema };
+  };
+
+  // only what the server takes is saved, so that every saved file can be loaded again
+  const save = async () => {
+    const checked = await runCheck();
+    if (!checked) return;
+    if (!checked.result.valid) {
+      setSaved({ refused: true });
+      return;
+    }
+    const name = formFileName(checked.schema.title);
+    download(name, formFileText(checked.schema));
+    setSaved({ name });
   };
 
   const goTo = (ids) => {
@@ -257,9 +303,9 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
               Form builder
             </Typography>
             <Typography variant="body2" sx={{ maxWidth: "70ch" }}>
-              Choose what annotators see and what they answer, then let the server check it. Nothing is saved on this
-              page: to make a project with your form, open a workspace, choose “Add New Annotation Project” and the
-              category “Custom”.
+              Choose what annotators see and what they answer, then let the server check it. Nothing is stored on the
+              server by this page, but you can save the form as a file. To make a project with your form, open a
+              workspace, choose “Add New Annotation Project” and the category “Custom”.
             </Typography>
           </>
         )}
@@ -284,6 +330,10 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
             </Alert>
           )}
           {presets.status === "ready" && <PresetPicker presets={presets.rows} onUse={choosePreset} />}
+        </Section>
+
+        <Section id="schema-reuse" title="Start from another project or a file">
+          <ReuseForm onStart={startForm} onForm={({ name, ...form }) => chooseForm(name, form)} note={note} />
         </Section>
 
         <Section id="schema-about" title="About the form">
@@ -379,9 +429,22 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
               />
             )}
             {/* not `disabled` while busy: that would drop the keyboard focus */}
-            <Button variant="contained" aria-disabled={check.busy} onClick={check.busy ? undefined : runCheck}>
-              {check.busy ? "Checking…" : "Check the form"}
-            </Button>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
+              <Button variant="contained" aria-disabled={check.busy} onClick={check.busy ? undefined : runCheck}>
+                {check.busy ? "Checking…" : "Check the form"}
+              </Button>
+              <Button variant="outlined" aria-disabled={check.busy} onClick={check.busy ? undefined : save}>
+                Save the form as a file
+              </Button>
+            </Box>
+            <Box role="status" sx={{ overflowWrap: "anywhere", "&:empty": { position: "absolute" } }}>
+              {saved?.name && check.of === state && <Typography variant="body2">{`Saved as ${saved.name}.`}</Typography>}
+              {saved?.refused && check.of === state && (
+                <Typography variant="body2">
+                  The form was not saved: a file is made only from a form without problems.
+                </Typography>
+              )}
+            </Box>
           </Box>
         </Section>
 
