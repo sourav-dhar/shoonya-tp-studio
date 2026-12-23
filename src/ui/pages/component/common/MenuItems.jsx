@@ -16,7 +16,7 @@ export default function MenuItems(props) {
       <FormControl fullWidth sx={{minWidth: 120}}>
         
         <Select
-          labelId="demo-simple-select-standard-label"
+          labelId={props.labelId || "demo-simple-select-standard-label"}
           id="demo-simple-select-standard"
           value={props.value}
           onChange={handleChange}

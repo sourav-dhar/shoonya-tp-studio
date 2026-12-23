@@ -155,7 +155,7 @@ const CollectionProject = (props) => {
               lg={12}
               xl={12}
             >
-              <Typography gutterBottom component="div">
+              <Typography gutterBottom component="div" id="instance-name-label">
                 Instance_Name: <span style={{color:"red"}}>*</span>
               </Typography>
             </Grid>
@@ -163,6 +163,7 @@ const CollectionProject = (props) => {
               <OutlinedTextField
                 fullWidth
                 value={instance_Name}
+                inputProps={{ "aria-labelledby": "instance-name-label" }}
                 onChange={(e) => setInstance_Name(e.target.value)}
                 required
                 helperText={errors.instance_name ? errors.instance_name : ""}
@@ -179,7 +180,7 @@ const CollectionProject = (props) => {
             >
              <Grid item xs={4} md={4} lg={4} xl={4} sm={4}>
   <div style={{ display: 'flex', alignItems: 'center' }}>
-    <Typography gutterBottom component="div">
+    <Typography gutterBottom component="div" id="parent-instance-label">
       Parent_Instance_Id:
     </Typography>
     <Tooltip 
@@ -197,6 +198,7 @@ const CollectionProject = (props) => {
               <OutlinedTextField
                 fullWidth
                 value={parent_Instance_Id}
+                inputProps={{ "aria-labelledby": "parent-instance-label" }}
                 onChange={(e) => setParent_Instance_Id(e.target.value)}
                 helperText={errors.parent_instance_id ? errors.parent_instance_id : ""}
                 error={errors.parent_instance_id ? true : false}
@@ -210,7 +212,7 @@ const CollectionProject = (props) => {
               lg={12}
               xl={12}
             >
-              <Typography gutterBottom component="div">
+              <Typography gutterBottom component="div" id="instance-description-label">
                 Instance_Description:
               </Typography>
             </Grid>
@@ -218,6 +220,7 @@ const CollectionProject = (props) => {
               <OutlinedTextField
                 fullWidth
                 value={instance_Description}
+                inputProps={{ "aria-labelledby": "instance-description-label" }}
                 onChange={(e) => setInstance_Description(e.target.value)}
                 helperText={errors.instance_description ? errors.instance_description : ""}
                 error={errors.instance_description ? true : false}
@@ -231,12 +234,13 @@ const CollectionProject = (props) => {
               lg={12}
               xl={12}
             >
-              <Typography gutterBottom component="div">
+              <Typography gutterBottom component="div" id="dataset-type-label">
                 Dataset_Type *:
               </Typography>
             </Grid>
             <Grid item xs={12} md={12} lg={12} xl={12} sm={12}>
               <MenuItems
+                labelId="dataset-type-label"
                 menuOptions={type}
                 handleChange={(value) => setDatasettype(value)}
                 value={datasettype}
@@ -252,7 +256,7 @@ const CollectionProject = (props) => {
               lg={12}
               xl={12}
             >
-              <Typography gutterBottom component="div">
+              <Typography gutterBottom component="div" id="organisation-label">
                 Organisation_Id *:
               </Typography>
             </Grid>
@@ -260,6 +264,7 @@ const CollectionProject = (props) => {
               <OutlinedTextField
                 fullWidth
                 value={organisation_Id}
+                inputProps={{ "aria-labelledby": "organisation-label" }}
                 onChange={(e) => setOrganisation_Id(e.target.value)}
                 helperText={errors.organisation_id ? errors.organisation_id : ""}
                 error={errors.organisation_id ? true : false}
@@ -273,7 +278,7 @@ const CollectionProject = (props) => {
               lg={12}
               xl={12}
             >
-              <Typography gutterBottom component="div">
+              <Typography gutterBottom component="div" id="users-label">
                 User *:
               </Typography>
             </Grid>
@@ -281,6 +286,7 @@ const CollectionProject = (props) => {
               <OutlinedTextField
                 fullWidth
                 value={users}
+                inputProps={{ "aria-labelledby": "users-label" }}
                 onChange={(e) => setUsers(e.target.value)}
                 helperText={errors.users ? errors.users : ""}
                 error={errors.users ? true : false}
