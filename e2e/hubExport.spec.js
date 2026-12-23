@@ -490,8 +490,17 @@ test("an owner sends a built export and publishes it, with the keyboard", async 
   await page.keyboard.type("tripura-data/keep-or-drop");
   await expect(confirm).not.toHaveAttribute("aria-disabled", "true");
   await shot(page, "16-publish-confirm");
-  await tabTo(page, confirm);
-  await page.keyboard.press("Enter");
+  // Enter on a choice or a tick box must not publish: only the button does
+  for (const control of [
+    ask.getByRole("radio", { name: /^Gated/ }),
+    ask.getByRole("checkbox", { name: PUBLISH_STATEMENT.text }),
+    ask.getByRole("textbox", { name: /^Type the repository name/ }),
+  ]) {
+    await control.focus();
+    await page.keyboard.press("Enter");
+  }
+  expect(sent.map((call) => call.method)).toEqual(["POST"]);
+  await press(page, confirm);
 
   await expect(ask).toHaveCount(0);
   await expect(who(page).getByText(/It cannot be cancelled/)).toBeVisible();
@@ -553,6 +562,9 @@ test("a repository that may be public, a blocker about the history and an unknow
   await shot(page, "19-may-be-public");
   await press(page, who(page).getByRole("button", { name: "Build under a new name" }));
   await expect(window_(page).getByRole("tab", { name: "New export" })).toHaveAttribute("aria-selected", "true");
+  const name = window_(page).getByRole("textbox", { name: /^Repository name/ });
+  await expect(name).toBeFocused();
+  await expect(name).toHaveValue("");
 
   server.job = SENT;
   await page.keyboard.press("Escape");

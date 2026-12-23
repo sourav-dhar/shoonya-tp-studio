@@ -297,7 +297,7 @@ const PublishDialog = ({ job, onClose, onDone, onUnsure, onRefused, onFresh }) =
         {changed && (
           <Alert severity="warning" sx={{ mt: 2 }}>
             <AlertTitle>What you were shown has changed</AlertTitle>
-            Nothing was asked for. Read it again and confirm again.
+            Your ticks and the typed name were cleared. Read it again and confirm again.
           </Alert>
         )}
         {blocked && !stopped && (
