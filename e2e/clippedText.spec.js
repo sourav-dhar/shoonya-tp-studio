@@ -80,13 +80,16 @@ for (const [name, path, fixtures] of PAGES) {
       await toTop(box);
       const { x, y, width: w, height: h } = await box.boundingBox();
       if (testInfo.project.name === "mobile") {
+        // real touch events: CDP's synthesizeScrollGesture does nothing in headless Chromium on Linux
         const cdp = await page.context().newCDPSession(page);
-        await cdp.send("Input.synthesizeScrollGesture", {
-          x: Math.round(x + w / 2),
-          y: Math.round(y + h / 2),
-          yDistance: -120,
-          gestureSourceType: "touch",
-        });
+        const finger = (type, dy) =>
+          cdp.send("Input.dispatchTouchEvent", {
+            type,
+            touchPoints: type === "touchEnd" ? [] : [{ x: Math.round(x + w / 2), y: Math.round(y + h / 2 - dy) }],
+          });
+        await finger("touchStart", 0);
+        for (let dy = 12; dy <= 120; dy += 12) await finger("touchMove", dy);
+        await finger("touchEnd");
         await cdp.detach();
       } else {
         await page.mouse.move(x + w / 2, y + h / 2);
