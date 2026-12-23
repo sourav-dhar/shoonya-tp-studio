@@ -3,6 +3,7 @@ import PropTypes from "prop-types";
 import { Box, FormControl, FormLabel, MenuItem } from "@mui/material";
 import { CheckedBox, CheckedField, NumberField } from "./Checked";
 import { controlId, grid, groupLabel } from "./layout";
+import SuggestionSettings from "./SuggestionSettings";
 
 const LAYOUTS = [
   { value: "radio", name: "A list" },
@@ -86,6 +87,8 @@ ScaleWords.propTypes = {
 /** The settings of the question's type (spec B.2). The limits are the server's; lists only offer what it takes. */
 const QuestionSettings = ({ state, question, update, locked }) => {
   const id = (part) => controlId(question, part);
+  // answers already given are compared with a suggestion: what decides how its column is read stays
+  const fixed = locked && question.keptSuggestion;
   const number = (key, label, props) => (
     <NumberField id={id(key)} label={label} value={question[key]} onChange={(v) => update({ [key]: v })} {...props} />
   );
@@ -123,8 +126,8 @@ const QuestionSettings = ({ state, question, update, locked }) => {
         list("layout", "Shown as", question.layout || "radio", (v) => update({ layout: v }), LAYOUTS)}
       {type === "multi_choice" && (
         <>
-          {number("min_selected", "Fewest answers", { help: "Empty: no minimum." })}
-          {number("max_selected", "Most answers", { help: "Empty: no limit." })}
+          {number("min_selected", "Fewest answers", { help: "Empty: no minimum.", locked: fixed })}
+          {number("max_selected", "Most answers", { help: "Empty: no limit.", locked: fixed })}
         </>
       )}
       {type === "rating" && (
@@ -138,14 +141,16 @@ const QuestionSettings = ({ state, question, update, locked }) => {
               value: n,
               name: n === 0 && stars ? "0 (not with stars)" : String(n),
               disabled: n === 0 && stars,
-            }))
+            })),
+            { locked: fixed }
           )}
           {list(
             "max",
             "To",
             question.max ?? 5,
             (v) => update({ max: v }),
-            SCALE_TO.map((n) => ({ value: n, name: String(n) }))
+            SCALE_TO.map((n) => ({ value: n, name: String(n) })),
+            { locked: fixed }
           )}
           {list("widget", "Shown as", question.widget || "scale", (v) => update({ widget: v }), [
             { value: "scale", name: "Numbers" },
@@ -207,6 +212,9 @@ const QuestionSettings = ({ state, question, update, locked }) => {
           />
         </>
       )}
+      {["single_choice", "multi_choice", "rating"].includes(type) && (
+        <SuggestionSettings state={state} question={question} update={update} locked={locked} />
+      )}
     </Box>
   );
 };
@@ -225,6 +233,7 @@ QuestionSettings.propTypes = {
     placeholder: PropTypes.string,
     integer: PropTypes.bool,
     multiple_labels_per_span: PropTypes.bool,
+    keptSuggestion: PropTypes.bool,
   }).isRequired,
   update: PropTypes.func.isRequired,
   locked: PropTypes.bool,

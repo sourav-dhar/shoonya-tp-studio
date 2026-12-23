@@ -74,7 +74,7 @@ test("a problem of the server is shown beside the list it is about", async () =>
 test("removing a field that holds a suggestion asks first", async () => {
   const user = await openWith(only({ type: "rating", suggestion_field: "guess" }));
   await user.click(icon("Remove field 2"));
-  expect(screen.getByRole("dialog")).toHaveTextContent(/question 1.*suggestion/);
+  expect(screen.getByRole("dialog")).toHaveTextContent(/suggestion or its score of question 1/);
   await user.click(button("Remove it"));
   expect(queryButton("Remove it")).toBeNull();
   expect(box("Question", question(1))).toHaveValue("Q");

@@ -5,7 +5,8 @@
  *
  * The state is that document with three additions, none of which `toSchema` sends:
  *  - every field, question and option has an `id` (a stable row key);
- *  - references (`target`, `prefill_field`, `visible_when`) hold ids, so a rename cannot break or mix them up;
+ *  - references (`target`, `prefill_field`, `suggestion_field`, `suggestion_score_field`, `visible_when`) hold ids,
+ *    so a rename cannot break or mix them up;
  *  - `nameTyped` / `codeTyped`: until the owner types a name or code, it follows the title or label.
  * A question whose type changes keeps what the old type had (only `toSchema` leaves it out), so changing back loses
  * nothing. A reference is dropped only when its row is removed. Anything else the server would refuse (say a condition
@@ -23,11 +24,15 @@ const NAME_MAX = 40;
 const CHOICE_TYPES = ["single_choice", "multi_choice"];
 /** The types whose `min` and `max` are limits of their own: a rating's scale and a number's range. */
 const NUMERIC_TYPES = ["rating", "number"];
+/** The fields a suggested answer and its score are read from (card P8-1). */
+const SUGGESTION_KEYS = ["suggestion_field", "suggestion_score_field"];
+/** The keys of a question that name a field of the form. */
+const FIELD_REFERENCES = ["target", "prefill_field", ...SUGGESTION_KEYS];
 /** The keys each question type may have (spec.py, _TYPE_KEYS): the server refuses another type's keys. */
 const TYPE_KEYS = {
-  single_choice: ["options", "layout"],
-  multi_choice: ["options", "min_selected", "max_selected"],
-  rating: ["min", "max", "widget", "scale_labels"],
+  single_choice: ["options", "layout", ...SUGGESTION_KEYS],
+  multi_choice: ["options", "min_selected", "max_selected", ...SUGGESTION_KEYS],
+  rating: ["min", "max", "widget", "scale_labels", ...SUGGESTION_KEYS],
   number: ["min", "max", "step", "integer"],
   text: ["rows", "max_chars", "prefill_field", "placeholder"],
   span_labels: ["labels", "multiple_labels_per_span", "max_spans"],
@@ -150,6 +155,12 @@ const without = (row, key) => {
   return next;
 };
 
+/** A score is the score of a suggestion: the server refuses one alone. */
+const withoutLoneScore = (question) =>
+  question.suggestion_score_field !== undefined && question.suggestion_field === undefined
+    ? without(question, "suggestion_score_field")
+    : question;
+
 function idMaker(state) {
   let { nextId } = state;
   const make = () => `r${nextId++}`;
@@ -221,7 +232,7 @@ function load(state, schema, reserved, locked) {
   const sources = new Map();
   const questions = schema.questions.map((question) => {
     const row = { ...pick(question, [...QUESTION_KEYS, ...TYPE_KEYS[question.type]]), id: makeId(), nameTyped: true };
-    for (const key of ["target", "prefill_field"]) {
+    for (const key of FIELD_REFERENCES) {
       if (row[key] === undefined) continue;
       if (fieldIds.has(row[key])) row[key] = fieldIds.get(row[key]);
       else delete row[key];
@@ -248,6 +259,8 @@ function load(state, schema, reserved, locked) {
     const codes = reserved?.codes?.[row.name];
     if (codes) row.reservedCodes = codes;
     if (locked) row.keptCodes = new Map((row[list] || []).map((o) => [o.code, String(o.label).toLowerCase()]));
+    // answers are compared with what was shown: how this column is read is fixed (evolution.py)
+    if (locked && row.suggestion_field !== undefined) row.keptSuggestion = true;
     return row;
   });
   const names = [...(reserved?.questions || []), ...(locked ? questions.map((q) => q.name) : [])];
@@ -303,9 +316,10 @@ export function schemaReducer(state, action) {
         fields: state.fields.filter((f) => f.id !== action.id),
         questions: state.questions.map((q) => {
           let next = q;
-          if (next.target === action.id) next = without(next, "target");
-          if (next.prefill_field === action.id) next = without(next, "prefill_field");
-          return next;
+          for (const key of FIELD_REFERENCES) {
+            if (next[key] === action.id) next = without(next, key);
+          }
+          return withoutLoneScore(next);
         }),
       };
 
@@ -324,7 +338,7 @@ export function schemaReducer(state, action) {
         (key) => !["type", "visible_when", "options", "labels"].includes(key),
       );
       const questions = updateNamed(state.questions, action.id, action.changes, allowed, "question", state.reservedNames);
-      return { ...state, questions };
+      return { ...state, questions: questions.map(withoutLoneScore) };
     }
 
     case "setQuestionType": {
@@ -447,12 +461,8 @@ export function toSchema(state) {
   const fieldNames = new Map(state.fields.map((f) => [f.id, f.name]));
   const byId = new Map(state.questions.map((q) => [q.id, q]));
   const questions = state.questions.map((question) => {
-    const row = {
-      ...question,
-      target: fieldNames.get(question.target),
-      prefill_field: fieldNames.get(question.prefill_field),
-      scale_labels: scaleLabels(question),
-    };
+    const row = { ...question, scale_labels: scaleLabels(question) };
+    for (const key of FIELD_REFERENCES) row[key] = fieldNames.get(question[key]);
     if (question.visible_when) {
       const source = byId.get(question.visible_when.question);
       const codes = new Map(optionsOf(source).map((o) => [o.id, o.code]));
