@@ -119,3 +119,18 @@ test("a short value takes no tab stop", async ({ page }) => {
   await expect(page.getByText("ছোট বিবরণ")).toBeVisible();
   await expect(description(page)).toHaveCount(0);
 });
+
+// Going on to a labelling screen hides the cards while that screen's code loads.
+test("leaving the project page for a task raises no error", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await open(page, "/#/projects/1", { "GET /projects/1": PROJECT });
+  await expect(description(page)).toContainText(END);
+  await page.route("**/static/js/*.chunk.js", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  await page.evaluate(() => (window.location.hash = "#/projects/1/task/5"));
+  await page.waitForTimeout(2000);
+  expect(errors.filter((message) => message.includes("scrollHeight"))).toEqual([]);
+});

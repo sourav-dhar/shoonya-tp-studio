@@ -11,12 +11,15 @@ const CardValue = ({ children, labelledBy }) => {
   const [scrolls, setScrolls] = useState(false);
 
   useEffect(() => {
-    const measure = () => setScrolls(box.current.scrollHeight > box.current.clientHeight);
+    // the element itself: while the next screen loads, React hides this one and empties the ref, and the observer
+    // still reports the hidden box
+    const element = box.current;
+    const measure = () => setScrolls(element.scrollHeight > element.clientHeight);
     measure();
     if (!window.ResizeObserver) return undefined;
     // a narrower card or a late font wraps the text anew
     const observer = new ResizeObserver(measure);
-    observer.observe(box.current);
+    observer.observe(element);
     return () => observer.disconnect();
   }, [children]);
 
