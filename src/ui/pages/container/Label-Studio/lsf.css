@@ -34044,3 +34044,46 @@
  }
  
  
+
+/* Narrow screens (release gate P7-2). Label Studio 1.4.0 lays its top bar out in one row some 830 px wide, and the card
+   around it clips what does not fit: on a phone Update, Skip and the end of every answer box could not be reached. */
+@media (max-width: 600px) {
+  .label-studio-root .ls-editor {
+    width: 100%;
+    min-width: 0;
+  }
+  .label-studio-root .lsf-topbar,
+  .label-studio-root .lsf-topbar__group,
+  .label-studio-root .lsf-topbar__section {
+    flex-wrap: wrap;
+    height: auto;
+    min-width: 0;
+  }
+  .label-studio-root .lsf-annotations-list,
+  .label-studio-root .lsf-controls .lsf-button {
+    min-width: 0;
+  }
+  .label-studio-root .lsf-controls {
+    width: 100%;
+  }
+  /* the app's own row above (Draft, Next, Accept...): its buttons share the width, so none hides under what follows */
+  div.lsf-controls,
+  div.lsf-controls .MuiGrid-item {
+    height: auto;
+  }
+  div.lsf-controls .MuiGrid-item {
+    display: flex;
+    min-height: 44px;
+  }
+  div.lsf-controls > div > button,
+  div.lsf-controls .MuiGrid-item button {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 44px;
+  }
+  div.lsf-controls > div:not(.MuiGrid-root):not(:empty) {
+    display: flex;
+    flex: 1 1 100%;
+    min-height: 44px;
+  }
+}

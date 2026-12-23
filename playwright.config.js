@@ -61,7 +61,7 @@ if (process.env.E2E_REAL === "1") {
     testDir: "e2e-real",
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 1 : 0,
-    // One database for the whole run: the specs are read-only and run one at a time.
+    // One database for the whole run: the specs run one at a time, and only the forms specs write.
     workers: 1,
     fullyParallel: false,
     // No HTML report: it embeds its data (step titles and errors, which can quote a password) as base64 that the
@@ -92,8 +92,15 @@ if (process.env.E2E_REAL === "1") {
       {
         name: "real",
         testMatch: /.*\.spec\.js$/,
-        testIgnore: /contract\.spec\.js$/,
+        testIgnore: /contract\.spec\.js$|[\\/]forms[\\/]/,
         dependencies: ["contract"],
+        use: { ...devices["Desktop Chrome"] },
+      },
+      {
+        // The release gate of the custom forms (P7-1, P7-2). These write, so they run after the read-only specs.
+        name: "forms",
+        testMatch: /[\\/]forms[\\/].*\.spec\.js$/,
+        dependencies: ["real"],
         use: { ...devices["Desktop Chrome"] },
       },
     ],

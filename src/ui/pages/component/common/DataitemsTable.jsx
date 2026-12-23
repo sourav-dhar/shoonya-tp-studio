@@ -19,6 +19,7 @@ import ColumnList from "./ColumnList";
 import SearchIcon from "@mui/icons-material/Search";
 import DatasetSearchPopup from "../../container/Dataset/DatasetSearchPopup";
 import Spinner from "../../component/common/Spinner";
+import jsonCell from "../../../../utils/jsonCell";
 
 const excludeKeys = [
   "parent_data_id",
@@ -159,9 +160,7 @@ const DataitemsTable = () => {
               customHeadLabelRender: customColumnHead,
               customBodyRender: (value) => {
                 if (key.includes("json") && value !== null) {
-                  const data = JSON.stringify(value);
-                  const metadata = data.replace(/\\/g, "");
-                  return metadata;
+                  return jsonCell(value);
                 } else {
                   return value;
                 }

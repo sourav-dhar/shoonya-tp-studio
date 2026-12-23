@@ -39,7 +39,7 @@ import LightTooltip from "../../component/common/Tooltip";
 import PhoneticBar from "../../component/phonetic/PhoneticBar";
 import PhoneticScope from "../../component/phonetic/PhoneticScope";
 import { typesPhonetically } from "../../../../utils/phonetic/store";
-import keymap from "./keymap";
+import { keymapFor } from "./keymap";
 import JsonTable from "../../component/common/SafeJsonTable";
 import { openSafeUrl } from "../../../../utils/safeUrl";
 import {
@@ -518,7 +518,7 @@ useEffect(() => {
           id: taskData.id,
           data: taskData.data,
         },
-        keymap: keymap,
+        keymap: keymapFor(projectType),
 
         onLabelStudioLoad: function (ls) {
           // if (taskData.correct_annotation) {
@@ -1652,6 +1652,7 @@ useEffect(() => {
             <LightTooltip title={assignedUsers ? assignedUsers : ""}>
               <Button
                 type="default"
+                aria-label="Assigned users"
                 className="lsf-button"
                 style={{
                   minWidth: "40px",

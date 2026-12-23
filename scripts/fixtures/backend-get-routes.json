@@ -1,6 +1,15 @@
 {
-  "coreRef": "7b3bcb3050c0c8f4e2fad0df2e2176ce65c2aacf",
+  "coreRef": "75e9d3db7ff49474be2bfcc77c1779c562e9a6fe",
   "routes": [
+    {
+      "file": "dataset/views.py",
+      "view": "columns",
+      "urlPath": "columns",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
     {
       "file": "dataset/views.py",
       "view": "download",
@@ -106,6 +115,25 @@
       "urlPath": "cumulative_tasks_count",
       "methods": [
         "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/schema_views.py",
+      "view": "schema_presets",
+      "urlPath": "schema/presets",
+      "methods": [
+        "GET"
+      ],
+      "mutating": false
+    },
+    {
+      "file": "projects/schema_views.py",
+      "view": "project_schema",
+      "urlPath": "schema",
+      "methods": [
+        "GET",
+        "POST"
       ],
       "mutating": false
     },
