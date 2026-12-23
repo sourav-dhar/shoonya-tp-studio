@@ -101,6 +101,108 @@ for (const [name, screen] of Object.entries(SCREENS)) {
   });
 }
 
+// Text that is no number ("1947-48", "-", "e"): the box reports no value, but it is not empty. The stored answer is
+// not dropped for it, and nothing is saved while the screen and the answer differ.
+const NOT_A_NUMBER = /Year mentioned: this is not a number/;
+const unread = (page) => box(page).evaluate((el) => el.validity.badInput);
+const TYPOS = {
+  "a minus after the year": async (page) => {
+    await box(page).press("End");
+    await box(page).pressSequentially("-48");
+  },
+  "a letter over the year": async (page) => {
+    await box(page).press("ControlOrMeta+a");
+    await box(page).press("e");
+  },
+  "a sign alone over the year": async (page) => {
+    await box(page).press("ControlOrMeta+a");
+    await box(page).press("-");
+  },
+};
+
+async function refused(page, sent) {
+  await expect(page.getByRole("alert").filter({ hasText: NOT_A_NUMBER })).toBeVisible();
+  await page.waitForTimeout(1500);
+  expect(sent).toEqual([]);
+  // the text stays for the person to correct, marked as wrong
+  expect(await unread(page)).toBe(true);
+  await expect(box(page)).toHaveAttribute("aria-invalid", "true");
+}
+
+for (const [name, screen] of Object.entries(SCREENS)) {
+  for (const [typo, type] of Object.entries(TYPOS)) {
+    test(`${name}: ${typo} is not saved and drops nothing`, async ({ page }) => {
+      const { sent } = await open(page, screen, [year(1947)]);
+      await box(page).click();
+      await type(page);
+      await screen.save(page);
+      await refused(page, sent);
+    });
+  }
+
+  test(`${name}: a sign in a box with no answer is not saved as no answer`, async ({ page }) => {
+    const { sent } = await open(page, screen, []);
+    await box(page).press("-");
+    await screen.save(page);
+    await refused(page, sent);
+  });
+}
+
+test("a negative year typed over the old one is stored", async ({ page }) => {
+  const { sent } = await open(page, SCREENS.annotator, [year(1947)]);
+  await box(page).click();
+  await box(page).press("ControlOrMeta+a");
+  await box(page).pressSequentially("-48");
+  await expect(box(page)).toHaveValue("-48");
+  await expect(box(page)).not.toHaveAttribute("aria-invalid", "true");
+  await SCREENS.annotator.save(page);
+  await expect.poll(() => sent.length).toBe(1);
+  expect(numbers(sent[0])).toEqual([-48]);
+});
+
+test("a box emptied after wrong text stores no answer", async ({ page }) => {
+  const { sent } = await open(page, SCREENS.annotator, [year(1947)]);
+  await box(page).click();
+  await box(page).press("ControlOrMeta+a");
+  await box(page).press("-");
+  // the text goes, and the box still reports "" as it did with the sign in it
+  await box(page).press("Backspace");
+  await expect(box(page)).not.toHaveAttribute("aria-invalid", "true");
+  await SCREENS.annotator.save(page);
+  await expect.poll(() => sent.length).toBe(1);
+  expect(numbers(sent[0])).toEqual([]);
+});
+
+test("neither auto-save nor Draft sends a box with wrong text", async ({ page }) => {
+  const { sent } = await open(page, SCREENS.annotator, [year(1947)]);
+  await box(page).click();
+  await TYPOS["a minus after the year"](page);
+  await hideTab(page);
+  await refused(page, sent);
+  await button(page, "Draft").click();
+  await refused(page, sent);
+});
+
+test("Skip, which sends no answers, still works with wrong text in a box", async ({ page }) => {
+  const { sent } = await open(page, SCREENS.annotator, [year(1947)]);
+  await box(page).click();
+  await TYPOS["a minus after the year"](page);
+  await button(page, "Skip").click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0].annotation_status).toBe("skipped");
+  expect(sent[0]).not.toHaveProperty("result");
+});
+
+for (const [name, act] of [["reviewer", "Revise"], ["super checker", "Reject"]]) {
+  test(`${name}: ${act} does not send a box with wrong text`, async ({ page }) => {
+    const { sent } = await open(page, SCREENS[name], [year(1947)]);
+    await box(page).click();
+    await TYPOS["a minus after the year"](page);
+    await button(page, act).click();
+    await refused(page, sent);
+  });
+}
+
 test("a year typed again after the box was emptied is stored", async ({ page }) => {
   const { sent } = await open(page, SCREENS.annotator, [year(1947)]);
   await empty(page);
