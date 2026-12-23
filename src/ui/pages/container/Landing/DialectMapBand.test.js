@@ -24,14 +24,15 @@ let seen;
 let frames;
 let now;
 const scroll = (inView) => act(() => seen(inView));
+const frame = (ms) => {
+  now += ms;
+  const due = frames;
+  frames = [];
+  due.forEach((callback) => callback(now));
+};
 const step = (ms) =>
   act(() => {
-    for (let left = ms; left > 0; left -= 40) {
-      now += Math.min(40, left);
-      const due = frames;
-      frames = [];
-      due.forEach((callback) => callback(now));
-    }
+    for (let left = ms; left > 0; left -= 40) frame(Math.min(40, left));
   });
 
 const band = () => screen.getByRole("region", { name: HEADING });

@@ -178,7 +178,7 @@ White on forest 9.93, on deep forest 13.35. Paper on forest 8.83, on deep 11.88.
 
 **The Fixed Placeholder Rule.** The theme sets one global placeholder colour (#5B6B65), valid on paper and white. It is 1.77:1 on forest and 2.38:1 on deep forest. Every shipped field sits on paper; a field placed on a dark ground must override the placeholder (and the field border) for that ground.
 
-**The Colour Means Something Rule.** Vermilion = has data, water = open, ochre = invited, contour green = the land itself. Do not recolour a plot for decoration.
+**The Colour Means Something Rule.** Vermilion = has data, water = open, ochre = invited, contour green = the land itself. Do not recolour a plot for decoration. (The dialect map's glows are keys to places; see Components.)
 
 ## Typography
 
@@ -273,6 +273,13 @@ Ten hand-authored closed rings (two summits and two wrapping rings) in contour g
 ### Grid margins
 Ticked ochre and contour edges with A to G lettering, described in Layout. They are the recognisable-with-content-removed signature, together with the contours and plot shapes.
 
+### Dialect map
+The band directly below the first screen, on the forest sheet with the contours running under it: from 900px the map on the left (7 of 12) and, on the right, an ochre rule, the heading, the list and the note on the other languages; below that heading, map, list. The map is inline SVG in a deep-forest stage (5:6, 4px corner, no border), no taller than 82vh. It draws India (Natural Earth, India's point of view), then zooms about one point to Tripura, then lights the Bengali dialects one at a time: a soft radial glow clipped to the state, a paper leader and a label; the list row beside it takes a deep-forest ground. There is no district data, so no district or region border is ever drawn: places are approximate, from the district towns (`mapView.js`), and a dialect whose area is not known (Cumilla) is listed and left off. Kokborok and the other languages are named as spoken across the state and get no area.
+- **Colour on this map names a place, not a data state:** Sylheti water tint, Khas Bangla ochre, Noakhali contour green, Chittagonian paper with a dashed ring (an influence). Vermilion is not used.
+- **Lettering on the map** is capped by the map's own width (`cqw`); the list carries the same words and grows with the text size.
+- **Motion:** 7.7s, once, when 35% of the map is in view; it asks for no frames while out of view. Pause/Play and Replay below the map. With reduced motion (or no IntersectionObserver) the last picture is shown, still, without controls.
+- **Path data** comes from `node scripts/geo/build-map-paths.js <dir>`; `mapPaths.js` is generated.
+
 ### Onboarding steps
 An ordered list of three steps (Get invited, Pick a language, Do your first task). Each sits under a 2px ochre rule with a large ochre numeral, a white title and paper text; from md a wordless ochre arrow (48 by 16, 2px stroke, round caps) points to the next step. Decorative arrows and numerals are hidden from assistive technology.
 
@@ -297,7 +304,7 @@ Outlined MUI fields on paper or white. Border Field Border (#667770), placeholde
 **Other states.** Hover raises or recolours (key button fill to forest, plot lift). Pressed is `aria-pressed` plus the lifted territory. Error is the Field Error colour and a live region. Selection is ochre fill with ink text (7.99:1). Reduced motion removes all transitions and animations.
 
 ### Motion
-Tokens: fast 120ms (defined, unused on the landing page), base 240ms. The entrance rises each part of the sheet 16px with a fade over 640ms on `cubic-bezier(0.2, 0.7, 0.2, 1)`, staggered 90ms per step; the contour field fades in over 900ms. Plot lift and fill use `cubic-bezier(0.16, 1, 0.3, 1)` over 240ms. Motion is gated by `prefers-reduced-motion`.
+Tokens: fast 120ms (defined, unused on the landing page), base 240ms. The entrance rises each part of the sheet 16px with a fade over 640ms on `cubic-bezier(0.2, 0.7, 0.2, 1)`, staggered 90ms per step; the contour field fades in over 900ms. Plot lift and fill use `cubic-bezier(0.16, 1, 0.3, 1)` over 240ms. Motion is gated by `prefers-reduced-motion`. The dialect map is the one longer sequence (see its section): it has its own pause and replay.
 
 ## Do's and Don'ts
 

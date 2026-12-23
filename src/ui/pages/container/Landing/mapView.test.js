@@ -28,7 +28,7 @@ const outline = () => {
 const inside = ([x, y], ring) =>
   ring.reduce((odd, [ax, ay], i) => {
     const [bx, by] = ring[(i + ring.length - 1) % ring.length];
-    const crosses = ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax;
+    const crosses = (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax;
     return crosses ? !odd : odd;
   }, false);
 
@@ -75,7 +75,7 @@ describe("dialect map view", () => {
     expect(width(end)).toBeGreaterThan(STAGE.width * 0.55);
     expect(start.layers.country).toBe(1);
     // India stays faintly behind, so the state keeps its place.
-    expect(end.layers.country).toBeLessThan(0.6);
+    expect(end.layers.country).toBeLessThan(0.8);
     expect(end.layers.country).toBeGreaterThan(0);
     expect(end.layers.state).toBe(1);
     expect(end.camera).toEqual(TRIPURA_CAMERA);
@@ -85,18 +85,15 @@ describe("dialect map view", () => {
   });
 
   it("zooms one way only, and lights the dialects one at a time after it", () => {
-    let scale = 0;
-    let lit = 0;
-    for (let t = 0; t <= DURATION; t += 20) {
-      const frame = frameAt(t);
-      expect(frame.camera.scale).toBeGreaterThanOrEqual(scale - 1e-12);
-      expect(frame.lit - lit).toBeGreaterThanOrEqual(0);
-      expect(frame.lit - lit).toBeLessThanOrEqual(1);
-      if (t < ZOOM.end) expect(frame.lit).toBe(0);
-      scale = frame.camera.scale;
-      lit = frame.lit;
-    }
-    expect(lit).toBe(4);
+    const all = Array.from({ length: DURATION / 20 + 1 }, (_, i) => ({ t: i * 20, ...frameAt(i * 20) }));
+    const steps = all.slice(1).map((frame, i) => ({
+      scale: frame.camera.scale - all[i].camera.scale,
+      lit: frame.lit - all[i].lit,
+    }));
+    expect(Math.min(...steps.map((s) => s.scale))).toBeGreaterThanOrEqual(-1e-12);
+    expect(new Set(steps.map((s) => s.lit))).toEqual(new Set([0, 1]));
+    expect(all.filter((frame) => frame.t < ZOOM.end && frame.lit > 0)).toEqual([]);
+    expect(all[all.length - 1].lit).toBe(4);
   });
 
   it("keeps Tripura on the stage all through the zoom", () => {

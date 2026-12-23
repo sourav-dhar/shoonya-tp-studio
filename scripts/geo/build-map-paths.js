@@ -13,9 +13,13 @@ const PROJECTION = { lon0: 91.73, lat0: 23.74, k: 0.9154, unit: 1000 };
 
 const OUTPUT = "src/ui/pages/container/Landing/mapPaths.js";
 // The country is drawn small, so it can be coarse; around Tripura it is also seen 17 times closer, where its border
-// must lie on the state's own outline.
-const FINE = { minLon: 89.8, maxLon: 93.6, minLat: 21.8, maxLat: 25.8 };
-const TOLERANCE = { fine: 4, coarse: 45 };
+// must lie on the state's own outline. The first box that holds a point says how far (units) it may be simplified; the
+// middle one is what is on screen part of the way through the zoom.
+const DETAIL = [
+  { minLon: 89.8, maxLon: 93.6, minLat: 21.8, maxLat: 25.8, tolerance: 4 },
+  { minLon: 85.5, maxLon: 98, minLat: 20, maxLat: 28.5, tolerance: 14 },
+];
+const COARSE = 45;
 // Islands smaller than this (units) are under a third of a pixel on the national map.
 const SPECK = 60;
 
@@ -91,9 +95,13 @@ const bounds = (rings) => {
 };
 
 function build({ india, tripura }) {
-  const [fineLeft, fineBottom] = project([FINE.minLon, FINE.minLat]);
-  const [fineRight, fineTop] = project([FINE.maxLon, FINE.maxLat]);
-  const near = ([x, y]) => x >= fineLeft && x <= fineRight && y >= fineTop && y <= fineBottom;
+  const boxes = DETAIL.map(({ minLon, maxLon, minLat, maxLat, tolerance }) => {
+    const [left, bottom] = project([minLon, minLat]);
+    const [right, top] = project([maxLon, maxLat]);
+    return { left, right, top, bottom, tolerance };
+  });
+  const toleranceAt = ([x, y]) =>
+    boxes.find((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)?.tolerance ?? COARSE;
   const big = (ring) => {
     const [minX, minY, maxX, maxY] = bounds([ring]);
     return Math.max(maxX - minX, maxY - minY) >= SPECK;
@@ -101,8 +109,8 @@ function build({ india, tripura }) {
 
   const country = outerRings(india)
     .filter(big)
-    .map((ring) => simplifyRing(ring, (p) => (near(p) ? TOLERANCE.fine : TOLERANCE.coarse)));
-  const state = outerRings(tripura).map((ring) => simplifyRing(ring, () => TOLERANCE.fine));
+    .map((ring) => simplifyRing(ring, toleranceAt));
+  const state = outerRings(tripura).map((ring) => simplifyRing(ring, () => DETAIL[0].tolerance));
 
   return {
     indiaPath: country.map(encodeRing).join(""),

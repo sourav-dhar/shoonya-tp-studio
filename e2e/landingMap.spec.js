@@ -52,7 +52,7 @@ test("the map sits in its own band below the first screen, and plays when it is 
   await page.waitForTimeout(1500);
   expect(await lit(band).count()).toBe(paused);
 
-  await band.getByRole("button", { name: "Play the map" }).click();
+  await band.getByRole("button", { name: "Play the map", exact: true }).click();
   await expect(band).toHaveAttribute("data-state", "done", { timeout: 20000 });
   await expect(lit(band)).toHaveCount(4);
 
@@ -64,25 +64,39 @@ test("the map sits in its own band below the first screen, and plays when it is 
 // Sets each size itself, so it is the same test on both projects.
 test("the map is readable and nothing scrolls sideways at any width", async ({ page }) => {
   const { band, stage } = await open(page, "reduce");
-  for (const [width, height] of [
+  // The last two with larger browser text: the list grows, and the labels stay on their map.
+  for (const [width, height, root] of [
     [1440, 900],
     [1024, 768],
     [768, 1024],
     [390, 844],
     [360, 740],
+    [360, 740, 32],
+    [1024, 768, 32],
   ]) {
     await page.setViewportSize({ width, height });
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size ? `${size}px` : "";
+    }, root);
     await stage.scrollIntoViewIfNeeded();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    // With the larger text only the band is judged: the headline above it is wider than a 360px screen at 32px.
+    const overflow = await band.evaluate(
+      (el, whole) => {
+        const page = document.documentElement;
+        if (whole) return page.scrollWidth - page.clientWidth;
+        const parts = [...el.querySelectorAll("*")].filter((part) => !part.closest("svg"));
+        return Math.max(...parts.map((part) => part.getBoundingClientRect().right)) - page.clientWidth;
+      },
+      !root
     );
-    expect(overflow, `sideways at ${width}`).toBeLessThanOrEqual(0);
+    expect(overflow, `sideways at ${width} (${root || 16}px text)`).toBeLessThanOrEqual(0.5);
 
     // Every label is inside the map and clear of every other one.
     const problems = await stage.evaluate((el) => {
       const inside = el.getBoundingClientRect();
+      // A place label holds its swatch and its name; the swatch itself has no text.
       const labels = [...el.querySelectorAll("[aria-hidden] span")]
-        .filter((span) => span.textContent && !span.querySelector("span"))
+        .filter((span) => span.textContent.trim())
         .filter((span) => getComputedStyle(span.closest("[data-layer]") || span).opacity !== "0")
         .map((span) => ({ text: span.textContent, box: span.getBoundingClientRect() }));
       const out = labels.filter(
@@ -103,8 +117,8 @@ test("the map is readable and nothing scrolls sideways at any width", async ({ p
     expect(problems.names).toEqual(
       expect.arrayContaining(["Sylheti", "Khas Bangla", "Noakhali", "Chittagonian", "Agartala"])
     );
-    expect(problems.out, `outside the map at ${width}`).toEqual([]);
-    expect(problems.over, `overlapping at ${width}`).toEqual([]);
+    expect(problems.out, `outside the map at ${width} (${root || 16}px text)`).toEqual([]);
+    expect(problems.over, `overlapping at ${width} (${root || 16}px text)`).toEqual([]);
     expect(problems.width).toBeGreaterThanOrEqual(280);
     await expect(band.getByRole("listitem")).toHaveCount(5);
   }

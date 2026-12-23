@@ -5,6 +5,7 @@ import ArrowForward from "@mui/icons-material/ArrowForward";
 import themeDefault from "../../../theme/theme";
 import tokens from "../../../theme/tokens";
 import ContourField from "./ContourField";
+import DialectMapBand from "./DialectMapBand";
 import DetailSlot, { PLOT_SCROLL_CLEARANCE, useSelection } from "./DetailSlot";
 import DialectPlate from "./DialectPlate";
 import JoinPanel from "./JoinPanel";
@@ -394,6 +395,7 @@ export default function Landing() {
             >
               <ContourField />
             </Box>
+            <DialectMapBand />
             <OnboardingSteps />
             <PlatformSection />
           </Box>
