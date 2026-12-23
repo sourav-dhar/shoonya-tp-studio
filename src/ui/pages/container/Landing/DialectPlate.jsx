@@ -71,7 +71,7 @@ export default function DialectPlate({ sx }) {
       <DetailSlot
         languages={DIALECTS}
         selection={selection}
-        hint="Press a dialect to see its data."
+        hint="Press a dialect to see where it stands."
         containerRef={plateRef}
         sx={{
           maxWidth: "32rem",

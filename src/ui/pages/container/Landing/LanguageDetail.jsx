@@ -58,7 +58,14 @@ export default function LanguageDetail({ language, onClose, autoFocus = true }) 
         <Typography
           id={headingId}
           component="h3"
-          sx={{ fontFamily: tokens.font.display, fontWeight: 700, fontSize: "1.5rem" }}
+          sx={{
+            fontFamily: tokens.font.display,
+            fontWeight: 700,
+            fontSize: "1.5rem",
+            // A long name wraps inside the panel at large text sizes.
+            minWidth: 0,
+            overflowWrap: "anywhere",
+          }}
         >
           {language.nativeName ? (
             <>

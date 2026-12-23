@@ -184,7 +184,9 @@ describe("Landing", () => {
     expect(
       within(dialog).getByRole("link", { name: "Open in mail app" })
     ).toHaveAttribute("href", "mailto:team@example.org");
-    const gmail = within(dialog).getByRole("link", { name: /Open in Gmail/ });
+    const gmail = within(dialog).getByRole("link", {
+      name: "Open in Gmail (opens in a new tab)",
+    });
     expect(gmail).toHaveAttribute(
       "href",
       "https://mail.google.com/mail/?view=cm&fs=1&to=team%40example.org"
@@ -286,7 +288,7 @@ describe("Landing", () => {
     const languages = screen.getByRole("group", { name: "Languages" });
     expect(within(languages).queryByText("Sylheti")).not.toBeInTheDocument();
     expect(
-      within(section).getByText("Press a dialect to see its data.")
+      within(section).getByText("Press a dialect to see where it stands.")
     ).toBeInTheDocument();
   });
 
@@ -341,6 +343,10 @@ describe("Landing", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(/every Bengali dialect, is waiting/)
+    ).toBeInTheDocument();
+    // Nobody has annotated a dialect yet: the copy says what people can do.
+    expect(
+      screen.getByText(/Invited annotators can review, edit and verify/)
     ).toBeInTheDocument();
     expect(
       screen.getByRole("list", { name: "Steps to take part" })

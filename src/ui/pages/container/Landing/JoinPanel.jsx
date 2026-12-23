@@ -114,6 +114,7 @@ function ContactAddress({ email, href, gmailHref }) {
           href={gmailHref}
           target="_blank"
           rel="noopener noreferrer"
+          aria-label="Open in Gmail (opens in a new tab)"
           underline="always"
           sx={linkSx}
         >

@@ -205,6 +205,14 @@ describe("LanguageDetail", () => {
     expect(plot).toHaveFocus();
   });
 
+  it("lets a long name wrap inside the detail, beside Close", () => {
+    renderWithProviders(<LanguageDetail language={chakma} onClose={() => {}} />);
+    expect(screen.getByRole("heading", { level: 3 })).toHaveStyle({
+      overflowWrap: "anywhere",
+      minWidth: "0",
+    });
+  });
+
   it("tags the detail heading by language, never as Bengali", () => {
     renderWithProviders(<LanguageDetail language={kokborok} onClose={() => {}} />);
     expect(screen.getByText(kokborok.nativeName)).toHaveAttribute("lang", "trp-Beng");
