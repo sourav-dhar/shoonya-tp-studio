@@ -5,7 +5,7 @@ import AddIcon from "@mui/icons-material/Add";
 import { AddButton, CheckedField, Problem, helperId, useProblems } from "./Checked";
 import ColourSwatch, { COLOURS } from "./ColourSwatch";
 import RowHeader from "./RowHeader";
-import { useLocks } from "./locks";
+import { LockNote, useLocks } from "./locks";
 import { controlId, grid, inputId, tooLong } from "./layout";
 import { freeHotkeys, suggestCode, takesOldCode } from "./schemaModel";
 
@@ -26,6 +26,8 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
   const addId = controlId(question, "add-option");
   const problemAt = useProblems();
   const locks = useLocks();
+  // on a question whose answers are compared with a suggestion, none is added or removed (evolution.py)
+  const fixed = locks.row(question.id) && question.keptSuggestion;
 
   const update = (option, changes) =>
     dispatch({ type: "updateOption", questionId: question.id, id: option.id, changes });
@@ -59,6 +61,7 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
               headingId={headingId}
               level="h4"
               focus={focus}
+              removeDisabled={fixed}
               onMove={(by) => dispatch({ type: "moveOption", questionId: question.id, id: option.id, by })}
               onRemove={() => {
                 focus(addId);
@@ -134,8 +137,10 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
           </Box>
         );
       })}
+      {fixed && <LockNote>Answers cannot be added or removed: they are compared with the suggestion.</LockNote>}
       <AddButton
         id={addId}
+        disabled={fixed}
         startIcon={<AddIcon />}
         onClick={() => {
           focus(inputId({ id: `r${state.nextId}` }));
