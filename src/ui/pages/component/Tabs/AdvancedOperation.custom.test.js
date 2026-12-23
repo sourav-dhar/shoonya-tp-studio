@@ -272,3 +272,16 @@ test.each([
   expect(await screen.findByText(sentence)).toBeInTheDocument();
   expect(screen.queryByText(/Tasks being written/)).not.toBeInTheDocument();
 });
+
+// card P5-4a
+test.each([5, 6])("role %i has the way to the Hugging Face export, which opens its window", async (role) => {
+  await open({ role });
+  await userEvent.click(screen.getByRole("button", { name: "Export to Hugging Face" }));
+  expect(await screen.findByRole("dialog", { name: "Export to Hugging Face" })).toBeInTheDocument();
+  expect(within(screen.getByRole("dialog")).getByText("Keep or drop")).toBeInTheDocument();
+});
+
+test("a manager has no way to the Hugging Face export", async () => {
+  await open({ role: 4 });
+  expect(screen.queryByRole("button", { name: "Export to Hugging Face" })).not.toBeInTheDocument();
+});

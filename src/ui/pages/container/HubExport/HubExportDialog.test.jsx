@@ -64,8 +64,9 @@ async function open({ role = 5, options = optionsOf(), jobs = [], routes = {} } 
     user: { organization: { id: 2, title: "Main" } },
   });
   await user.click(screen.getByRole("button", { name: "Export to Hugging Face" }));
-  const dialog = await screen.findByRole("dialog", { name: /Export to Hugging Face/ });
-  return { user, dialog: within(dialog) };
+  // the window is modal: everything `screen` finds is inside it
+  await screen.findByRole("dialog", { name: /Export to Hugging Face/ });
+  return { user };
 }
 
 const nameBox = () => screen.getByRole("textbox", { name: /^Repository name/ });
@@ -87,26 +88,26 @@ it("asks nothing before the button is pressed", () => {
 });
 
 it("says from the start that nothing is sent to Hugging Face, and has no button to publish", async () => {
-  const { dialog } = await open();
-  await dialog.findByRole("textbox", { name: /^Repository name/ });
-  expect(dialog.getByText(/Nothing is sent to Hugging Face/)).toBeInTheDocument();
-  expect(dialog.queryByRole("button", { name: /publish|push|upload/i })).not.toBeInTheDocument();
+  await open();
+  await screen.findByRole("textbox", { name: /^Repository name/ });
+  expect(screen.getByText(/Nothing is sent to Hugging Face/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /publish|push|upload/i })).not.toBeInTheDocument();
 });
 
 it("shows the statement to confirm and sends exactly what was chosen, once", async () => {
-  const { user, dialog } = await open({
+  const { user } = await open({
     routes: { "POST /hub/exports/": { status: 201, body: jobOf() }, "GET /hub/exports/5/": { body: builtOf() } },
   });
-  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  await screen.findByRole("textbox", { name: /^Repository name/ });
   await user.type(nameBox(), "keep-or-drop");
   expect(consent()).not.toBeChecked();
   expect(build()).toHaveAttribute("aria-disabled", "true");
   await user.click(build());
   expect(sent("POST")).toHaveLength(0);
 
-  await user.click(dialog.getByRole("checkbox", { name: /Leave out .*Collector's note/ }));
-  await user.click(dialog.getByRole("checkbox", { name: /numbered codes/i }));
-  await user.type(dialog.getByRole("textbox", { name: /^Names to credit/ }), "Asha Debbarma{Enter}Mina Reang");
+  await user.click(screen.getByRole("checkbox", { name: /Leave out .*Collector's note/ }));
+  await user.click(screen.getByRole("checkbox", { name: /numbered codes/i }));
+  await user.type(screen.getByRole("textbox", { name: /^Names to credit/ }), "Asha Debbarma{Enter}Mina Reang");
   await user.click(consent());
   await user.click(build());
 
@@ -129,12 +130,12 @@ it("shows the statement to confirm and sends exactly what was chosen, once", asy
   });
   // the job that was made is shown, under Exports
   expect(tab("Exports")).toHaveAttribute("aria-selected", "true");
-  expect(dialog.getByRole("heading", { name: "tripura-data/keep-or-drop" })).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "tripura-data/keep-or-drop" })).toBeInTheDocument();
 });
 
 it("says what is wrong with a repository name and sends nothing", async () => {
-  const { user, dialog } = await open();
-  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  const { user } = await open();
+  await screen.findByRole("textbox", { name: /^Repository name/ });
   await user.type(nameBox(), "bad name");
   await user.click(consent());
   await user.click(build());
@@ -146,7 +147,7 @@ it("says what is wrong with a repository name and sends nothing", async () => {
 it("offers the repository the project was last exported into", async () => {
   await open({ options: optionsOf({ repositories: ["tripura-data/old-name"], namespaces: ["tripura-data", "lab"] }) });
   await waitFor(() => expect(nameBox()).toHaveValue("old-name"));
-  expect(screen.getByRole("combobox", { name: /Namespace/ })).toHaveTextContent("tripura-data");
+  expect(screen.getByRole("button", { name: /^Namespace/ })).toHaveTextContent("tripura-data");
 });
 
 it("watches a build until it is ready to review", async () => {
@@ -181,8 +182,8 @@ it("shows what goes out and what was left out, the form's words as plain text", 
     warnings: ["2 rows were left out: their source is private or gated, or cannot be shown to be public."],
     left_out_fields: ["note"],
   });
-  const { dialog } = await open({ jobs: [builtOf({ report })] });
-  const words = await dialog.findByRole("region", { name: "Words from your form that go out" });
+  await open({ jobs: [builtOf({ report })] });
+  const words = await screen.findByRole("region", { name: "Words from your form that go out" });
   expect(within(words).getByText(/<script>window.__pwned=1<\/script>/)).toBeInTheDocument();
   expect(within(words).getByText("Keep it? [a link](https://example.invalid/)")).toBeInTheDocument();
   expect(within(words).queryByRole("link")).not.toBeInTheDocument();
@@ -190,7 +191,7 @@ it("shows what goes out and what was left out, the form's words as plain text", 
   expect(document.querySelector("script")).toBeNull();
   expect(within(words).getByText("Question “keep”: option “keep”, label")).toBeInTheDocument();
 
-  const left = dialog.getByRole("list", { name: "What was left out" });
+  const left = screen.getByRole("list", { name: "What was left out" });
   expect(within(left).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
     "3 finished tasks with no final answer",
     "1 task of a withdrawn record",
@@ -198,15 +199,15 @@ it("shows what goes out and what was left out, the form's words as plain text", 
     "Fields: note",
     "2 e-mail addresses and 1 phone number, taken out of the texts",
   ]);
-  expect(dialog.getByText("40 rows")).toBeInTheDocument();
-  expect(dialog.getByText(/cannot be shown to be public/)).toBeInTheDocument();
-  expect(dialog.getByText("a person's name, a postal address")).toBeInTheDocument();
+  expect(screen.getByText("40 rows")).toBeInTheDocument();
+  expect(screen.getByText(/cannot be shown to be public/)).toBeInTheDocument();
+  expect(screen.getByText("a person's name, a postal address")).toBeInTheDocument();
 });
 
 it("states the licence and why, and that every export is private first", async () => {
   const licensing = { ...COMMUNITY, license: "cc-by-nc-4.0" };
-  const { dialog } = await open({ jobs: [builtOf({ report: reportOf({ licensing }) })] });
-  const section = within(await dialog.findByRole("region", { name: "Licence and visibility" }));
+  await open({ jobs: [builtOf({ report: reportOf({ licensing }) })] });
+  const section = within(await screen.findByRole("region", { name: "Licence and visibility" }));
   expect(section.getByText("cc-by-nc-4.0")).toBeInTheDocument();
   expect(section.getByText(COMMUNITY.reasons[0])).toBeInTheDocument();
   expect(section.getByText(licensing.covers)).toBeInTheDocument();
@@ -215,15 +216,15 @@ it("states the licence and why, and that every export is private first", async (
 
 it("an export with no licence to choose is private only", async () => {
   const licensing = { ...PRIVATE_ONLY, license: null };
-  const { dialog } = await open({ jobs: [builtOf({ report: reportOf({ licensing }) })] });
-  const section = within(await dialog.findByRole("region", { name: "Licence and visibility" }));
+  await open({ jobs: [builtOf({ report: reportOf({ licensing }) })] });
+  const section = within(await screen.findByRole("region", { name: "Licence and visibility" }));
   expect(section.getByText("None stated: private only")).toBeInTheDocument();
   expect(section.getByText("Private only.")).toBeInTheDocument();
 });
 
 it("shows who confirmed the statement", async () => {
-  const { dialog } = await open({ jobs: [builtOf()] });
-  const section = within(await dialog.findByRole("region", { name: "Consent" }));
+  await open({ jobs: [builtOf()] });
+  const section = within(await screen.findByRole("region", { name: "Consent" }));
   expect(section.getByText(STATEMENT)).toBeInTheDocument();
   expect(section.getByText(/Asha Debbarma/)).toBeInTheDocument();
 });
@@ -231,39 +232,39 @@ it("shows who confirmed the statement", async () => {
 it("warns that an out of date export may not go out", async () => {
   const why = "Someone was added to the exclusion list after this export was built: build it again.";
   const job = builtOf({ stale: [why], report: reportOf({ warnings: [why] }) });
-  const { dialog } = await open({ jobs: [job] });
-  expect(await dialog.findByText("This export may no longer go out")).toBeInTheDocument();
-  expect(dialog.getAllByText(why)).toHaveLength(1);
+  await open({ jobs: [job] });
+  expect(await screen.findByText("This export may no longer go out")).toBeInTheDocument();
+  expect(screen.getAllByText(why)).toHaveLength(1);
 });
 
 it("says why a build failed", async () => {
   const job = jobOf({ state: "failed", error_message: "No finished task with a final answer to export." });
-  const { dialog } = await open({ jobs: [job] });
-  expect(await dialog.findByRole("alert")).toHaveTextContent("No finished task with a final answer to export.");
-  expect(dialog.queryByRole("region", { name: "Words from your form that go out" })).not.toBeInTheDocument();
+  await open({ jobs: [job] });
+  expect(await screen.findByRole("alert")).toHaveTextContent("No finished task with a final answer to export.");
+  expect(screen.queryByRole("region", { name: "Words from your form that go out" })).not.toBeInTheDocument();
 });
 
 it("says that the built files have expired", async () => {
-  const { dialog } = await open({ jobs: [builtOf({ files_until: "2020-01-08T00:00:00Z" })] });
-  expect(await dialog.findByText(/The built files expired on/)).toBeInTheDocument();
-  expect(dialog.getAllByText("Files expired").length).toBeGreaterThan(0);
+  await open({ jobs: [builtOf({ files_until: "2020-01-08T00:00:00Z" })] });
+  expect(await screen.findByText(/The built files expired on/)).toBeInTheDocument();
+  expect(screen.getAllByText("Files expired").length).toBeGreaterThan(0);
   // the private copy is kept in the database: it is still there
-  expect(dialog.getByRole("button", { name: "Download the private copy" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Download the private copy" })).toBeInTheDocument();
 });
 
 it("lists the earlier exports and shows the one that is chosen", async () => {
   const older = jobOf({ id: 4, state: "failed", repo_id: "tripura-data/first-try", error_message: "It failed." });
-  const { user, dialog } = await open({ jobs: [builtOf(), older] });
-  await dialog.findByRole("region", { name: "Consent" });
-  await user.click(dialog.getByRole("button", { name: /first-try/ }));
-  expect(await dialog.findByText("It failed.")).toBeInTheDocument();
-  expect(dialog.queryByRole("region", { name: "Consent" })).not.toBeInTheDocument();
-  expect(dialog.getByRole("button", { name: /first-try/ })).toHaveAttribute("aria-current", "true");
+  const { user } = await open({ jobs: [builtOf(), older] });
+  await screen.findByRole("region", { name: "Consent" });
+  await user.click(screen.getByRole("button", { name: /first-try/ }));
+  expect(await screen.findByText("It failed.")).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Words from your form that go out" })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /first-try/ })).toHaveAttribute("aria-current", "true");
 });
 
 it("saves the private copy under the job's name", async () => {
-  const { user, dialog } = await open({ jobs: [builtOf()] });
-  const button = await dialog.findByRole("button", { name: "Download the private copy" });
+  const { user } = await open({ jobs: [builtOf()] });
+  const button = await screen.findByRole("button", { name: "Download the private copy" });
   const before = global.fetch;
   const downloads = [];
   global.fetch = (url, init) => {
@@ -272,36 +273,36 @@ it("saves the private copy under the job's name", async () => {
     return Promise.resolve(new Response("gz", { status: 200, headers: { "Content-Type": "application/gzip" } }));
   };
   await user.click(button);
-  await dialog.findByText("Saved export-5-private.jsonl.gz.");
+  await screen.findByText("Saved export-5-private.jsonl.gz.");
   expect(downloads[0].headers.Authorization).toBe("JWT tok");
   expect(downloads[0].url).toMatch(/\/hub\/exports\/5\/private_copy\/$/);
   expect(saved[0].name).toBe("export-5-private.jsonl.gz");
 });
 
 it("says so when there is no private copy to download", async () => {
-  const { user, dialog } = await open({
+  const { user } = await open({
     jobs: [builtOf()],
     routes: { "GET /hub/exports/5/private_copy/": { status: 404, body: { message: "Not found." } } },
   });
-  await user.click(await dialog.findByRole("button", { name: "Download the private copy" }));
-  expect(await dialog.findByText("Not found.")).toBeInTheDocument();
+  await user.click(await screen.findByRole("button", { name: "Download the private copy" }));
+  expect(await screen.findByText("Not found.")).toBeInTheDocument();
   expect(saved).toHaveLength(0);
 });
 
 it("an Admin reads the exports but neither builds one nor takes the private copy", async () => {
-  const { user, dialog } = await open({ role: 6, jobs: [builtOf()] });
-  await dialog.findByRole("region", { name: "Consent" });
-  expect(dialog.queryByRole("button", { name: "Download the private copy" })).not.toBeInTheDocument();
+  const { user } = await open({ role: 6, jobs: [builtOf()] });
+  await screen.findByRole("region", { name: "Consent" });
+  expect(screen.queryByRole("button", { name: "Download the private copy" })).not.toBeInTheDocument();
   await user.click(tab("New export"));
-  expect(dialog.getByText(/Only the organisation's owner can build an export/)).toBeInTheDocument();
-  expect(dialog.queryByRole("button", { name: "Build the export" })).not.toBeInTheDocument();
-  expect(dialog.queryByRole("textbox", { name: /^Repository name/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/Only the organisation's owner can build an export/)).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Build the export" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("textbox", { name: /^Repository name/ })).not.toBeInTheDocument();
 });
 
 it("says that export is not switched on when the server has no namespace", async () => {
-  const { dialog } = await open({ options: optionsOf({ namespaces: [] }) });
-  expect(await dialog.findByText("Export to Hugging Face is not switched on")).toBeInTheDocument();
-  expect(dialog.queryByRole("button", { name: "Build the export" })).not.toBeInTheDocument();
+  await open({ options: optionsOf({ namespaces: [] }) });
+  expect(await screen.findByText("Export to Hugging Face is not switched on")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Build the export" })).not.toBeInTheDocument();
   expect(tab("Left-out people")).toBeInTheDocument();
 });
 
@@ -311,21 +312,21 @@ it.each([
   [400, "A name to credit belongs to a person on the exclusion list."],
   [429, "Request was throttled. Expected available in 30 seconds."],
 ])("shows the server's refusal %i and keeps what was entered", async (status, message) => {
-  const { user, dialog } = await open({
+  const { user } = await open({
     routes: { "POST /hub/exports/": { status, body: status === 429 ? { detail: message } : { message } } },
   });
-  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  await screen.findByRole("textbox", { name: /^Repository name/ });
   await user.type(nameBox(), "keep-or-drop");
   await user.click(consent());
   await user.click(build());
-  expect(await dialog.findByRole("alert")).toHaveTextContent(message);
+  expect(await screen.findByRole("alert")).toHaveTextContent(message);
   expect(nameBox()).toHaveValue("keep-or-drop");
   expect(consent()).toBeChecked();
 });
 
 it("reads the statement again when it changed", async () => {
   let version = 1;
-  const { user, dialog } = await open({
+  const { user } = await open({
     options: () => ({ body: optionsOf({ consent: { statement_version: version, statement: STATEMENT } }) }),
     routes: {
       "POST /hub/exports/": () => {
@@ -334,91 +335,91 @@ it("reads the statement again when it changed", async () => {
       },
     },
   });
-  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  await screen.findByRole("textbox", { name: /^Repository name/ });
   await user.type(nameBox(), "keep-or-drop");
   await user.click(consent());
   await user.click(build());
-  await dialog.findByText("The statement to confirm has changed: read it again.");
+  await screen.findByText("The statement to confirm has changed: read it again.");
   await waitFor(() => expect(asked("/options/")).toHaveLength(2));
   expect(consent()).not.toBeChecked();
 });
 
 it("asks for the licences again when the community wrote the texts", async () => {
   const own = { own_texts: 12, licensing: PRIVATE_ONLY };
-  const { user, dialog } = await open({
+  const { user } = await open({
     options: ({ url }) => ({
       body: optionsOf(url.includes("community_texts=true") ? { own_texts: 12, licensing: COMMUNITY } : own),
     }),
   });
-  expect(await dialog.findByText("Private only: no licence will be stated.")).toBeInTheDocument();
-  expect(dialog.getByText(PRIVATE_ONLY.reasons[0])).toBeInTheDocument();
-  await user.click(dialog.getByRole("checkbox", { name: /12 texts that are not from Hugging Face/ }));
-  expect(await dialog.findByRole("radio", { name: "cc-by-nc-4.0" })).toBeChecked();
-  expect(dialog.getByText(COMMUNITY.reasons[0])).toBeInTheDocument();
+  expect(await screen.findByText("Private only: no licence will be stated.")).toBeInTheDocument();
+  expect(screen.getByText(PRIVATE_ONLY.reasons[0])).toBeInTheDocument();
+  await user.click(screen.getByRole("checkbox", { name: /12 texts that are not from Hugging Face/ }));
+  expect(await screen.findByRole("radio", { name: "cc-by-nc-4.0" })).toBeChecked();
+  expect(screen.getByText(COMMUNITY.reasons[0])).toBeInTheDocument();
 });
 
 it("does not ask for a build of a project with nothing finished", async () => {
-  const { dialog } = await open({ options: optionsOf({ finished_tasks: 0, sources: [] }) });
-  expect(await dialog.findByText(/No finished task with a final answer yet/)).toBeInTheDocument();
+  await open({ options: optionsOf({ finished_tasks: 0, sources: [] }) });
+  expect(await screen.findByText(/No finished task with a final answer yet/)).toBeInTheDocument();
   expect(build()).toHaveAttribute("aria-disabled", "true");
 });
 
 it("says what the server said when the options cannot be read, and can ask again", async () => {
   let fail = true;
-  const { user, dialog } = await open({
+  const { user } = await open({
     options: () =>
       fail ? { status: 400, body: { message: "Only a project with custom questions can be exported." } } : { body: optionsOf() },
   });
-  expect(await dialog.findByText("Only a project with custom questions can be exported.")).toBeInTheDocument();
+  expect(await screen.findByText("Only a project with custom questions can be exported.")).toBeInTheDocument();
   fail = false;
-  await user.click(dialog.getByRole("button", { name: "Try again" }));
-  expect(await dialog.findByRole("textbox", { name: /^Repository name/ })).toBeInTheDocument();
+  await user.click(screen.getByRole("button", { name: "Try again" }));
+  expect(await screen.findByRole("textbox", { name: /^Repository name/ })).toBeInTheDocument();
 });
 
 describe("the exclusion list", () => {
   const listed = pageOf([exclusionOf(), exclusionOf({ id: 8, organization_id: 7, user: { id: 90, name: "Other Org" } })]);
 
   it("shows who is left out, only of this organisation, and warns what a new version can reveal", async () => {
-    const { user, dialog } = await open({ routes: { "GET /hub/exclusions/": { body: listed } } });
+    const { user } = await open({ routes: { "GET /hub/exclusions/": { body: listed } } });
     await user.click(tab("Left-out people"));
-    const list = await dialog.findByRole("list", { name: "People left out of every export" });
+    const list = await screen.findByRole("list", { name: "People left out of every export" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByText("Ratan Tripura")).toBeInTheDocument();
     expect(within(list).getByText(/Asked not to be included/)).toBeInTheDocument();
-    expect(dialog.getByText(/can reveal who it was/)).toBeInTheDocument();
+    expect(screen.getByText(/can reveal who it was/)).toBeInTheDocument();
   });
 
   it("adds a member with a reason", async () => {
-    const { user, dialog } = await open({
+    const { user } = await open({
       routes: { "POST /hub/exclusions/": { status: 201, body: exclusionOf({ id: 4, user: { id: 22, name: "Mina Reang" } }) } },
     });
     await user.click(tab("Left-out people"));
-    const person = await dialog.findByRole("combobox", { name: "Person" });
+    const person = await screen.findByRole("combobox", { name: "Person" });
     await user.type(person, "Mina");
     await user.click(await screen.findByRole("option", { name: /Mina Reang/ }));
-    await user.type(dialog.getByRole("textbox", { name: /^Reason/ }), "Said no on the phone");
-    await user.click(dialog.getByRole("button", { name: "Add to the list" }));
+    await user.type(screen.getByRole("textbox", { name: /^Reason/ }), "Said no on the phone");
+    await user.click(screen.getByRole("button", { name: "Add to the list" }));
     await waitFor(() => expect(sent("POST")).toHaveLength(1));
     expect(sent("POST")[0].body).toEqual({ user_id: 22, reason: "Said no on the phone" });
-    expect(await dialog.findByText("Mina Reang was added to the list.")).toBeInTheDocument();
+    expect(await screen.findByText("Mina Reang was added to the list.")).toBeInTheDocument();
     expect(asked("/hub/exclusions/?")).toHaveLength(2);
   });
 
   it("asks before someone is taken off the list", async () => {
-    const { user, dialog } = await open({
+    const { user } = await open({
       routes: {
         "GET /hub/exclusions/": { body: pageOf([exclusionOf()]) },
         "DELETE /hub/exclusions/3/": { status: 204, body: null },
       },
     });
     await user.click(tab("Left-out people"));
-    await user.click(await dialog.findByRole("button", { name: "Remove Ratan Tripura" }));
+    await user.click(await screen.findByRole("button", { name: "Remove Ratan Tripura" }));
     const ask = within(screen.getByRole("dialog", { name: /Take Ratan Tripura off the list/ }));
     expect(ask.getByText(/can reveal who it was/)).toBeInTheDocument();
     await user.click(ask.getByRole("button", { name: "Keep on the list" }));
     expect(sent("DELETE")).toHaveLength(0);
 
-    await user.click(await dialog.findByRole("button", { name: "Remove Ratan Tripura" }));
+    await user.click(await screen.findByRole("button", { name: "Remove Ratan Tripura" }));
     await user.click(screen.getByRole("button", { name: "Take off the list" }));
     await waitFor(() => expect(sent("DELETE")).toHaveLength(1));
     expect(sent("DELETE")[0].url).toMatch(/\/hub\/exclusions\/3\/$/);
@@ -426,7 +427,7 @@ describe("the exclusion list", () => {
 
   it("reads the open export again after the list changed, so that it shows as out of date", async () => {
     let stale = [];
-    const { user, dialog } = await open({
+    const { user } = await open({
       jobs: [builtOf()],
       routes: {
         "GET /hub/exports/5/": () => ({ body: builtOf({ stale }) }),
@@ -436,13 +437,13 @@ describe("the exclusion list", () => {
         },
       },
     });
-    await dialog.findByRole("region", { name: "Consent" });
+    await screen.findByRole("region", { name: "Consent" });
     await user.click(tab("Left-out people"));
-    await user.type(await dialog.findByRole("combobox", { name: "Person" }), "Ratan");
+    await user.type(await screen.findByRole("combobox", { name: "Person" }), "Ratan");
     await user.click(await screen.findByRole("option", { name: /Ratan Tripura/ }));
-    await user.click(dialog.getByRole("button", { name: "Add to the list" }));
-    await dialog.findByText("Ratan Tripura was added to the list.");
+    await user.click(screen.getByRole("button", { name: "Add to the list" }));
+    await screen.findByText("Ratan Tripura was added to the list.");
     await user.click(tab("Exports"));
-    expect(await dialog.findByText("This export may no longer go out")).toBeInTheDocument();
+    expect(await screen.findByText("This export may no longer go out")).toBeInTheDocument();
   });
 });

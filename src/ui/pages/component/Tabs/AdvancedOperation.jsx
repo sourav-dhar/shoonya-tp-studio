@@ -51,6 +51,7 @@ import LoginAPI from "../../../../redux/actions/api/UserManagement/Login";
 import GetSaveButtonAPI from "../../../../redux/actions/api/ProjectDetails/EditUpdate";
 import { FormControlLabel } from "@mui/material";
 import { DownloadAnswers, ExportAnswers } from "../../container/Project/CustomAnswers";
+import HubExportButton from "../../container/HubExport/HubExportButton";
 
 
 const ProgressType = [
@@ -720,6 +721,16 @@ const getPullNewDataAPI = async () => {
               />
             )}
           </Grid>
+          {isCustomProject && (
+            <Grid item xs={12}>
+              <HubExportButton
+                key={id}
+                projectId={id}
+                projectTitle={ProjectDetails.title}
+                organizationId={ProjectDetails.organization_id}
+              />
+            </Grid>
+          )}
           <Grid item xs={12}>
             <DeleteProjectTasks />
           </Grid>
