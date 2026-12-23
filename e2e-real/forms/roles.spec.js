@@ -11,7 +11,7 @@ const { createDataset, uploadCsv } = require("./support/owner");
 const { createProject, addMember, publish, openSettings, pull } = require("./support/project");
 const s = require("./support/annotate");
 const { FORM } = require("./support/form");
-const { records, byRecord, taskIds } = require("./support/data");
+const { records, byRecord, taskIds, storedRows } = require("./support/data");
 
 const CSV = path.join(__dirname, "fixtures", "review.csv");
 const NOT_AVAILABLE = "Not available for your role";
@@ -50,10 +50,11 @@ test("set up: a project with two annotators per record", async ({ as }) => {
   projectId = await newProject(owner, "Gate two annotators", { annotators: 2 });
   await addMember(owner, projectId, "Annotators", "annotator");
   await addMember(owner, projectId, "Annotators", "photo");
+  await addMember(owner, projectId, "Reviewers", "reviewer");
   await publish(owner, projectId);
 });
 
-test("M1-10: the second annotator sees nothing of the first; finished tasks without one final answer are reported", async ({ as }) => {
+test("M1-10: two annotators agree and disagree, see nothing of each other, and the reviewer decides", async ({ as }) => {
   const first = await as("annotator");
   await pull(first, projectId);
   const tasks = await taskIds(projectId, rows);
@@ -76,23 +77,33 @@ test("M1-10: the second annotator sees nothing of the first; finished tasks with
   await s.ready(second, "kothaono");
   await expect(s.screen(second).locator("input:checked")).toHaveCount(0);
   await expect(s.screen(second)).not.toContainText("first says");
-  await expect(s.screen(second).locator("textarea").first()).toHaveValue("");
+  await expect(s.textBox(second)).toHaveValue("");
   const seen = await api("photo", "GET", `/task/${tasks["s-plain"]}/annotations/`);
   expect(JSON.stringify(seen.body)).not.toContain("first says");
   await answer(second, "s-plain", "kothaono", "4", "first says"); // agreeing
-  await second.goto(`/#/projects/${projectId}/task/${tasks["s-reject"]}`);
-  await s.ready(second, "Kailashahar");
-  // disagreeing, on a record of their own
-  await s.pick(second, "Keep");
-  await s.pick(second, "1");
-  expect((await s.update(second)).status).toBe(200);
-  await second.waitForLoadState("load");
+  await answer(second, "s-change", "Ambassa", "1", "the second differs"); // disagreeing
 
   const owner = await as("owner");
   await openSettings(owner, projectId);
   await owner.getByRole("button", { name: "Download JSONL" }).click();
-  // s-plain has both answers and no final one; nothing else is finished
-  await expect(owner.getByRole("alert")).toContainText("1 finished task has no final answer");
+  // annotated by both and not yet reviewed: there is no final answer to give
+  await expect(owner.getByRole("alert")).toContainText("No finished task with a final answer to download.");
+
+  const reviewer = await as("reviewer");
+  await pull(reviewer, projectId, "Review Tasks");
+  await reviewer.goto(`/#/projects/${projectId}/review/${tasks["s-change"]}`);
+  await s.ready(reviewer, "Ambassa");
+  await s.pick(reviewer, "3");
+  expect((await s.accept(reviewer, "with Major Changes")).status).toBe(200);
+  await reviewer.waitForLoadState("load");
+
+  await openSettings(owner, projectId);
+  const [file] = await Promise.all([
+    owner.waitForEvent("download"),
+    owner.getByRole("button", { name: "Download JSONL" }).click(),
+  ]);
+  const out = fs.readFileSync(await file.path(), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+  expect(out.map((row) => [row.external_id, row.stage, row.answers.quality])).toEqual([["s-change", "reviewed", 3]]);
 });
 
 test("M1-11: two people pull at the same moment and no record is given beyond its overlap", async ({ as }) => {
@@ -103,14 +114,18 @@ test("M1-11: two people pull at the same moment and no record is given beyond it
   await publish(owner, id);
   const first = await as("annotator");
   const second = await as("photo");
+  // taskIds lists unassigned tasks: read before the pull
+  const ids = await taskIds(id, rows);
   await Promise.all([pull(first, id), pull(second, id)]).catch((error) => {
     // one of the two may be told to try again; what matters is what was given
     test.info().annotations.push({ type: "pull", description: error.message.slice(0, 200) });
   });
-  const taken = {};
-  for (const key of ["annotator", "photo"]) {
-    const { body } = await api(key, "GET", `/task/?project_id=${id}&page=1&records=100&annotation_status=%5B%27unlabeled%27%5D`);
-    taken[key] = (body.result || []).map((task) => task.id);
+  // who holds a row on each task: what the server stored, not what either screen says
+  const taken = { annotator: [], photo: [] };
+  for (const task of Object.values(ids)) {
+    for (const row of await storedRows(task)) {
+      for (const key of Object.keys(taken)) if (row.completed_by === manifest().users[key]) taken[key].push(task);
+    }
   }
   const both = taken.annotator.filter((task) => taken.photo.includes(task));
   expect(both, JSON.stringify(taken)).toEqual([]);
