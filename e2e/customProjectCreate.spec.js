@@ -87,6 +87,10 @@ async function chooseData(page) {
   await pickAfter(page, "Select Sampling Type:", "Full");
 }
 
+/**
+ * Waits for the preview to be drawn (on the phone, switches it on first). Do this before pressing anything below it:
+ * Label Studio loads after Create turns on and pushes the button down, so a press at the old place reaches nothing.
+ */
 async function showPreview(page) {
   const toggle = preview(page).getByRole("checkbox", { name: "Show preview" });
   if (page.viewportSize().width < 900) await pressAt(page, toggle);
@@ -154,6 +158,7 @@ test("the Admin role is told why the server does not create the project", async 
   });
   await chooseData(page);
   await useKeepDrop(page);
+  await showPreview(page);
   await expect(createButton(page)).toBeEnabled();
   await pressAt(page, createButton(page));
   await expect(page.getByTestId("custom-create-refusal")).toHaveText(
@@ -172,6 +177,7 @@ test("the server's problems on a create are shown beside their controls", async 
   });
   await chooseData(page);
   await useKeepDrop(page);
+  await showPreview(page);
   await expect(createButton(page)).toBeEnabled();
   await pressAt(page, createButton(page));
   await expect(page.getByTestId("custom-create-refusal")).toContainText("The project was not created.");

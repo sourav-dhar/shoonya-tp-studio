@@ -206,9 +206,20 @@ it("keeps Create disabled until the server takes the form", async () => {
   await screen.findByText("Form title: Too short.", {}, { timeout: 3000 });
   expect(createButton()).toBeDisabled();
 
+  // the next answer is held back: the page asks 800 ms after the typing stops, which a slow run can spend inside
+  // user.type, so an answer that comes at once may have turned Create on before the line that looks at it
   answer = { body: VALID };
+  const send = global.fetch;
+  let release;
+  global.fetch = (input, init) =>
+    String(input).includes("/projects/schema/preview/")
+      ? new Promise((resolve) => (release = () => resolve(send(input, init))))
+      : send(input, init);
   await user.type(screen.getByText("Form title", { selector: "label" }).control, "!");
   expect(createButton()).toBeDisabled();
+  await waitFor(() => expect(release).toBeDefined(), { timeout: 3000 });
+  expect(createButton()).toBeDisabled();
+  await act(async () => release());
   await enabled();
 });
 
