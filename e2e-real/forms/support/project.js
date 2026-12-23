@@ -31,7 +31,7 @@ async function createProject(page, { workspaceId, datasetId, title, form, stage,
  */
 async function openProject(page, projectId) {
   await page.goto(`/#/projects/${projectId}`);
-  await expect(page.getByText("CustomAnnotation", { exact: true })).toBeVisible({ timeout: 30000 });
+  await expect(page.getByRole("paragraph").filter({ hasText: /^CustomAnnotation$/ })).toBeVisible({ timeout: 30000 });
 }
 
 /** Adds one person on the Annotators, Reviewers or Super Checkers tab. */
@@ -60,15 +60,23 @@ async function publish(page, projectId) {
   expect((await published).status()).toBe(200);
 }
 
-/** Pulls up to 15 tasks with the list's own buttons, from the tab of the person's work. */
-async function pull(page, projectId, tab) {
+/** Gets the list's own pull buttons ready. The returned function presses "Pull New Batch" and gives the answer. */
+async function readyToPull(page, projectId, tab) {
   await openProject(page, projectId);
   if (tab) await page.getByRole("tab", { name: tab, exact: true }).click();
   const panel = page.locator('[role="tabpanel"]:visible').first();
   await choose(page, panel.getByRole("button", { name: /^Pull Size/ }), "15");
-  const pulled = page.waitForResponse((r) => r.request().method() === "POST" && /\/projects\/\d+\/assign_new/.test(r.url()));
-  await panel.getByRole("button", { name: "Pull New Batch" }).click();
-  expect((await pulled).status()).toBe(200);
+  return async () => {
+    const pulled = page.waitForResponse((r) => r.request().method() === "POST" && /\/projects\/\d+\/assign_new/.test(r.url()));
+    await panel.getByRole("button", { name: "Pull New Batch" }).click();
+    return pulled;
+  };
 }
 
-module.exports = { createProject, addMember, openSettings, publish, pull };
+/** Pulls up to 15 tasks with the list's own buttons, from the tab of the person's work. */
+async function pull(page, projectId, tab) {
+  const press = await readyToPull(page, projectId, tab);
+  expect((await press()).status()).toBe(200);
+}
+
+module.exports = { createProject, addMember, openSettings, publish, pull, readyToPull };

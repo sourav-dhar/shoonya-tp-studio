@@ -8,7 +8,7 @@ const { test, expect, read, runId } = require("./support/test");
 const { API, manifest } = require("../support/accounts");
 const { apiToken } = require("../support/login");
 const { createDataset, uploadCsv } = require("./support/owner");
-const { createProject, addMember, publish, openSettings, pull } = require("./support/project");
+const { createProject, addMember, publish, openSettings, pull, readyToPull } = require("./support/project");
 const s = require("./support/annotate");
 const { FORM } = require("./support/form");
 const { records, byRecord, taskIds, storedRows } = require("./support/data");
@@ -116,10 +116,13 @@ test("M1-11: two people pull at the same moment and no record is given beyond it
   const second = await as("photo");
   // taskIds lists unassigned tasks: read before the pull
   const ids = await taskIds(id, rows);
-  await Promise.all([pull(first, id), pull(second, id)]).catch((error) => {
-    // one of the two may be told to try again; what matters is what was given
-    test.info().annotations.push({ type: "pull", description: error.message.slice(0, 200) });
-  });
+  // both screens ready first, so that the two presses are sent together
+  const presses = [await readyToPull(first, id), await readyToPull(second, id)];
+  const answers = await Promise.all(presses.map((press) => press()));
+  const said = await Promise.all(answers.map(async (r) => `${r.status()} ${(await r.json()).message}`));
+  test.info().annotations.push({ type: "pulls", description: said.join(" | ") });
+  // one of the two may be told to try again, never given the same record
+  expect(answers.some((r) => r.status() === 200), said.join(" | ")).toBe(true);
   // who holds a row on each task: what the server stored, not what either screen says
   const taken = { annotator: [], photo: [] };
   for (const task of Object.values(ids)) {
