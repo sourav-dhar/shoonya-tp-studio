@@ -1,0 +1,448 @@
+/**
+ * Export to Hugging Face, the preparation (card P5-4a): what is asked for, what the build reports before anything
+ * could go out, the private copy and the exclusion list. There is no publishing yet (P5-3b, P5-4b).
+ */
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import renderWithProviders from "../../../../test-utils/renderWithProviders";
+import { mockHttp } from "../../../../test-utils/http";
+import HubExportButton from "./HubExportButton";
+import {
+  COMMUNITY,
+  MEMBERS,
+  PRIVATE_ONLY,
+  STATEMENT,
+  builtOf,
+  exclusionOf,
+  jobOf,
+  listedOf,
+  optionsOf,
+  pageOf,
+  reportOf,
+} from "./__fixtures__/exports";
+
+let http;
+let saved;
+
+beforeEach(() => {
+  saved = [];
+  localStorage.setItem("shoonya_access_token", "tok");
+  window.URL.createObjectURL = jest.fn((blob) => {
+    saved.push({ blob });
+    return "blob:file";
+  });
+  window.URL.revokeObjectURL = jest.fn();
+  jest.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function click() {
+    saved[saved.length - 1].name = this.getAttribute("download");
+  });
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+  localStorage.clear();
+  http.restore();
+});
+
+const sent = (method) => http.calls.filter((call) => call.method === method);
+const asked = (part) => http.calls.filter((call) => call.url.includes(part));
+
+/** The routes of the server: `jobs` newest first, each with its detail. */
+async function open({ role = 5, options = optionsOf(), jobs = [], routes = {} } = {}) {
+  const details = Object.fromEntries(jobs.map((job) => [`GET /hub/exports/${job.id}/`, { body: job }]));
+  http = mockHttp({
+    "GET /hub/exports/options/*": typeof options === "function" ? options : { body: options },
+    "GET /hub/exports/": { body: pageOf(jobs.map(listedOf)) },
+    "GET /hub/exclusions/": { body: pageOf([]) },
+    "GET /organizations/2/users/": { body: MEMBERS },
+    ...details,
+    ...routes,
+  });
+  const user = userEvent.setup();
+  renderWithProviders(<HubExportButton projectId="9" projectTitle="Keep or drop" organizationId={2} />, {
+    role,
+    user: { organization: { id: 2, title: "Main" } },
+  });
+  await user.click(screen.getByRole("button", { name: "Export to Hugging Face" }));
+  const dialog = await screen.findByRole("dialog", { name: /Export to Hugging Face/ });
+  return { user, dialog: within(dialog) };
+}
+
+const nameBox = () => screen.getByRole("textbox", { name: /^Repository name/ });
+const consent = () => screen.getByRole("checkbox", { name: STATEMENT });
+const build = () => screen.getByRole("button", { name: "Build the export" });
+const tab = (name) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
+
+it.each([1, 2, 3, 4])("role %i is offered no export", async (role) => {
+  http = mockHttp({});
+  renderWithProviders(<HubExportButton projectId="9" />, { role });
+  expect(screen.queryByRole("button", { name: "Export to Hugging Face" })).not.toBeInTheDocument();
+  expect(http.calls).toHaveLength(0);
+});
+
+it("asks nothing before the button is pressed", () => {
+  http = mockHttp({});
+  renderWithProviders(<HubExportButton projectId="9" />, { role: 5 });
+  expect(http.calls).toHaveLength(0);
+});
+
+it("says from the start that nothing is sent to Hugging Face, and has no button to publish", async () => {
+  const { dialog } = await open();
+  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  expect(dialog.getByText(/Nothing is sent to Hugging Face/)).toBeInTheDocument();
+  expect(dialog.queryByRole("button", { name: /publish|push|upload/i })).not.toBeInTheDocument();
+});
+
+it("shows the statement to confirm and sends exactly what was chosen, once", async () => {
+  const { user, dialog } = await open({
+    routes: { "POST /hub/exports/": { status: 201, body: jobOf() }, "GET /hub/exports/5/": { body: builtOf() } },
+  });
+  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  await user.type(nameBox(), "keep-or-drop");
+  expect(consent()).not.toBeChecked();
+  expect(build()).toHaveAttribute("aria-disabled", "true");
+  await user.click(build());
+  expect(sent("POST")).toHaveLength(0);
+
+  await user.click(dialog.getByRole("checkbox", { name: /Leave out .*Collector's note/ }));
+  await user.click(dialog.getByRole("checkbox", { name: /numbered codes/i }));
+  await user.type(dialog.getByRole("textbox", { name: /^Names to credit/ }), "Asha Debbarma{Enter}Mina Reang");
+  await user.click(consent());
+  await user.click(build());
+
+  await waitFor(() => expect(sent("POST")).toHaveLength(1));
+  expect(sent("POST")[0].url).toMatch(/\/hub\/exports\/$/);
+  expect(sent("POST")[0].body).toEqual({
+    project_id: 9,
+    repo_name: "keep-or-drop",
+    namespace: "tripura-data",
+    consent: { confirmed: true, statement_version: 1 },
+    options: {
+      annotator_codes: true,
+      remove_contacts: true,
+      leave_out_guidance: false,
+      community_texts: false,
+      leave_out_fields: ["note"],
+      credit_names: ["Asha Debbarma", "Mina Reang"],
+      license: "cc-by-4.0",
+    },
+  });
+  // the job that was made is shown, under Exports
+  expect(tab("Exports")).toHaveAttribute("aria-selected", "true");
+  expect(dialog.getByRole("heading", { name: "tripura-data/keep-or-drop" })).toBeInTheDocument();
+});
+
+it("says what is wrong with a repository name and sends nothing", async () => {
+  const { user, dialog } = await open();
+  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  await user.type(nameBox(), "bad name");
+  await user.click(consent());
+  await user.click(build());
+  expect(nameBox()).toHaveAccessibleDescription(/letters, digits/);
+  expect(nameBox()).toHaveFocus();
+  expect(sent("POST")).toHaveLength(0);
+});
+
+it("offers the repository the project was last exported into", async () => {
+  await open({ options: optionsOf({ repositories: ["tripura-data/old-name"], namespaces: ["tripura-data", "lab"] }) });
+  await waitFor(() => expect(nameBox()).toHaveValue("old-name"));
+  expect(screen.getByRole("combobox", { name: /Namespace/ })).toHaveTextContent("tripura-data");
+});
+
+it("watches a build until it is ready to review", async () => {
+  jest.useFakeTimers();
+  const states = [jobOf({ state: "building" }), builtOf()];
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  http = mockHttp({
+    "GET /hub/exports/options/*": { body: optionsOf() },
+    "GET /hub/exports/": { body: pageOf([listedOf(jobOf())]) },
+    "GET /hub/exports/5/": () => ({ body: states.length > 1 ? states.shift() : states[0] }),
+  });
+  renderWithProviders(<HubExportButton projectId="9" />, { role: 5 });
+  await user.click(screen.getByRole("button", { name: "Export to Hugging Face" }));
+  expect(await screen.findByRole("progressbar")).toBeInTheDocument();
+  await act(async () => {
+    jest.advanceTimersByTime(2000);
+  });
+  await act(async () => {
+    jest.advanceTimersByTime(3000);
+  });
+  expect(await screen.findByRole("heading", { name: "Words from your form that go out" })).toBeInTheDocument();
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  const before = asked("/hub/exports/5/").length;
+  await act(async () => {
+    jest.advanceTimersByTime(60000);
+  });
+  expect(asked("/hub/exports/5/")).toHaveLength(before);
+});
+
+it("shows what goes out and what was left out, the form's words as plain text", async () => {
+  const report = reportOf({
+    warnings: ["2 rows were left out: their source is private or gated, or cannot be shown to be public."],
+    left_out_fields: ["note"],
+  });
+  const { dialog } = await open({ jobs: [builtOf({ report })] });
+  const words = await dialog.findByRole("region", { name: "Words from your form that go out" });
+  expect(within(words).getByText(/<script>window.__pwned=1<\/script>/)).toBeInTheDocument();
+  expect(within(words).getByText("Keep it? [a link](https://example.invalid/)")).toBeInTheDocument();
+  expect(within(words).queryByRole("link")).not.toBeInTheDocument();
+  // eslint-disable-next-line testing-library/no-node-access
+  expect(document.querySelector("script")).toBeNull();
+  expect(within(words).getByText("Question “keep”: option “keep”, label")).toBeInTheDocument();
+
+  const left = dialog.getByRole("list", { name: "What was left out" });
+  expect(within(left).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+    "3 finished tasks with no final answer",
+    "1 task of a withdrawn record",
+    "2 tasks that someone on the exclusion list worked on",
+    "Fields: note",
+    "2 e-mail addresses and 1 phone number, taken out of the texts",
+  ]);
+  expect(dialog.getByText("40 rows")).toBeInTheDocument();
+  expect(dialog.getByText(/cannot be shown to be public/)).toBeInTheDocument();
+  expect(dialog.getByText("a person's name, a postal address")).toBeInTheDocument();
+});
+
+it("states the licence and why, and that every export is private first", async () => {
+  const licensing = { ...COMMUNITY, license: "cc-by-nc-4.0" };
+  const { dialog } = await open({ jobs: [builtOf({ report: reportOf({ licensing }) })] });
+  const section = within(await dialog.findByRole("region", { name: "Licence and visibility" }));
+  expect(section.getByText("cc-by-nc-4.0")).toBeInTheDocument();
+  expect(section.getByText(COMMUNITY.reasons[0])).toBeInTheDocument();
+  expect(section.getByText(licensing.covers)).toBeInTheDocument();
+  expect(section.getByText(/Private\. Publishing, when it arrives, can make it gated at most\./)).toBeInTheDocument();
+});
+
+it("an export with no licence to choose is private only", async () => {
+  const licensing = { ...PRIVATE_ONLY, license: null };
+  const { dialog } = await open({ jobs: [builtOf({ report: reportOf({ licensing }) })] });
+  const section = within(await dialog.findByRole("region", { name: "Licence and visibility" }));
+  expect(section.getByText("None stated: private only")).toBeInTheDocument();
+  expect(section.getByText("Private only.")).toBeInTheDocument();
+});
+
+it("shows who confirmed the statement", async () => {
+  const { dialog } = await open({ jobs: [builtOf()] });
+  const section = within(await dialog.findByRole("region", { name: "Consent" }));
+  expect(section.getByText(STATEMENT)).toBeInTheDocument();
+  expect(section.getByText(/Asha Debbarma/)).toBeInTheDocument();
+});
+
+it("warns that an out of date export may not go out", async () => {
+  const why = "Someone was added to the exclusion list after this export was built: build it again.";
+  const job = builtOf({ stale: [why], report: reportOf({ warnings: [why] }) });
+  const { dialog } = await open({ jobs: [job] });
+  expect(await dialog.findByText("This export may no longer go out")).toBeInTheDocument();
+  expect(dialog.getAllByText(why)).toHaveLength(1);
+});
+
+it("says why a build failed", async () => {
+  const job = jobOf({ state: "failed", error_message: "No finished task with a final answer to export." });
+  const { dialog } = await open({ jobs: [job] });
+  expect(await dialog.findByRole("alert")).toHaveTextContent("No finished task with a final answer to export.");
+  expect(dialog.queryByRole("region", { name: "Words from your form that go out" })).not.toBeInTheDocument();
+});
+
+it("says that the built files have expired", async () => {
+  const { dialog } = await open({ jobs: [builtOf({ files_until: "2020-01-08T00:00:00Z" })] });
+  expect(await dialog.findByText(/The built files expired on/)).toBeInTheDocument();
+  expect(dialog.getAllByText("Files expired").length).toBeGreaterThan(0);
+  // the private copy is kept in the database: it is still there
+  expect(dialog.getByRole("button", { name: "Download the private copy" })).toBeInTheDocument();
+});
+
+it("lists the earlier exports and shows the one that is chosen", async () => {
+  const older = jobOf({ id: 4, state: "failed", repo_id: "tripura-data/first-try", error_message: "It failed." });
+  const { user, dialog } = await open({ jobs: [builtOf(), older] });
+  await dialog.findByRole("region", { name: "Consent" });
+  await user.click(dialog.getByRole("button", { name: /first-try/ }));
+  expect(await dialog.findByText("It failed.")).toBeInTheDocument();
+  expect(dialog.queryByRole("region", { name: "Consent" })).not.toBeInTheDocument();
+  expect(dialog.getByRole("button", { name: /first-try/ })).toHaveAttribute("aria-current", "true");
+});
+
+it("saves the private copy under the job's name", async () => {
+  const { user, dialog } = await open({ jobs: [builtOf()] });
+  const button = await dialog.findByRole("button", { name: "Download the private copy" });
+  const before = global.fetch;
+  const downloads = [];
+  global.fetch = (url, init) => {
+    if (!String(url).includes("private_copy")) return before(url, init);
+    downloads.push({ url: String(url), ...init });
+    return Promise.resolve(new Response("gz", { status: 200, headers: { "Content-Type": "application/gzip" } }));
+  };
+  await user.click(button);
+  await dialog.findByText("Saved export-5-private.jsonl.gz.");
+  expect(downloads[0].headers.Authorization).toBe("JWT tok");
+  expect(downloads[0].url).toMatch(/\/hub\/exports\/5\/private_copy\/$/);
+  expect(saved[0].name).toBe("export-5-private.jsonl.gz");
+});
+
+it("says so when there is no private copy to download", async () => {
+  const { user, dialog } = await open({
+    jobs: [builtOf()],
+    routes: { "GET /hub/exports/5/private_copy/": { status: 404, body: { message: "Not found." } } },
+  });
+  await user.click(await dialog.findByRole("button", { name: "Download the private copy" }));
+  expect(await dialog.findByText("Not found.")).toBeInTheDocument();
+  expect(saved).toHaveLength(0);
+});
+
+it("an Admin reads the exports but neither builds one nor takes the private copy", async () => {
+  const { user, dialog } = await open({ role: 6, jobs: [builtOf()] });
+  await dialog.findByRole("region", { name: "Consent" });
+  expect(dialog.queryByRole("button", { name: "Download the private copy" })).not.toBeInTheDocument();
+  await user.click(tab("New export"));
+  expect(dialog.getByText(/Only the organisation's owner can build an export/)).toBeInTheDocument();
+  expect(dialog.queryByRole("button", { name: "Build the export" })).not.toBeInTheDocument();
+  expect(dialog.queryByRole("textbox", { name: /^Repository name/ })).not.toBeInTheDocument();
+});
+
+it("says that export is not switched on when the server has no namespace", async () => {
+  const { dialog } = await open({ options: optionsOf({ namespaces: [] }) });
+  expect(await dialog.findByText("Export to Hugging Face is not switched on")).toBeInTheDocument();
+  expect(dialog.queryByRole("button", { name: "Build the export" })).not.toBeInTheDocument();
+  expect(tab("Left-out people")).toBeInTheDocument();
+});
+
+it.each([
+  [503, "The export could not be started. Try again later."],
+  [409, "Another export of your organisation is not finished yet."],
+  [400, "A name to credit belongs to a person on the exclusion list."],
+  [429, "Request was throttled. Expected available in 30 seconds."],
+])("shows the server's refusal %i and keeps what was entered", async (status, message) => {
+  const { user, dialog } = await open({
+    routes: { "POST /hub/exports/": { status, body: status === 429 ? { detail: message } : { message } } },
+  });
+  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  await user.type(nameBox(), "keep-or-drop");
+  await user.click(consent());
+  await user.click(build());
+  expect(await dialog.findByRole("alert")).toHaveTextContent(message);
+  expect(nameBox()).toHaveValue("keep-or-drop");
+  expect(consent()).toBeChecked();
+});
+
+it("reads the statement again when it changed", async () => {
+  let version = 1;
+  const { user, dialog } = await open({
+    options: () => ({ body: optionsOf({ consent: { statement_version: version, statement: STATEMENT } }) }),
+    routes: {
+      "POST /hub/exports/": () => {
+        version = 2;
+        return { status: 400, body: { message: "The statement to confirm has changed: read it again." } };
+      },
+    },
+  });
+  await dialog.findByRole("textbox", { name: /^Repository name/ });
+  await user.type(nameBox(), "keep-or-drop");
+  await user.click(consent());
+  await user.click(build());
+  await dialog.findByText("The statement to confirm has changed: read it again.");
+  await waitFor(() => expect(asked("/options/")).toHaveLength(2));
+  expect(consent()).not.toBeChecked();
+});
+
+it("asks for the licences again when the community wrote the texts", async () => {
+  const own = { own_texts: 12, licensing: PRIVATE_ONLY };
+  const { user, dialog } = await open({
+    options: ({ url }) => ({
+      body: optionsOf(url.includes("community_texts=true") ? { own_texts: 12, licensing: COMMUNITY } : own),
+    }),
+  });
+  expect(await dialog.findByText("Private only: no licence will be stated.")).toBeInTheDocument();
+  expect(dialog.getByText(PRIVATE_ONLY.reasons[0])).toBeInTheDocument();
+  await user.click(dialog.getByRole("checkbox", { name: /12 texts that are not from Hugging Face/ }));
+  expect(await dialog.findByRole("radio", { name: "cc-by-nc-4.0" })).toBeChecked();
+  expect(dialog.getByText(COMMUNITY.reasons[0])).toBeInTheDocument();
+});
+
+it("does not ask for a build of a project with nothing finished", async () => {
+  const { dialog } = await open({ options: optionsOf({ finished_tasks: 0, sources: [] }) });
+  expect(await dialog.findByText(/No finished task with a final answer yet/)).toBeInTheDocument();
+  expect(build()).toHaveAttribute("aria-disabled", "true");
+});
+
+it("says what the server said when the options cannot be read, and can ask again", async () => {
+  let fail = true;
+  const { user, dialog } = await open({
+    options: () =>
+      fail ? { status: 400, body: { message: "Only a project with custom questions can be exported." } } : { body: optionsOf() },
+  });
+  expect(await dialog.findByText("Only a project with custom questions can be exported.")).toBeInTheDocument();
+  fail = false;
+  await user.click(dialog.getByRole("button", { name: "Try again" }));
+  expect(await dialog.findByRole("textbox", { name: /^Repository name/ })).toBeInTheDocument();
+});
+
+describe("the exclusion list", () => {
+  const listed = pageOf([exclusionOf(), exclusionOf({ id: 8, organization_id: 7, user: { id: 90, name: "Other Org" } })]);
+
+  it("shows who is left out, only of this organisation, and warns what a new version can reveal", async () => {
+    const { user, dialog } = await open({ routes: { "GET /hub/exclusions/": { body: listed } } });
+    await user.click(tab("Left-out people"));
+    const list = await dialog.findByRole("list", { name: "People left out of every export" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(list).getByText("Ratan Tripura")).toBeInTheDocument();
+    expect(within(list).getByText(/Asked not to be included/)).toBeInTheDocument();
+    expect(dialog.getByText(/can reveal who it was/)).toBeInTheDocument();
+  });
+
+  it("adds a member with a reason", async () => {
+    const { user, dialog } = await open({
+      routes: { "POST /hub/exclusions/": { status: 201, body: exclusionOf({ id: 4, user: { id: 22, name: "Mina Reang" } }) } },
+    });
+    await user.click(tab("Left-out people"));
+    const person = await dialog.findByRole("combobox", { name: "Person" });
+    await user.type(person, "Mina");
+    await user.click(await screen.findByRole("option", { name: /Mina Reang/ }));
+    await user.type(dialog.getByRole("textbox", { name: /^Reason/ }), "Said no on the phone");
+    await user.click(dialog.getByRole("button", { name: "Add to the list" }));
+    await waitFor(() => expect(sent("POST")).toHaveLength(1));
+    expect(sent("POST")[0].body).toEqual({ user_id: 22, reason: "Said no on the phone" });
+    expect(await dialog.findByText("Mina Reang was added to the list.")).toBeInTheDocument();
+    expect(asked("/hub/exclusions/?")).toHaveLength(2);
+  });
+
+  it("asks before someone is taken off the list", async () => {
+    const { user, dialog } = await open({
+      routes: {
+        "GET /hub/exclusions/": { body: pageOf([exclusionOf()]) },
+        "DELETE /hub/exclusions/3/": { status: 204, body: null },
+      },
+    });
+    await user.click(tab("Left-out people"));
+    await user.click(await dialog.findByRole("button", { name: "Remove Ratan Tripura" }));
+    const ask = within(screen.getByRole("dialog", { name: /Take Ratan Tripura off the list/ }));
+    expect(ask.getByText(/can reveal who it was/)).toBeInTheDocument();
+    await user.click(ask.getByRole("button", { name: "Keep on the list" }));
+    expect(sent("DELETE")).toHaveLength(0);
+
+    await user.click(await dialog.findByRole("button", { name: "Remove Ratan Tripura" }));
+    await user.click(screen.getByRole("button", { name: "Take off the list" }));
+    await waitFor(() => expect(sent("DELETE")).toHaveLength(1));
+    expect(sent("DELETE")[0].url).toMatch(/\/hub\/exclusions\/3\/$/);
+  });
+
+  it("reads the open export again after the list changed, so that it shows as out of date", async () => {
+    let stale = [];
+    const { user, dialog } = await open({
+      jobs: [builtOf()],
+      routes: {
+        "GET /hub/exports/5/": () => ({ body: builtOf({ stale }) }),
+        "POST /hub/exclusions/": () => {
+          stale = ["Someone was added to the exclusion list after this export was built: build it again."];
+          return { status: 201, body: exclusionOf() };
+        },
+      },
+    });
+    await dialog.findByRole("region", { name: "Consent" });
+    await user.click(tab("Left-out people"));
+    await user.type(await dialog.findByRole("combobox", { name: "Person" }), "Ratan");
+    await user.click(await screen.findByRole("option", { name: /Ratan Tripura/ }));
+    await user.click(dialog.getByRole("button", { name: "Add to the list" }));
+    await dialog.findByText("Ratan Tripura was added to the list.");
+    await user.click(tab("Exports"));
+    expect(await dialog.findByText("This export may no longer go out")).toBeInTheDocument();
+  });
+});
