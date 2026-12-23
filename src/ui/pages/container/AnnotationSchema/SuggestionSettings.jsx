@@ -74,7 +74,7 @@ const SuggestionSettings = ({ state, question, update, locked }) => {
       )}
       {!locked && from && (
         <Typography variant="body2" sx={{ mt: 1 }}>
-          {`Once someone has annotated, these two lists are locked, ${ALSO_FIXED[type]}.`}
+          {`Once someone has annotated, these two lists are locked and ${ALSO_FIXED[type]}.`}
         </Typography>
       )}
     </Box>

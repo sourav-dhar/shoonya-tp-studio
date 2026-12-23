@@ -215,6 +215,12 @@ test("a fixed project type asks for no suggestions", async ({ page }) => {
   expect(asked).toEqual([]);
 });
 
+// from the top of the page, where the app's fixed header covers nothing
+async function shot(page, name) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, fullPage: true });
+}
+
 for (const size of [
   { width: 1280, height: 800 },
   { width: 360, height: 740 },
@@ -223,6 +229,8 @@ for (const size of [
     test(`${name} at ${size.width}px: readable, inside the page, and axe finds nothing serious`, async ({ page }, info) => {
       await page.setViewportSize(size);
       await open(page, name);
+      await expect(form(page).getByText(DECISION)).toBeVisible();
+      if (process.env.SHOTS) await shot(page, `${name.replace(" ", "-")}-${size.width}-untouched`);
       await answer(page, "Drop").click();
       const notes = [DECISION, REASONS, STARS].map((said) => form(page).getByText(said));
       for (const note of notes) await expect(note).toBeVisible();
@@ -247,10 +255,7 @@ for (const size of [
         .filter((v) => ["serious", "critical"].includes(v.impact))
         .flatMap((v) => v.nodes.filter((n) => /shoonya-/.test(n.html + n.target.join(" "))).map((n) => `${v.id}: ${n.target}`));
       expect(said).toEqual([]);
-      if (process.env.SHOTS) {
-        await form(page).getByText("Keep this document?").scrollIntoViewIfNeeded();
-        await page.screenshot({ path: `${process.env.SHOTS}/${name.replace(" ", "-")}-${size.width}.png`, fullPage: true });
-      }
+      if (process.env.SHOTS) await shot(page, `${name.replace(" ", "-")}-${size.width}`);
     });
   }
 }
