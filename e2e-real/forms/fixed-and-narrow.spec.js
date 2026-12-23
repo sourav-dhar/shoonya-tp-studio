@@ -120,19 +120,47 @@ test("M1-15: set up a custom project", async ({ as }) => {
   tasks = await taskIds(projectId, rows);
 });
 
-test("M1-15: the annotation screen at 360 px: no sideways scroll, no serious accessibility finding", async ({ as }) => {
+test("M1-15: at 360 px every control is on the screen and a task can be saved", async ({ as }) => {
   const phone = await as("annotator", NARROW);
   await phone.goto(`/#/projects/${projectId}/task/${tasks["s-change"]}`);
   await s.ready(phone, "Ambassa");
-  await phone.screenshot({ path: "test-results/narrow-annotate.png", fullPage: true });
-  const sideways = await overflow(phone);
+  expect(await overflow(phone)).toBeLessThanOrEqual(0);
+  // Label Studio's bar clips what does not fit: no sideways scroll is not enough
+  for (const name of ["submit", "skip-task", "Go to next task", "Save task for later"]) {
+    const box = await phone.getByRole("button", { name, exact: true }).last().boundingBox();
+    expect(box.x, name).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width, name).toBeLessThanOrEqual(360);
+  }
+  const answer = await s.textBox(phone).boundingBox();
+  expect(answer.x + answer.width, "the text box").toBeLessThanOrEqual(360);
+  await s.pick(phone, "Keep");
+  await s.pick(phone, "3");
+  expect((await s.update(phone)).status).toBe(200);
+});
+
+// DEFECT: Label Studio 1.4.0 draws the number box and the text box of a custom question with no accessible name (the
+// question's title is a heading beside them), and shows the annotator's initials and the row's id in low contrast.
+// Naming the boxes needs a patch of Label Studio. Remove `test.fail` with the fix.
+test("M1-15: the annotation screen at 360 px has no serious accessibility finding", async ({ as }) => {
+  test.fail(true, "unnamed number and text boxes, two low-contrast labels of Label Studio");
+  const phone = await as("annotator", NARROW);
+  await phone.goto(`/#/projects/${projectId}/task/${tasks["s-reject"]}`);
+  await s.ready(phone, "Kailashahar");
   const axe = await new AxeBuilder({ page: phone }).withTags(["wcag2a", "wcag2aa"]).analyze();
   const serious = axe.violations
     .filter((v) => ["serious", "critical"].includes(v.impact))
-    .map((v) => `${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes[0].target.join(" ")}`);
+    .flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(" ")}`));
   test.info().annotations.push({ type: "axe", description: JSON.stringify(serious) });
-  test.info().annotations.push({ type: "sideways", description: String(sideways) });
-  expect(sideways).toBeLessThanOrEqual(0);
+  expect(serious).toEqual([]);
+});
+
+// the app's own buttons on that screen: all named
+test("M1-15: the app's own buttons on the annotation screen have names", async ({ as }) => {
+  const phone = await as("annotator", NARROW);
+  await phone.goto(`/#/projects/${projectId}/task/${tasks["s-back"]}`);
+  await s.ready(phone, "Frank");
+  const axe = await new AxeBuilder({ page: phone }).withRules(["button-name"]).analyze();
+  expect(axe.violations.flatMap((v) => v.nodes.map((n) => n.html.slice(0, 120)))).toEqual([]);
 });
 
 test("M1-15: the form can be filled and saved with the keyboard alone", async ({ as }) => {
@@ -154,7 +182,9 @@ test("M1-15: the form can be filled and saved with the keyboard alone", async ({
   await checked(page, "4");
   await tabTo(s.textBox(page));
   await page.keyboard.type("typed by keyboard");
-  const saved = page.waitForResponse((r) => r.request().method() === "PATCH" && /\/annotation\/\d+\/$/.test(r.url()));
+  const saved = page.waitForResponse(
+    (r) => r.request().method() === "PATCH" && /\/annotation\/\d+\/$/.test(r.url()) && !r.request().postDataJSON().auto_save
+  );
   await tabTo(page.getByRole("button", { name: "submit" }));
   await page.keyboard.press("Enter");
   expect((await saved).status()).toBe(200);

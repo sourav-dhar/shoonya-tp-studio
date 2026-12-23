@@ -69,7 +69,10 @@ const highlighted = (page) =>
 
 const saved = (page) =>
   page.waitForResponse(
-    (r) => ["POST", "PATCH"].includes(r.request().method()) && /\/annotation\/(\d+\/)?$/.test(new URL(r.url()).pathname)
+    (r) =>
+      ["POST", "PATCH"].includes(r.request().method()) &&
+      /\/annotation\/(\d+\/)?$/.test(new URL(r.url()).pathname) &&
+      !r.request().postDataJSON()?.auto_save // only a save the person asked for
   );
 
 /**
