@@ -184,9 +184,12 @@ test("M1-12: the new routes answer each role and the other organisation as they 
   const sample = { schema: null, sample_fields: { text: "x", source: "y" } };
   const { body } = await api("owner", "GET", `/projects/${projectId}/schema/`);
   sample.schema = body.active.schema;
+  const activeVersion = async () => (await api("owner", "GET", `/projects/${projectId}/schema/`)).body.active.version;
+  const first = body.active.version;
   const answers = {};
   for (const key of ["annotator", "reviewer", "manager", "owner_plain", "admin", "neighbour_owner", "nolang"]) {
     const schema = await api(key, "GET", `/projects/${projectId}/schema/`);
+    const current = await activeVersion();
     answers[key] = {
       schema: schema.status,
       history: Boolean(schema.body?.versions),
@@ -194,25 +197,35 @@ test("M1-12: the new routes answer each role and the other organisation as they 
       preview: (await api(key, "POST", "/projects/schema/preview/", sample)).status,
       columns: (await api(key, "GET", `/data/instances/${datasetId}/columns/`)).status,
       download: (await api(key, "GET", `/projects/${projectId}/download/?export_type=JSONL`)).status,
-      publish: (await api(key, "POST", `/projects/${projectId}/schema/`, { schema: sample.schema, expected_version: 1 })).status,
-      task: (await api(key, "GET", `/task/${tasks["s-back"]}/`)).status,
     };
+    const publish = await api(key, "POST", `/projects/${projectId}/schema/`, { schema: sample.schema, expected_version: current });
+    if (publish.status === 201) expect(publish.body, key).toEqual({ version: current + 1 });
+    // a role that is refused stores nothing
+    else expect(await activeVersion(), key).toBe(current);
+    Object.assign(answers[key], {
+      publish: publish.status,
+      task: (await api(key, "GET", `/task/${tasks["s-back"]}/`)).status,
+    });
   }
   test.info().annotations.push({ type: "matrix", description: JSON.stringify(answers) });
-  // Each status exactly, so that a crash or a wrong address cannot pass for a refusal. 409 means the role got as far
-  // as the form itself, which may no longer change (M1-13).
+  // Each status exactly, so that a crash or a wrong address cannot pass for a refusal. The project has annotations: a
+  // form that loses nothing (here, the same one) is still published as the next version (M1-13 holds what is refused).
   const row = (schema, history, presets, preview, columns, download, publish, task) =>
     ({ schema, history, presets, preview, columns, download, publish, task });
   expect(answers).toEqual({
     annotator: row(200, false, 403, 403, 403, 403, 403, 200),
     reviewer: row(200, false, 403, 403, 403, 403, 403, 200),
-    manager: row(200, true, 200, 200, 404, 403, 409, 200),
-    owner_plain: row(200, true, 200, 200, 200, 200, 409, 200),
-    admin: row(200, true, 200, 200, 403, 200, 409, 200),
+    manager: row(200, true, 200, 200, 404, 403, 201, 200),
+    owner_plain: row(200, true, 200, 200, 200, 200, 201, 200),
+    admin: row(200, true, 200, 200, 403, 200, 201, 200),
     // the presets and a preview of their own draft are theirs to use; nothing of this project is
     neighbour_owner: row(404, false, 200, 200, 404, 404, 404, 404),
     nolang: row(404, false, 403, 403, 403, 404, 404, 404),
   });
+  expect(await activeVersion()).toBe(first + 3);
+  // a version that is no longer the active one is not written over
+  const stale = await api("owner", "POST", `/projects/${projectId}/schema/`, { schema: sample.schema, expected_version: first });
+  expect([stale.status, stale.body.current_version]).toEqual([409, first + 3]);
   const foreign = await api("neighbour_owner", "POST", "/projects/schema/preview/", {
     schema: sample.schema,
     dataset_instance_id: datasetId,
@@ -252,7 +265,7 @@ test("M1-12: the other organisation's owner sees nothing of this project in the 
   }
 });
 
-test("M1-13: the form may change before the first pull, and is refused with a message after it", async ({ as }) => {
+test("M1-13: the form may change before the first pull; after annotations only what keeps every answer", async ({ as }) => {
   const owner = await as("owner");
   const id = await newProject(owner, "Gate form change", {});
   await addMember(owner, id, "Annotators", "annotator");
@@ -264,23 +277,42 @@ test("M1-13: the form may change before the first pull, and is refused with a me
       questions: body.active.schema.questions.map((q) => (q.name === "meaning" ? { ...q, title } : q)),
     },
   });
-  // There is no screen for this yet (card P2-3): the route the screen will call.
-  const before = await api("owner", "POST", `/projects/${id}/schema/`, { ...changed("Changed before"), expected_version: 1 });
-  expect([200, 201], JSON.stringify(before.body)).toContain(before.status);
+  const send = (schema, expected_version) =>
+    api("owner", "POST", `/projects/${id}/schema/`, { ...schema, expected_version });
+  const before = await send(changed("Changed before"), 1);
+  expect([before.status, before.body]).toEqual([201, { version: 2 }]);
 
   const annotator = await as("annotator");
   await pull(annotator, id);
   const tasks = await taskIds(id, rows);
-  await annotator.goto(`/#/projects/${id}/task/${tasks["s-plain"]}`);
+  const task = `/#/projects/${id}/task/${tasks["s-plain"]}`;
+  await annotator.goto(task);
   await s.ready(annotator, "kothaono");
   await expect(s.screen(annotator)).toContainText("Changed before");
   await s.pick(annotator, "Keep");
   await s.pick(annotator, "3");
   expect((await s.update(annotator)).status).toBe(200);
+  const answered = async () => (await storedRows(tasks["s-plain"])).map((row) => [row.annotation_status, row.result]);
+  const kept = await answered();
+  expect(kept.map(([status]) => status)).toEqual(["labeled"]);
 
-  const after = await api("owner", "POST", `/projects/${id}/schema/`, { ...changed("Changed after"), expected_version: 2 });
-  expect(after.status, JSON.stringify(after.body)).toBeGreaterThanOrEqual(400);
-  expect(after.status).toBeLessThan(500);
-  expect(after.body.message).toMatch(/annotat|already|pulled|tasks/i);
-  test.info().annotations.push({ type: "refusal", description: after.body.message });
+  // a new title loses nothing: published, and the answer is as it was
+  const allowed = await send(changed("Changed after"), 2);
+  expect([allowed.status, allowed.body]).toEqual([201, { version: 3 }]);
+  // taking a column away would lose what the tasks hold: refused, by name, and nothing is stored
+  const { schema } = changed("Changed after");
+  const refused = await send({ schema: { ...schema, fields: schema.fields.filter((f) => f.name !== "source") } }, 3);
+  expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+  expect(refused.body.message).toBe("Some of these changes cannot be made now that there are annotations.");
+  expect(refused.body.changes.map((c) => [c.kind, c.path, c.allowed])).toEqual([["field_removed", "fields.source", false]]);
+  expect((await api("owner", "GET", `/projects/${id}/schema/`)).body.active.version).toBe(3);
+  expect(await answered()).toEqual(kept);
+
+  // the annotator's screen: the new title, the old answers
+  await annotator.goto("/#/projects");
+  await annotator.goto(task);
+  await s.ready(annotator, "kothaono");
+  await expect(s.screen(annotator)).toContainText("Changed after");
+  await expect(s.option(annotator, "Keep").locator("input")).toBeChecked();
+  await expect(s.option(annotator, "3").locator("input")).toBeChecked();
 });

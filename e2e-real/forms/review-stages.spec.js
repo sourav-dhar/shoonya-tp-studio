@@ -200,22 +200,18 @@ test("M1-8: the reviewer corrects a rejected task", async ({ as }) => {
   expect(await statusOf("s-reject")).toBe("reviewed");
 });
 
-// DEFECT (backend): when the reviewer accepts a rejected task again, the server sets the super checker's row back to
-// "unvalidated" but keeps its old answers, and the screen shows that row. "Validated No Changes" then makes the answer
-// the super checker had rejected final, and the reviewer's correction is lost. Fix: empty that row's result when it is
-// reset (tasks/views.py, where a REJECTED supercheck annotation becomes UNVALIDATED). Remove `test.fail` with the fix.
+// K-p7-1-1: a rejected task that the reviewer accepts again reaches the super checker with an empty row of their own,
+// so the screen shows the reviewer's correction and not what was rejected.
 test("M1-8: the super checker is shown the reviewer's correction of a rejected task", async ({ as }) => {
   const checker = await open(as, "superchecker", "s-reject");
-  // the screen is up with the form's answers; only the last check is expected to fail
   await checked(checker, "Keep");
-  test.fail(true, "backend keeps the rejected answers in the super checker's row");
   await checked(checker, "1");
 });
 
 test("M1-8: the corrected task ends validated", async ({ as }) => {
   const checker = await open(as, "superchecker", "s-reject");
-  // until the defect above is fixed the super checker has to pick the reviewer's correction again
-  await s.pick(checker, "1");
+  // "Validated No Changes" on what is shown: the correction is what becomes final
+  await checked(checker, "1");
   await stored(await s.validate(checker));
   expect(await statusOf("s-reject")).toBe("super_checked");
 });
