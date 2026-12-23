@@ -26,6 +26,14 @@ const Controls = ({ job, onPublish, onNewName }) => {
     );
   }
   const { blockers = [], license } = job.publish;
+  const offered = offeredOf(job);
+  if (job.repository_visibility === "gated" && !offered.length && !blockers.length) {
+    return (
+      <Typography variant="body2" sx={textStyle}>
+        It is gated, and this version cannot be made public. There is no unpublish here.
+      </Typography>
+    );
+  }
   return (
     <>
       <Typography variant="body2" sx={{ ...textStyle, mb: 1.5 }}>
@@ -45,7 +53,7 @@ const Controls = ({ job, onPublish, onNewName }) => {
         </Alert>
       ) : (
         license &&
-        offeredOf(job).length > 0 && (
+        offered.length > 0 && (
           <Button variant="outlined" onClick={onPublish} sx={fullWidth}>
             Publish…
           </Button>
@@ -63,8 +71,8 @@ Controls.propTypes = {
 
 const Publication = ({ job, owner, onTake, onReload, onNewName }) => {
   const [asking, setAsking] = useState(false);
-  /** what the server said when it is not known whether the publication was started */
-  const [unsure, setUnsure] = useState("");
+  /** `{ message, visibility }` when it is not known whether that publication was started */
+  const [unsure, setUnsure] = useState(null);
   const visibility = visibilityOf(job);
   const pending = pendingOf(job);
   const latest = job.publications?.[0];
@@ -72,12 +80,12 @@ const Publication = ({ job, owner, onTake, onReload, onNewName }) => {
 
   const done = (answered) => {
     setAsking(false);
-    setUnsure("");
+    setUnsure(null);
     onTake(answered);
   };
-  const notKnown = (message) => {
+  const notKnown = (message, asked) => {
     setAsking(false);
-    setUnsure(message);
+    setUnsure({ message, visibility: asked });
     onReload();
   };
 
@@ -87,7 +95,8 @@ const Publication = ({ job, owner, onTake, onReload, onNewName }) => {
         <Standing standing={visibility} />
       </Typography>
       <Typography variant="body2" sx={{ ...textStyle, mb: 1.5 }}>
-        {visibility.says} This is as last set from here: someone with access on Hugging Face can change it there.
+        {visibility !== VISIBILITY.unknown && `${visibility.says} `}This is as last set from here: someone with access on
+        Hugging Face can change it there.
       </Typography>
 
       {visibility === VISIBILITY.unknown && (
@@ -107,10 +116,11 @@ const Publication = ({ job, owner, onTake, onReload, onNewName }) => {
           <LinearProgress aria-label="Publishing" sx={{ mt: 1 }} />
         </Alert>
       )}
-      {unsure && !pending && (
+      {/* gone once the repository is what was asked for */}
+      {unsure && !pending && unsure.visibility !== job.repository_visibility && (
         <Alert severity="warning" sx={{ mb: 1.5 }}>
           <AlertTitle>It is not known whether this will be published</AlertTitle>
-          <bdi>{unsure}</bdi> This does not prove that nothing will be published. Look at who can see the repository,
+          <bdi>{unsure.message}</bdi> This does not prove that nothing will be published. Look at who can see the repository,
           here and on Hugging Face, before asking again.
           <Box>
             <Button variant="outlined" onClick={onReload} sx={{ ...fullWidth, mt: 1 }}>

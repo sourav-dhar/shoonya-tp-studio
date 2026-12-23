@@ -145,7 +145,7 @@ const PublishDialog = ({ job, onClose, onDone, onUnsure, onRefused }) => {
     if ([200, 202].includes(answer.status) && answer.data?.state) {
       onDone(answer.data);
     } else if (answer.status === 0 || answer.status >= 500) {
-      onUnsure(messageOf(answer));
+      onUnsure(messageOf(answer), visibility);
     } else {
       stop("Nothing was published", plain(messageOf(answer)));
       onRefused();
@@ -178,7 +178,7 @@ const PublishDialog = ({ job, onClose, onDone, onUnsure, onRefused }) => {
         },
       }}
     >
-      <DialogTitle id={title} sx={{ ...headingStyle, fontSize: "1.375rem", overflowWrap: "anywhere" }}>
+      <DialogTitle id={title} sx={{ ...headingStyle, fontSize: "1.375rem", px: { xs: 2, sm: 3 }, overflowWrap: "anywhere" }}>
         Publish <bdi>{job.repo_id}</bdi>
       </DialogTitle>
       <DialogContent sx={{ px: { xs: 2, sm: 3 } }}>
@@ -256,7 +256,9 @@ const PublishDialog = ({ job, onClose, onDone, onUnsure, onRefused }) => {
             label="Type the repository name to confirm"
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
-            helperText={typed && !named ? "Not the same yet: capital letters count." : "With the part before the /."}
+            helperText={
+              named ? "It matches." : typed ? "Not the same yet: capital letters count." : "With the part before the /."
+            }
             inputProps={{ autoCapitalize: "none", autoCorrect: "off", autoComplete: "off", spellCheck: false }}
           />
         </Part>
