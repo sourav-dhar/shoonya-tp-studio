@@ -1,0 +1,116 @@
+import { PROJECTION as SCRIPT_PROJECTION, project as scriptProject } from "../../../../../scripts/geo/build-map-paths";
+import { DIALECTS } from "./landingData";
+import { PROJECTION, TRIPURA_PATH } from "./mapPaths";
+import {
+  AGARTALA,
+  DURATION,
+  REGIONS,
+  STAGE,
+  UNPLACED,
+  ZOOM,
+  frameAt,
+  project,
+  toStage,
+  TRIPURA_CAMERA,
+} from "./mapView";
+
+// The outline as points, read back from "M x y l dx dy ... Z".
+const outline = () => {
+  const numbers = TRIPURA_PATH.match(/-?\d+/g).map(Number);
+  const points = [[numbers[0], numbers[1]]];
+  for (let i = 2; i < numbers.length; i += 2) {
+    const [x, y] = points[points.length - 1];
+    points.push([x + numbers[i], y + numbers[i + 1]]);
+  }
+  return points;
+};
+
+const inside = ([x, y], ring) =>
+  ring.reduce((odd, [ax, ay], i) => {
+    const [bx, by] = ring[(i + ring.length - 1) % ring.length];
+    const crosses = ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax;
+    return crosses ? !odd : odd;
+  }, false);
+
+const byName = (name) => REGIONS.find((region) => region.name === name);
+const lonLat = (region) => region.glows.map((glow) => glow.at);
+
+describe("dialect map view", () => {
+  it("projects as the path script does", () => {
+    expect(PROJECTION).toEqual(SCRIPT_PROJECTION);
+    expect(project([92, 24])).toEqual(scriptProject([92, 24]));
+  });
+
+  it("places the four dialects whose area is known and leaves Cumilla off the map", () => {
+    expect(REGIONS.map((r) => r.name)).toEqual(["Sylheti", "Khas Bangla", "Noakhali", "Chittagonian"]);
+    expect(UNPLACED.map((r) => r.name)).toEqual(["Cumilla"]);
+    const codes = [...REGIONS, ...UNPLACED].map((r) => r.code).sort();
+    expect(codes).toEqual(DIALECTS.map((d) => d.code).sort());
+  });
+
+  it("puts every glow, town and leader end inside Tripura", () => {
+    const ring = outline();
+    const places = [AGARTALA, ...REGIONS.flatMap((r) => [...lonLat(r), r.leader])];
+    for (const place of places) {
+      expect([place, inside(project(place), ring)]).toEqual([place, true]);
+    }
+  });
+
+  it("follows the geography: Sylheti north, Khas Bangla west, Noakhali south, Chittagonian farthest south", () => {
+    const lats = (name) => lonLat(byName(name)).map(([, lat]) => lat);
+    const lons = (name) => lonLat(byName(name)).map(([lon]) => lon);
+    expect(Math.min(...lats("Sylheti"))).toBeGreaterThan(Math.max(...lats("Khas Bangla")) - 0.05);
+    expect(Math.max(...lons("Khas Bangla"))).toBeLessThan(91.75);
+    expect(Math.max(...lats("Noakhali"))).toBeLessThan(Math.min(...lats("Khas Bangla")));
+    expect(Math.max(...lats("Chittagonian"))).toBeLessThan(Math.min(...lats("Noakhali")));
+    expect(byName("Chittagonian").influence).toBe(true);
+  });
+
+  it("starts on India and ends on Tripura", () => {
+    const start = frameAt(0);
+    const end = frameAt(DURATION);
+    // Tripura is a speck of the national map, and most of the stage at the end.
+    const width = (frame) => 1100 * frame.camera.scale;
+    expect(width(start)).toBeLessThan(STAGE.width * 0.06);
+    expect(width(end)).toBeGreaterThan(STAGE.width * 0.55);
+    expect(start.layers.country).toBe(1);
+    // India stays faintly behind, so the state keeps its place.
+    expect(end.layers.country).toBeLessThan(0.6);
+    expect(end.layers.country).toBeGreaterThan(0);
+    expect(end.layers.state).toBe(1);
+    expect(end.camera).toEqual(TRIPURA_CAMERA);
+    expect(Object.values(end.regions)).toEqual([1, 1, 1, 1]);
+    expect(end.lit).toBe(4);
+    expect(start.lit).toBe(0);
+  });
+
+  it("zooms one way only, and lights the dialects one at a time after it", () => {
+    let scale = 0;
+    let lit = 0;
+    for (let t = 0; t <= DURATION; t += 20) {
+      const frame = frameAt(t);
+      expect(frame.camera.scale).toBeGreaterThanOrEqual(scale - 1e-12);
+      expect(frame.lit - lit).toBeGreaterThanOrEqual(0);
+      expect(frame.lit - lit).toBeLessThanOrEqual(1);
+      if (t < ZOOM.end) expect(frame.lit).toBe(0);
+      scale = frame.camera.scale;
+      lit = frame.lit;
+    }
+    expect(lit).toBe(4);
+  });
+
+  it("keeps Tripura on the stage all through the zoom", () => {
+    for (let t = 0; t <= DURATION; t += 100) {
+      const [x, y] = toStage([0, 0], frameAt(t).camera);
+      expect(x).toBeGreaterThan(0);
+      expect(x).toBeLessThan(STAGE.width);
+      expect(y).toBeGreaterThan(0);
+      expect(y).toBeLessThan(STAGE.height);
+    }
+  });
+
+  it("holds still outside its own time", () => {
+    expect(frameAt(-50)).toEqual(frameAt(0));
+    expect(frameAt(DURATION + 5000)).toEqual(frameAt(DURATION));
+  });
+});

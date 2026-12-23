@@ -99,9 +99,22 @@ describe("Landing", () => {
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Bengali, as Tripura speaks it",
       "The languages",
+      "Tripura's Bengali, place by place",
       "How to take part",
       "What the platform does",
     ]);
+  });
+
+  it("puts the dialect map in its own band, directly below the first screen", () => {
+    renderLanding();
+
+    const band = screen.getByRole("region", { name: "Tripura's Bengali, place by place" });
+    const hero = document.querySelector("[data-hero]");
+    expect(hero).not.toContainElement(band);
+    expect(hero.nextElementSibling).toContainElement(band);
+    expect(
+      band.compareDocumentPosition(screen.getByRole("heading", { name: "How to take part" }))
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("describes empty languages as an invitation, never as a gap", () => {
