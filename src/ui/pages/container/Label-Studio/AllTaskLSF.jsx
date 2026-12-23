@@ -586,6 +586,7 @@ useEffect(() => {
               <LightTooltip title={assignedUsers ? assignedUsers : ""} >
                 <Button
                   type="default"
+                  aria-label="Assigned users"
                   className="lsf-button"
                   style={{
                     minWidth: "40px",
