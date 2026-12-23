@@ -84,13 +84,13 @@ ScaleWords.propTypes = {
 };
 
 /** The settings of the question's type (spec B.2). The limits are the server's; lists only offer what it takes. */
-const QuestionSettings = ({ state, question, update }) => {
+const QuestionSettings = ({ state, question, update, locked }) => {
   const id = (part) => controlId(question, part);
   const number = (key, label, props) => (
     <NumberField id={id(key)} label={label} value={question[key]} onChange={(v) => update({ [key]: v })} {...props} />
   );
-  const list = (key, label, value, onChange, items) => (
-    <CheckedField id={id(key)} select label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+  const list = (key, label, value, onChange, items, props) => (
+    <CheckedField id={id(key)} select label={label} value={value} onChange={(e) => onChange(e.target.value)} {...props}>
       {items.map((item) => (
         <MenuItem key={item.value} value={item.value} disabled={item.disabled}>
           {item.name}
@@ -108,6 +108,7 @@ const QuestionSettings = ({ state, question, update }) => {
   const target = (type === "span_labels" || pointed.current) && (
     <FieldChoice
       id={id("target")}
+      locked={locked}
       label={type === "span_labels" ? "Mark words in" : "About the text in"}
       fields={state.fields}
       value={question.target}
@@ -153,7 +154,7 @@ const QuestionSettings = ({ state, question, update }) => {
               name: fromZero ? "Stars (the scale must start at 1)" : "Stars",
               disabled: fromZero,
             },
-          ])}
+          ], { locked })}
           {!stars && <ScaleWords question={question} update={update} />}
         </>
       )}
@@ -184,6 +185,7 @@ const QuestionSettings = ({ state, question, update }) => {
           />
           <FieldChoice
             id={id("prefill_field")}
+            locked={locked}
             label="Start with the text of"
             fields={state.fields}
             value={question.prefill_field}
@@ -225,6 +227,7 @@ QuestionSettings.propTypes = {
     multiple_labels_per_span: PropTypes.bool,
   }).isRequired,
   update: PropTypes.func.isRequired,
+  locked: PropTypes.bool,
 };
 
 export default QuestionSettings;

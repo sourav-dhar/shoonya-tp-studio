@@ -494,3 +494,34 @@ describe("problemsByPath", () => {
     expect(last(sent.questions[1].options)).toEqual({ code: "", label: "" });
   });
 });
+
+describe("names and codes of what was removed (card P2-3)", () => {
+  // a removed question or option cannot be put back, so a new one must not be given its name or code
+  const reserved = { questions: ["question_1", "question_2", "question_3", "quality_2"], codes: { decision: ["maybe", "not_sure"] } };
+  const loaded = () => run(emptySchema(), { type: "loadPreset", schema: keepDrop, reserved });
+
+  it("are not suggested for a new question", () => {
+    let state = run(loaded(), { type: "removeQuestion", id: loaded().questions[3].id });
+    state = run(state, { type: "removeQuestion", id: state.questions[1].id });
+    state = run(state, { type: "addQuestion" });
+    expect(last(state.questions).name).toBe("question_4");
+    state = run(state, { type: "updateQuestion", id: last(state.questions).id, changes: { title: "Quality 2" } });
+    expect(last(state.questions).name).toBe("quality_2_2");
+  });
+
+  it("are not suggested for a new option of that question", () => {
+    let state = loaded();
+    const [decision] = state.questions;
+    state = run(state, { type: "addOption", questionId: decision.id });
+    const id = last(state.questions[0].options).id;
+    state = run(state, { type: "updateOption", questionId: decision.id, id, changes: { label: "Not sure!" } });
+    expect(last(state.questions[0].options).code).toBe("not_sure_2");
+    expect(toSchema(state).questions[0].options[2]).toEqual({ code: "not_sure_2", label: "Not sure!" });
+  });
+
+  it("do not limit a form without them", () => {
+    const state = run(load(keepDrop), { type: "addQuestion" });
+    expect(toSchema(state)).not.toHaveProperty("reservedNames");
+    expect(last(state.questions).name).toBe("question_1");
+  });
+});

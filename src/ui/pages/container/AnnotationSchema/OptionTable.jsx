@@ -5,8 +5,9 @@ import AddIcon from "@mui/icons-material/Add";
 import { AddButton, CheckedField, Problem, helperId, useProblems } from "./Checked";
 import ColourSwatch, { COLOURS } from "./ColourSwatch";
 import RowHeader from "./RowHeader";
+import { useLocks } from "./locks";
 import { controlId, grid, inputId, tooLong } from "./layout";
-import { freeHotkeys, suggestCode } from "./schemaModel";
+import { freeHotkeys, suggestCode, takesOldCode } from "./schemaModel";
 
 const wideOnPhone = { gridColumn: { xs: "1 / -1", sm: "auto" } };
 
@@ -24,6 +25,7 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
   const free = freeHotkeys(state);
   const addId = controlId(question, "add-option");
   const problemAt = useProblems();
+  const locks = useLocks();
 
   const update = (option, changes) =>
     dispatch({ type: "updateOption", questionId: question.id, id: option.id, changes });
@@ -33,7 +35,11 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
       {rows.map((option, index) => {
         const headingId = controlId(option, "heading");
         const rowSlot = controlId(option, "row");
-        const hint = codeHint(option);
+        const oldCode =
+          !locks.row(option.id) && takesOldCode(question, option.code, option.label)
+            ? "An option that was here had this code, and answers are stored under it. Choose another."
+            : "";
+        const hint = codeHint(option) || oldCode;
         const codeError = hint || tooLong(option.code, 40);
         const labelError = tooLong(option.label, 100);
         const keys = option.hotkey && !free.includes(option.hotkey) ? [option.hotkey, ...free] : free;
@@ -78,6 +84,7 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
               />
               <CheckedField
                 id={controlId(option, "code")}
+                locked={locks.row(option.id)}
                 label="Code (a-z, 0-9, _)"
                 required
                 sx={wideOnPhone}
