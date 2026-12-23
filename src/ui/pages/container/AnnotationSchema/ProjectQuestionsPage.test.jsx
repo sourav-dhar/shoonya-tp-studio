@@ -565,3 +565,43 @@ test("after Discard the focus is on the page's heading", async () => {
   await user.click(button("Discard", screen.getByRole("dialog")));
   await waitFor(() => expect(screen.getByRole("heading", { level: 1 })).toHaveFocus());
 });
+
+// card P8-2: suggested answers (backend evolution.py: what is fixed once there are annotations)
+describe("suggested answers", () => {
+  const suggested = () => {
+    const schema = stored();
+    schema.fields.push({ name: "guess", title: "Guess", type: "metadata", source: "guess" });
+    Object.assign(schema.questions[0], { suggestion_field: "guess" });
+    return schema;
+  };
+  const answer = (over) => schemaAnswer({ active: { ...schemaAnswer().active, schema: suggested() }, ...over });
+  const locked = (name, scope) => expect(list(name, scope)).toHaveAccessibleDescription("Locked");
+
+  test("after annotations the suggestion and the answers it is read with are fixed, and the page says so", async () => {
+    open({ [SCHEMA_PATH]: { body: answer() } });
+    await screen.findByText("Question 1", { selector: "h3" });
+    locked(/^Suggested answer from/, question(1));
+    expect(question(1)).toHaveTextContent(/answers are compared with the suggestion that was shown/);
+    expect(button("Add option", question(1))).toBeDisabled();
+    expect(question(1).querySelector('button[aria-label="Remove option 1"]')).toBeDisabled();
+    // the words of an answer can still change, and a question without a suggestion takes new answers
+    expect(box("Label", option(1, 1))).not.toHaveAttribute("readonly");
+    expect(button("Add option", question(2))).toBeEnabled();
+    expect(question(2)).toHaveTextContent(/A suggestion cannot be added/);
+    expect(question(2).querySelector("label[id*='suggestion']")).toBeNull();
+  });
+
+  test("before the first annotation they can be changed, and the builder sends them as they were", async () => {
+    open({
+      [SCHEMA_PATH]: { body: answer({ has_annotations: false }) },
+      [DIFF_PATH]: { body: diffAnswer([change("title_changed", "title")], { has_annotations: false }) },
+    });
+    await screen.findByText("Question 1", { selector: "h3" });
+    expect(button("Add option", question(1))).toBeEnabled();
+    expect(question(1)).toHaveTextContent(/Once someone has annotated/);
+    await userEvent.setup().click(button("Check changes"));
+    await waitFor(() => expect(server.http.calls.some((c) => c.method === "POST")).toBe(true));
+    const sent = server.http.calls.find((c) => c.method === "POST").body.schema;
+    expect(sent.questions[0].suggestion_field).toBe("guess");
+  });
+});
