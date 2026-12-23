@@ -11,7 +11,7 @@ const keymap ={
 export const keymapFor = (projectType) => ({
   ...keymap,
   "region:focus": {
-    key: projectType === "CustomAnnotation" ? "alt+enter" : "enter",
+    key: projectType === "CustomAnnotation" ? "alt+shift+enter" : "enter",
     description: "Focus first focusable region",
   },
 });
