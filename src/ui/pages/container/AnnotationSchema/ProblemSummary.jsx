@@ -40,7 +40,7 @@ const WORDS = {
 };
 
 /** A part of a path: a list index is dropped, a scale level kept, a key the form has no word for said as it is. */
-function word(part) {
+export function word(part) {
   const level = /^scale_labels\["(\d+)"\]$/.exec(part);
   if (level) return `words for ${level[1]}`;
   if (part.startsWith("scale_labels")) return "words under the numbers";

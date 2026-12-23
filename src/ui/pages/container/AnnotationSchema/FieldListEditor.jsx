@@ -4,6 +4,7 @@ import { Box, MenuItem, TextField, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import { AddButton, CheckedBox, CheckedField, NumberField, Problem, helperId, useProblems } from "./Checked";
 import RowHeader from "./RowHeader";
+import { LockNote, useLocks } from "./locks";
 import { ADD_FIELD, controlId, grid, inputId, rowFrame, tooLong } from "./layout";
 
 const FIELD_TYPES = [
@@ -51,6 +52,7 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
   const newRow = () => focus(inputId({ id: `r${state.nextId}` }));
   const update = (field, changes) => dispatch({ type: "updateField", id: field.id, changes });
   const problemAt = useProblems();
+  const locks = useLocks();
 
   return (
     <Box>
@@ -61,6 +63,7 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
         if (field.source && !keys.includes(field.source)) keys.push(field.source);
         const titleError = tooLong(field.title, 120);
         const nameError = tooLong(field.name, 40);
+        const locked = locks.row(field.id);
         return (
           <Box
             key={field.id}
@@ -78,8 +81,12 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
               focus={focus}
               onMove={(by) => dispatch({ type: "moveField", id: field.id, by })}
               onRemove={() => onRemove(field, index)}
+              removeDisabled={locks.on}
             />
             <Problem id={rowSlot} />
+            {locked && (
+              <LockNote>Name, column and type are locked: the tasks hold this field&apos;s text. It cannot be removed.</LockNote>
+            )}
             <Box sx={grid("repeat(2, minmax(0, 1fr))")}>
               <CheckedField
                 id={inputId(field)}
@@ -91,6 +98,7 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
               />
               <CheckedField
                 id={controlId(field, "name")}
+                locked={locked}
                 label="Name"
                 required
                 value={field.name}
@@ -101,6 +109,7 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
               />
               <CheckedField
                 id={controlId(field, "source")}
+                locked={locked}
                 select={columns.length > 0}
                 label="Dataset column"
                 value={field.source || ""}
@@ -117,6 +126,7 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
               </CheckedField>
               <CheckedField
                 id={controlId(field, "type")}
+                locked={locked}
                 select
                 label="Shown as"
                 value={field.type}
@@ -178,39 +188,43 @@ const FieldListEditor = ({ state, columns, dispatch, focus, onRemove }) => {
           No fields yet. A form needs at least one text field.
         </Typography>
       )}
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center" }}>
-        {columns.length > 0 && (
-          <TextField
-            id="schema-add-column"
-            select
-            label="Add a dataset column"
-            size="small"
-            value=""
-            sx={{ width: { xs: "100%", sm: 320 } }}
-            onChange={(e) => {
+      {locks.on ? (
+        <LockNote>Fields cannot be added: the tasks hold the text of the fields there are.</LockNote>
+      ) : (
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2, alignItems: "center" }}>
+          {columns.length > 0 && (
+            <TextField
+              id="schema-add-column"
+              select
+              label="Add a dataset column"
+              size="small"
+              value=""
+              sx={{ width: { xs: "100%", sm: 320 } }}
+              onChange={(e) => {
+                newRow();
+                dispatch({ type: "addField", column: columns.find((c) => c.key === e.target.value) });
+              }}
+              SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 360, maxWidth: "calc(100vw - 32px)" } } } }}
+            >
+              {columns.map((column) => (
+                <MenuItem key={column.key} value={column.key}>
+                  <ColumnChoice column={column} used={used.has(column.key)} />
+                </MenuItem>
+              ))}
+            </TextField>
+          )}
+          <AddButton
+            id={ADD_FIELD}
+            startIcon={<AddIcon />}
+            onClick={() => {
               newRow();
-              dispatch({ type: "addField", column: columns.find((c) => c.key === e.target.value) });
+              dispatch({ type: "addField" });
             }}
-            SelectProps={{ MenuProps: { PaperProps: { sx: { maxHeight: 360, maxWidth: "calc(100vw - 32px)" } } } }}
           >
-            {columns.map((column) => (
-              <MenuItem key={column.key} value={column.key}>
-                <ColumnChoice column={column} used={used.has(column.key)} />
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-        <AddButton
-          id={ADD_FIELD}
-          startIcon={<AddIcon />}
-          onClick={() => {
-            newRow();
-            dispatch({ type: "addField" });
-          }}
-        >
-          Add a field by hand
-        </AddButton>
-      </Box>
+            Add a field by hand
+          </AddButton>
+        </Box>
+      )}
     </Box>
   );
 };

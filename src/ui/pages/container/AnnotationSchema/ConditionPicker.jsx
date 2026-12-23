@@ -4,6 +4,7 @@ import { Alert, Box, Button, FormControl, FormControlLabel, FormGroup, FormHelpe
 import { CheckedField, helperId, useProblems } from "./Checked";
 import { controlId, groupLabel, readableLabel } from "./layout";
 import { conditionSources } from "./schemaModel";
+import { useLocks } from "./locks";
 
 /** The server's limit on the answers of one condition (backend spec.py, MAX_ANY_OF). */
 const MAX_ANSWERS = 10;
@@ -17,6 +18,8 @@ const optionsOf = (question) => question.options || question.labels || [];
  */
 const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
   const problemAt = useProblems();
+  // once there are annotations a condition can only get wider: none is given, and it keeps its question
+  const locked = useLocks().row(question.id);
   const condition = question.visible_when;
   const sources = conditionSources(state, question.id);
   const sourceId = controlId(question, "condition-question");
@@ -25,6 +28,25 @@ const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
   const set = (next) => dispatch({ type: "setCondition", questionId: question.id, condition: next });
 
   if (!condition) {
+    if (locked) {
+      // the one it was loaded with, if its question still allows it
+      const kept = question.keptCondition;
+      if (!kept || !sources.some((q) => q.id === kept.question)) return null;
+      return (
+        <Box sx={{ mt: 2 }}>
+          <Button
+            id={addId}
+            variant="text"
+            onClick={() => {
+              focus(sourceId);
+              set(kept);
+            }}
+          >
+            Add the condition again
+          </Button>
+        </Box>
+      );
+    }
     if (!sources.length) return null;
     const dependents = state.questions.flatMap((q, i) => (q.visible_when?.question === question.id ? [i + 1] : []));
     if (dependents.length) {
@@ -93,6 +115,7 @@ const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
       )}
       <CheckedField
         id={sourceId}
+        locked={locked}
         select
         label="Earlier question"
         fullWidth
