@@ -46,6 +46,7 @@ import { useTheme } from "@emotion/react";
 import { useMediaQuery } from "@mui/material";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutline";
 import Logout from "../../../../redux/actions/UserManagement/Logout";
+import { forgetAdvice } from "../../../../utils/answerAdvice";
 import Modal from "./Modal";
 import Transliteration from "../../container/Transliteration/Transliteration";
 import CustomizedSnackbars from "../common/Snackbar";
@@ -184,6 +185,7 @@ const Header = () => {
     dispatch(Logout());
     // ExpireSession();
     localStorage.clear();
+    forgetAdvice();
     navigate("/");
   };
 

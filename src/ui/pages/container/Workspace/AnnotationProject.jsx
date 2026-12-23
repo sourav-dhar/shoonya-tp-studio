@@ -532,7 +532,8 @@ const AnnotationProject = (props) => {
       selectedDomain === "Translation" ||
       selectedDomain === "Conversation" ||
       selectedDomain === "Monolingual" ||
-      selectedDomain === "Audio"
+      selectedDomain === "Audio" ||
+      selectedDomain === "Custom"
     ) {
       const langChoicesObj = new GetLanguageChoicesAPI();
       dispatch(APITransport(langChoicesObj));
@@ -1538,6 +1539,9 @@ const AnnotationProject = (props) => {
                   refusal={custom.refusal}
                   onCheck={custom.setStep}
                   ask={custom.ask}
+                  languages={languageOptions}
+                  language={custom.language}
+                  onLanguage={custom.setLanguage}
                 />
               </Grid>
             )}

@@ -36,6 +36,7 @@ async function openCreate(page, { role = 5, create, path = "/#/create-annotation
     role,
     fixtures: {
       "GET /projects/types": DOMAINS,
+      "GET /projects/language_choices": [["Bengali", "Bengali"], ["Hindi", "Hindi"]],
       "GET /data/instances": [{ instance_id: 7, instance_name: "Web pages" }],
       "POST /data/dataitems/get_data_items": { count: 1, results: [{ id: 1, language: "English", external_id: HOSTILE }] },
       "GET /projects/42": projectOf("CustomAnnotation", { id: 42, title: "Keep or drop the pages", workspace_id: 3 }),
@@ -102,6 +103,10 @@ for (const [who, role] of [
     await expect(createButton(page)).toBeDisabled();
     await useKeepDrop(page);
     await showPreview(page);
+    // the language annotators type in: from the server's list, optional
+    await pressAt(page, page.getByRole("button", { name: /Target language \(optional\)/ }));
+    await page.getByRole("option", { name: "Bengali", exact: true }).click();
+    await expect(page.locator(".MuiPopover-root:not(.MuiModal-hidden)")).toHaveCount(0);
     expect(api.calls.some((call) => call.url.includes("/projects/types/?include_hidden=1"))).toBe(true);
     expect(sent.at(-1).dataset_instance_id).toBe(7);
 
@@ -135,6 +140,7 @@ for (const [who, role] of [
       acoustic_enabled_stage: null,
       annotation_schema: keepDrop,
       preset_id: "web_text_keep_drop",
+      tgt_language: "Bengali",
     });
   });
 }

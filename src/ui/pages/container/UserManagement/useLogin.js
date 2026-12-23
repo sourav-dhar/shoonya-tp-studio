@@ -4,6 +4,7 @@ import { useDispatch, useSelector } from "react-redux";
 import LoginAPI from "../../../../redux/actions/api/UserManagement/Login";
 import FetchLoggedInUserDataAPI from "../../../../redux/actions/api/UserManagement/FetchLoggedInUserData";
 import APITransport from "../../../../redux/actions/apitransport/apitransport";
+import { forgetAdvice } from "../../../../utils/answerAdvice";
 
 export const FALLBACK_MESSAGE =
   "Could not sign in. Check your details and try again.";
@@ -83,6 +84,8 @@ const useLogin = () => {
       // A 2xx without both tokens (unreadable or incomplete body) is a failed
       // sign-in: nothing is written, so no "undefined" token can be stored.
       if (res.ok && body?.access && body?.refresh) {
+        // whatever the last session at this tab was told is not for this one
+        forgetAdvice();
         localStorage.setItem("shoonya_access_token", body.access);
         localStorage.setItem("shoonya_refresh_token", body.refresh);
         localStorage.setItem("email_id", email);

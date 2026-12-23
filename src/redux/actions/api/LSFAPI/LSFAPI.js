@@ -1,4 +1,5 @@
 import axiosInstance from "../../../../utils/API_Instance/API_Instance";
+import { keepAdvice } from "../../../../utils/answerAdvice";
 
 const stripBidiIsolates = (value) => {
   if (typeof value === "string") {
@@ -70,7 +71,7 @@ const postAnnotation = async (
   notes
 ) => {
   try {
-    return await axiosInstance.post(`/annotation/`, {
+    const res = await axiosInstance.post(`/annotation/`, {
       result: cleanOcrBidiIsolates(result),
       task: task,
       completed_by: completed_by,
@@ -78,6 +79,8 @@ const postAnnotation = async (
       annotation_status: annotation_status,
       annotation_notes: notes,
     });
+    keepAdvice(task, res);
+    return res;
   } catch (err) {
     return err;
   }
@@ -95,7 +98,7 @@ const postReview = async (
   review_notes
 ) => {
   try {
-    await axiosInstance.post(`/annotation/`, {
+    const res = await axiosInstance.post(`/annotation/`, {
       result: cleanOcrBidiIsolates(result),
       task: task,
       completed_by: completed_by,
@@ -106,6 +109,7 @@ const postReview = async (
       review_notes:review_notes,
       mode: "review",
     });
+    keepAdvice(task, res);
   } catch (err) {
     return err;
   }
@@ -142,6 +146,7 @@ const patchAnnotation = async (
       ...(ocr_domain && {ocr_domain: ocr_domain.current}),
       ...(autoSave && { auto_save: true }),
     });
+    if (!autoSave) keepAdvice(taskId, res);
     return res;
   } catch (err) {
     return err;
@@ -166,7 +171,7 @@ const patchReview = async (
     result: cleanOcrBidiIsolates(result),
   };
   try {
-    return await axiosInstance.patch(`/annotation/${annotationID}/`, {
+    const res = await axiosInstance.patch(`/annotation/${annotationID}/`, {
       lead_time: (new Date() - load_time) / 1000 + Number(lead_time ?? 0),
       annotation_status: review_status,
       ...answers,
@@ -186,6 +191,8 @@ const patchReview = async (
       ...(ocr_domain && {ocr_domain: ocr_domain.current}),
       ...(autoSave && { auto_save: true }),
     });
+    if (!autoSave) keepAdvice(taskId, res);
+    return res;
     // if (review_status === "to_be_revised") {
     //   await axiosInstance.patch(`/annotation/${parentAnnotation}/`, {
     //     annotation_status: review_status,
@@ -216,7 +223,7 @@ const patchSuperChecker = async (
     result: cleanOcrBidiIsolates(result),
   };
   try {
-    return await axiosInstance.patch(`/annotation/${annotationID}/`, {
+    const res = await axiosInstance.patch(`/annotation/${annotationID}/`, {
       lead_time: (new Date() - load_time) / 1000 + Number(lead_time ?? 0),
       annotation_status: review_status,
       task_id: taskId,
@@ -227,6 +234,8 @@ const patchSuperChecker = async (
       ...(ocr_domain && {ocr_domain: ocr_domain.current}),
       ...(autoSave && { auto_save: true }),
     });
+    if (!autoSave) keepAdvice(taskId, res);
+    return res;
    
   } catch (err) {
     return err;
