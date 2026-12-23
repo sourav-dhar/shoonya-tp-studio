@@ -3,7 +3,7 @@ import { describeChange, removalsOf } from "./changeWords";
 // What the dry run's changes (backend annotation_schema/evolution.py) are called on the screen. The server names parts
 // by names and codes only; the words come from the two versions of the form.
 
-const form = (questions, fields = [{ name: "text", title: "Document" }]) => ({ fields, questions });
+const form = (questions, fields = [{ name: "text", title: "Document" }]) => ({ title: "A form", fields, questions });
 const before = form([
   { name: "why", title: "Why?", options: [{ code: "a", label: "First" }] },
   { name: "mark", title: "Mark names", labels: [{ code: "p", label: "Person" }] },

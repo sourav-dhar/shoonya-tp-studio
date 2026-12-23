@@ -4,6 +4,7 @@ import { Alert, Box, Button, FormControl, FormControlLabel, FormGroup, FormHelpe
 import { CheckedField, helperId, useProblems } from "./Checked";
 import { controlId, groupLabel, readableLabel } from "./layout";
 import { conditionSources } from "./schemaModel";
+import { useLocks } from "./locks";
 
 /** The server's limit on the answers of one condition (backend spec.py, MAX_ANY_OF). */
 const MAX_ANSWERS = 10;
@@ -17,6 +18,8 @@ const optionsOf = (question) => question.options || question.labels || [];
  */
 const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
   const problemAt = useProblems();
+  // once there are annotations a condition can only get wider: none is given, and it keeps its question
+  const locked = useLocks().row(question.id);
   const condition = question.visible_when;
   const sources = conditionSources(state, question.id);
   const sourceId = controlId(question, "condition-question");
@@ -25,7 +28,7 @@ const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
   const set = (next) => dispatch({ type: "setCondition", questionId: question.id, condition: next });
 
   if (!condition) {
-    if (!sources.length) return null;
+    if (!sources.length || locked) return null;
     const dependents = state.questions.flatMap((q, i) => (q.visible_when?.question === question.id ? [i + 1] : []));
     if (dependents.length) {
       // a condition here would break them: only a question that is always shown can be depended on
@@ -93,6 +96,7 @@ const ConditionPicker = ({ state, question, index, dispatch, focus }) => {
       )}
       <CheckedField
         id={sourceId}
+        locked={locked}
         select
         label="Earlier question"
         fullWidth

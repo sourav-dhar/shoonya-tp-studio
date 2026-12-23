@@ -9,7 +9,7 @@ import { downId, upId } from "./layout";
 const target = { width: 44, height: 44 };
 
 /** The name of a row ("Question 2") with its Move up, Move down and Remove buttons. */
-const RowHeader = ({ row, index, count, noun, headingId, level = "h3", focus, onMove, onRemove }) => {
+const RowHeader = ({ row, index, count, noun, headingId, level = "h3", focus, onMove, onRemove, removeDisabled }) => {
   const what = `${noun.toLowerCase()} ${index + 1}`;
   // the focus stays on the pressed button, or goes to the other one when the row reached an end
   const move = (by) => {
@@ -34,7 +34,7 @@ const RowHeader = ({ row, index, count, noun, headingId, level = "h3", focus, on
       >
         <ArrowDownwardIcon fontSize="small" />
       </IconButton>
-      <IconButton sx={target} aria-label={`Remove ${what}`} title="Remove" onClick={onRemove}>
+      <IconButton sx={target} aria-label={`Remove ${what}`} title="Remove" disabled={removeDisabled} onClick={onRemove}>
         <DeleteOutlineIcon fontSize="small" />
       </IconButton>
     </Box>
@@ -51,6 +51,7 @@ RowHeader.propTypes = {
   focus: PropTypes.func.isRequired,
   onMove: PropTypes.func.isRequired,
   onRemove: PropTypes.func.isRequired,
+  removeDisabled: PropTypes.bool,
 };
 
 export default RowHeader;

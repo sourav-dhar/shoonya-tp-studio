@@ -14,6 +14,7 @@ import ProblemSummary from "./ProblemSummary";
 import QuestionEditor from "./QuestionEditor";
 import ReuseForm from "./ReuseForm";
 import SchemaPreview from "./SchemaPreview";
+import { LockContext, NO_LOCKS } from "./locks";
 import callApi from "./callApi";
 import { formFileName, formFileText } from "./formFile";
 import { ADD_FIELD, ADD_QUESTION, inputId, sectionTitle, tooLong } from "./layout";
@@ -28,7 +29,7 @@ const embeddedStyle = {
   // one size in text boxes and lists (the theme gives them 20px and 14px); 16px also keeps a phone from zooming in
   "& .MuiInputBase-input, & .MuiSelect-select.MuiSelect-select": { fontSize: "1rem" },
 };
-const pageStyle = {
+export const pageStyle = {
   ...embeddedStyle,
   boxSizing: "border-box",
   maxWidth: "calc(100vw - 40px)",
@@ -49,11 +50,12 @@ function useFocusAfterChange(state) {
   }, []);
 }
 
-/** The ready-made forms, and a way to ask again when the request failed. */
-function usePresets() {
+/** The ready-made forms, and a way to ask again when the request failed. `wanted` is false where none are offered. */
+function usePresets(wanted) {
   const [presets, setPresets] = useState({ status: "loading", rows: [] });
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    if (!wanted) return undefined;
     let live = true;
     setPresets({ status: "loading", rows: [] });
     callApi(new GetSchemaPresetsAPI()).then(({ ok, data }) => {
@@ -63,7 +65,7 @@ function usePresets() {
     return () => {
       live = false;
     };
-  }, [attempt]);
+  }, [wanted, attempt]);
   return [presets, () => setAttempt((n) => n + 1)];
 }
 
@@ -132,20 +134,56 @@ const Section = ({ id, title, children }) => (
 
 Section.propTypes = { id: PropTypes.string.isRequired, title: PropTypes.string.isRequired, children: PropTypes.node };
 
+const NO_CHECK = { busy: false, result: null, schema: null, of: null };
+
+/** The builder's first state: empty, or the form that is being changed. */
+function firstState({ initial, reserved }) {
+  return initial ? schemaReducer(emptySchema(), { type: "loadPreset", schema: initial, reserved }) : emptySchema();
+}
+
+/** Which rows are locked: those the form had when it was loaded, if it has annotations. */
+function useLockedRows(state, locked) {
+  const [had] = useState(() => {
+    const rows = [...state.fields, ...state.questions, ...state.questions.flatMap((q) => q.options || q.labels || [])];
+    return new Set(rows.map((row) => row.id));
+  });
+  return useMemo(() => (locked ? { on: true, row: (id) => had.has(id) } : NO_LOCKS), [had, locked]);
+}
+
 /**
  * The form builder (card P2-1b): what annotators see and what they answer, edited with form controls only. Nothing is
  * stored here: the server checks the draft. On its own page the dataset is named in the address. `embedded` in the
  * create-project page (card P2-2b) it takes `datasetId`, tells `onCheck` whether the server takes the draft
  * (`{schema, valid, presetId}`), and shows the problems of a refused create (`refusal`).
+ *
+ * With `mode="evolve"` (card P2-3) it changes the form of a running project: it starts from `initial` (without the
+ * server's marks; `reserved` names what was removed), offers no other starting point, locks what annotations have made
+ * permanent (`locked`), tells `onDraft` the schema as it is, and ends with the caller's `actions` instead of its own.
  */
-const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }) => {
+const SchemaBuilder = ({
+  embedded = false,
+  datasetId: chosen,
+  onCheck,
+  refusal,
+  mode,
+  initial,
+  reserved,
+  locked,
+  onDraft,
+  actions,
+}) => {
+  const evolve = mode === "evolve";
   const [params] = useSearchParams();
-  const datasetId = embedded ? chosen || null : params.get("dataset");
-  const [state, dispatch] = useReducer(schemaReducer, undefined, emptySchema);
+  const datasetId = embedded || evolve ? chosen || null : params.get("dataset");
+  const [state, dispatch] = useReducer(schemaReducer, { initial, reserved }, firstState);
+  const locks = useLockedRows(state, locked);
   const focus = useFocusAfterChange(state);
-  const [presets, retryPresets] = usePresets();
-  const columns = useColumns(datasetId, embedded ? NO_DATASET.step : NO_DATASET.page);
-  const [check, setCheck] = useState({ busy: false, result: null, schema: null, of: null });
+  const [presets, retryPresets] = usePresets(!evolve);
+  let noDataset = embedded ? NO_DATASET.step : NO_DATASET.page;
+  // a running project's columns are only worth a word when there are some to pick
+  if (evolve) noDataset = "";
+  const columns = useColumns(locked ? null : datasetId, noDataset);
+  const [check, setCheck] = useState(NO_CHECK);
   const [ask, setAsk] = useState(null);
   const [loaded, setLoaded] = useState(null); // the preset just loaded, before any change
   const [used, setUsed] = useState(null); // the ready-made form the draft started from
@@ -165,7 +203,11 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
 
   // the problems of a refused create go beside their controls, if the form is still the one that was sent
   useEffect(() => {
-    if (!refusal?.problems.length) return;
+    if (!refusal?.problems.length) {
+      // the running project's page has asked again since
+      if (evolve) setCheck(NO_CHECK);
+      return;
+    }
     const schema = toSchema(state);
     if (JSON.stringify(schema) !== refusal.sent) return;
     checks.current += 1;
@@ -191,7 +233,7 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
     loading.current = true;
     checks.current += 1;
     setAsk(null);
-    setCheck({ busy: false, result: null, schema: null, of: null });
+    setCheck(NO_CHECK);
     setSaved(null);
     setNote(said);
     setUsed(preset);
@@ -232,13 +274,17 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
     const typed = question.title || (question.options || question.labels || []).some((o) => o.label);
     // their conditions go with it
     const dependents = state.questions.flatMap((q, i) => (q.visible_when?.question === question.id ? [i + 1] : []));
-    if (!typed && !dependents.length) return remove();
+    const answered = locks.row(question.id);
+    if (!typed && !dependents.length && !answered) return remove();
     const freed = dependents.length
       ? ` Question${dependents.length > 1 ? "s" : ""} ${dependents.join(", ")} ${dependents.length > 1 ? "are" : "is"} then always shown.`
       : "";
+    const name = question.title ? `“${question.title}”` : "This question";
     return setAsk({
       title: `Remove question ${index + 1}?`,
-      text: `${question.title ? `“${question.title}”` : "This question"} and its answers are removed from the form.${freed}`,
+      text: answered
+        ? `${name} stops being shown to annotators. Answers already given are kept. Once published, it cannot be put back.${freed}`
+        : `${name} and its answers are removed from the form.${freed}`,
       yes: "Remove it",
       no: "Keep it",
       onYes: remove,
@@ -304,14 +350,18 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
   const titleError = tooLong(state.title, 120);
   const instructionsError = tooLong(state.instructions, 4000);
   const schema = toSchema(state);
+  const draft = JSON.stringify(schema);
+  useEffect(() => {
+    onDraft?.(draft);
+  }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   // the server records a preset's id only for a form that is that preset
   const presetId = used && sameDocument(schema, used.schema) ? used.id : undefined;
 
   const builder = (
-    <>
+    <LockContext.Provider value={locks}>
       <ProblemsContext.Provider value={problemAt}>
       <Box sx={{ maxWidth: 960 }}>
-        {!embedded && (
+        {!embedded && !evolve && (
           <>
             <Typography component="h1" variant="h3" sx={{ fontWeight: 700, mb: 1 }}>
               Form builder
@@ -324,36 +374,40 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
           </>
         )}
 
-        <Section id="schema-presets" title="Start from a ready-made form">
-          {presets.status === "loading" && (
-            <Typography variant="body2" role="status">
-              Loading the ready-made forms.
-            </Typography>
-          )}
-          {presets.status === "failed" && (
-            <Alert
-              severity="warning"
-              role="status"
-              action={
-                <Button color="inherit" onClick={retryPresets}>
-                  Try again
-                </Button>
-              }
-            >
-              The ready-made forms could not be loaded.
-            </Alert>
-          )}
-          {presets.status === "ready" && <PresetPicker presets={presets.rows} onUse={choosePreset} />}
-        </Section>
+        {!evolve && (
+          <>
+          <Section id="schema-presets" title="Start from a ready-made form">
+            {presets.status === "loading" && (
+              <Typography variant="body2" role="status">
+                Loading the ready-made forms.
+              </Typography>
+            )}
+            {presets.status === "failed" && (
+              <Alert
+                severity="warning"
+                role="status"
+                action={
+                  <Button color="inherit" onClick={retryPresets}>
+                    Try again
+                  </Button>
+                }
+              >
+                The ready-made forms could not be loaded.
+              </Alert>
+            )}
+            {presets.status === "ready" && <PresetPicker presets={presets.rows} onUse={choosePreset} />}
+          </Section>
 
-        <Section id="schema-reuse" title="Start from another project or a file">
-          <ReuseForm
-            onStart={startForm}
-            onForm={({ name, ...form }) => setArrived({ name, form })}
-            note={note}
-            formKey={loaded}
-          />
-        </Section>
+          <Section id="schema-reuse" title="Start from another project or a file">
+            <ReuseForm
+              onStart={startForm}
+              onForm={({ name, ...form }) => setArrived({ name, form })}
+              note={note}
+              formKey={loaded}
+            />
+          </Section>
+          </>
+        )}
 
         <Section id="schema-about" title="About the form">
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, mt: 1 }}>
@@ -423,12 +477,13 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
           </AddButton>
         </Section>
 
-        <Section id="schema-check" title="Check the form">
+        <Section id="schema-check" title={evolve ? "Publish a new version" : "Check the form"}>
           <Box sx={{ display: "flex", flexDirection: "column", gap: 2, alignItems: "flex-start" }}>
             {/* always there, so that what appears in it is announced; problems announce themselves (role alert) */}
             {/* empty, it is taken out of the column's gaps but stays known to screen readers */}
             <Box role="status" sx={{ alignSelf: "stretch", "&:empty": { position: "absolute" } }}>
-              {check.result && check.of !== state && (
+              {/* the running project's page says this itself */}
+              {!evolve && check.result && check.of !== state && (
                 <Typography variant="body2" sx={{ mb: 1 }}>
                   You have changed the form since this check. Check it again.
                 </Typography>
@@ -447,24 +502,28 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
                 onGo={goTo}
               />
             )}
-            {/* not `disabled` while busy: that would drop the keyboard focus */}
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
-              <Button variant="contained" aria-disabled={check.busy} onClick={check.busy ? undefined : runCheck}>
-                {check.busy ? "Checking…" : "Check the form"}
-              </Button>
-              <Button variant="outlined" aria-disabled={check.busy} onClick={check.busy ? undefined : save}>
-                Save the form as a file
-              </Button>
-            </Box>
-            <Box role="status" sx={{ overflowWrap: "anywhere", "&:empty": { position: "absolute" } }}>
-              {saved?.name && (
-                <Typography variant="body2">
-                  {`Saved as ${saved.name}.`}
-                  {saved.of !== state && " Changes made since you pressed Save are not in it."}
-                </Typography>
-              )}
-              {saved?.refused && saved.of === state && <Typography variant="body2">{saved.refused}</Typography>}
-            </Box>
+            {actions || (
+              <>
+                {/* not `disabled` while busy: that would drop the keyboard focus */}
+                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
+                  <Button variant="contained" aria-disabled={check.busy} onClick={check.busy ? undefined : runCheck}>
+                    {check.busy ? "Checking…" : "Check the form"}
+                  </Button>
+                  <Button variant="outlined" aria-disabled={check.busy} onClick={check.busy ? undefined : save}>
+                    Save the form as a file
+                  </Button>
+                </Box>
+                <Box role="status" sx={{ overflowWrap: "anywhere", "&:empty": { position: "absolute" } }}>
+                  {saved?.name && (
+                    <Typography variant="body2">
+                      {`Saved as ${saved.name}.`}
+                      {saved.of !== state && " Changes made since you pressed Save are not in it."}
+                    </Typography>
+                  )}
+                  {saved?.refused && saved.of === state && <Typography variant="body2">{saved.refused}</Typography>}
+                </Box>
+              </>
+            )}
           </Box>
         </Section>
 
@@ -486,10 +545,10 @@ const SchemaBuilder = ({ embedded = false, datasetId: chosen, onCheck, refusal }
         onYes={ask?.onYes || (() => {})}
         onNo={() => setAsk(null)}
       />
-    </>
+    </LockContext.Provider>
   );
 
-  if (embedded) return <Box sx={embeddedStyle}>{builder}</Box>;
+  if (embedded || evolve) return <Box sx={embeddedStyle}>{builder}</Box>;
   return (
     // the shell's container is 40px wider than the window (content-box padding), so the card is held to the window
     <Card component="main" sx={pageStyle}>
@@ -508,6 +567,12 @@ SchemaBuilder.propTypes = {
     more: PropTypes.number,
     sent: PropTypes.string,
   }),
+  mode: PropTypes.oneOf(["evolve"]),
+  initial: PropTypes.shape({ fields: PropTypes.array, questions: PropTypes.array }),
+  reserved: PropTypes.shape({ questions: PropTypes.array, codes: PropTypes.object }),
+  locked: PropTypes.bool,
+  onDraft: PropTypes.func,
+  actions: PropTypes.node,
 };
 
 export default SchemaBuilder;

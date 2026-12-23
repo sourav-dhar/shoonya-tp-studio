@@ -151,7 +151,7 @@ test("codes, names, types and fields are read-only after annotations, with the r
   expect(readOnly(box("Code (a-z, 0-9, _)", option(1, 1)))).toBe(true);
   expect(readOnly(box("Label", option(1, 1)))).toBe(false);
   expect(within(q).getByText(/annotations already use them/)).toBeInTheDocument();
-  expect(within(q).getByTestId("LockOutlinedIcon", { exact: false })).toBeInTheDocument();
+  expect(within(q).getAllByTestId("LockOutlinedIcon").length).toBeGreaterThan(0);
   // a condition cannot be given to a question that had none
   expect(queryButton("Add a condition", q)).not.toBeInTheDocument();
   expect(await isLocked(user, list("Earlier question", question(2)))).toBe(true);
@@ -412,7 +412,7 @@ test("Discard my changes brings back the version in use", async () => {
   await user.click(icon("Remove option 2"));
   await user.click(button("Discard my changes"));
   await user.click(button("Discard", screen.getByRole("dialog")));
-  await waitFor(() => expect(screen.getByDisplayValue("Adult content")).toBeInTheDocument());
+  expect(await screen.findByDisplayValue("Adult content")).toBeInTheDocument();
 });
 
 test.each([

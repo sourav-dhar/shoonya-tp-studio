@@ -6,6 +6,7 @@ import ConditionPicker from "./ConditionPicker";
 import OptionTable from "./OptionTable";
 import QuestionSettings from "./QuestionSettings";
 import RowHeader from "./RowHeader";
+import { LockNote, useLocks } from "./locks";
 import { controlId, grid, inputId, rowFrame, tooLong } from "./layout";
 
 export const QUESTION_TYPES = [
@@ -27,6 +28,7 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
   const suggestDropdown =
     question.type === "single_choice" && count > DROPDOWN_ABOVE && question.layout !== "dropdown";
   const update = (changes) => dispatch({ type: "updateQuestion", id: question.id, changes });
+  const locked = useLocks().row(question.id);
   const rowSlot = controlId(question, "row");
   const rowProblem = useProblems()(rowSlot);
   const titleError = tooLong(question.title, 200);
@@ -51,6 +53,11 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
         onRemove={onRemove}
       />
       <Problem id={rowSlot} />
+      {locked && (
+        <LockNote>
+          {`Name and answer type are locked: annotations already use them.${hasOptions ? " So are the codes of its answers." : ""} To change one, add a new question.`}
+        </LockNote>
+      )}
       <Box sx={grid("repeat(2, minmax(0, 1fr))")}>
         <CheckedField
           id={inputId(question)}
@@ -63,6 +70,7 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
         />
         <CheckedField
           id={controlId(question, "type")}
+          locked={locked}
           select
           label="Answer type"
           value={question.type}
@@ -76,6 +84,7 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
         </CheckedField>
         <CheckedField
           id={controlId(question, "name")}
+          locked={locked}
           label="Name"
           required
           value={question.name}
@@ -107,7 +116,7 @@ const QuestionEditor = ({ state, question, index, dispatch, focus, onRemove }) =
           onChange={(e) => update({ publishable: e.target.checked })}
         />
       </Box>
-      <QuestionSettings state={state} question={question} update={update} />
+      <QuestionSettings state={state} question={question} update={update} locked={locked} />
       {question.type === "span_labels" && (
         <Typography variant="body2" sx={{ mt: 1 }}>
           The annotator selects words in that text and picks a label.

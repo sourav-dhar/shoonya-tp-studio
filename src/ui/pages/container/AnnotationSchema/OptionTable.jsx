@@ -5,6 +5,7 @@ import AddIcon from "@mui/icons-material/Add";
 import { AddButton, CheckedField, Problem, helperId, useProblems } from "./Checked";
 import ColourSwatch, { COLOURS } from "./ColourSwatch";
 import RowHeader from "./RowHeader";
+import { useLocks } from "./locks";
 import { controlId, grid, inputId, tooLong } from "./layout";
 import { freeHotkeys, suggestCode } from "./schemaModel";
 
@@ -24,6 +25,7 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
   const free = freeHotkeys(state);
   const addId = controlId(question, "add-option");
   const problemAt = useProblems();
+  const locks = useLocks();
 
   const update = (option, changes) =>
     dispatch({ type: "updateOption", questionId: question.id, id: option.id, changes });
@@ -78,6 +80,7 @@ const OptionTable = ({ state, question, dispatch, focus }) => {
               />
               <CheckedField
                 id={controlId(option, "code")}
+                locked={locks.row(option.id)}
                 label="Code (a-z, 0-9, _)"
                 required
                 sx={wideOnPhone}

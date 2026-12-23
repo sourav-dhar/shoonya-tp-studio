@@ -18,13 +18,13 @@ afterEach(() => http.restore());
 function open(details) {
   http = mockHttp({ "GET /projects/7": { body: details } });
   const user = userEvent.setup();
-  const result = renderWithProviders(<ProjectSetting />, {
+  const view = renderWithProviders(<ProjectSetting />, {
     route: "/projects/7/projectsetting",
     path: "/projects/:id/projectsetting",
     role: 5,
     preloadedState: { getProjectDetails: { data: details } },
   });
-  return { user, ...result };
+  return { user, ...view };
 }
 
 test("the Questions tab appears only for custom projects, and leads to the page", async () => {
