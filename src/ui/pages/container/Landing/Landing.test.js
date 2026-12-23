@@ -10,7 +10,8 @@ import Landing from "./Landing";
 // it pending so the tests never touch the network.
 jest.mock("axios", () => ({ get: jest.fn() }));
 
-const HEADLINE = "Every language of Tripura, on one sheet.";
+const HEADLINE = "Every language of Tripura, on one map.";
+const BENGALI = "Bengali, as Tripura speaks it";
 
 // renderWithProviders makes a fresh store for every render, so a signed-in user is passed in, never dispatched.
 const renderLanding = (options) =>
@@ -96,6 +97,7 @@ describe("Landing", () => {
     expect(within(section).getByText("2,514")).toBeInTheDocument();
     expect(within(section).getByText("4,210")).toBeInTheDocument();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Bengali, as Tripura speaks it",
       "The languages",
       "How to take part",
       "What the platform does",
@@ -106,7 +108,7 @@ describe("Landing", () => {
     renderLanding();
 
     expect(screen.queryByText(/no data yet/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Be the first")).toHaveLength(13);
+    expect(screen.getAllByText("Be the first")).toHaveLength(18);
     expect(screen.getByText("Waiting for its first annotators")).toBeInTheDocument();
   });
 
@@ -160,25 +162,195 @@ describe("Landing", () => {
     expect(
       within(dialog).getByText(/contact address .* is not set up yet/i)
     ).toBeInTheDocument();
+    expect(within(dialog).queryByRole("link")).not.toBeInTheDocument();
     expect(
-      within(dialog).queryByRole("link", { name: "Email us to join" })
+      within(dialog).queryByRole("button", { name: "Copy address" })
     ).not.toBeInTheDocument();
     expect(document.querySelector('a[href^="mailto:"]')).toBeNull();
   });
 
-  it("Join a language links to the configured address", async () => {
+  const openJoinPanel = async () => {
     process.env.REACT_APP_JOIN_EMAIL = "team@example.org";
     const user = userEvent.setup();
     renderLanding();
-
     await user.click(screen.getByRole("button", { name: "Join a language" }));
+    return { user, dialog: await screen.findByRole("dialog") };
+  };
 
-    const dialog = await screen.findByRole("dialog");
+  it("Join a language shows the address as text, with Gmail and mail-app links", async () => {
+    const { dialog } = await openJoinPanel();
+
+    expect(within(dialog).getByText("team@example.org")).toBeInTheDocument();
     expect(
-      within(dialog).getByRole("link", { name: "Email us to join" })
+      within(dialog).getByRole("link", { name: "Open in mail app" })
     ).toHaveAttribute("href", "mailto:team@example.org");
+    const gmail = within(dialog).getByRole("link", {
+      name: "Open in Gmail (opens in a new tab)",
+    });
+    expect(gmail).toHaveAttribute(
+      "href",
+      "https://mail.google.com/mail/?view=cm&fs=1&to=team%40example.org"
+    );
+    expect(gmail).toHaveAttribute("target", "_blank");
+    expect(gmail).toHaveAttribute("rel", "noopener noreferrer");
     expect(within(dialog).getByText(/tell the project team/i)).toBeInTheDocument();
     expect(within(dialog).queryByText(/not set up yet/i)).not.toBeInTheDocument();
+  });
+
+  it("Copy address writes the address to the clipboard and confirms", async () => {
+    const { user, dialog } = await openJoinPanel();
+    const writeText = jest.spyOn(navigator.clipboard, "writeText");
+    // The live region is there before the press, so the change is announced.
+    expect(within(dialog).getByRole("status")).toBeEmptyDOMElement();
+
+    await user.click(within(dialog).getByRole("button", { name: "Copy address" }));
+
+    expect(writeText).toHaveBeenCalledWith("team@example.org");
+    expect(await within(dialog).findByText("Address copied.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Address copied.");
+  });
+
+  it("says how to copy by hand, with the address selected, when the clipboard refuses", async () => {
+    const { user, dialog } = await openJoinPanel();
+    jest
+      .spyOn(navigator.clipboard, "writeText")
+      .mockRejectedValue(new Error("denied"));
+
+    await user.click(within(dialog).getByRole("button", { name: "Copy address" }));
+
+    expect(
+      await within(dialog).findByText(/could not copy/i)
+    ).toBeInTheDocument();
+    expect(window.getSelection().toString()).toBe("team@example.org");
+    expect(within(dialog).queryByText("Address copied.")).not.toBeInTheDocument();
+  });
+
+  it("still copies where there is no clipboard API, using the selection", async () => {
+    const { user, dialog } = await openJoinPanel();
+    const original = navigator.clipboard;
+    Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+    let copied;
+    document.execCommand = jest.fn(() => {
+      copied = window.getSelection().toString();
+      return true;
+    });
+    try {
+      await user.click(within(dialog).getByRole("button", { name: "Copy address" }));
+
+      expect(document.execCommand).toHaveBeenCalledWith("copy");
+      expect(copied).toBe("team@example.org");
+      expect(await within(dialog).findByText("Address copied.")).toBeInTheDocument();
+    } finally {
+      delete document.execCommand;
+      Object.defineProperty(navigator, "clipboard", { value: original, configurable: true });
+    }
+  });
+
+  it("forgets the copy confirmation when the panel is opened again", async () => {
+    const { user, dialog } = await openJoinPanel();
+    await user.click(within(dialog).getByRole("button", { name: "Copy address" }));
+    await within(dialog).findByText("Address copied.");
+
+    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    );
+    await user.click(screen.getByRole("button", { name: "Join a language" }));
+
+    expect(screen.queryByText("Address copied.")).not.toBeInTheDocument();
+  });
+
+  it("shows Bengali and its five dialects as their own labelled group", () => {
+    renderLanding();
+
+    const section = screen.getByRole("region", { name: BENGALI });
+    expect(
+      within(section).getByText(/written in Bengali script/)
+    ).toHaveTextContent(/standard written Bengali/);
+    const group = within(section).getByRole("group", { name: "Bengali dialects" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((button) => button.getAttribute("aria-label"))
+    ).toEqual(
+      [
+        "Khas Bangla",
+        "Sylheti",
+        "Noakhali",
+        "Chittagonian",
+        "Cumilla",
+      ].map((name) => `${name}, open for the first annotators`)
+    );
+    expect(within(group).getAllByText("Be the first")).toHaveLength(5);
+    // Dialects of Bangladesh are not on a page about Tripura.
+    expect(document.body).not.toHaveTextContent(/Dhakaiya|Mymensingh|seven/i);
+    // Not mixed into the languages.
+    const languages = screen.getByRole("group", { name: "Languages" });
+    expect(within(languages).queryByText("Sylheti")).not.toBeInTheDocument();
+    expect(
+      within(section).getByText("Press a dialect to see where it stands.")
+    ).toBeInTheDocument();
+  });
+
+  it("selecting a dialect shows its waiting state beside the dialects and leaves the language detail", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    const section = screen.getByRole("region", { name: BENGALI });
+    const plot = within(section).getByRole("button", { name: /Sylheti/ });
+
+    await user.click(plot);
+
+    const detail = within(section).getByRole("region", { name: "Sylheti" });
+    expect(detail).toHaveFocus();
+    expect(detail).toHaveTextContent(
+      "Waiting for its first annotators. Nothing is annotated in this dialect yet, so you could be the first."
+    );
+    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("region", { name: "Sylheti" })).not.toBeInTheDocument();
+    expect(plot).toHaveFocus();
+  });
+
+  it("puts Bengali beside the other languages, ahead of them in reading order", () => {
+    renderLanding();
+
+    const bengali = screen.getByRole("region", { name: BENGALI });
+    const languages = screen.getByRole("region", { name: "The languages" });
+    expect(
+      bengali.compareDocumentPosition(languages) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    // In the hero, with the headline and Join, not down the page.
+    const hero = screen.getByRole("heading", { level: 1 }).closest("[data-hero]");
+    expect(hero).toContainElement(bengali);
+    expect(hero).toContainElement(languages);
+  });
+
+  it("calls the page a map, not a sheet, and quotes no share of speakers", () => {
+    renderLanding();
+
+    expect(screen.getByText("Tripura language map")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/sheet/i);
+    expect(document.body).not.toHaveTextContent(/%|per ?cent/i);
+  });
+
+  it("names Bengali wherever the copy named only languages", () => {
+    renderLanding();
+
+    expect(
+      screen.getByText(/for Bengali as Tripura speaks it, for Kokborok/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/every Bengali dialect, is waiting/)
+    ).toBeInTheDocument();
+    // Nobody has annotated a dialect yet: the copy says what people can do.
+    expect(
+      screen.getByText(/Invited annotators can review, edit and verify/)
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("list", { name: "Steps to take part" })
+    ).toHaveTextContent(/Bengali dialect/);
   });
 
   it("onboarding lists three ordered steps", () => {

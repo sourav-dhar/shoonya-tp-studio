@@ -56,7 +56,7 @@ A hosted instance exists for the project's own annotators; ask the maintainers i
   <img src="docs/assets/readme/languages.svg" alt="A survey sheet of languages. Top: fourteen plots for the languages of Tripura, Kokborok filled vermilion because it has datasets, the others pale because they are open for their first annotators. Kokborok, Chakma and Bishnupriya are lettered in their own scripts. Bottom: written Bengali connected to seven dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh and Dhakaiya." width="100%">
 </picture>
 
-The fourteen plots are the landing page's own data (`src/ui/pages/container/Landing/landingData.js`). Kokborok is the one language with datasets today; every other plot is an invitation to be the first annotators. The seven Bengali dialects are language options in the app's language lists and OCR pickers (`src/utils/LanguageCode.js`); they have no datasets yet, and the landing page does not show them.
+The fourteen plots are the landing page's own data (`src/ui/pages/container/Landing/landingData.js`). Kokborok is the one language with datasets today; every other plot is an invitation to be the first annotators. Beside them the page has "Bengali, as Tripura speaks it", with five dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla, none with datasets yet. The app's language lists and OCR pickers (`src/utils/LanguageCode.js`) also offer Mymensingh and Dhakaiya, which the page leaves out as dialects of Bangladesh.
 
 | Language | Code | Script lettering on the landing page | Status on the landing page |
 |---|---|---|---|
@@ -64,7 +64,8 @@ The fourteen plots are the landing page's own data (`src/ui/pages/container/Land
 | Chakma (𑄌𑄋𑄴𑄟𑄳𑄦) | `ccp` | Chakma script | open |
 | Bishnupriya (বিষ্ণুপ্রিয়া) | `bpy` | Bengali script | open |
 | Mog, Mizo, Garo, Halam, Reang, Jamatia, Noatia, Darlong, Kuki, Orang, Uchai | `rmz`, `lus`, `grt`, `x-…` | Latin name only | open |
-| Khas Bangla (Agartala), Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh, Dhakaiya | `bn-x-agartala`, `syl`, `oak`, `ctg`, `bn-x-cumilla`, `bn-x-mymensin`, `bn-x-dhakaiya` | not on the landing page | language option, datasets planned |
+| Khas Bangla (Agartala), Sylheti, Noakhali, Chittagonian, Cumilla | `bn-x-agartala`, `syl`, `oak`, `ctg`, `bn-x-cumilla` | Latin name only | open |
+| Mymensingh, Dhakaiya | `bn-x-mymensin`, `bn-x-dhakaiya` | not on the landing page | language option only |
 
 > [!NOTE]
 > All native-script names, the three on the landing page and the dialect names in the map, are display labels that await review by native speakers (see `FORK_NOTES.md`). For example, Chittagonian is lettered চট্টগ্রামী here; other spellings exist. Codes marked `x-…` or `bn-x-…` are private-use placeholders until proper codes are confirmed.
@@ -95,7 +96,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 
 | Area | Feature | Status |
 |---|---|---|
-| Public pages | Language Atlas landing page: fourteen language plots, detail cards, onboarding, platform summary | Shipped |
+| Public pages | Language Atlas landing page: fourteen language plots and five Bengali dialect plots, detail cards, onboarding, platform summary | Shipped |
 | Public pages | Login sheet, invitation-only Join panel, invite sign-up, forgot and confirm password | Shipped |
 | App | Projects, workspaces, organisation, datasets, analytics, admin dashboard, profile and change password | Shipped (older styling) |
 | Tasks | Embedded Label Studio front end for annotation, review, super-check and all-tasks screens | Shipped |

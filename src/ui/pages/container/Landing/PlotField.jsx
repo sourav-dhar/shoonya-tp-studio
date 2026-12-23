@@ -3,15 +3,24 @@ import tokens from "../../../theme/tokens";
 import LanguagePlot from "./LanguagePlot";
 
 /**
- * The 14 language plots as one keyboard-reachable group of buttons. Escape on a
- * focused plot calls `onEscape` (to close the detail), and only then: nothing
- * listens for Escape outside the group.
+ * A set of plots (the languages, or the Bengali dialects) as one
+ * keyboard-reachable group of buttons named `label`. Escape on a focused plot
+ * calls `onEscape` (to close the detail), and only then: nothing listens for
+ * Escape outside the group.
  */
-export default function PlotField({ languages, selectedCode, onSelect, onEscape }) {
+export default function PlotField({
+  languages,
+  selectedCode,
+  onSelect,
+  onEscape,
+  label = "Languages",
+  shapes,
+  sx,
+}) {
   return (
     <Box
       role="group"
-      aria-label="Languages"
+      aria-label={label}
       onKeyDown={(event) => {
         if (event.key === "Escape" && onEscape) onEscape();
       }}
@@ -25,6 +34,7 @@ export default function PlotField({ languages, selectedCode, onSelect, onEscape 
         columnGap: tokens.space(1),
         rowGap: tokens.space(2.5),
         padding: 0,
+        ...sx,
       }}
     >
       {languages.map((language, index) => (
@@ -32,6 +42,7 @@ export default function PlotField({ languages, selectedCode, onSelect, onEscape 
           key={language.code}
           language={language}
           index={index}
+          shapes={shapes}
           selected={language.code === selectedCode}
           onSelect={onSelect}
         />
