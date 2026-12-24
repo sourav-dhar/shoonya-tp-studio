@@ -143,16 +143,16 @@ export const themeOptions = {
       styleOverrides: {
         root: {
           "&:nth-child(odd)": {
-            backgroundColor: tokens.legacy.zebraOdd,
+            backgroundColor: tokens.color.paper,
           },
           "&:nth-child(even)": {
-            backgroundColor: tokens.legacy.zebraEven,
+            backgroundColor: tokens.color.white,
           },
           "&.MuiTableRow-hover:hover:nth-of-type(odd)": {
-            backgroundColor: tokens.legacy.zebraOdd,
+            backgroundColor: tokens.color.paper,
           },
           "&.MuiTableRow-hover:hover:nth-of-type(even)": {
-            backgroundColor: tokens.legacy.zebraEven,
+            backgroundColor: tokens.color.white,
           },
           "&.MuiTableRow-footer": {
             backgroundColor: tokens.color.white,

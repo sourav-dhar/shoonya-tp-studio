@@ -352,7 +352,7 @@ function TaskCountAnalyticsChart(props) {
                 barSize={30}
                 name="Review"
                 stackId="a"
-                fill="#2C2799"
+                fill="rgba(35, 155, 86 )"
                  cursor="pointer"
               />):null}
 

@@ -1,4 +1,5 @@
 import { makeStyles } from "@mui/styles";
+import { tokens } from "../theme/tokens";
 
 const GlobalStyles = makeStyles(theme=>({
   section: {
@@ -42,7 +43,7 @@ const GlobalStyles = makeStyles(theme=>({
   },
 
   demoBtn: {
-    backgroundColor: "rgb(44, 39, 153)",
+    backgroundColor: tokens.color.forest,
     border: "none",
     color: "white",
     padding: "10px 25px",
@@ -59,7 +60,7 @@ const GlobalStyles = makeStyles(theme=>({
       boxShadow:
         "0 12px 16px 0 rgba(0,0,0,0.24),0 17px 50px 0 rgba(0,0,0,0.19)",
       textDecoration: "none",
-      backgroundColor: "rgb(44, 39, 153)",
+      backgroundColor: tokens.color.forest,
     },
   },
 

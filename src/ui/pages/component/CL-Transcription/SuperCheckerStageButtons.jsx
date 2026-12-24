@@ -10,6 +10,7 @@ import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { styled, alpha } from "@mui/material/styles";
 import { useParams } from "react-router-dom";
 import { revisionLimit } from "../../../../utils/revisionLimit";
+import { tokens } from "../../../theme/tokens";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -160,7 +161,7 @@ const SuperCheckerStageButtons = ({
               style={{
                 minWidth: "120px",
                 border: "1px solid gray",
-                color: "#09f",
+                color: tokens.color.forest,
                 pt: 2,
                 pb: 2,
               }}
