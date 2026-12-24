@@ -586,5 +586,5 @@
 }
 
 .create-table-inputs input:focus {
-  border-color: #2c2799;
+  border-color: var(--color-forest);
 }

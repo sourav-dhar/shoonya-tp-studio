@@ -4,6 +4,7 @@ import Tooltip from "@mui/material/Tooltip";
 import Button from "@mui/material/Button";
 import Alert from "@mui/material/Alert";
 import {  useSelector } from "react-redux";
+import { tokens } from "../../../theme/tokens";
 
 
 const AnnotationStageButtons = ({
@@ -68,7 +69,7 @@ const AnnotationStageButtons = ({
               style={{
                 minWidth: "120px",
                 border: "1px solid gray",
-                color: "#09f",
+                color: tokens.color.forest,
                 pt: 2,
                 pb: 2,
               }}
@@ -124,7 +125,7 @@ const AnnotationStageButtons = ({
                   style={{
                     minWidth: "120px",
                     border: "1px solid gray",
-                    backgroundColor: "rgb(44, 39, 153)",
+                    backgroundColor: tokens.color.forest,
                     color: "#fff",
                     pt: 2,
                   }}

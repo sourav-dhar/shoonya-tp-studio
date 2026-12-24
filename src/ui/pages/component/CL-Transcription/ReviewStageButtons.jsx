@@ -9,6 +9,7 @@ import { useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import { styled, alpha } from "@mui/material/styles";
+import { tokens } from "../../../theme/tokens";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -128,7 +129,7 @@ const ReviewStageButtons = ({
               style={{
                 minWidth: "120px",
                 border: "1px solid gray",
-                color: "#09f",
+                color: tokens.color.forest,
                 pt: 2,
                 pb: 2,
               }}

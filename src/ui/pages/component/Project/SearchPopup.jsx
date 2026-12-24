@@ -7,6 +7,7 @@ import TextField from "@mui/material/TextField";
 import { translate } from "../../../../config/localisation";
 import { snakeToTitleCase } from "../../../../utils/utils";
 import DatasetStyle from "../../../styles/Dataset";
+import { tokens } from "../../../theme/tokens";
 // import { translate } from "../../../../assets/localisation";
 
 const SearchPopup = (props) => {
@@ -19,7 +20,7 @@ const SearchPopup = (props) => {
       ...currentFilters,
       ["search_"+searchedCol]: searchValue,
     });
-    document.getElementById(searchedCol + "_btn").style.color = "#2C2799";
+    document.getElementById(searchedCol + "_btn").style.color = tokens.color.forest;
     props.handleClose();
   };
 

@@ -1,4 +1,5 @@
 import { makeStyles } from "@mui/styles";
+import { tokens } from "../theme/tokens";
 
 const AudioTranscriptionLandingStyle = makeStyles({
   parentGrid: {
@@ -36,12 +37,12 @@ const AudioTranscriptionLandingStyle = makeStyles({
   },
 
   settingsIconBtn: {
-    backgroundColor: "#2C2799",
+    backgroundColor: tokens.color.forest,
     borderRadius: "50%",
     color: "#fff",
     margin: "auto",
     "&:hover": {
-      backgroundColor: "#271e4f",
+      backgroundColor: tokens.color.forestDeep,
     },
   },
 
@@ -114,7 +115,7 @@ const AudioTranscriptionLandingStyle = makeStyles({
     right: "25px",
     zIndex: "999",
     borderRadius: "4px",
-    backgroundColor: "#0083e2",
+    backgroundColor: tokens.color.forest,
     minWidth: "45px",
     padding: 0,
   },
@@ -381,7 +382,7 @@ const AudioTranscriptionLandingStyle = makeStyles({
     cursor: "pointer",
 
     "&:hover": {
-      backgroundColor: "skyblue",
+      backgroundColor: tokens.color.water,
     },
   },
 
@@ -396,7 +397,7 @@ const AudioTranscriptionLandingStyle = makeStyles({
     backgroundColor: "#fcf7e9",
     borderRadius: "50%",
     marginRight: "10px",
-    color: "blue",
+    color: tokens.color.forest,
     "&:disabled": {
       background: "grey",
     },
@@ -423,12 +424,12 @@ const AudioTranscriptionLandingStyle = makeStyles({
   },
 
   rightPanelBtnGrp: {
-    backgroundColor: "#2C2799",
+    backgroundColor: tokens.color.forest,
     borderRadius: "50%",
     color: "#fff",
     marginX: "5px",
     "&:hover": {
-      backgroundColor: "#271e4f",
+      backgroundColor: tokens.color.forestDeep,
     },
   },
 
@@ -474,14 +475,14 @@ const AudioTranscriptionLandingStyle = makeStyles({
     color: "rgba(0, 0, 0, 0.87)",
     borderRadius: "4px",
     borderColor: "rgba(0, 0, 0, 0.23)",
-    outlineColor: "#2C2799",
+    outlineColor: tokens.color.forest,
     resize: "none",
     fontFamily: "Roboto, sans-serif",
     width: "100%",
   },
 
   boxHighlight: {
-    backgroundColor: "rgb(0 87 158)",
+    backgroundColor: tokens.color.forestDeep,
     border: "1px solid rgba(255, 255, 255, 0.3)",
     color: "#fff !important",
     "&::selection": {
@@ -523,7 +524,7 @@ const AudioTranscriptionLandingStyle = makeStyles({
     color: "rgba(0, 0, 0, 0.87)",
     borderRadius: "4px",
     borderColor: "#616A6B",
-    outlineColor: "#2C2799",
+    outlineColor: tokens.color.forest,
     resize: "none",
     fontFamily: "Roboto, sans-serif",
   },
@@ -584,7 +585,7 @@ const AudioTranscriptionLandingStyle = makeStyles({
     borderRadius: "4px",
     minWidth: "45px",
     padding: 0,
-    backgroundColor: "#0083e2",
+    backgroundColor: tokens.color.forest,
     display: "flex",
     alignItems: "center",
     marginRight: "10%",
@@ -603,7 +604,7 @@ const AudioTranscriptionLandingStyle = makeStyles({
     padding: "16px",
     "&:hover": {
       color: "white",
-      backgroundColor: "#1890ff",
+      backgroundColor: tokens.color.forest,
     },
   },
 
