@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import {
   Grid,
   FormControl,
+  FormHelperText,
   InputLabel,
   Select,
   Card,
@@ -21,6 +22,7 @@ import FetchLanguagesAPI from "../../../../redux/actions/api/UserManagement/Fetc
 import { MenuProps } from "../../../../utils/utils";
 import UserRolesList from "../../../../utils/UserMappedByRole/UserRolesList";
 import assignableRoles from "../../../../utils/UserMappedByRole/assignableRoles";
+import userRole from "../../../../utils/UserMappedByRole/Roles";
 
 const participationTypes = [
   { name: "FULL TIME", value: 1 },
@@ -55,6 +57,10 @@ const EditProfile = (props) => {
   // The role the person had when the form opened: what may be offered does not change while it is edited.
   const [roleOnOpen] = useState(Role);
   const signedInRole = useSelector((state) => state.fetchLoggedInUserData.data?.role);
+  // Only an organisation owner (or a superuser) may demote, deactivate or reactivate an Organisation Owner: the backend
+  // refuses the Admin role, so it is not offered either change.
+  const ownerStandingLocked =
+    signedInRole === userRole.Admin && Number(roleOnOpen) === userRole.OrganizationOwner;
 
   const LanguageList = useSelector((state) => state.fetchLanguages.data);
 
@@ -205,7 +211,7 @@ const EditProfile = (props) => {
           </FormControl>
         </Grid>
         <Grid item xs={12} sm={12} md={6} lg={6} xl={6} sx={{ mb: 2 }}>
-          <FormControl sx={{ m: 1, minWidth: 210 }}>
+          <FormControl sx={{ m: 1, minWidth: 210 }} disabled={ownerStandingLocked}>
             <InputLabel id="demo-simple-select-helper-label">Role</InputLabel>
             <Select
               labelId="demo-simple-select-helper-label"
@@ -232,10 +238,15 @@ const EditProfile = (props) => {
                 </MenuItem>
               ))}
             </Select>
+            {ownerStandingLocked && (
+              <FormHelperText sx={{ maxWidth: 210 }}>
+                Only an organisation owner can change an owner's role or active status.
+              </FormHelperText>
+            )}
           </FormControl>
         </Grid>
         <Grid item xs={12} sm={12} md={6} lg={6} xl={6} sx={{ mb: 2 }}>
-          <FormControl sx={{ m: 1, minWidth: 210 }}>
+          <FormControl sx={{ m: 1, minWidth: 210 }} disabled={ownerStandingLocked}>
             <InputLabel id="demo-simple-select-helper-label">Active_status</InputLabel>
             <Select
               labelId="demo-simple-select-helper-label"
