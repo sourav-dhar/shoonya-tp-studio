@@ -21,6 +21,7 @@ import Popup from "reactjs-popup";
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
 import "reactjs-popup/dist/index.css";
 import { Box } from "@mui/material";
+import { tokens } from "../../../theme/tokens";
 
 const anchorOrigin = {
   vertical: "top",
@@ -166,7 +167,7 @@ ProjectDetails,
           lineHeight: "40px",
           borderRadius: "50%",
           fontSize: "large",
-          backgroundColor: "#2C2799",
+          backgroundColor: tokens.color.forest,
           color: "white",
           textAlign: "center",
         }}
@@ -177,14 +178,14 @@ ProjectDetails,
         <Tooltip title="Split Subtitle" placement="bottom">
           <IconButton
             sx={{
-              backgroundColor: "#2C2799",
+              backgroundColor: tokens.color.forest,
               borderRadius: "50%",
               color: "#fff",
               marginX: "5px",
               marginRight: "5px",
               "&.Mui-disabled": { backgroundColor: "lightgray" },
               "&:hover": {
-                backgroundColor: "#271e4f",
+                backgroundColor: tokens.color.forestDeep,
               },
             }}
             onClick={onSplitClick}
@@ -199,12 +200,12 @@ ProjectDetails,
         <IconButton
           className={classes.rightPanelBtnGrp}
           style={{
-            backgroundColor: "#2C2799",
+            backgroundColor: tokens.color.forest,
             borderRadius: "50%",
             color: "#fff",
             marginX: "5px",
             "&:hover": {
-              backgroundColor: "#271e4f",
+              backgroundColor: tokens.color.forestDeep,
             },
           }}
           onClick={(event) => setAnchorElSettings(event.currentTarget)}
@@ -382,12 +383,12 @@ ProjectDetails,
           <IconButton
             className={classes.rightPanelBtnGrp}
             style={{
-              backgroundColor: "#2C2799",
+              backgroundColor: tokens.color.forest,
               borderRadius: "50%",
               color: "#fff",
               marginLeft: "5px",
               "&:hover": {
-                backgroundColor: "#271e4f",
+                backgroundColor: tokens.color.forestDeep,
               },
             }}
             onClick={() => handleDoubleHashes()}
@@ -401,12 +402,12 @@ ProjectDetails,
         <IconButton
           className={classes.rightPanelBtnGrp}
           style={{
-            backgroundColor: "#2C2799",
+            backgroundColor: tokens.color.forest,
             borderRadius: "50%",
             color: "#fff",
             marginLeft: "5px",
             "&:hover": {
-              backgroundColor: "#271e4f",
+              backgroundColor: tokens.color.forestDeep,
             },
           }}
           onClick={(event) => setAnchorElFont(event.currentTarget)}
@@ -419,12 +420,12 @@ ProjectDetails,
           className={classes.rightPanelBtnGrp}
           onClick={handleClick}
           style={{
-            backgroundColor: "#2C2799",
+            backgroundColor: tokens.color.forest,
             borderRadius: "50%",
             color: "#fff",
             marginLeft: "5px",
             "&:hover": {
-              backgroundColor: "#271e4f",
+              backgroundColor: tokens.color.forestDeep,
             },
           }}
         >
@@ -515,12 +516,12 @@ ProjectDetails,
         <IconButton
           className={classes.rightPanelBtnGrp}
           sx={{
-            backgroundColor: "#2C2799",
+            backgroundColor: tokens.color.forest,
             borderRadius: "50%",
             color: "#fff",
             marginX: "5px",
             "&:hover": {
-              backgroundColor: "#271e4f",
+              backgroundColor: tokens.color.forestDeep,
             },
           }}
           onClick={onUndo}
@@ -534,13 +535,13 @@ ProjectDetails,
         <IconButton
           className={classes.rightPanelBtnGrp}
           sx={{
-            backgroundColor: "#2C2799",
+            backgroundColor: tokens.color.forest,
             borderRadius: "50%",
             color: "#fff",
             marginX: "5px",
             marginLeft: "5px",
             "&:hover": {
-              backgroundColor: "#271e4f",
+              backgroundColor: tokens.color.forestDeep,
             },
           }}
           onClick={onRedo}

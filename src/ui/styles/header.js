@@ -1,4 +1,5 @@
 import { makeStyles } from "@mui/styles";
+import { tokens } from "../theme/tokens";
 
 const headerStyle = makeStyles({
   parentContainer: {
@@ -90,7 +91,7 @@ const headerStyle = makeStyles({
   avatar: {
     width: "36px",
     height: "36px",
-    backgroundColor: "#2A61AD !important",
+    backgroundColor: `${tokens.color.forestDeep} !important`,
     fontSize: "14px",
     color: "#FFFFFF !important",
     "@media (max-width:640px)": {
@@ -121,7 +122,7 @@ const headerStyle = makeStyles({
     padding: "16px",
   },
   mobileNav_avatar: {
-    backgroundColor: "#2A61AD !important",
+    backgroundColor: `${tokens.color.forestDeep} !important`,
     width: 45,
     height: 45,
     boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
@@ -177,10 +178,10 @@ const headerStyle = makeStyles({
     fontSize: "28px",
     fontWeight: "500",
     fontFamily: "Rowdies,cursive,Roboto,sans-serif",
-    color: "#2e5cb8",
+    color: tokens.color.forest,
     transition: "color 0.3s ease",
     "&:hover": {
-      color: "#1a3a7a",
+      color: tokens.color.forestDeep,
     },
   },
   modal: {
@@ -195,11 +196,11 @@ const headerStyle = makeStyles({
     justifyContent: "space-between",
   },
   menuButton: {
-    color: "#2C2799",
+    color: tokens.color.forest,
     transition: "transform 0.3s ease",
     "&:hover": {
       transform: "rotate(90deg)",
-      color: "#303F9A",
+      color: tokens.color.forestDeep,
     },
   },
   closeButton: {
@@ -211,7 +212,7 @@ const headerStyle = makeStyles({
     transition: "all 0.2s ease",
     "&:hover": {
       transform: "rotate(90deg) !important",
-      color: "#303F9A !important",
+      color: `${tokens.color.forestDeep} !important`,
     },
   },
   modalContent: {

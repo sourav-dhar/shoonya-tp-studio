@@ -1,4 +1,5 @@
 import { makeStyles } from "@mui/styles";
+import { tokens } from "../theme/tokens";
 
 const DatasetStyle = makeStyles({
   Projectsettingtextarea: {
@@ -129,7 +130,7 @@ const DatasetStyle = makeStyles({
     flexGrow: 0,
   },
   projectCardContainer1: {
-    backgroundColor: "#2A61AD",
+    backgroundColor: tokens.color.forest,
     height: "100%",
     width: "100%",
   },
@@ -271,7 +272,7 @@ const DatasetStyle = makeStyles({
   topBar: {
     display: "flex",
     alignItems: "center",
-    backgroundColor: "#DEECFF",
+    backgroundColor: tokens.color.water,
     fontSize: "18px",
   },
 
