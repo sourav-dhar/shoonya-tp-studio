@@ -145,14 +145,21 @@ const UserDetail = (props) => {
 
     const UserObj = new GetUserDetailUpdateAPI(id, data);
     //  dispatch(APITransport(UserObj));
-    const res = await fetch(UserObj.apiEndPoint(), {
-      method: "PATCH",
-      body: JSON.stringify(UserObj.getBody()),
-      headers: UserObj.getHeaders().headers,
-    });
-    const resp = await res.json();
+    let res;
+    let resp;
+    try {
+      res = await fetch(UserObj.apiEndPoint(), {
+        method: "PATCH",
+        body: JSON.stringify(UserObj.getBody()),
+        headers: UserObj.getHeaders().headers,
+      });
+      resp = await res.json();
+    } catch (error) {
+      // no answer, or one that is not JSON (a crash on the server answers with an HTML page)
+      resp = undefined;
+    }
     setLoading(false);
-    if (res.ok) {
+    if (res?.ok) {
       setSnackbarInfo({
         open: true,
         message: resp?.message,
@@ -162,7 +169,7 @@ const UserDetail = (props) => {
     } else {
       setSnackbarInfo({
         open: true,
-        message: resp?.message,
+        message: resp?.message || "The user could not be saved. Please try again.",
         variant: "error",
       });
     }
