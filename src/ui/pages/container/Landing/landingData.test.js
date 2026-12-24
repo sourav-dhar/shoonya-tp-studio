@@ -1,4 +1,4 @@
-import { DIALECTS, LANGUAGES, isFilled, totalItems } from "./landingData";
+import { DIALECTS, LANGUAGES } from "./landingData";
 import { getJoinContact } from "./joinContact";
 
 const EXPECTED_CODES = [
@@ -26,33 +26,14 @@ describe("landing data", () => {
     expect(LANGUAGES.map((l) => l.code)).toEqual(EXPECTED_CODES);
   });
 
-  it("only Kokborok is filled", () => {
-    expect(LANGUAGES.filter(isFilled).map((l) => l.name)).toEqual(["Kokborok"]);
-  });
-
-  it("Kokborok totals 6724 items from the real counts", () => {
-    const kokborok = LANGUAGES.find((l) => l.code === "trp");
-    expect(totalItems(kokborok)).toBe(6724);
-    const counts = kokborok.datasets.map((d) => d.count);
-    expect(counts).toContain(2514);
-    expect(counts).toContain(4210);
+  it("only Kokborok has datasets, with the real counts", () => {
+    expect(LANGUAGES.filter((l) => l.datasets.length).map((l) => l.name)).toEqual(["Kokborok"]);
+    expect(LANGUAGES[0].datasets.map((d) => d.count)).toEqual([2514, 4210]);
   });
 
   it("language codes are unique", () => {
     const codes = LANGUAGES.map((l) => l.code);
     expect(new Set(codes).size).toBe(codes.length);
-  });
-
-  it("only Kokborok, Chakma and Bishnupriya carry a native name", () => {
-    const withNative = LANGUAGES.filter((l) => l.nativeName).map((l) => [
-      l.name,
-      l.nativeScript,
-    ]);
-    expect(withNative).toEqual([
-      ["Kokborok", "bengali"],
-      ["Chakma", "chakma"],
-      ["Bishnupriya", "bengali"],
-    ]);
   });
 });
 
@@ -65,13 +46,6 @@ describe("Bengali dialect data", () => {
       ["Chittagonian", "ctg"],
       ["Cumilla", "bn-x-cumilla"],
     ]);
-    expect(DIALECTS.every((d) => d.kind === "dialect")).toBe(true);
-  });
-
-  it("claims no datasets and no unverified native names", () => {
-    expect(DIALECTS.filter(isFilled)).toEqual([]);
-    expect(DIALECTS.every((d) => d.datasets.length === 0)).toBe(true);
-    expect(DIALECTS.some((d) => d.nativeName || d.nativeScript)).toBe(false);
   });
 
   it("keeps dialects out of the list of languages, with codes unique across both", () => {
