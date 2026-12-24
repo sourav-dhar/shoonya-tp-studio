@@ -7,7 +7,7 @@
 import LanguageCode from "../LanguageCode";
 
 const BENGALI = [
-  "bengali", "khas bangla", "sylheti", "noakhali", "chittagonian", "cumilla", "mymensingh", "dhakaiya",
+  "bengali", "khas bangla", "sylheti", "noakhali", "chittagonian", "cumilla",
   "bishnupriya",
 ];
 const DEVANAGARI = [
