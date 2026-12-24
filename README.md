@@ -53,10 +53,10 @@ A hosted instance exists for the project's own annotators; ask the maintainers i
 
 <picture>
   <source media="(max-width: 600px)" srcset="docs/assets/readme/languages-narrow.svg">
-  <img src="docs/assets/readme/languages.svg" alt="A survey sheet of languages. Top: fourteen plots for the languages of Tripura, Kokborok filled vermilion because it has datasets, the others pale because they are open for their first annotators. Kokborok, Chakma and Bishnupriya are lettered in their own scripts. Bottom: written Bengali connected to seven dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh and Dhakaiya." width="100%">
+  <img src="docs/assets/readme/languages.svg" alt="A survey sheet of languages. Top: fourteen plots for the languages of Tripura, Kokborok filled vermilion because it has datasets, the others pale because they are open for their first annotators. Kokborok, Chakma and Bishnupriya are lettered in their own scripts. Bottom: written Bengali connected to five dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla." width="100%">
 </picture>
 
-The landing page shows these on one map with one card, in three tabs: Kokborok, Bengali (Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla) and the fourteen other languages; its data is `src/ui/pages/container/Landing/landingData.js` and `mapView.js`. Kokborok is the one language with datasets today; every other language is waiting for its first annotators. The app's language lists and OCR pickers (`src/utils/LanguageCode.js`) also offer Mymensingh and Dhakaiya, which the page leaves out as dialects of Bangladesh.
+The landing page shows these on one map with one card, in three tabs: Kokborok, Bengali (Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla) and the fourteen other languages; its data is `src/ui/pages/container/Landing/landingData.js` and `mapView.js`. Kokborok is the one language with datasets today; every other language is waiting for its first annotators. The app's language lists and OCR pickers (`src/utils/LanguageCode.js`) offer the same five dialects.
 
 | Language | Code | Own-script name (not on the landing page until a speaker confirms it) | Status on the landing page |
 |---|---|---|---|
@@ -65,7 +65,6 @@ The landing page shows these on one map with one card, in three tabs: Kokborok, 
 | Bishnupriya (বিষ্ণুপ্রিয়া) | `bpy` | Bengali script | open |
 | Mog, Mizo, Garo, Halam, Reang, Jamatia, Noatia, Darlong, Kuki, Orang, Uchai | `rmz`, `lus`, `grt`, `x-…` | Latin name only | open |
 | Khas Bangla (Agartala), Sylheti, Noakhali, Chittagonian, Cumilla | `bn-x-agartala`, `syl`, `oak`, `ctg`, `bn-x-cumilla` | Latin name only | open |
-| Mymensingh, Dhakaiya | `bn-x-mymensin`, `bn-x-dhakaiya` | not on the landing page | language option only |
 
 > [!NOTE]
 > All native-script names are display labels that await review by native speakers (see `FORK_NOTES.md`), so the landing page shows none. For example, Chittagonian is lettered চট্টগ্রামী here; other spellings exist. Codes marked `x-…` or `bn-x-…` are private-use placeholders until proper codes are confirmed.
@@ -101,7 +100,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 | App | Projects, workspaces, organisation, datasets, analytics, admin dashboard, profile and change password | Shipped (older styling) |
 | Tasks | Embedded Label Studio front end for annotation, review, super-check and all-tasks screens | Shipped |
 | Tasks | Audio transcription screens (annotate, review, super-check, all) and an OCR table screen | Shipped |
-| Languages | Kokborok, thirteen other Tripura languages and seven Bengali dialects in the language lists and OCR pickers | Shipped |
+| Languages | Kokborok, thirteen other Tripura languages and five Bengali dialects in the language lists and OCR pickers | Shipped |
 | Data | Export a project as CSV, TSV or JSON | Shipped |
 | Safety | Stored-XSS hardening, a Content-Security-Policy-ready build, session expiry handling, a privacy guard | Shipped |
 | Quality | Jest, Playwright (desktop and 360 px phone), axe accessibility checks, a run under a strict `script-src` policy | Shipped |
@@ -248,7 +247,7 @@ Everything here is **planned**; none of it is in the app today.
 6. **Text-to-speech read-back** so reviewers can listen to a segment.
 7. **A read-only MCP server** exposing project and dataset information to assistants, with narrow scopes.
 8. **An offline-capable mobile web app (PWA)** for annotating on a phone with a poor connection.
-9. **Bengali dialect datasets**: Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh and Dhakaiya, built with native speakers, each mapped from written Bengali.
+9. **Bengali dialect datasets**: Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla, built with native speakers, each mapped from written Bengali.
 
 ## Contributing
 

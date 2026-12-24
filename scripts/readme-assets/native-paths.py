@@ -59,8 +59,6 @@ WORDS = {
     "oak":        ("bengali", "নোয়াখালী", "bn"),
     "ctg":        ("bengali", "চট্টগ্রামী", "ctg-Beng"),
     "cumilla":    ("bengali", "কুমিল্লা", "bn"),
-    "mymensingh": ("bengali", "ময়মনসিংহ", "bn"),
-    "dhakaiya":   ("bengali", "ঢাকাইয়া", "bn"),
 }
 
 

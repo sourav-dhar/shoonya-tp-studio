@@ -64,7 +64,7 @@ function languages() {
     ["trp", "Kokborok", "data"], ["ccp", "Chakma"], [null, "Mog"], [null, "Mizo"], [null, "Garo"], ["bpy", "Bishnupriya"], [null, "Halam"],
     [null, "Reang"], [null, "Jamatia"], [null, "Noatia"], [null, "Darlong"], [null, "Kuki"], [null, "Orang"], [null, "Uchai"],
   ];
-  const dialects = [["khas", "Khas Bangla"], ["syl", "Sylheti"], ["oak", "Noakhali"], ["ctg", "Chittagonian"], ["cumilla", "Cumilla"], ["mymensingh", "Mymensingh"], ["dhakaiya", "Dhakaiya"]];
+  const dialects = [["khas", "Khas Bangla"], ["syl", "Sylheti"], ["oak", "Noakhali"], ["ctg", "Chittagonian"], ["cumilla", "Cumilla"]];
   const body = [head("The sheet: languages", "of Tripura", "Fourteen plots on the landing page,", "plus the Bengali dialects.")];
   const cx = [78, 220, 362];
   ["A", "B", "C"].forEach((l, i) => body.push(text(l, cx[i], 168, { size: 13, weight: 700, fill: C.ochre, anchor: "middle", ls: 3, opacity: 0.9 })));
@@ -84,19 +84,19 @@ function languages() {
   body.push(native("bn", 148, sy + 6, { size: 34, fill: C.white }));
   body.push(text("Written Bengali", 148, sy + 30, { size: 14, weight: 600, fill: C.paper }));
   const rowY = (i) => sy + 78 + i * 76;
-  const spine = `M36 ${sy} V${rowY(6)}`;
+  const spine = `M36 ${sy} V${rowY(dialects.length - 1)}`;
   body.push(`<path d="${spine}" fill="none" stroke="${C.ochre}" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>`);
   body.push(`<path d="M36 ${sy}H56" stroke="${C.ochre}" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>`);
   dialects.forEach(([k, name], i) => {
     const y = rowY(i);
     body.push(`<path d="M36 ${y}H62" stroke="${C.ochre}" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>`);
     body.push(arrowHead(66, y, C.ochre, 6));
-    body.push(plot([8, 9, 10, 11, 12, 13, 3][i], 106, y, 56, { fill: "none", stroke: C.paper, dash: "7 4", sw: 2.5, cls: "ap sw-dia", style: `--i:${i};animation-delay:${(1 + i * 0.1).toFixed(2)}s`, survey: { stroke: C.paper, dash: true, opacity: 0.45 } }));
+    body.push(plot([8, 9, 10, 11, 12][i], 106, y, 56, { fill: "none", stroke: C.paper, dash: "7 4", sw: 2.5, cls: "ap sw-dia", style: `--i:${i};animation-delay:${(1 + i * 0.1).toFixed(2)}s`, survey: { stroke: C.paper, dash: true, opacity: 0.45 } }));
     body.push(native(k, 150, y + 4, { size: 26, fill: C.white }));
     body.push(text(name, 150, y + 26, { size: 14, weight: 600, fill: C.paper }));
   });
   body.push(`<circle class="rdot" r="5.5" fill="${C.ochre}" style="offset-path:path('${spine}')"/>`);
-  const ly = rowY(6) + 52;
+  const ly = rowY(dialects.length - 1) + 52;
   body.push(rect(32, ly - 12, 16, 16, { fill: C.vermilion, stroke: C.ochre, sw: 1.5, rx: 3 }));
   body.push(text("Has datasets", 58, ly + 1, { size: 14, fill: C.paper }));
   body.push(rect(32, ly + 14, 16, 16, { fill: C.water, stroke: C.contour, sw: 1.5, rx: 3 }));
@@ -111,7 +111,7 @@ function languages() {
     @keyframes glowX { 0%, 10%, 100% { stroke: ${C.paper}; } 4% { stroke: ${C.ochre}; } }
     .rdot { offset-distance: 0%; animation: rail 6s linear 1.6s infinite; opacity: 0; }
     @keyframes rail { 0% { offset-distance: 0%; opacity: 0; } 5% { opacity: 1; } 90% { offset-distance: 100%; opacity: 1; } 96%, 100% { offset-distance: 100%; opacity: 0; } }`;
-  return svgDoc({ w: W, h: H, title: "Languages of Tripura and Bengali dialects (narrow)", desc: "Fourteen plots for the languages of Tripura in a three-column grid, Kokborok filled vermilion because it has datasets, the others pale because they are open; Kokborok, Chakma and Bishnupriya in their own scripts. Below, written Bengali connected to seven dialects: Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh and Dhakaiya.", css, body: sheet(H, body.join("\n")) });
+  return svgDoc({ w: W, h: H, title: "Languages of Tripura and Bengali dialects (narrow)", desc: "Fourteen plots for the languages of Tripura in a three-column grid, Kokborok filled vermilion because it has datasets, the others pale because they are open; Kokborok, Chakma and Bishnupriya in their own scripts. Below, written Bengali connected to five dialects: Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla.", css, body: sheet(H, body.join("\n")) });
 }
 
 // ---------------------------------------------------------------------------------------------------------

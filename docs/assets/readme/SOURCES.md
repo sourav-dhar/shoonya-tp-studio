@@ -8,7 +8,7 @@ token or user data.
 |---|---|---|
 | `hero-dark.svg`, `hero-light.svg` | Animated hero banner (plots assemble on a grid, a dotted path is traced from written Bengali to two dialects) | `hero.mjs` |
 | `pipeline.svg` | Annotation pipeline infographic (a pulse lights five stations) | `infographics.mjs` |
-| `languages.svg` | Languages map: 14 plots, one per language, and the 7 Bengali dialects | `infographics.mjs` |
+| `languages.svg` | Languages map: 14 plots, one per language, and the 5 Bengali dialects | `infographics.mjs` |
 | `architecture.svg` | What runs where (browser app, REST API, AI4Bharat services) | `infographics.mjs` |
 | `quality.svg` | Quality pipeline (four gates that open as a pulse passes) | `infographics.mjs` |
 | `pipeline-narrow.svg`, `languages-narrow.svg`, `architecture-narrow.svg`, `quality-narrow.svg` | Stacked 440-unit-wide variants with larger type, shown on screens up to 600 px wide through `<picture><source media="(max-width: 600px)">` | `narrow.mjs` |

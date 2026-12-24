@@ -33,8 +33,6 @@ PLATFORM_LANGUAGES_USED = (
     "Noakhali",
     "Chittagonian",
     "Cumilla",
-    "Mymensingh",
-    "Dhakaiya",
     "Urdu",
 )
 
@@ -115,8 +113,8 @@ MEDIA_BASE = "https://media.preview.shoonya.invalid"
 DATASET_DESCRIPTION = "Synthetic placeholder rows for the preview (seed). Not real data."
 
 # In creation order (a parent comes before its children). `users` are account keys of `org`; the first uploads the file.
-# The Bengali dialect languages of the platform (users migration 0037), in the order of its language list:
-DIALECTS = ("Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla", "Mymensingh", "Dhakaiya")
+# The Bengali dialect languages the platform offers, in the order of its language list:
+DIALECTS = ("Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla")
 
 DATASETS = [
     {"key": "kok-sentences", "instance_name": "Kokborok sentences (seed)", "dataset_type": "SentenceText", "org": "main",
@@ -266,7 +264,7 @@ def _en_kok_pairs():
 def _bn_dialect_pairs():
     return [{
         "input_language": "Bengali",
-        "output_language": DIALECTS[(n - 1) // 4],
+        "output_language": DIALECTS[(n - 1) // 4 % len(DIALECTS)],
         "input_text": tagged(n, BENGALI_SENTENCES[(n - 1) % 4]),
         "output_text": tagged(n, phrase(BENGALI_SYLLABLES, n, 3)),
         "machine_translation": "",

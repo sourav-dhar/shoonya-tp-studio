@@ -33,7 +33,7 @@ MUTANTS = [
     ("seed_rows.py", "edge row naming a host", '"<b>not bold</b> <script>not run</script>"', '"<b>not bold</b> <script>not run</script> https://example.invalid/x"'),
     ("seed_rows.py", "an event handler in the markup row", '"<b>not bold</b> <script>not run</script>"', '"<b onerror=x>not bold</b> <script>not run</script>"'),
     ("seed_rows.py", "Urdu row in Latin letters", "phrase(URDU_SYLLABLES, 1, 6)", "phrase(LATIN_SYLLABLES, 1, 6)"),
-    ("seed_rows.py", "Urdu not a platform language", '    "Dhakaiya",\n    "Urdu",\n)', '    "Dhakaiya",\n)'),
+    ("seed_rows.py", "Urdu not a platform language", '    "Cumilla",\n    "Urdu",\n)', '    "Cumilla",\n)'),
     ("seed_rows.py", "edge dataset owned by manager", '"users": ["owner"], "public_to_managers": False, "parent": None, "rows": 8}', '"users": ["manager"], "public_to_managers": False, "parent": None, "rows": 8}'),
     ("seed_preview.py", "validate_inbox not called", "    validate_inbox(catalogue)\n", ""),
     ("seed_preview.py", "owner count check removed", "if len(rows) != 50:", "if False:"),

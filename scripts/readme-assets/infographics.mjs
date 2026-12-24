@@ -107,8 +107,6 @@ function languages() {
     ["oak", "Noakhali"],
     ["ctg", "Chittagonian"],
     ["cumilla", "Cumilla"],
-    ["mymensingh", "Mymensingh"],
-    ["dhakaiya", "Dhakaiya"],
   ];
   const body = [];
   body.push(title("The sheet: languages of Tripura", "Fourteen plots on the landing page, plus the Bengali dialects a written-Bengali dataset can be mapped into."));
@@ -141,7 +139,7 @@ function languages() {
   body.push(text("WRITTEN BENGALI  →  BENGALI DIALECTS OF TRIPURA", 60, 468, { size: 12.5, weight: 700, fill: C.ochre, ls: 2.4 }));
   const rail = "M112 538V512H892";
   body.push(`<path d="${rail}" fill="none" stroke="${C.ochre}" stroke-width="2.5" stroke-dasharray="2 7" stroke-linecap="round"/>`);
-  const dx = (i) => 290 + i * 100;
+  const dx = (i) => 330 + i * 140;
   dialects.forEach(([k], i) => {
     body.push(`<path d="M${dx(i)} 512V532" stroke="${C.ochre}" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"/>`);
     body.push(arrowHead(dx(i), 534, C.ochre, 6, 90));
@@ -150,7 +148,7 @@ function languages() {
   body.push(native("bn", 112, 658, { size: 24, fill: C.white, anchor: "middle" }));
   body.push(text("Bengali", 112, 676, { size: 12, weight: 600, fill: C.paper, anchor: "middle" }));
   dialects.forEach(([k, name], i) => {
-    const shape = [8, 9, 10, 11, 12, 13, 3][i];
+    const shape = [8, 9, 10, 11, 12][i];
     body.push(
       plot(shape, dx(i), 590, 62, {
         fill: "none",
@@ -162,7 +160,7 @@ function languages() {
         style: `--i:${i};animation-delay:${(1.7 + i * 0.1).toFixed(2)}s`,
       })
     );
-    body.push(native(k, dx(i), 648, { size: k === "mymensingh" ? 16 : 18, fill: C.white, anchor: "middle" }));
+    body.push(native(k, dx(i), 648, { size: 18, fill: C.white, anchor: "middle" }));
     body.push(text(name, dx(i), 666, { size: 11, weight: 600, fill: C.paper, anchor: "middle" }));
   });
   body.push(`<circle class="rdot" r="5.5" fill="${C.ochre}" style="offset-path:path('${rail}')"/>`);
@@ -192,7 +190,7 @@ function languages() {
     w: W,
     h: H,
     title: "Languages of Tripura and Bengali dialects",
-    desc: "A survey sheet. Top: fourteen plots for the languages of Tripura, with Kokborok filled vermilion because it has datasets and the others pale because they are open for their first annotators; Kokborok, Chakma and Bishnupriya are lettered in their own scripts. Bottom: written Bengali connected to seven dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh and Dhakaiya.",
+    desc: "A survey sheet. Top: fourteen plots for the languages of Tripura, with Kokborok filled vermilion because it has datasets and the others pale because they are open for their first annotators; Kokborok, Chakma and Bishnupriya are lettered in their own scripts. Bottom: written Bengali connected to five dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla.",
     css,
     body: sheet(W, H, body.join("\n")),
   });
