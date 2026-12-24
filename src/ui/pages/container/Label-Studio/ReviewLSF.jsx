@@ -70,7 +70,7 @@ import {
   entriesToSave,
   holdsAnswers,
 } from "./annotationSave";
-import { saveErrorMessage } from "../../../../utils/annotationRefusal";
+import { forbiddenMessage, saveErrorMessage } from "../../../../utils/annotationRefusal";
 import Guidelines from "../../component/guidelines/Guidelines";
 import { customProjectId } from "../../../../utils/guidelines";
 import { markForm } from "../../../../utils/suggestions";
@@ -763,7 +763,7 @@ useEffect(() => {
                 ).then((res) => {
                   if (res.status !== 200) {
                     hideLoader();
-                    setSnackbarInfo({ open: true, message: saveErrorMessage(projectType, res, "Error in saving annotation"), variant: "error" });
+                    setSnackbarInfo({ open: true, message: forbiddenMessage(res) ?? saveErrorMessage(projectType, res, "Error in saving annotation"), variant: "error" });
                     // Saving stopped auto-save; on a custom form what stays on screen is still not stored. A late answer
                     // must not turn it on for another task, which may have it off to keep stored answers.
                     if (projectType === "CustomAnnotation" && urlTaskId.current === String(taskData.id)) {
