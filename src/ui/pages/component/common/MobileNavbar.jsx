@@ -29,6 +29,7 @@ import Tooltip from "@mui/material/Tooltip";
 import CheckCircleOutlineRoundedIcon from "@mui/icons-material/CheckCircleOutlineRounded";
 import NotificationsOffIcon from "@mui/icons-material/NotificationsOff";
 import { safeAppPath } from "../../../../utils/safeUrl";
+import { tokens } from "../../../theme/tokens";
 
 function MobileNavbar(props) {
   const { loggedInUserData, appSettings, userSettings, tabs, appInfo } = props;
@@ -363,7 +364,7 @@ function MobileNavbar(props) {
                           notification?.seen_json &&
                           notification?.seen_json[loggedInUserData.id]
                             ? `theme.palette.background.paper`
-                            : "#D7EAF9",
+                            : tokens.color.water,
                         border: "1px solid",
                         borderColor: "#c1c1c1",
                         position: "relative",
@@ -425,7 +426,7 @@ function MobileNavbar(props) {
                         padding: "2rem",
                         marginBottom: "1rem",
                         borderRadius: "8px",
-                        backgroundColor: "#D7EAF9",
+                        backgroundColor: tokens.color.water,
                         border: "1px solid",
                         borderColor: "#c1c1c1",
                         position: "relative",

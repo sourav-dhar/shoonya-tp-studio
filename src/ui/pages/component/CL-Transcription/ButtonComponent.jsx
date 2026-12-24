@@ -6,6 +6,7 @@ import { IconButton, Tooltip } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import MergeIcon from "@mui/icons-material/Merge";
 import DeleteIcon from "@mui/icons-material/Delete";
+import { tokens } from "../../../theme/tokens";
 
 const ButtonComponent = ({
   index,
@@ -27,7 +28,7 @@ const ButtonComponent = ({
               backgroundColor: "#fcf7e9",
               borderRadius: "50%",
               marginRight: "10px",
-              color: "blue",
+              color: tokens.color.forest,
               "&:disabled": {
                 background: "grey",
               },
@@ -71,7 +72,7 @@ const ButtonComponent = ({
             backgroundColor: "#fcf7e9",
             borderRadius: "50%",
             marginRight: "10px",
-            color: "blue",
+            color: tokens.color.forest,
             "&:disabled": {
               background: "grey",
             },

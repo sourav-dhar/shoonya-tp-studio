@@ -14,6 +14,7 @@ import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/Dataset
 import { useDispatch, useSelector } from "react-redux";
 import { useParams } from "react-router-dom";
 import APITransport from '../../../../redux/actions/apitransport/apitransport';
+import { tokens } from "../../../theme/tokens";
 // import { translate } from "../../../../assets/localisation";
 
 const DatasetSearchPopup = (props) => {
@@ -31,7 +32,7 @@ const DatasetSearchPopup = (props) => {
  
 
   const handleSearchSubmit = async(e) => {
-    document.getElementById(searchedCol + "_btn").style.color = "#2C2799";
+    document.getElementById(searchedCol + "_btn").style.color = tokens.color.forest;
     props.handleClose();
     updateFilters({
       ...currentFilters,

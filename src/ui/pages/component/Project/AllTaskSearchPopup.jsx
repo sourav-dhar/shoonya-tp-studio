@@ -11,6 +11,7 @@ import { snakeToTitleCase } from "../../../../utils/utils";
 import DatasetStyle from "../../../styles/Dataset";
 import { useDispatch } from "react-redux";
 import { useParams } from "react-router-dom";
+import { tokens } from "../../../theme/tokens";
 // import { translate } from "../../../../assets/localisation";
 
 const AllTaskSearchPopup = (props) => {
@@ -27,7 +28,7 @@ const AllTaskSearchPopup = (props) => {
  
 
   const handleSearchSubmit = async(e) => {
-    document.getElementById(searchedCol + "_btn").style.color = "#2C2799";
+    document.getElementById(searchedCol + "_btn").style.color = tokens.color.forest;
     onchange()
     props.handleClose();
    
