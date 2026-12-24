@@ -73,6 +73,7 @@ import { IconButton, Tooltip } from "@mui/material";
 import { Add, MoreVert, Remove } from "@material-ui/icons";
 import TransliterationAPI from "../../../../redux/actions/api/Transliteration/TransliterationAPI";
 import { canOpenCharacterTagging } from "./characterTaggingVisibility";
+import { tokens } from "../../../theme/tokens";
 
 const languageTagMappings = {
   'ta': {
@@ -1657,14 +1658,14 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                 direction: "row",
                 flexWrap: "wrap",
                 justifyContent: "space-around",
-                backgroundColor: "rgb(44, 39, 153, 0.2)",
+                backgroundColor: tokens.color.water,
               }}
             >
               <Typography
                 variant="caption"
                 sx={{
                   p: 1,
-                  color: "rgb(44, 39, 153)",
+                  color: tokens.color.forest,
                   borderRadius: 2,
                   fontWeight: 600,
                   fontSize: "0.85rem",
@@ -1676,7 +1677,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                 variant="caption"
                 sx={{
                   p: 1,
-                  color: "rgb(44, 39, 153)",
+                  color: tokens.color.forest,
                   borderRadius: 2,
                   fontWeight: 600,
                   fontSize: "0.85rem",
@@ -1743,7 +1744,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                       borderBottom: "1px solid lightgray",
                       backgroundColor:
                         index % 2 === 0
-                          ? "rgb(214, 238, 255)"
+                          ? tokens.color.water
                           : "rgb(233, 247, 239)",
                       display: "flex",
                       flexDirection: "column",
@@ -1768,7 +1769,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
                           lineHeight: "30px",
                           borderRadius: "50%",
                           fontSize: "medium",
-                          backgroundColor: "#2C2799",
+                          backgroundColor: tokens.color.forest,
                           color: "white",
                           marginRight: "20px",
                           marginLeft: "5px",
@@ -2157,7 +2158,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
       left: charTagPopoverStyle?.left ?? (charTagClickPos?.x ?? 0),
       visibility: charTagPopoverStyle ? 'visible' : 'hidden',
       backgroundColor: 'white',
-      border: '2px solid #2C2799',
+      border: `2px solid ${tokens.color.forest}`,
       borderRadius: '8px',
       boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
       padding: '8px',
@@ -2183,8 +2184,8 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
     <div style={{ 
       padding: '6px 12px', 
       fontWeight: 'bold', 
-      borderBottom: '2px solid #2C2799',
-      color: '#2C2799',
+      borderBottom: `2px solid ${tokens.color.forest}`,
+      color: tokens.color.forest,
       fontSize: '14px',
       marginBottom: '4px',
       position: 'sticky',
@@ -2208,19 +2209,19 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
               transition: 'all 0.2s',
               fontSize: '13px',
               fontFamily: 'monospace',
-              backgroundColor: isSelected ? '#d6336c' : (isSuggested ? '#e8e0ff' : '#f8f8f8'),
+              backgroundColor: isSelected ? '#d6336c' : (isSuggested ? tokens.color.water : '#f8f8f8'),
               color: isSelected ? '#fff' : 'inherit',
-              border: isSelected ? '1.5px solid #d6336c' : (isSuggested ? '1.5px solid #2C2799' : '1px solid transparent'),
+              border: isSelected ? '1.5px solid #d6336c' : (isSuggested ? `1.5px solid ${tokens.color.forest}` : '1px solid transparent'),
             }}
             onMouseEnter={(e) => {
               if (isSelected) return;
-              e.currentTarget.style.backgroundColor = '#e8e0ff';
-              e.currentTarget.style.borderColor = '#2C2799';
+              e.currentTarget.style.backgroundColor = tokens.color.water;
+              e.currentTarget.style.borderColor = tokens.color.forest;
             }}
             onMouseLeave={(e) => {
               if (isSelected) return;
-              e.currentTarget.style.backgroundColor = isSuggested ? '#e8e0ff' : '#f8f8f8';
-              e.currentTarget.style.borderColor = isSuggested ? '#2C2799' : 'transparent';
+              e.currentTarget.style.backgroundColor = isSuggested ? tokens.color.water : '#f8f8f8';
+              e.currentTarget.style.borderColor = isSuggested ? tokens.color.forest : 'transparent';
             }}
             onClick={() => {
               console.log("Tag clicked:", tag);
@@ -2239,7 +2240,7 @@ const changeTranscriptHandler = (event, index, updateAcoustic = false) => {
             {isSelected ? (
               <span style={{ marginLeft: 4, fontSize: 10 }}>●</span>
             ) : isSuggested ? (
-              <span style={{ marginLeft: 4, fontSize: 10, color: '#2C2799' }}>●</span>
+              <span style={{ marginLeft: 4, fontSize: 10, color: tokens.color.forest }}>●</span>
             ) : null}
           </div>
         );

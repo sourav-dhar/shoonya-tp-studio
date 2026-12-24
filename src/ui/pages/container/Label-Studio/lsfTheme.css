@@ -1,0 +1,183 @@
+/* Label Studio 1.4.0 and the Ant Design it carries draw their controls blue. These rules draw them in the theme's
+   colours (the properties of index.css). Both sheets are added as Label Studio loads, and some of their controls are
+   drawn outside .label-studio-root (the settings window, lists that drop down), so each rule starts at body, which also
+   makes it more specific than the one it replaces. Colours that say something (answer options, errors, warnings,
+   "information" messages, predictions) are left as they are. */
+body {
+  --antd-wave-shadow-color: var(--color-forest);
+}
+
+/* Ant Design turns the ochre selection of index.css blue. */
+body ::selection {
+  background: var(--color-ochre);
+  color: var(--color-ink);
+}
+
+/* Buttons */
+body .lsf-button.lsf-button_look_primary:not([disabled]) {
+  background-color: var(--color-forest);
+}
+body .lsf-button.lsf-button_look_primary:not([disabled]):hover {
+  background-color: var(--color-forest-deep);
+}
+body .lsf-button:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-ochre), 0 0 0 2px var(--color-ink);
+}
+body .ant-btn:not(.ant-btn-dangerous):not([disabled]):hover,
+body .ant-btn:not(.ant-btn-dangerous):not([disabled]):focus,
+body .ant-btn:not(.ant-btn-dangerous):not([disabled]):active {
+  border-color: var(--color-forest);
+  color: var(--color-forest);
+}
+body .ant-btn.ant-btn-primary:not(.ant-btn-dangerous):not([disabled]) {
+  background-color: var(--color-forest);
+  border-color: var(--color-forest);
+  color: var(--color-white);
+}
+body .ant-btn.ant-btn-primary:not(.ant-btn-dangerous):not([disabled]):hover,
+body .ant-btn.ant-btn-primary:not(.ant-btn-dangerous):not([disabled]):focus,
+body .ant-btn.ant-btn-primary:not(.ant-btn-dangerous):not([disabled]):active {
+  background-color: var(--color-forest-deep);
+  border-color: var(--color-forest-deep);
+  color: var(--color-white);
+}
+body .ant-btn.ant-btn-link:not(.ant-btn-dangerous):not([disabled]) {
+  border-color: transparent;
+  color: var(--color-forest);
+}
+
+/* Ticked and chosen answers */
+body .ant-checkbox-wrapper:hover .ant-checkbox-inner,
+body .ant-checkbox:hover .ant-checkbox-inner,
+body .ant-checkbox-input:focus + .ant-checkbox-inner,
+body .ant-radio-wrapper:hover .ant-radio .ant-radio-inner,
+body .ant-radio:hover .ant-radio-inner,
+body .ant-radio-input:focus + .ant-radio-inner,
+body .ant-radio-checked .ant-radio-inner {
+  border-color: var(--color-forest);
+}
+body .ant-checkbox-checked .ant-checkbox-inner {
+  background-color: var(--color-forest);
+  border-color: var(--color-forest);
+}
+body .ant-checkbox-checked::after,
+body .ant-radio-checked::after {
+  border-color: var(--color-forest);
+}
+body .ant-checkbox-indeterminate .ant-checkbox-inner::after,
+body .ant-radio-inner::after {
+  background-color: var(--color-forest);
+}
+body .ant-radio-input:focus + .ant-radio-inner,
+body .ant-radio-button-wrapper:focus-within {
+  box-shadow: 0 0 0 3px var(--color-water);
+}
+body .ant-radio-button-wrapper:hover,
+body .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled) {
+  border-color: var(--color-forest);
+  color: var(--color-forest);
+}
+body .ant-radio-button-wrapper-checked:not(.ant-radio-button-wrapper-disabled)::before {
+  background-color: var(--color-forest);
+}
+body .ant-switch-checked {
+  background-color: var(--color-forest);
+}
+body .ant-switch-checked:focus {
+  box-shadow: 0 0 0 2px var(--color-water);
+}
+
+/* Text, number and list boxes */
+body .ant-input:not([disabled]):hover,
+body .ant-input:focus,
+body .ant-input-focused,
+body .ant-input-affix-wrapper:not(.ant-input-affix-wrapper-disabled):hover,
+body .ant-input-affix-wrapper-focused,
+body .ant-input-number:not(.ant-input-number-disabled):hover,
+body .ant-input-number-focused,
+body .ant-select:not(.ant-select-disabled):hover .ant-select-selector,
+body .ant-select-focused:not(.ant-select-disabled) .ant-select-selector,
+body .lsf-input:not([type="checkbox"]):not([type="radio"]):focus,
+body .lsf-textarea:focus {
+  border-color: var(--color-forest);
+}
+body .ant-input:focus,
+body .ant-input-focused,
+body .ant-input-affix-wrapper-focused,
+body .ant-input-number-focused,
+body .ant-select-focused:not(.ant-select-disabled).ant-select:not(.ant-select-customize-input) .ant-select-selector,
+body .lsf-input:not([type="checkbox"]):not([type="radio"]):focus,
+body .lsf-textarea:focus {
+  box-shadow: 0 0 0 2px var(--color-water);
+}
+
+/* Lists, menus and rows: what is chosen or under the pointer */
+body .ant-select-item-option-selected:not(.ant-select-item-option-disabled),
+body .ant-dropdown-menu-item-selected,
+body .ant-dropdown-menu-submenu-title-selected,
+body .ant-menu:not(.ant-menu-horizontal) .ant-menu-item-selected,
+body .ant-menu-item:active,
+body .ant-table-tbody > tr.ant-table-row-selected > td {
+  background-color: var(--color-water);
+}
+body .ant-select-item-option-selected .ant-select-item-option-state,
+body .ant-dropdown-menu-item-selected,
+body .ant-menu-item-selected,
+body .ant-menu-item-selected a,
+body .ant-menu-item a:hover,
+body .ant-menu-submenu-selected {
+  color: var(--color-forest);
+}
+
+/* Tabs, pages, sliders, spinners */
+body .ant-tabs-tab:hover,
+body .ant-tabs-tab-btn:focus,
+body .ant-tabs-tab-btn:active,
+body .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn,
+body .ant-tabs-card > .ant-tabs-nav .ant-tabs-tab-active {
+  color: var(--color-forest);
+}
+body .ant-tabs-ink-bar,
+body .ant-spin-dot-item {
+  background-color: var(--color-forest);
+}
+body .ant-spin {
+  color: var(--color-forest);
+}
+body .ant-pagination-item:hover,
+body .ant-pagination-item-active,
+body .ant-pagination-next:hover .ant-pagination-item-link,
+body .ant-pagination-prev:hover .ant-pagination-item-link {
+  border-color: var(--color-forest);
+  color: var(--color-forest);
+}
+body .ant-pagination-item:hover a,
+body .ant-pagination-item-active a {
+  color: var(--color-forest);
+}
+body .ant-slider-track,
+body .ant-slider:hover .ant-slider-track,
+body .lsf-range__indicator,
+body .lsf-range__range-handle::before,
+body .lsf-video__play {
+  background-color: var(--color-forest);
+}
+body .ant-slider-handle,
+body .ant-slider:hover .ant-slider-handle:not(.ant-tooltip-open),
+body .ant-slider-handle:focus {
+  border-color: var(--color-forest);
+}
+
+/* Links and switched-on marks */
+body .ant-typography a,
+body a.ant-typography,
+body [class^="link--"],
+body .lsf-toggle,
+body .lsf-annotation-tabs__all_active,
+body .lsf-annotation__parent_icon_annotation,
+body .lsf-draft-panel__toggle {
+  color: var(--color-forest);
+}
+body .lsf-entity-tab_selected {
+  box-shadow: 0 2px 0 var(--color-forest) inset;
+}

@@ -41,6 +41,7 @@ import { entriesToSave, rowOf } from "./annotationSave";
 import { saveErrorMessage, saveFailure } from "../../../../utils/annotationRefusal";
 import Guidelines from "../../component/guidelines/Guidelines";
 import { customProjectId } from "../../../../utils/guidelines";
+import { tokens } from "../../../theme/tokens";
 //used just in postAnnotation to support draft status update.
 
 const LabelStudioWrapper = ({onProject, annotationNotesRef, loader, showLoader, hideLoader, resetNotes}) => {
@@ -608,7 +609,7 @@ useEffect(() => {
                 value="Next"
                 type="default"
                 onClick={onNextAnnotation}
-                style={{minWidth: "160px", border:"1px solid #e6e6e6", color: "#09f", pt: 3, pb: 3, borderBottom: "None",}}
+                style={{minWidth: "160px", border:"1px solid #e6e6e6", color: tokens.color.forest, pt: 3, pb: 3, borderBottom: "None",}}
                 className="lsf-button"
               >
                 Next
@@ -623,7 +624,7 @@ useEffect(() => {
                   style={{
                     minWidth: "160px",
                     border: "1px solid #e6e6e6",
-                    color: "#09f",
+                    color: tokens.color.forest,
                     pt: 3,
                     pb: 3,
                     borderBottom: "None",

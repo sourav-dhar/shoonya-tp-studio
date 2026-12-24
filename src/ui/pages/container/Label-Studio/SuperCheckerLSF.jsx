@@ -76,6 +76,7 @@ import Guidelines from "../../component/guidelines/Guidelines";
 import { customProjectId } from "../../../../utils/guidelines";
 import { markForm } from "../../../../utils/suggestions";
 import Suggestions from "../../component/suggestions/Suggestions";
+import { tokens } from "../../../theme/tokens";
 
 const StyledMenu = styled((props) => (
   <Menu
@@ -1393,7 +1394,7 @@ useEffect(() => {
                 style={{
                   minWidth: "160px",
                   border: "1px solid #e6e6e6",
-                  color: "#1890ff",
+                  color: tokens.color.forest,
                   pt: 3,
                   pb: 3,
                   borderBottom: "None",
@@ -1482,8 +1483,8 @@ useEffect(() => {
                       style={{
                         minWidth: "160px",
                         border: "1px solid #e6e6e6",
-                        backgroundColor: "#f0f8ff",
-                        color: "#09f" ,
+                        backgroundColor: tokens.color.paper,
+                        color: tokens.color.forest ,
                         pt: 3,
                         pb: 3,
                       }}
@@ -1578,7 +1579,7 @@ useEffect(() => {
                   style={{
                     minWidth: "160px",
                     border: "1px solid #e6e6e6",
-                    color: "#09f",
+                    color: tokens.color.forest,
                     pt: 3,
                     pb: 3,
                     borderBottom: "None",
@@ -1599,7 +1600,7 @@ useEffect(() => {
                 style={{
                   minWidth: "160px",
                   border: "1px solid #e6e6e6",
-                  color: "#09f",
+                  color: tokens.color.forest,
                   pt: 3,
                   pb: 3,
                   borderBottom: "None",

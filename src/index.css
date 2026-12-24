@@ -45,6 +45,46 @@ textarea {
   caret-color: var(--color-forest);
 }
 
+/* A link nobody styled is the brand's green, not the browser's blue. :where() has no weight, so any other rule wins. */
+:where(a) {
+  color: var(--color-forest);
+}
+
+/* The date pickers (react-date-range) and the text editors (Quill) come with blues of their own. The pickers set the
+   colour of a chosen range on the element itself, so only !important reaches it. */
+.rdrDateRangePickerWrapper .rdrStartEdge,
+.rdrDateRangePickerWrapper .rdrEndEdge,
+.rdrDateRangePickerWrapper .rdrInRange {
+  color: var(--color-forest) !important;
+}
+body .rdrDayToday .rdrDayNumber span::after {
+  background: var(--color-forest);
+}
+body .ql-snow a {
+  color: var(--color-forest);
+}
+body .ql-snow.ql-toolbar button:hover,
+body .ql-snow.ql-toolbar button:focus,
+body .ql-snow.ql-toolbar button.ql-active,
+body .ql-snow.ql-toolbar .ql-picker-label:hover,
+body .ql-snow.ql-toolbar .ql-picker-label.ql-active,
+body .ql-snow.ql-toolbar .ql-picker-item:hover,
+body .ql-snow.ql-toolbar .ql-picker-item.ql-selected {
+  color: var(--color-forest);
+}
+body .ql-snow.ql-toolbar button:hover .ql-stroke,
+body .ql-snow.ql-toolbar button:focus .ql-stroke,
+body .ql-snow.ql-toolbar button.ql-active .ql-stroke,
+body .ql-snow.ql-toolbar .ql-picker-label:hover .ql-stroke,
+body .ql-snow.ql-toolbar .ql-picker-label.ql-active .ql-stroke {
+  stroke: var(--color-forest);
+}
+body .ql-snow.ql-toolbar button:hover .ql-fill,
+body .ql-snow.ql-toolbar button:focus .ql-fill,
+body .ql-snow.ql-toolbar button.ql-active .ql-fill {
+  fill: var(--color-forest);
+}
+
 .tabular {
   font-variant-numeric: tabular-nums;
 }

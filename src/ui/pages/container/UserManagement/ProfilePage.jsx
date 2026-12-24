@@ -25,6 +25,7 @@ import { getUserProjects } from '../../../../utils/bookmarkService';
 import BookmarkButton from '../Project/BookmarkButton';
 import tableTheme from '../../../theme/tableTheme';
 import MUIDataTable from 'mui-datatables';
+import { tokens } from "../../../theme/tokens";
 
 const ProfilePage = () => {
 
@@ -364,7 +365,7 @@ const ProfilePage = () => {
                             src={userDetails?.profile_photo?userDetails.profile_photo:''}
                             sx={{ 
                               color: "#FFFFFF !important",
-                              bgcolor: "#2A61AD !important",
+                              bgcolor: `${tokens.color.forestDeep} !important`,
                               width: 96,
                               height: 96,
                               mb: 2,

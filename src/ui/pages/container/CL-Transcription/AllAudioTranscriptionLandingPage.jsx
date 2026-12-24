@@ -50,6 +50,7 @@ import { resolveAudioRequest } from '../../../../utils/audioUrlMappings';
 import FullscreenIcon from "@mui/icons-material/Fullscreen";
 import FullscreenExitIcon from "@mui/icons-material/FullscreenExit";
 import CloseIcon from "@mui/icons-material/Close";
+import { tokens } from "../../../theme/tokens";
 
 const AllAudioTranscriptionLandingPage = () => {
   const classes = AudioTranscriptionLandingStyle();
@@ -586,7 +587,7 @@ const AllAudioTranscriptionLandingPage = () => {
                     style={{
                       minWidth: "120px",
                       border: "1px solid gray",
-                      color: "#09f",
+                      color: tokens.color.forest,
                       pt: 2,
                       pb: 2,
                     }}
