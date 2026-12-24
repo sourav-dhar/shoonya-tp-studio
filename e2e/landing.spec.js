@@ -143,10 +143,10 @@ test("how to take part starts below the map with room above, and the upstream cr
   const hero = await page.locator("[data-hero]").boundingBox();
   const heading = await page.getByRole("heading", { level: 2, name: "How to take part" }).boundingBox();
   expect(heading.y - (hero.y + hero.height)).toBeGreaterThanOrEqual(48);
-  await expect(page.getByRole("link", { name: "Built on Shoonya by AI4Bharat" })).toHaveCSS(
-    "text-decoration-line",
-    "underline"
-  );
+  const credit = page.getByRole("link", { name: "Built on Shoonya by AI4Bharat" });
+  await expect(credit).toHaveCSS("text-decoration-line", "underline");
+  // In the colour of the words: the default is a faint forest, which cannot be seen on forest.
+  await expect(credit).toHaveCSS("text-decoration-color", "rgb(233, 244, 242)");
 });
 
 test("Escape and Tab do not disturb the page", async ({ page }) => {

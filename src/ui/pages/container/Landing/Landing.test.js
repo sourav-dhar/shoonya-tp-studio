@@ -226,6 +226,15 @@ describe("Landing", () => {
     expect(lit("seen")).toEqual([]);
   });
 
+  it("names each list of languages, also where a browser drops the role of a list without markers", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    await user.click(tab("Bengali"));
+    expect(screen.getByRole("list", { name: "Bengali dialects" })).toHaveAttribute("role", "list");
+    await user.click(tab("Other languages"));
+    expect(screen.getByRole("list", { name: "Other languages" })).toHaveAttribute("role", "list");
+  });
+
   it("moves between tabs with the arrow keys, Home and End, one tab stop for all three", async () => {
     const user = userEvent.setup();
     renderLanding();
@@ -575,6 +584,36 @@ describe("Landing's tour", () => {
     fireEvent.click(within(panel()).getByRole("button", { name: "Chittagonian" }));
     pass(20000);
     expect(cardName()).toBe("Chittagonian");
+    expect(state()).toBe("paused");
+  });
+
+  it("moves from the tab that has focus, even when the tour has moved the selection on", () => {
+    renderLanding();
+    see(1);
+    pass(ARRIVAL);
+    act(() => tab("Kokborok").focus());
+    pass(6600);
+    expect(tab("Bengali")).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(tab("Kokborok"), { key: "ArrowRight" });
+
+    expect(tab("Bengali")).toHaveFocus();
+    expectInStep(STOPS[1]);
+  });
+
+  it("plays on when the card is pressed with a pointer, and pauses when the keyboard reaches the panel", () => {
+    renderLanding();
+    see(1);
+    pass(ARRIVAL);
+
+    // What a browser does for a press on plain words inside the panel: the panel takes focus between down and up.
+    fireEvent.mouseDown(card());
+    act(() => panel().focus());
+    fireEvent.mouseUp(card());
+    expect(state()).toBe("playing");
+
+    act(() => panel().blur());
+    act(() => panel().focus());
     expect(state()).toBe("paused");
   });
 

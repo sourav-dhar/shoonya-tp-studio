@@ -189,6 +189,9 @@ test("keyboard focus on a name holds the tour, so the name is not taken away", a
   const { stage, panel } = await open(page, "no-preference");
   await page.getByRole("tab", { name: /^Bengali/ }).click();
   await expect(stage).toHaveAttribute("data-state", "playing");
+  // Pressing on the card to read it does not stop the tour.
+  await panel.getByRole("heading", { level: 2 }).click();
+  await expect(stage).toHaveAttribute("data-state", "playing");
   const cumilla = panel.getByRole("button", { name: "Cumilla" });
   await cumilla.focus();
   await expect(stage).toHaveAttribute("data-state", "paused");

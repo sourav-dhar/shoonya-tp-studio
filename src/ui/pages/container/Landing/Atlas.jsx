@@ -94,17 +94,25 @@ export default function Atlas({ onJoin, size }) {
     mapRef.current.layout();
   }, [size]);
 
+  // A press of a mouse or a finger on the panel also gives it focus; only the keyboard's holds the tour.
+  const pressing = useRef(false);
+  const onPanelFocus = (event) => {
+    if (event.target !== event.currentTarget || !pressing.current) tour.hold();
+  };
+
   const onTabKey = (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
     const count = GROUPS.length;
+    const list = [...tabsRef.current.querySelectorAll('[role="tab"]')];
     let to = null;
-    if (step) to = (tour.g + step + count) % count;
+    // From the tab with focus: the tour may have moved the selection on since it was focused.
+    if (step) to = (list.indexOf(event.target) + step + count) % count;
     else if (event.key === "Home") to = 0;
     else if (event.key === "End") to = count - 1;
     if (to === null) return;
     event.preventDefault();
     tour.chooseGroup(to);
-    tabsRef.current.querySelectorAll('[role="tab"]')[to].focus();
+    list[to].focus();
   };
 
   const above = { position: "relative", zIndex: 1 };
@@ -277,7 +285,10 @@ export default function Atlas({ onJoin, size }) {
           id={PANEL}
           aria-labelledby={tabId(group)}
           tabIndex={0}
-          onFocus={tour.hold}
+          onFocus={onPanelFocus}
+          onMouseDown={() => (pressing.current = true)}
+          onMouseUp={() => (pressing.current = false)}
+          onBlur={() => (pressing.current = false)}
           sx={{
             ...above,
             minWidth: 0,
@@ -297,6 +308,8 @@ export default function Atlas({ onJoin, size }) {
           {group.stops.length > 1 && (
             <Box
               component="ul"
+              // Given its role: some browsers drop the role of a list without markers.
+              role="list"
               aria-label={group.listName}
               sx={{ listStyle: "none", margin: 0, marginTop: tokens.space(2), padding: 0, columns: "8.5rem 2", columnGap: tokens.space(1) }}
             >

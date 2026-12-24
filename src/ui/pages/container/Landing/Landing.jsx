@@ -77,7 +77,7 @@ export default function Landing() {
               target="_blank"
               rel="noopener noreferrer"
               underline="always"
-              sx={{ color: tokens.color.paper }}
+              sx={{ color: tokens.color.paper, textDecorationColor: "currentColor" }}
             >
               Built on Shoonya by AI4Bharat
             </Link>
