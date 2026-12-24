@@ -54,8 +54,8 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 
 ## Design system: Language Atlas
 - The landing page (`/`) and the three auth pages (forgot password, confirm password, sign up) use the
-  Language Atlas: one deep-forest "survey sheet" with ticked margins, contour lines, ochre labels and vermilion
-  territories. Direction contract: `.impeccable/surfaces/src-ui-pages-container-usermanagement-login-jsx.md`;
+  Language Atlas: the landing page is one forest-green map with one card in three tabs (Kokborok, Bengali, Other
+  languages); the auth pages keep the contour lines. Direction contract: `.impeccable/surfaces/src-ui-pages-container-usermanagement-login-jsx.md`;
   product context: `PRODUCT.md`.
 - **Tokens** live in `src/ui/theme/tokens.js` (colour, field colours, focus ring, radii, spacing, motion, and
   `pairs`, every foreground/background combination with its WCAG minimum). `src/index.css` mirrors the colours and
@@ -64,9 +64,9 @@ languages of Tripura. Keep `upstream` as the AI4Bharat repo and merge from it pe
 - **Fonts** are self-hosted through Fontsource (`src/ui/theme/fonts.js`): Bricolage Grotesque (display and
   labels), Anek Bangla (Bengali script, used for Kokborok in Bengali), Noto Sans Chakma, and Roboto for body text.
   Roboto, Poppins and Rowdies stay self-hosted only because legacy files still name them (to be migrated to the tokens in phases 3 to 5).
-- **Native names to verify with native speakers** (`src/ui/pages/container/Landing/landingData.js`): Kokborok
-  (ককবরক), Bishnupriya (বিষ্ণুপ্রিয়া) and Chakma (𑄌𑄋𑄴𑄟𑄳𑄦). Other languages show only their Latin name. The counts
-  on the page are static data in the same file (the real Kokborok figures), not fetched.
+- **Own-script names are not shown** until a speaker confirms them. To confirm: Kokborok (ককবরক), Bishnupriya
+  (বিষ্ণুপ্রিয়া) and Chakma (𑄌𑄋𑄴𑄟𑄳𑄦). The counts on the page are static data in
+  `src/ui/pages/container/Landing/landingData.js` (the real Kokborok figures), not fetched.
 - **`REACT_APP_JOIN_EMAIL` is a deploy prerequisite.** Set it to a BARE address (for example
   `team@example.org`, never `mailto:team@example.org`); the Join panel builds the `mailto:` link itself. Unset, the
   panel says the contact address is not set up yet and shows no link.

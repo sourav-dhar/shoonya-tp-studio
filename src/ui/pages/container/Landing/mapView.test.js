@@ -1,126 +1,71 @@
-import { PROJECTION as SCRIPT_PROJECTION, project as scriptProject } from "../../../../../scripts/geo/build-map-paths";
-import { DIALECTS } from "./landingData";
-import { PROJECTION, TRIPURA_PATH } from "./mapPaths";
-import {
-  AREAS,
-  BENGALI_END,
-  DURATION,
-  OTHERS,
-  REGIONS,
-  STAGE,
-  TOWNS,
-  UNPLACED,
-  ZOOM,
-  frameAt,
-  project,
-  toStage,
-  TRIPURA_CAMERA,
-} from "./mapView";
+import { DIALECTS, LANGUAGES } from "./landingData";
+import { TRIPURA_BOUNDS } from "./mapPaths";
+import { GROUPS, project } from "./mapView";
 
-// The outline as points, read back from "M x y l dx dy ... Z".
-const outline = () => {
-  const numbers = TRIPURA_PATH.match(/-?\d+/g).map(Number);
-  const points = [[numbers[0], numbers[1]]];
-  for (let i = 2; i < numbers.length; i += 2) {
-    const [x, y] = points[points.length - 1];
-    points.push([x + numbers[i], y + numbers[i + 1]]);
-  }
-  return points;
+const [kokborok, bengali, others] = GROUPS;
+const inTripura = (place) => {
+  const [x, y] = project(place);
+  const [minX, minY, maxX, maxY] = TRIPURA_BOUNDS;
+  return x >= minX && x <= maxX && y >= minY && y <= maxY;
 };
 
-const inside = ([x, y], ring) =>
-  ring.reduce((odd, [ax, ay], i) => {
-    const [bx, by] = ring[(i + ring.length - 1) % ring.length];
-    const crosses = (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax;
-    return crosses ? !odd : odd;
-  }, false);
-
-const byName = (name) => REGIONS.find((region) => region.name === name);
-const lonLat = (region) => region.glows.map((glow) => glow.at);
-
-describe("dialect map view", () => {
-  it("projects as the path script does", () => {
-    expect(PROJECTION).toEqual(SCRIPT_PROJECTION);
-    expect(project([92, 24])).toEqual(scriptProject([92, 24]));
+describe("the three groups", () => {
+  it("are Kokborok, then Bengali, then the other languages, with 1, 5 and 14 stops", () => {
+    expect(GROUPS.map((g) => g.name)).toEqual(["Kokborok", "Bengali", "Other languages"]);
+    expect(GROUPS.map((g) => g.stops.length)).toEqual([1, 5, 14]);
+    expect(GROUPS.map((g) => g.figure)).toEqual(["24.2%", "63.4%", "14 languages"]);
   });
 
-  it("places the four dialects whose area is known and leaves Cumilla off the map", () => {
-    expect(REGIONS.map((r) => r.name)).toEqual(["Sylheti", "Khas Bangla", "Noakhali", "Chittagonian"]);
-    expect(UNPLACED.map((r) => r.name)).toEqual(["Cumilla"]);
-    const codes = [...REGIONS, ...UNPLACED].map((r) => r.code).sort();
-    expect(codes).toEqual(DIALECTS.map((d) => d.code).sort());
+  it("says in words the count that each group has", () => {
+    expect(kokborok.status).toBe("The data produced so far is all in Kokborok.");
+    expect(bengali.status).toBe("Five dialects, each waiting for its first annotators.");
+    expect(others.status).toBe("Fourteen languages, each waiting for its first annotators.");
   });
 
-  it("puts every glow, town and leader end inside Tripura", () => {
-    const ring = outline();
-    const places = [...TOWNS.map((t) => t.at), ...AREAS.map((a) => a.at), ...REGIONS.flatMap((r) => [...lonLat(r), r.leader])];
-    for (const place of places) {
-      expect([place, inside(project(place), ring)]).toEqual([place, true]);
-    }
+  it("holds every language of the data once, Kokborok never under the others", () => {
+    const codes = (group) => group.stops.map((s) => s.code).sort();
+    expect(codes(kokborok)).toEqual(["trp"]);
+    expect(codes(bengali)).toEqual(DIALECTS.map((d) => d.code).sort());
+    expect(codes(others)).toEqual(LANGUAGES.map((l) => l.code).filter((c) => c !== "trp").sort());
   });
 
-  it("follows the geography: Sylheti north, Khas Bangla west, Noakhali south, Chittagonian farthest south", () => {
-    const lats = (name) => lonLat(byName(name)).map(([, lat]) => lat);
-    const lons = (name) => lonLat(byName(name)).map(([lon]) => lon);
-    expect(Math.min(...lats("Sylheti"))).toBeGreaterThan(Math.max(...lats("Khas Bangla")) - 0.05);
-    expect(Math.max(...lons("Khas Bangla"))).toBeLessThan(91.75);
-    // Udaipur is a Khas Bangla pocket further south, so the comparison is with the middle of each.
-    const mean = (list) => list.reduce((sum, v) => sum + v, 0) / list.length;
-    expect(mean(lats("Noakhali"))).toBeLessThan(mean(lats("Khas Bangla")));
-    expect(Math.max(...lats("Chittagonian"))).toBeLessThan(Math.min(...lats("Noakhali")));
-    expect(byName("Chittagonian").influence).toBe(true);
+  it("gives Kokborok the whole state and the only datasets", () => {
+    expect(kokborok.stops[0]).toMatchObject({ whole: true, share: "24.2%", tone: "vermilion" });
+    expect(kokborok.stops[0].datasets.map((d) => d.count)).toEqual([2514, 4210]);
+    expect([...bengali.stops, ...others.stops].filter((s) => s.datasets?.length)).toEqual([]);
   });
 
-  it("starts on India and ends on Tripura", () => {
-    const start = frameAt(0);
-    const end = frameAt(BENGALI_END);
-    // Tripura is a speck of the national map, and most of the stage at the end.
-    const width = (frame) => 1100 * frame.camera.scale;
-    expect(width(start)).toBeLessThan(STAGE.width * 0.06);
-    expect(width(end)).toBeGreaterThan(STAGE.width * 0.55);
-    expect(start.layers.country).toBe(1);
-    // India stays faintly behind, so the state keeps its place.
-    expect(end.layers.country).toBeLessThan(0.8);
-    expect(end.layers.country).toBeGreaterThan(0);
-    expect(end.layers.state).toBe(1);
-    expect(end.camera).toEqual(TRIPURA_CAMERA);
-    expect(Object.values(end.regions)).toEqual([1, 1, 1, 1]);
-    expect(end.lit).toBe(4);
-    expect(start.lit).toBe(0);
+  it("places every stop inside Tripura, except Cumilla and Kuki, which have no single area", () => {
+    const stops = GROUPS.flatMap((g) => g.stops);
+    expect(stops.filter((s) => !s.at).map((s) => s.name)).toEqual(["Cumilla", "Kuki"]);
+    stops.filter((s) => s.at).forEach((s) => expect([s.name, inTripura(s.at)]).toEqual([s.name, true]));
+    stops.filter((s) => !s.at).forEach((s) => expect(s.glows).toEqual([]));
   });
 
-  it("zooms one way only, and lights the dialects one at a time after it", () => {
-    const all = Array.from({ length: DURATION / 20 + 1 }, (_, i) => ({ t: i * 20, ...frameAt(i * 20) }));
-    const steps = all.slice(1).map((frame, i) => ({
-      scale: frame.camera.scale - all[i].camera.scale,
-      lit: frame.lit - all[i].lit,
-    }));
-    expect(Math.min(...steps.map((s) => s.scale))).toBeGreaterThanOrEqual(-1e-12);
-    expect(new Set(steps.map((s) => s.lit))).toEqual(new Set([0, 1]));
-    expect(all.filter((frame) => frame.t < ZOOM.end && frame.lit > 0)).toEqual([]);
-    expect(all[all.length - 1].lit).toBe(4);
-    const last = frameAt(DURATION);
-    expect(Object.values(last.regions)).toEqual([0, 0, 0, 0]);
-    expect(Object.values(last.areas)).toEqual(AREAS.map(() => 1));
+  it("sweeps the other languages from north to south, the one with no area last", () => {
+    expect(others.stops.map((s) => s.name)).toEqual([
+      "Bishnupriya",
+      "Darlong",
+      "Reang",
+      "Mizo",
+      "Manipuri",
+      "Orang",
+      "Chakma",
+      "Halam",
+      "Garo",
+      "Jamatia",
+      "Uchai",
+      "Mog",
+      "Noatia",
+      "Kuki",
+    ]);
   });
 
-  it("keeps Tripura on the stage all through the zoom", () => {
-    for (let t = 0; t <= DURATION; t += 100) {
-      const [x, y] = toStage([0, 0], frameAt(t).camera);
-      expect(x).toBeGreaterThan(0);
-      expect(x).toBeLessThan(STAGE.width);
-      expect(y).toBeGreaterThan(0);
-      expect(y).toBeLessThan(STAGE.height);
-    }
+  it("gives each stop words for where it is heard", () => {
+    GROUPS.flatMap((g) => g.stops).forEach((s) => expect([s.name, s.area]).toEqual([s.name, expect.stringMatching(/\.$/)]));
   });
 
-  it("names every other language on the map or in the list, Kuki only in the list", () => {
-    const named = AREAS.flatMap((a) => a.names);
-    expect(OTHERS.map((o) => o.name).filter((name) => !named.includes(name))).toEqual(["Kuki"]);
-  });
-
-  it("holds still outside its own time", () => {
-    expect(frameAt(-50)).toEqual(frameAt(0));
-    expect(frameAt(DURATION + 5000)).toEqual(frameAt(DURATION));
+  it("shows no own-script name before a speaker has confirmed it", () => {
+    expect(JSON.stringify([GROUPS, LANGUAGES, DIALECTS])).not.toMatch(/nativeName|[ঀ-৿]/);
   });
 });

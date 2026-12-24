@@ -2,7 +2,7 @@
 // land-parcel forms: straight survey edges, a few curved coastline stretches,
 // notches, inlets and detached islets (second subpath). They make no geographic
 // claim and are not real borders. Aspect ratios and silhouettes all differ, so
-// the plots read as separate territories, not bubbles; PlotField.test.js guards that.
+// the plots read as separate territories, not bubbles. Only the README art uses them.
 export const SHAPES = [
   "M32 6 L54 10 L66 4 L76 20 L70 35 L82 47 L74 63 L80 82 L62 96 L46 88 L22 78 L28 59 L18 43 L26 26Z",
   "M5 42 L21 30 L39 34 L47 24 L67 26 L83 36 L95 48 L87 64 L69 68 L57 62 L49 74 L29 76 L13 66Z",

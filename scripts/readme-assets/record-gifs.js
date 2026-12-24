@@ -163,18 +163,18 @@ async function finish({ context, page, t0 }, name, { startAt, length }) {
 
 // ---- scenarios ---------------------------------------------------------------------------------------------------
 const SCENARIOS = {
-  // Desktop: the sheet assembles, hover and open two plots, scroll the page, back to the top.
+  // Desktop: the map zooms in, choose two languages, scroll the page, back to the top.
   async landing(browser) {
     const rec = await newRecording(browser, { viewport: { width: 1200, height: 700 } });
     const { page, actor } = rec;
     await page.goto(`${BASE}/#/`);
     const tStart = (Date.now() - rec.t0) / 1000; // the recording shows the page from the navigation
     await page.evaluate(() => document.fonts.ready);
-    await sleep(1600); // entrance animation
+    await sleep(3600); // India, then the zoom
     await actor.glide(900, 360, 500);
-    await actor.click(page.getByRole("button", { name: /Chakma/ }), 700);
+    await actor.click(page.getByRole("tab", { name: /^Bengali/ }), 700);
     await sleep(1300);
-    await actor.click(page.getByRole("button", { name: /Kokborok/ }), 700);
+    await actor.click(page.getByRole("tab", { name: /^Kokborok/ }), 700);
     await sleep(1800);
     await actor.scroll(700, 1400);
     await sleep(400);
@@ -219,7 +219,7 @@ const SCENARIOS = {
     await sleep(600);
     const startAt = (Date.now() - rec.t0) / 1000;
     await actor.glide(400, 400, 300);
-    await actor.click(page.getByRole("button", { name: "Join a language" }), 500);
+    await actor.click(page.getByRole("button", { name: "Join a language" }).first(), 500);
     await sleep(1200);
     await actor.click(page.getByRole("dialog").getByRole("button", { name: "Close" }), 500);
     await sleep(300);
@@ -241,7 +241,7 @@ const SCENARIOS = {
     return finish(rec, "signup", { startAt, length: (Date.now() - rec.t0) / 1000 - startAt });
   },
 
-  // Phone, 360 x 740: scroll the sheet, open a plot, open the login sheet.
+  // Phone, 360 x 740: scroll to the map, choose a language, open the login sheet.
   async mobile(browser) {
     const rec = await newRecording(browser, { viewport: { width: 360, height: 740 }, mobile: true });
     const { page, actor } = rec;
@@ -251,7 +251,7 @@ const SCENARIOS = {
     await sleep(1500);
     await actor.scroll(560, 1200);
     await sleep(200);
-    await actor.tap(page.getByRole("button", { name: /Chakma/ }));
+    await actor.tap(page.getByRole("tab", { name: /^Bengali/ }));
     await sleep(1300);
     await actor.scroll(-700, 1000);
     await sleep(200);

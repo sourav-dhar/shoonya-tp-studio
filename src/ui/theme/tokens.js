@@ -5,6 +5,8 @@
 const color = {
   forest: "#0F4C3A",
   forestDeep: "#0A3629",
+  // Tripura on the landing map, a step above the country around it.
+  forestLift: "#17634C",
   contour: "#2FA37A",
   ochre: "#E6A532",
   vermilion: "#E4572E",
@@ -75,6 +77,9 @@ const pairs = [
   { fg: field.placeholder, bg: color.white, min: 4.5, name: "Input placeholder on white" },
   { fg: field.error, bg: color.paper, min: 4.5, name: "Error label and message on paper" },
   { fg: field.error, bg: color.paper, min: 3, name: "Error input border on paper (UI component)" },
+  // The landing page's map and card.
+  { fg: color.paper, bg: color.forestLift, min: 3, name: "State outline and pointer (paper) on the state (graphic)" },
+  { fg: color.white, bg: color.forestLift, min: 4.5, name: "Town names (white) on the state" },
 ];
 
 // Two-ring keyboard focus indicator: no single colour reaches 3:1 on both light

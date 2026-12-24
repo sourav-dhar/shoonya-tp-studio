@@ -1,17 +1,19 @@
-/* eslint-disable testing-library/no-node-access -- structural assertions (DOM attributes and shared markup) have no accessible-role equivalent */
-import { screen, waitFor, within } from "@testing-library/react";
+/* eslint-disable testing-library/no-node-access -- structural assertions (the map is one picture, its lit places are attributes) */
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import axios from "axios";
 import renderWithProviders from "../../../../test-utils/renderWithProviders";
+import { resetViewport } from "../../../../test-utils/viewport";
 import Landing from "./Landing";
+import { GROUPS } from "./mapView";
 
 // After login the sheet dispatches the logged-in-user fetch through axios. Keep
 // it pending so the tests never touch the network.
 jest.mock("axios", () => ({ get: jest.fn() }));
 
 const HEADLINE = "Every language of Tripura, on one map.";
-const BENGALI = "Bengali, as Tripura speaks it";
+const STOPS = GROUPS.flatMap((group) => group.stops.map((stop) => ({ group, stop })));
 
 // renderWithProviders makes a fresh store for every render, so a signed-in user is passed in, never dispatched.
 const renderLanding = (options) =>
@@ -23,18 +25,92 @@ const renderLanding = (options) =>
     options
   );
 
+const firstJoin = () => screen.getAllByRole("button", { name: "Join a language" })[0];
+// The parts of the map and card are read with selectors, not by role: the tour test looks at them hundreds of times,
+// and a role query walks the whole page each time.
+const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+const tab = (name) => tabs().find((t) => t.textContent.startsWith(name));
+const panel = () => document.querySelector('[role="tabpanel"]');
+const card = () => document.querySelector("[data-card]");
+const cardName = () => card().querySelector("h2").textContent;
+const map = () => document.querySelector('svg[role="img"]');
+const lit = (how = "on") => [
+  ...new Set([...map().querySelectorAll(`[data-glow][data-lit="${how}"]`)].map((n) => n.dataset.glow)),
+];
+const current = () => [...document.querySelectorAll('[aria-current="true"]')].map((n) => n.textContent);
+
+/** Card, highlighted name, selected tab and map all say the same stop. */
+const expectInStep = ({ group, stop }) => {
+  expect(cardName()).toBe(stop.name);
+  expect(tabs().map((t) => t.getAttribute("aria-selected"))).toEqual(GROUPS.map((g) => String(g === group)));
+  expect(panel()).toHaveAttribute("aria-labelledby", tab(group.name).id);
+  expect(current()).toEqual(group.stops.length > 1 ? [stop.name] : []);
+  expect(map()).toHaveAttribute("data-stop", stop.code);
+  expect(lit()).toEqual(stop.whole || stop.glows.length ? [stop.code] : []);
+};
+
+/** Before the zoom arrives: the card waits on Kokborok, and nothing is lit or highlighted. */
+const expectWaiting = () => {
+  expect(cardName()).toBe("Kokborok");
+  expect(tabs()[0]).toHaveAttribute("aria-selected", "true");
+  expect(current()).toEqual([]);
+  expect(lit()).toEqual([]);
+};
+
+// An IntersectionObserver that the test drives. Without one (jsdom has none) the page is still, as with reduced motion.
+let see;
+const fakeObserver = () => {
+  window.IntersectionObserver = class {
+    constructor(callback) {
+      see = (ratio) => act(() => callback([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]));
+    }
+    observe() {}
+    disconnect() {}
+  };
+};
+
+// Fake time, a step at a time, so that each timer's render is flushed before the next is due.
+const pass = (ms) => {
+  for (let passed = 0; passed < ms; passed += 100) act(() => jest.advanceTimersByTime(100));
+};
+// From the start of the tour to its first stop: a rest on India, then the zoom.
+const ARRIVAL = 3700;
+
+const reduceMotion = () => {
+  window.matchMedia = (query) => ({
+    matches: query === "(prefers-reduced-motion: reduce)",
+    media: query,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+  });
+};
+
+const setUp = () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  global.fetch = jest.fn();
+  axios.get.mockReturnValue(new Promise(() => {}));
+  jest.spyOn(console, "log").mockImplementation(() => {});
+};
+
+const originalMatchMedia = window.matchMedia;
+const originalObserver = window.IntersectionObserver;
+const tearDown = () => {
+  jest.useRealTimers();
+  jest.restoreAllMocks();
+  resetViewport();
+  window.matchMedia = originalMatchMedia;
+  window.IntersectionObserver = originalObserver;
+};
+
 describe("Landing", () => {
   const originalJoinEmail = process.env.REACT_APP_JOIN_EMAIL;
 
-  beforeEach(() => {
-    localStorage.clear();
-    global.fetch = jest.fn();
-    axios.get.mockReturnValue(new Promise(() => {}));
-    jest.spyOn(console, "log").mockImplementation(() => {});
-  });
-
+  beforeEach(setUp);
   afterEach(() => {
-    jest.restoreAllMocks();
+    tearDown();
     if (originalJoinEmail === undefined) {
       delete process.env.REACT_APP_JOIN_EMAIL;
     } else {
@@ -42,87 +118,209 @@ describe("Landing", () => {
     }
   });
 
-  it("shows the headline and the 15 language plots", () => {
+  it("says what the page is, with Join, and nothing about a language it cannot show", () => {
     renderLanding();
 
-    expect(
-      screen.getByRole("heading", { level: 1, name: HEADLINE })
-    ).toBeInTheDocument();
-    const group = screen.getByRole("group", { name: "Languages" });
-    expect(within(group).getAllByRole("button")).toHaveLength(15);
+    expect(screen.getByRole("heading", { level: 1, name: HEADLINE })).toBeInTheDocument();
+    expect(screen.getByText(/verified datasets for Kokborok, for Bengali as Tripura speaks it/)).toBeInTheDocument();
+    expect(screen.getByText("Sign-up is by invitation.")).toBeInTheDocument();
+    expect(firstJoin()).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/Dhakaiya|Mymensingh|sheet/i);
   });
 
-  it("renders exactly one plot field", () => {
+  it("offers three tabs in the owner's order, each with its figure", () => {
     renderLanding();
 
-    expect(document.querySelectorAll('[role="group"][aria-label="Languages"]')).toHaveLength(1);
-    expect(document.querySelectorAll('[data-plot-code="trp"]')).toHaveLength(1);
+    const list = screen.getByRole("tablist", { name: "Languages" });
+    expect(within(list).getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Kokborok 24.2%",
+      "Bengali 63.4%",
+      "Other languages 14 languages",
+    ]);
+    tabs().forEach((t) => expect(t).toHaveAttribute("aria-controls", panel().id));
   });
 
-  it("selects Kokborok by default and shows its real counts without taking focus", () => {
+  it("opens on Kokborok, with its share and its real counts, without taking focus", () => {
     renderLanding();
 
-    const detail = screen.getByRole("region", { name: "Kokborok" });
-    expect(within(detail).getByText("2,514")).toBeInTheDocument();
-    expect(within(detail).getByText("4,210")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Kokborok, 6,724 items/ })
-    ).toHaveAttribute("aria-pressed", "true");
-    // The default panel must not pull focus on page load.
+    expect(cardName()).toBe("Kokborok");
+    expect(card()).toHaveTextContent("24.2% of the state’s people, 2011 Census");
+    expect(card()).toHaveTextContent("2,514 Question-answer items");
+    expect(card()).toHaveTextContent("4,210 English–Kokborok word pairs");
+    expect(within(panel()).getByText("The data produced so far is all in Kokborok.")).toBeInTheDocument();
+    expect(within(panel()).queryByRole("list", { name: /dialects|Other/ })).not.toBeInTheDocument();
     expect(document.body).toHaveFocus();
   });
 
-  it("keeps a sensible heading outline: h1, then sections, then the detail", () => {
+  it("draws the map on a stage that has a size, from the first render", () => {
+    jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
+    jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
     renderLanding();
 
-    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
-    const languages = screen.getByRole("heading", { level: 2, name: "The languages" });
-    expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThanOrEqual(2);
-    const section = languages.closest("section");
-    const detailHeading = within(section).getByRole("heading", { level: 3 });
-    expect(section).toContainElement(detailHeading);
-    expect(section).toContainElement(screen.getByRole("group", { name: "Languages" }));
+    expect(map()).toHaveAttribute("viewBox", "0 0 1440 900");
+    expect(map()).toHaveAttribute("data-view", "tripura");
+    expect(map().querySelector("g[transform]")).not.toBeNull();
   });
 
-  it("has a researcher and funder section with only the confirmed facts", () => {
+  it("is still with no way to watch the screen: the final picture, and no tour control", () => {
+    delete window.IntersectionObserver;
     renderLanding();
 
-    const heading = screen.getByRole("heading", { level: 2, name: "What the platform does" });
-    const section = heading.closest("section");
-    expect(within(section).getByText(/Question-answer pairs/)).toBeInTheDocument();
-    expect(within(section).getByText(/Summaries/)).toBeInTheDocument();
-    expect(within(section).getByText(/Translation pairs/)).toBeInTheDocument();
-    expect(within(section).getByText(/mixed scripts, digits and junk glyphs/)).toBeInTheDocument();
-    // The real Kokborok counts, read from the same data as the detail panel.
-    expect(within(section).getByText("2,514")).toBeInTheDocument();
-    expect(within(section).getByText("4,210")).toBeInTheDocument();
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Bengali, as Tripura speaks it",
-      "The languages",
-      "Tripura's languages, place by place",
-      "How to take part",
-      "What the platform does",
+    expectInStep(STOPS[0]);
+    expect(screen.queryByRole("button", { name: /the tour/ })).not.toBeInTheDocument();
+    expect(map().closest("[data-state]")).toHaveAttribute("data-state", "still");
+  });
+
+  it("with reduced motion nothing moves by itself, and every stop can still be chosen", async () => {
+    jest.useFakeTimers();
+    fakeObserver();
+    reduceMotion();
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    renderLanding();
+    pass(30000);
+
+    expectInStep(STOPS[0]);
+    expect(screen.queryByRole("button", { name: /the tour/ })).not.toBeInTheDocument();
+
+    await user.click(tab("Bengali"));
+    pass(10000);
+    expectInStep(STOPS[1]);
+  });
+
+  it("keeps card, name, tab and map in step for every stop the visitor chooses", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+
+    for (const entry of STOPS) {
+      await user.click(tab(entry.group.name));
+      if (entry.group.stops.length > 1)
+        await user.click(within(panel()).getByRole("button", { name: entry.stop.name }));
+      expectInStep(entry);
+    }
+  });
+
+  it("gives each stop its own words, and its share only where the census has one", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+
+    for (const { group, stop } of STOPS) {
+      await user.click(tab(group.name));
+      if (group.stops.length > 1) await user.click(within(panel()).getByRole("button", { name: stop.name }));
+      const live = card().textContent;
+      expect(live).toContain(stop.area);
+      expect(live.includes("2011 Census")).toBe(Boolean(stop.share));
+    }
+  });
+
+  it("keeps the Bengali dialects already passed lit dimly, and only those", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+
+    await user.click(tab("Bengali"));
+    await user.click(within(panel()).getByRole("button", { name: "Noakhali" }));
+    expect(lit()).toEqual(["oak"]);
+    expect(lit("seen")).toEqual(["syl", "bn-x-agartala"]);
+
+    await user.click(tab("Other languages"));
+    await user.click(within(panel()).getByRole("button", { name: "Chakma" }));
+    expect(lit("seen")).toEqual([]);
+  });
+
+  it("names each list of languages, also where a browser drops the role of a list without markers", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    await user.click(tab("Bengali"));
+    expect(screen.getByRole("list", { name: "Bengali dialects" })).toHaveAttribute("role", "list");
+    await user.click(tab("Other languages"));
+    expect(screen.getByRole("list", { name: "Other languages" })).toHaveAttribute("role", "list");
+  });
+
+  it("moves between tabs with the arrow keys, Home and End, one tab stop for all three", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    expect(tabs().map((t) => t.tabIndex)).toEqual([0, -1, -1]);
+    act(() => tab("Kokborok").focus());
+
+    await user.keyboard("{ArrowRight}");
+    expect(tab("Bengali")).toHaveFocus();
+    expectInStep(STOPS[1]);
+    expect(tabs().map((t) => t.tabIndex)).toEqual([-1, 0, -1]);
+
+    await user.keyboard("{End}");
+    expect(tab("Other languages")).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(tab("Kokborok")).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
+    expect(tab("Other languages")).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(tab("Kokborok")).toHaveFocus();
+  });
+
+  it("chooses a name from the keyboard, and announces it", async () => {
+    const user = userEvent.setup();
+    renderLanding();
+    await user.click(tab("Other languages"));
+
+    act(() => within(panel()).getByRole("button", { name: "Manipuri" }).focus());
+    await user.keyboard("{Enter}");
+
+    expect(cardName()).toBe("Manipuri");
+    expect(card()).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("draws one picture with words for it, and says the places are not borders", () => {
+    renderLanding();
+
+    expect(screen.getAllByRole("img", { name: /Map of India, then Tripura/ })).toHaveLength(1);
+    expect(screen.getByText("Places are approximate, and they are not borders.")).toBeInTheDocument();
+  });
+
+  it("says how to take part in three ordered steps and four kinds of task, with a second Join", () => {
+    renderLanding();
+
+    const list = screen.getByRole("list", { name: "Steps to take part" });
+    expect(list.tagName).toBe("OL");
+    const items = within(list).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual([
+      expect.stringContaining("Get invited"),
+      expect.stringContaining("Pick a language"),
+      expect.stringContaining("Do your first task"),
     ]);
+    expect(list).toHaveTextContent(/Bengali dialect/);
+    const section = screen.getByRole("region", { name: "How to take part" });
+    ["question-answer pairs", "summaries", "translation pairs", "text audit"].forEach((kind) =>
+      expect(within(section).getByText(kind)).toBeInTheDocument()
+    );
+    expect(within(section).getByRole("button", { name: "Join a language" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Join a language" })).toHaveLength(2);
   });
 
-  it("puts the dialect map in its own band, directly below the first screen", () => {
+  it("explains the percentages and credits upstream in the footer", () => {
     renderLanding();
 
-    const band = screen.getByRole("region", { name: "Tripura's languages, place by place" });
-    const hero = document.querySelector("[data-hero]");
-    expect(hero).not.toContainElement(band);
-    expect(hero.nextElementSibling).toContainElement(band);
-    expect(
-      band.compareDocumentPosition(screen.getByRole("heading", { name: "How to take part" }))
-    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const footer = screen.getByRole("contentinfo");
+    expect(footer).toHaveTextContent(/2011 Census, which does not count the Bengali dialects separately/);
+    expect(footer).toHaveTextContent(/Natural Earth/);
+    expect(within(footer).getByRole("link", { name: "Built on Shoonya by AI4Bharat" })).toHaveAttribute(
+      "href",
+      "https://github.com/AI4Bharat/Shoonya"
+    );
   });
 
-  it("describes empty languages as an invitation, never as a gap", () => {
+  it("has one banner, one main and one contentinfo landmark, in the right places", () => {
     renderLanding();
 
-    expect(screen.queryByText(/no data yet/i)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Be the first")).toHaveLength(19);
-    expect(screen.getByText("Waiting for its first annotators")).toBeInTheDocument();
+    const banner = screen.getByRole("banner");
+    const main = screen.getByRole("main");
+    expect(within(banner).getByRole("button", { name: "Log in" })).toBeInTheDocument();
+    expect(main).not.toContainElement(banner);
+    expect(main).not.toContainElement(screen.getByRole("contentinfo"));
+    expect(main).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Kokborok",
+      "How to take part",
+    ]);
   });
 
   it("Log in opens the login sheet", async () => {
@@ -164,7 +362,7 @@ describe("Landing", () => {
     const user = userEvent.setup();
     renderLanding();
 
-    await user.click(screen.getByRole("button", { name: "Join a language" }));
+    await user.click(firstJoin());
 
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(/by invitation only/i)).toBeInTheDocument();
@@ -186,7 +384,7 @@ describe("Landing", () => {
     process.env.REACT_APP_JOIN_EMAIL = "team@example.org";
     const user = userEvent.setup();
     renderLanding();
-    await user.click(screen.getByRole("button", { name: "Join a language" }));
+    await user.click(firstJoin());
     return { user, dialog: await screen.findByRole("dialog") };
   };
 
@@ -268,250 +466,9 @@ describe("Landing", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
     );
-    await user.click(screen.getByRole("button", { name: "Join a language" }));
+    await user.click(firstJoin());
 
     expect(screen.queryByText("Address copied.")).not.toBeInTheDocument();
-  });
-
-  it("shows Bengali and its five dialects as their own labelled group", () => {
-    renderLanding();
-
-    const section = screen.getByRole("region", { name: BENGALI });
-    expect(
-      within(section).getByText(/written in Bengali script/)
-    ).toHaveTextContent(/standard written Bengali/);
-    const group = within(section).getByRole("group", { name: "Bengali dialects" });
-    expect(
-      within(group)
-        .getAllByRole("button")
-        .map((button) => button.getAttribute("aria-label"))
-    ).toEqual(
-      [
-        "Khas Bangla",
-        "Sylheti",
-        "Noakhali",
-        "Chittagonian",
-        "Cumilla",
-      ].map((name) => `${name}, open for the first annotators`)
-    );
-    expect(within(group).getAllByText("Be the first")).toHaveLength(5);
-    // Dialects of Bangladesh are not on a page about Tripura.
-    expect(document.body).not.toHaveTextContent(/Dhakaiya|Mymensingh|seven/i);
-    // Not mixed into the languages.
-    const languages = screen.getByRole("group", { name: "Languages" });
-    expect(within(languages).queryByText("Sylheti")).not.toBeInTheDocument();
-    // Khas Bangla is open on arrival and marked in the same colour as Kokborok, without taking focus.
-    const first = within(section).getByRole("region", { name: "Khas Bangla" });
-    expect(first).not.toHaveFocus();
-    expect(first).toHaveTextContent("Waiting for its first annotators");
-    expect(within(group).getByRole("button", { name: /Khas Bangla/ })).toHaveAttribute("data-territory", "data");
-  });
-
-  it("selecting a dialect shows its waiting state beside the dialects and leaves the language detail", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-    const section = screen.getByRole("region", { name: BENGALI });
-    const plot = within(section).getByRole("button", { name: /Sylheti/ });
-
-    await user.click(plot);
-
-    // Switching from the card that is open keeps focus on the pressed plot, as among the languages.
-    const detail = within(section).getByRole("region", { name: "Sylheti" });
-    expect(plot).toHaveFocus();
-    expect(detail).toHaveTextContent(
-      "Waiting for its first annotators. Nothing is annotated in this dialect yet, so you could be the first."
-    );
-    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
-
-    await user.keyboard("{Escape}");
-
-    expect(screen.queryByRole("region", { name: "Sylheti" })).not.toBeInTheDocument();
-    expect(plot).toHaveFocus();
-  });
-
-  it("puts Bengali beside the other languages, ahead of them in reading order", () => {
-    renderLanding();
-
-    const bengali = screen.getByRole("region", { name: BENGALI });
-    const languages = screen.getByRole("region", { name: "The languages" });
-    expect(
-      bengali.compareDocumentPosition(languages) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy();
-    // In the hero, with the headline and Join, not down the page.
-    const hero = screen.getByRole("heading", { level: 1 }).closest("[data-hero]");
-    expect(hero).toContainElement(bengali);
-    expect(hero).toContainElement(languages);
-  });
-
-  it("calls the page a map, not a sheet, and quotes shares only in the map band, from the census", () => {
-    renderLanding();
-
-    expect(screen.getByText("Tripura language map")).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/sheet/i);
-    const band = screen.getByRole("region", { name: "Tripura's languages, place by place" });
-    expect(band).toHaveTextContent(/2011 Census/);
-    const rest = document.body.cloneNode(true);
-    rest.querySelector('[aria-labelledby="dialect-map-heading"]').remove();
-    expect(rest).not.toHaveTextContent(/%|per ?cent/i);
-  });
-
-  it("names Bengali wherever the copy named only languages", () => {
-    renderLanding();
-
-    expect(
-      screen.getByText(/for Bengali as Tripura speaks it, for Kokborok/)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/every Bengali dialect, is waiting/)
-    ).toBeInTheDocument();
-    // Nobody has annotated a dialect yet: the copy says what people can do.
-    expect(
-      screen.getByText(/Invited annotators can review, edit and verify/)
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("list", { name: "Steps to take part" })
-    ).toHaveTextContent(/Bengali dialect/);
-  });
-
-  it("onboarding lists three ordered steps", () => {
-    renderLanding();
-
-    const list = screen.getByRole("list", { name: "Steps to take part" });
-    expect(list.tagName).toBe("OL");
-    const items = within(list).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    expect(items[0]).toHaveTextContent("Get invited");
-    expect(items[1]).toHaveTextContent("Pick a language");
-    expect(items[2]).toHaveTextContent("Do your first task");
-  });
-
-  it("selecting Chakma shows its empty state", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-
-    await user.click(screen.getByRole("button", { name: /Chakma, open for the first annotators/ }));
-
-    const detail = screen.getByRole("region", { name: "Chakma" });
-    expect(within(detail).getByText(/Waiting for its first annotators/)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Kokborok" })).not.toBeInTheDocument();
-  });
-
-  it("a second press on the selected plot closes the detail panel", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-    const plot = screen.getByRole("button", { name: /Kokborok, 6,724 items/ });
-
-    await user.click(plot);
-
-    expect(screen.queryByRole("region", { name: "Kokborok" })).not.toBeInTheDocument();
-    expect(plot).toHaveAttribute("aria-pressed", "false");
-
-    // Pressing it again opens it once more and moves focus into the panel.
-    await user.click(plot);
-    expect(screen.getByRole("region", { name: "Kokborok" })).toHaveFocus();
-  });
-
-  it("Escape in the open login sheet closes the sheet and leaves the detail open", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-    await user.click(screen.getByRole("button", { name: "Log in" }));
-    await screen.findByRole("dialog");
-
-    await user.keyboard("{Escape}");
-
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-    );
-    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
-  });
-
-  it("Escape in the join panel closes the panel and leaves the detail open", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-    await user.click(screen.getByRole("button", { name: "Join a language" }));
-    await screen.findByRole("dialog");
-
-    await user.keyboard("{Escape}");
-
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
-    );
-    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
-  });
-
-  it("credits upstream with a link to the Shoonya repository", () => {
-    renderLanding();
-
-    expect(
-      screen.getByRole("link", { name: "Built on Shoonya by AI4Bharat" })
-    ).toHaveAttribute("href", "https://github.com/AI4Bharat/Shoonya");
-  });
-
-  it("has one banner, one main and one contentinfo landmark, in the right places", () => {
-    renderLanding();
-
-    const banner = screen.getByRole("banner");
-    const main = screen.getByRole("main");
-    const footer = screen.getByRole("contentinfo");
-    expect(within(banner).getByRole("button", { name: "Log in" })).toBeInTheDocument();
-    expect(
-      within(footer).getByRole("link", { name: "Built on Shoonya by AI4Bharat" })
-    ).toBeInTheDocument();
-    expect(main).not.toContainElement(banner);
-    expect(main).not.toContainElement(footer);
-    expect(main).toContainElement(screen.getByRole("heading", { level: 1 }));
-    expect(main).toContainElement(screen.getByRole("list", { name: "Steps to take part" }));
-  });
-
-  it("closing the detail leaves a hint in its place", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-
-    await user.click(screen.getByRole("button", { name: /Kokborok, 6,724 items/ }));
-
-    expect(screen.queryByRole("region", { name: "Kokborok" })).not.toBeInTheDocument();
-    expect(screen.getByText("Press a language to see its data.")).toBeInTheDocument();
-  });
-
-  it("Escape with focus on Log in leaves the detail open and focus on Log in", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-    const login = screen.getByRole("button", { name: "Log in" });
-    login.focus();
-
-    await user.keyboard("{Escape}");
-
-    expect(screen.getByRole("region", { name: "Kokborok" })).toBeInTheDocument();
-    expect(login).toHaveFocus();
-  });
-
-  it("Escape with focus inside the detail closes it and returns focus to the plot", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-    // Close the default detail, then press Chakma: opening moves focus into it.
-    await user.click(screen.getByRole("button", { name: /Kokborok, 6,724 items/ }));
-    await user.click(screen.getByRole("button", { name: /Chakma, open for the first annotators/ }));
-    const detail = screen.getByRole("region", { name: "Chakma" });
-    expect(detail).toHaveFocus();
-
-    await user.keyboard("{Escape}");
-
-    expect(screen.queryByRole("region", { name: "Chakma" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Chakma, open for the first annotators/ })).toHaveFocus();
-  });
-
-  it("Escape on a focused plot closes the detail and keeps focus on that plot", async () => {
-    const user = userEvent.setup();
-    renderLanding();
-    const plot = screen.getByRole("button", { name: /Chakma, open for the first annotators/ });
-    await user.click(plot);
-    expect(screen.getByRole("region", { name: "Chakma" })).toBeInTheDocument();
-    expect(plot).toHaveFocus();
-
-    await user.keyboard("{Escape}");
-
-    expect(screen.queryByRole("region", { name: "Chakma" })).not.toBeInTheDocument();
-    expect(plot).toHaveFocus();
   });
 
   it("redirects to /projects when already logged in", async () => {
@@ -524,18 +481,159 @@ describe("Landing", () => {
   });
 });
 
-describe("Landing after an expired session", () => {
+describe("Landing's tour", () => {
   beforeEach(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    global.fetch = jest.fn();
-    axios.get.mockReturnValue(new Promise(() => {}));
-    jest.spyOn(console, "log").mockImplementation(() => {});
+    setUp();
+    jest.useFakeTimers();
+    fakeObserver();
+  });
+  afterEach(tearDown);
+
+  const state = () => map().closest("[data-state]").getAttribute("data-state");
+  const control = () => document.querySelector('button[aria-label*="the tour"]');
+
+  it("waits on India until the map is in view, then visits all twenty stops in order, in step at every moment", () => {
+    renderLanding();
+    pass(10000);
+    expect(map()).not.toHaveAttribute("data-stop");
+    expect(lit()).toEqual([]);
+
+    see(1);
+    const seen = [];
+    for (let passed = 0; state() !== "done"; passed += 100) {
+      expect(passed).toBeLessThan(60000);
+      act(() => jest.advanceTimersByTime(100));
+      const code = map().getAttribute("data-stop");
+      if (!code) {
+        expectWaiting();
+        continue;
+      }
+      expectInStep(STOPS.find((entry) => entry.stop.code === code));
+      if (seen[seen.length - 1] !== code) seen.push(code);
+    }
+    expect(seen).toEqual(STOPS.map((entry) => entry.stop.code));
+    expect(control()).toHaveAccessibleName("Replay the tour from India");
   });
 
-  afterEach(() => {
-    jest.restoreAllMocks();
+  it("is silent to screen readers while it plays, and speaks when it holds", () => {
+    renderLanding();
+    see(1);
+    pass(ARRIVAL);
+    expect(card()).toHaveAttribute("aria-live", "off");
+
+    fireEvent.click(control());
+    expect(card()).toHaveAttribute("aria-live", "polite");
   });
+
+  it("pauses, plays on from the same stop, and replays from India", () => {
+    renderLanding();
+    see(1);
+    pass(ARRIVAL + 6600);
+    expectInStep(STOPS[1]);
+
+    expect(control()).toHaveTextContent("Pause");
+    fireEvent.click(control());
+    expect(control()).toHaveAccessibleName("Play the tour");
+    pass(20000);
+    expectInStep(STOPS[1]);
+
+    fireEvent.click(control());
+    pass(2000);
+    expectInStep(STOPS[2]);
+
+    fireEvent.click(tab("Other languages"));
+    pass(25000);
+    expect(state()).toBe("done");
+    fireEvent.click(control());
+    expect(state()).toBe("playing");
+    expect(map()).not.toHaveAttribute("data-stop");
+    expect(cardName()).toBe("Kokborok");
+    pass(ARRIVAL);
+    expectInStep(STOPS[0]);
+  });
+
+  it("holds while the map is out of view or the tab is hidden", () => {
+    renderLanding();
+    see(1);
+    pass(ARRIVAL);
+    see(0);
+    pass(20000);
+    expectInStep(STOPS[0]);
+
+    see(1);
+    const hidden = jest.spyOn(document, "hidden", "get").mockReturnValue(true);
+    fireEvent(document, new Event("visibilitychange"));
+    pass(20000);
+    expectInStep(STOPS[0]);
+
+    hidden.mockReturnValue(false);
+    fireEvent(document, new Event("visibilitychange"));
+    pass(6600);
+    expectInStep(STOPS[1]);
+  });
+
+  it("goes to a chosen name and stays there; a chosen tab is shown from its first place and carries on", () => {
+    renderLanding();
+    see(1);
+
+    fireEvent.click(tab("Bengali"));
+    expectInStep(STOPS[1]);
+    pass(2000);
+    expectInStep(STOPS[2]);
+
+    fireEvent.click(within(panel()).getByRole("button", { name: "Chittagonian" }));
+    pass(20000);
+    expect(cardName()).toBe("Chittagonian");
+    expect(state()).toBe("paused");
+  });
+
+  it("moves from the tab that has focus, even when the tour has moved the selection on", () => {
+    renderLanding();
+    see(1);
+    pass(ARRIVAL);
+    act(() => tab("Kokborok").focus());
+    pass(6600);
+    expect(tab("Bengali")).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.keyDown(tab("Kokborok"), { key: "ArrowRight" });
+
+    expect(tab("Bengali")).toHaveFocus();
+    expectInStep(STOPS[1]);
+  });
+
+  it("plays on when the card is pressed with a pointer, and pauses when the keyboard reaches the panel", () => {
+    renderLanding();
+    see(1);
+    pass(ARRIVAL);
+
+    // What a browser does for a press on plain words inside the panel: the panel takes focus between down and up.
+    fireEvent.mouseDown(card());
+    act(() => panel().focus());
+    fireEvent.mouseUp(card());
+    expect(state()).toBe("playing");
+
+    act(() => panel().blur());
+    act(() => panel().focus());
+    expect(state()).toBe("paused");
+  });
+
+  it("pauses when focus goes into the panel, so that a name is not taken from under the keyboard", () => {
+    renderLanding();
+    see(1);
+    fireEvent.click(tab("Bengali"));
+
+    act(() => within(panel()).getByRole("button", { name: "Cumilla" }).focus());
+
+    expect(state()).toBe("paused");
+    pass(30000);
+    expect(within(panel()).getByRole("button", { name: "Cumilla" })).toHaveFocus();
+    expectInStep(STOPS[1]);
+  });
+});
+
+describe("Landing after an expired session", () => {
+  beforeEach(setUp);
+  afterEach(tearDown);
 
   it("tells the visitor once that the session expired", async () => {
     sessionStorage.setItem("shoonya_session_expired", "1");

@@ -8,7 +8,7 @@ token or user data.
 |---|---|---|
 | `hero-dark.svg`, `hero-light.svg` | Animated hero banner (plots assemble on a grid, a dotted path is traced from written Bengali to two dialects) | `hero.mjs` |
 | `pipeline.svg` | Annotation pipeline infographic (a pulse lights five stations) | `infographics.mjs` |
-| `languages.svg` | Languages map: the 14 landing-page plots and the 7 Bengali dialects | `infographics.mjs` |
+| `languages.svg` | Languages map: 14 plots, one per language, and the 5 Bengali dialects | `infographics.mjs` |
 | `architecture.svg` | What runs where (browser app, REST API, AI4Bharat services) | `infographics.mjs` |
 | `quality.svg` | Quality pipeline (four gates that open as a pulse passes) | `infographics.mjs` |
 | `pipeline-narrow.svg`, `languages-narrow.svg`, `architecture-narrow.svg`, `quality-narrow.svg` | Stacked 440-unit-wide variants with larger type, shown on screens up to 600 px wide through `<picture><source media="(max-width: 600px)">` | `narrow.mjs` |
@@ -19,7 +19,7 @@ token or user data.
 
 Plain string-building Node scripts (no dependencies). Colours come from `src/ui/theme/tokens.js` (hex values copied
 into `lib.mjs`). The plot silhouettes and contour rings are read at build time from
-`src/ui/pages/container/Landing/plotShapes.js` and `ContourField.jsx`, so the art stays in step with the app.
+`scripts/readme-assets/plotShapes.js` and `src/ui/pages/container/Landing/ContourField.jsx`.
 
 ```bash
 node scripts/readme-assets/hero.mjs
@@ -36,7 +36,7 @@ node scripts/readme-assets/narrow.mjs
 - **Native-script outlines**: `native-paths.py` shapes each word with HarfBuzz (`uharfbuzz`) and writes the outlines to
   `scripts/readme-assets/native-names.json`. Fonts: Anek Bangla Variable (instanced at weight 700) and Noto Sans Chakma,
   from the Fontsource packages in `node_modules` (SIL OFL 1.1). The Bengali dialect names in the map are display labels
-  and need checking with native speakers, like the landing page's own native names.
+  and need checking with native speakers (the landing page shows none until then).
 
   Use a virtual environment outside the repository (never create one inside it):
 
@@ -68,10 +68,13 @@ Scripted scenarios (viewport 1200 x 700, and 360 x 740 with touch for the phone)
 
 | GIF | Script |
 |---|---|
-| `tour-landing.gif` | the sheet assembles; open the Chakma plot, then Kokborok; scroll down and back to the top |
+| `tour-landing.gif` | the map zooms to Tripura; open the Bengali tab, then Kokborok; scroll down and back to the top |
 | `tour-login.gif` | open the login sheet, type, sign in, land on the project list, hover a row |
 | `tour-signup.gif` | open the Join panel and close it; open an invite sign-up form, submit empty, then with mismatched passwords |
-| `tour-mobile.gif` | scroll the sheet, tap a plot, scroll back, open the full-width login sheet |
+| `tour-mobile.gif` | scroll to the map, tap the Bengali tab, scroll back, open the full-width login sheet |
+
+The committed `tour-landing.gif` and `tour-mobile.gif` were recorded before the one-map landing page and still show the
+earlier one.
 
 Conversion (in `record-gifs.js`): ffmpeg two-pass palette (`palettegen` with `stats_mode=diff`, then `paletteuse` with no
 dithering and `diff_mode=rectangle`), 10 fps and 800 px wide for the desktop GIFs (8 fps and 320 px for the phone), 24 to
