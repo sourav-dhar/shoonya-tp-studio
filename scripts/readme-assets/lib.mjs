@@ -26,8 +26,8 @@ export const FONT = 'ui-sans-serif, system-ui, "Segoe UI", Helvetica, Arial, san
 // Native-script names as outlines (scripts/readme-assets/native-paths.py).
 export const NAMES = JSON.parse(fs.readFileSync(path.join(HERE, "native-names.json"), "utf8"));
 
-// The app's own plot silhouettes and contour rings, read from the source so the art stays in step.
-const plotSrc = fs.readFileSync(path.join(ROOT, "src/ui/pages/container/Landing/plotShapes.js"), "utf8");
+// The plot silhouettes of the README art, and the contour rings of the app, read from the source so the art stays in step.
+const plotSrc = fs.readFileSync(path.join(ROOT, "scripts/readme-assets/plotShapes.js"), "utf8");
 export const SHAPES = [...plotSrc.matchAll(/^\s*"(M[^"]+)",?$/gm)].map((m) => m[1]);
 const ringSrc = fs.readFileSync(path.join(ROOT, "src/ui/pages/container/Landing/ContourField.jsx"), "utf8");
 export const RINGS = [...ringSrc.matchAll(/^\s*"(M[^"]+Z)",?$/gm)].map((m) => m[1]);

@@ -56,9 +56,9 @@ A hosted instance exists for the project's own annotators; ask the maintainers i
   <img src="docs/assets/readme/languages.svg" alt="A survey sheet of languages. Top: fourteen plots for the languages of Tripura, Kokborok filled vermilion because it has datasets, the others pale because they are open for their first annotators. Kokborok, Chakma and Bishnupriya are lettered in their own scripts. Bottom: written Bengali connected to seven dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian, Cumilla, Mymensingh and Dhakaiya." width="100%">
 </picture>
 
-The fourteen plots are the landing page's own data (`src/ui/pages/container/Landing/landingData.js`). Kokborok is the one language with datasets today; every other plot is an invitation to be the first annotators. Beside them the page has "Bengali, as Tripura speaks it", with five dialect plots: Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla, none with datasets yet. The app's language lists and OCR pickers (`src/utils/LanguageCode.js`) also offer Mymensingh and Dhakaiya, which the page leaves out as dialects of Bangladesh.
+The landing page shows these on one map with one card, in three tabs: Kokborok, Bengali (Khas Bangla, Sylheti, Noakhali, Chittagonian and Cumilla) and the fourteen other languages; its data is `src/ui/pages/container/Landing/landingData.js` and `mapView.js`. Kokborok is the one language with datasets today; every other language is waiting for its first annotators. The app's language lists and OCR pickers (`src/utils/LanguageCode.js`) also offer Mymensingh and Dhakaiya, which the page leaves out as dialects of Bangladesh.
 
-| Language | Code | Script lettering on the landing page | Status on the landing page |
+| Language | Code | Own-script name (not on the landing page until a speaker confirms it) | Status on the landing page |
 |---|---|---|---|
 | Kokborok (ককবরক) | `trp` | Bengali script | has datasets |
 | Chakma (𑄌𑄋𑄴𑄟𑄳𑄦) | `ccp` | Chakma script | open |
@@ -68,13 +68,13 @@ The fourteen plots are the landing page's own data (`src/ui/pages/container/Land
 | Mymensingh, Dhakaiya | `bn-x-mymensin`, `bn-x-dhakaiya` | not on the landing page | language option only |
 
 > [!NOTE]
-> All native-script names, the three on the landing page and the dialect names in the map, are display labels that await review by native speakers (see `FORK_NOTES.md`). For example, Chittagonian is lettered চট্টগ্রামী here; other spellings exist. Codes marked `x-…` or `bn-x-…` are private-use placeholders until proper codes are confirmed.
+> All native-script names are display labels that await review by native speakers (see `FORK_NOTES.md`), so the landing page shows none. For example, Chittagonian is lettered চট্টগ্রামী here; other spellings exist. Codes marked `x-…` or `bn-x-…` are private-use placeholders until proper codes are confirmed.
 
 ## Tour
 
 Recorded from a local production build against the repo's mocked API (the same one the end-to-end tests use). Project names and the form input are invented; no real server or user data is shown.
 
-**The sheet.** The page assembles, plots lift on hover, a plot opens its detail card, and the sheet scrolls on into onboarding and the platform description.
+**The landing page.** These recordings show the earlier landing page. Today the map zooms from India to Tripura and shows one language at a time, with its card.
 
 <img src="docs/assets/readme/tour-landing.gif" alt="Screen recording of the landing page at desktop width. The forest-green sheet assembles; the pointer opens the Chakma plot, which says it is waiting for its first annotators, then the Kokborok plot, which lists its datasets; the page scrolls down and back up." width="100%">
 
@@ -96,7 +96,7 @@ Recorded from a local production build against the repo's mocked API (the same o
 
 | Area | Feature | Status |
 |---|---|---|
-| Public pages | Language Atlas landing page: fourteen language plots and five Bengali dialect plots, detail cards, onboarding, platform summary | Shipped |
+| Public pages | Language Atlas landing page: one map with a guided tour of the languages, three tabs with one card, and how to take part | Shipped |
 | Public pages | Login sheet, invitation-only Join panel, invite sign-up, forgot and confirm password | Shipped |
 | App | Projects, workspaces, organisation, datasets, analytics, admin dashboard, profile and change password | Shipped (older styling) |
 | Tasks | Embedded Label Studio front end for annotation, review, super-check and all-tasks screens | Shipped |
@@ -143,18 +143,18 @@ Recorded from a local production build against the repo's mocked API (the same o
 
 ## Design system: Language Atlas
 
-The landing page and the auth pages are one survey sheet: a forest-green ground, contour rings, ochre grid-reference ticks, and one plot per language, filled vermilion when it has data. The system lives in `DESIGN.md`; the values are in `src/ui/theme/tokens.js` and are mirrored as CSS custom properties, with `tokens.test.js` failing if they drift or if a documented text pairing drops below its WCAG minimum.
+The landing page is one map with one card on a forest-green ground; the auth pages add contour rings. The system lives in `DESIGN.md`; the values are in `src/ui/theme/tokens.js` and are mirrored as CSS custom properties, with `tokens.test.js` failing if they drift or if a documented text pairing drops below its WCAG minimum.
 
 <img src="docs/assets/readme/design-palette.svg" alt="Eight palette swatches: Forest Sheet 0F4C3A, Deep Forest 0A3629, Contour Green 2FA37A, Ochre E6A532, Vermilion E4572E, Water Tint BFE3E0, Paper E9F4F2 and Ink 0B1F1A, each with its role." width="100%">
 
 | Role | Face | Where |
 |---|---|---|
-| Display and labels | Bricolage Grotesque Variable, weight 700 to 800 | the headline, plot lettering, buttons |
+| Display and labels | Bricolage Grotesque Variable, weight 700 to 800 | the headline, tabs, language names, buttons |
 | Reading text | Roboto, 400 | body copy and the lede |
 | Bengali script | Anek Bangla Variable | Bengali, and Kokborok written in Bengali script (`trp-Beng`) |
 | Chakma script | Noto Sans Chakma | Chakma lettering (`ccp-Cakm`) |
 
-All four are self-hosted; the landing and sign-in pages request no third-party font. Rules worth knowing: colour carries meaning (vermilion is a territory with data, water tint is open, ochre is "for you"), a native name is lettered larger than its Latin name with its own `lang` tag, shadows are blurred lifts, and every animation is gated on `prefers-reduced-motion`. The README's own graphics follow the same palette; they use a system font stack because external fonts do not load inside images on GitHub.
+All four are self-hosted; the landing and sign-in pages request no third-party font. Rules worth knowing: colour carries meaning (on the map it names a place, ochre is "for you"), no own-script name is shown before a speaker confirms it, and every animation is gated on `prefers-reduced-motion`. The README's own graphics follow the same palette; they use a system font stack because external fonts do not load inside images on GitHub.
 
 ## Quality pipeline
 

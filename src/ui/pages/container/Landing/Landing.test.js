@@ -26,12 +26,14 @@ const renderLanding = (options) =>
   );
 
 const firstJoin = () => screen.getAllByRole("button", { name: "Join a language" })[0];
-const tabs = () => screen.getAllByRole("tab");
-const tab = (name) => screen.getByRole("tab", { name: new RegExp(`^${name}`) });
-const panel = () => screen.getByRole("tabpanel");
+// The parts of the map and card are read with selectors, not by role: the tour test looks at them hundreds of times,
+// and a role query walks the whole page each time.
+const tabs = () => [...document.querySelectorAll('[role="tab"]')];
+const tab = (name) => tabs().find((t) => t.textContent.startsWith(name));
+const panel = () => document.querySelector('[role="tabpanel"]');
 const card = () => document.querySelector("[data-card]");
-const cardName = () => within(card()).getByRole("heading", { level: 2 }).textContent;
-const map = () => screen.getByRole("img", { name: /Map of India/ });
+const cardName = () => card().querySelector("h2").textContent;
+const map = () => document.querySelector('svg[role="img"]');
 const lit = (how = "on") => [
   ...new Set([...map().querySelectorAll(`[data-glow][data-lit="${how}"]`)].map((n) => n.dataset.glow)),
 ];
@@ -47,6 +49,14 @@ const expectInStep = ({ group, stop }) => {
   expect(lit()).toEqual(stop.whole || stop.glows.length ? [stop.code] : []);
 };
 
+/** Before the zoom arrives: the card waits on Kokborok, and nothing is lit or highlighted. */
+const expectWaiting = () => {
+  expect(cardName()).toBe("Kokborok");
+  expect(tabs()[0]).toHaveAttribute("aria-selected", "true");
+  expect(current()).toEqual([]);
+  expect(lit()).toEqual([]);
+};
+
 // An IntersectionObserver that the test drives. Without one (jsdom has none) the page is still, as with reduced motion.
 let see;
 const fakeObserver = () => {
@@ -60,7 +70,7 @@ const fakeObserver = () => {
 };
 
 // Fake time, a step at a time, so that each timer's render is flushed before the next is due.
-const wait = (ms) => {
+const pass = (ms) => {
   for (let passed = 0; passed < ms; passed += 100) act(() => jest.advanceTimersByTime(100));
 };
 // From the start of the tour to its first stop: a rest on India, then the zoom.
@@ -142,6 +152,16 @@ describe("Landing", () => {
     expect(document.body).toHaveFocus();
   });
 
+  it("draws the map on a stage that has a size, from the first render", () => {
+    jest.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1440);
+    jest.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(900);
+    renderLanding();
+
+    expect(map()).toHaveAttribute("viewBox", "0 0 1440 900");
+    expect(map()).toHaveAttribute("data-view", "tripura");
+    expect(map().querySelector("g[transform]")).not.toBeNull();
+  });
+
   it("is still with no way to watch the screen: the final picture, and no tour control", () => {
     delete window.IntersectionObserver;
     renderLanding();
@@ -157,13 +177,13 @@ describe("Landing", () => {
     reduceMotion();
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
     renderLanding();
-    wait(30000);
+    pass(30000);
 
     expectInStep(STOPS[0]);
     expect(screen.queryByRole("button", { name: /the tour/ })).not.toBeInTheDocument();
 
     await user.click(tab("Bengali"));
-    wait(10000);
+    pass(10000);
     expectInStep(STOPS[1]);
   });
 
@@ -461,11 +481,11 @@ describe("Landing's tour", () => {
   afterEach(tearDown);
 
   const state = () => map().closest("[data-state]").getAttribute("data-state");
-  const control = () => screen.getByRole("button", { name: /the tour/ });
+  const control = () => document.querySelector('button[aria-label*="the tour"]');
 
   it("waits on India until the map is in view, then visits all twenty stops in order, in step at every moment", () => {
     renderLanding();
-    wait(10000);
+    pass(10000);
     expect(map()).not.toHaveAttribute("data-stop");
     expect(lit()).toEqual([]);
 
@@ -476,8 +496,7 @@ describe("Landing's tour", () => {
       act(() => jest.advanceTimersByTime(100));
       const code = map().getAttribute("data-stop");
       if (!code) {
-        expect(cardName()).toBe("Kokborok");
-        expect(current()).toEqual([]);
+        expectWaiting();
         continue;
       }
       expectInStep(STOPS.find((entry) => entry.stop.code === code));
@@ -490,7 +509,7 @@ describe("Landing's tour", () => {
   it("is silent to screen readers while it plays, and speaks when it holds", () => {
     renderLanding();
     see(1);
-    wait(ARRIVAL);
+    pass(ARRIVAL);
     expect(card()).toHaveAttribute("aria-live", "off");
 
     fireEvent.click(control());
@@ -500,47 +519,47 @@ describe("Landing's tour", () => {
   it("pauses, plays on from the same stop, and replays from India", () => {
     renderLanding();
     see(1);
-    wait(ARRIVAL + 6600);
+    pass(ARRIVAL + 6600);
     expectInStep(STOPS[1]);
 
     expect(control()).toHaveTextContent("Pause");
     fireEvent.click(control());
     expect(control()).toHaveAccessibleName("Play the tour");
-    wait(20000);
+    pass(20000);
     expectInStep(STOPS[1]);
 
     fireEvent.click(control());
-    wait(2000);
+    pass(2000);
     expectInStep(STOPS[2]);
 
     fireEvent.click(tab("Other languages"));
-    wait(25000);
+    pass(25000);
     expect(state()).toBe("done");
     fireEvent.click(control());
     expect(state()).toBe("playing");
     expect(map()).not.toHaveAttribute("data-stop");
     expect(cardName()).toBe("Kokborok");
-    wait(ARRIVAL);
+    pass(ARRIVAL);
     expectInStep(STOPS[0]);
   });
 
   it("holds while the map is out of view or the tab is hidden", () => {
     renderLanding();
     see(1);
-    wait(ARRIVAL);
+    pass(ARRIVAL);
     see(0);
-    wait(20000);
+    pass(20000);
     expectInStep(STOPS[0]);
 
     see(1);
     const hidden = jest.spyOn(document, "hidden", "get").mockReturnValue(true);
     fireEvent(document, new Event("visibilitychange"));
-    wait(20000);
+    pass(20000);
     expectInStep(STOPS[0]);
 
     hidden.mockReturnValue(false);
     fireEvent(document, new Event("visibilitychange"));
-    wait(6600);
+    pass(6600);
     expectInStep(STOPS[1]);
   });
 
@@ -550,11 +569,11 @@ describe("Landing's tour", () => {
 
     fireEvent.click(tab("Bengali"));
     expectInStep(STOPS[1]);
-    wait(2000);
+    pass(2000);
     expectInStep(STOPS[2]);
 
     fireEvent.click(within(panel()).getByRole("button", { name: "Chittagonian" }));
-    wait(20000);
+    pass(20000);
     expect(cardName()).toBe("Chittagonian");
     expect(state()).toBe("paused");
   });
@@ -567,7 +586,7 @@ describe("Landing's tour", () => {
     act(() => within(panel()).getByRole("button", { name: "Cumilla" }).focus());
 
     expect(state()).toBe("paused");
-    wait(30000);
+    pass(30000);
     expect(within(panel()).getByRole("button", { name: "Cumilla" })).toHaveFocus();
     expectInStep(STOPS[1]);
   });

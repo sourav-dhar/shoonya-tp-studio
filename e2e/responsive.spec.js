@@ -41,11 +41,12 @@ for (const [name, route] of ROUTES) {
   });
 }
 
-test("the landing page shows Log in and a plot inside the 360px width", async ({ page }) => {
+test("the landing page shows Log in and its tabs inside the 360px width", async ({ page }) => {
   await page.goto("/#/");
   const targets = [
     page.getByRole("button", { name: "Log in" }),
-    page.getByRole("group", { name: "Languages" }).getByRole("button").first(),
+    page.getByRole("tab", { name: /^Kokborok/ }),
+    page.getByRole("tab", { name: /^Other languages/ }),
   ];
   for (const target of targets) {
     await expect(target).toBeVisible();
@@ -68,7 +69,7 @@ for (const width of [360, 320]) {
   test(`the Join panel stays inside the viewport at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await page.goto("/#/");
-    await page.getByRole("button", { name: "Join a language" }).click();
+    await page.getByRole("button", { name: "Join a language" }).first().click();
     // MUI gives the dialog role to the paper itself.
     const paper = page.getByRole("dialog");
     await expect(paper).toBeVisible();
