@@ -9,8 +9,6 @@ const DIALECTS = [
   { code: "oak", label: "Noakhali" },
   { code: "ctg", label: "Chittagonian" },
   { code: "bn-x-cumilla", label: "Cumilla" },
-  { code: "bn-x-mymensin", label: "Mymensingh" },
-  { code: "bn-x-dhakaiya", label: "Dhakaiya" },
 ];
 
 describe("LanguageCode: Bengali dialects", () => {
@@ -36,6 +34,10 @@ describe("LanguageCode: Bengali dialects", () => {
     for (const { label } of DIALECTS) {
       expect(label.length).toBeLessThanOrEqual(15);
     }
+  });
+
+  it.each(["Mymensingh", "Dhakaiya"])("no longer lists %s", (name) => {
+    expect(LanguageCode.languages.map((l) => l.label)).not.toContain(name);
   });
 
   it("keeps the Tripura languages that were already there", () => {

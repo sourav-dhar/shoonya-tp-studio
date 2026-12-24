@@ -156,16 +156,6 @@ export default{
         "active": true
       },
       {
-        "code": "bn-x-mymensin",
-        "label": "Mymensingh",
-        "active": true
-      },
-      {
-        "code": "bn-x-dhakaiya",
-        "label": "Dhakaiya",
-        "active": true
-      },
-      {
         "code": "doi",
         "label": "Dogri",
         "active": true

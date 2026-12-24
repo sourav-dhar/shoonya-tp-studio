@@ -13,8 +13,6 @@ const DIALECT_OPTIONS = [
   ["Noakhali", "Noakhali (Noakhailla)"],
   ["Chittagonian", "Chittagonian"],
   ["Cumilla", "Cumilla"],
-  ["Mymensingh", "Mymensingh"],
-  ["Dhakaiya", "Dhakaiya"],
 ];
 
 const optionsOf = (file) => {
@@ -35,7 +33,17 @@ describe.each(SCREENS)("%s language picker", (file) => {
   it("keeps the dialects next to the other Tripura languages", () => {
     const values = options.map(([v]) => v);
     expect(values.indexOf("Khas Bangla")).toBe(values.indexOf("Uchai") + 1);
-    expect(values.indexOf("Dhakaiya")).toBe(values.indexOf("Khas Bangla") + 6);
+    expect(values.indexOf("Cumilla")).toBe(values.indexOf("Khas Bangla") + 4);
+  });
+
+  it.each(["Mymensingh", "Dhakaiya"])("no longer offers %s", (name) => {
+    expect(options.map(([v]) => v)).not.toContain(name);
+  });
+
+  it("keeps an option for a retired language that the task already holds", () => {
+    const source = fs.readFileSync(path.join(__dirname, file), "utf8");
+    const picker = source.match(/<select multiple[\s\S]*?<\/select>/);
+    expect(picker[0]).toContain("<RetiredLanguageOptions selected={selectedL} />");
   });
 
   it("still offers the languages that were already there", () => {
