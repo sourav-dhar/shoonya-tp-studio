@@ -40,6 +40,12 @@ describe.each(SCREENS)("%s language picker", (file) => {
     expect(options.map(([v]) => v)).not.toContain(name);
   });
 
+  it("keeps an option for a retired language that the task already holds", () => {
+    const source = fs.readFileSync(path.join(__dirname, file), "utf8");
+    const picker = source.match(/<select multiple[\s\S]*?<\/select>/);
+    expect(picker[0]).toContain("<RetiredLanguageOptions selected={selectedL} />");
+  });
+
   it("still offers the languages that were already there", () => {
     const values = options.map(([v]) => v);
     for (const name of ["English", "Bengali", "Kokborok", "Halam", "Uchai", "Dogri"]) {

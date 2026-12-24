@@ -63,6 +63,7 @@ import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/Dataset
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
 import { cannotShow, draftRefusal, editableRow, entriesToSave } from "./annotationSave";
+import RetiredLanguageOptions from "./RetiredLanguageOptions";
 import { refusalMessage, saveFailure } from "../../../../utils/annotationRefusal";
 import Guidelines from "../../component/guidelines/Guidelines";
 import { customProjectId } from "../../../../utils/guidelines";
@@ -1757,6 +1758,7 @@ useEffect(() => {
                 <option value="Noakhali">Noakhali (Noakhailla)</option>
                 <option value="Chittagonian">Chittagonian</option>
                 <option value="Cumilla">Cumilla</option>
+                <RetiredLanguageOptions selected={selectedL} />
                 <option value="Dogri">Dogri</option>
                 <option value="Kashmiri">Kashmiri</option>
                 <option value="Maithili">Maithili</option>

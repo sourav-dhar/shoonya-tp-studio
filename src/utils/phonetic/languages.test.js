@@ -3,6 +3,8 @@ import { scriptFor } from "./languages";
 
 const BENGALI = [
   "Bengali", "Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla",
+  // no longer offered, but projects that already have one keep the typing on
+  "Mymensingh", "Dhakaiya",
   "Bishnupriya",
 ];
 const DEVANAGARI = ["Hindi", "Marathi", "Nepali", "Maithili", "Bodo", "Dogri", "Sanskrit", "Konkani", "Goan Konkani"];
@@ -35,11 +37,6 @@ describe("scriptFor", () => {
   it("takes a language code as well as a label", () => {
     expect(scriptFor("syl")).toEqual(scriptFor("Sylheti"));
     expect(scriptFor("trp")).toEqual(scriptFor("Kokborok"));
-  });
-
-  // no longer offered: a project that already has one keeps the typing, but the annotator turns it on
-  it.each(["Mymensingh", "Dhakaiya"])("%s: no longer in the typing map", (language) => {
-    expect(scriptFor(language)).toEqual({ script: "bengali", available: true, onByDefault: false });
   });
 
   it.each([undefined, null, "", "Klingon", 7])("%p: offered off", (language) => {

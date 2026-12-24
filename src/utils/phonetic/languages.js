@@ -8,6 +8,8 @@ import LanguageCode from "../LanguageCode";
 
 const BENGALI = [
   "bengali", "khas bangla", "sylheti", "noakhali", "chittagonian", "cumilla",
+  // no longer offered, kept so that projects that already have one keep the typing on
+  "mymensingh", "dhakaiya",
   "bishnupriya",
 ];
 const DEVANAGARI = [

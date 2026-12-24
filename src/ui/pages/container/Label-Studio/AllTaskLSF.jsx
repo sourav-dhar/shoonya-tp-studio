@@ -38,6 +38,7 @@ import { labelConfigJS } from './labelConfigJSX';
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
 import { entriesToSave, rowOf } from "./annotationSave";
+import RetiredLanguageOptions from "./RetiredLanguageOptions";
 import { saveErrorMessage, saveFailure } from "../../../../utils/annotationRefusal";
 import Guidelines from "../../component/guidelines/Guidelines";
 import { customProjectId } from "../../../../utils/guidelines";
@@ -704,6 +705,7 @@ useEffect(() => {
                 <option value="Noakhali">Noakhali (Noakhailla)</option>
                 <option value="Chittagonian">Chittagonian</option>
                 <option value="Cumilla">Cumilla</option>
+                <RetiredLanguageOptions selected={selectedL} />
                 <option value="Dogri">Dogri</option>
                 <option value="Kashmiri">Kashmiri</option>
                 <option value="Maithili">Maithili</option>

@@ -62,6 +62,7 @@ import { addLabelsToBboxes, labelConfigJS } from "./labelConfigJSX";
 import DatasetSearchPopupAPI from "../../../../redux/actions/api/Dataset/DatasetSearchPopup";
 import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditing";
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
+import RetiredLanguageOptions from "./RetiredLanguageOptions";
 import {
   CANNOT_SHOW_REVIEW,
   KEPT_ANSWERS,
@@ -1711,6 +1712,7 @@ useEffect(() => {
                 <option value="Noakhali">Noakhali (Noakhailla)</option>
                 <option value="Chittagonian">Chittagonian</option>
                 <option value="Cumilla">Cumilla</option>
+                <RetiredLanguageOptions selected={selectedL} />
                 <option value="Dogri">Dogri</option>
                 <option value="Kashmiri">Kashmiri</option>
                 <option value="Maithili">Maithili</option>
