@@ -2,7 +2,9 @@ import LanguageCode from "../LanguageCode";
 import { scriptFor } from "./languages";
 
 const BENGALI = [
-  "Bengali", "Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla", "Mymensingh", "Dhakaiya",
+  "Bengali", "Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla",
+  // no longer offered, but projects that already have one keep the typing on
+  "Mymensingh", "Dhakaiya",
   "Bishnupriya",
 ];
 const DEVANAGARI = ["Hindi", "Marathi", "Nepali", "Maithili", "Bodo", "Dogri", "Sanskrit", "Konkani", "Goan Konkani"];

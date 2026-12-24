@@ -199,7 +199,7 @@ class SeedRows(unittest.TestCase):
         used = set(rows.PLATFORM_LANGUAGES_USED)
         self.assertEqual(
             used,
-            {"English", "Bengali", "Kokborok", "Chakma", "Hindi", "Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla", "Mymensingh", "Dhakaiya", "Urdu"},
+            {"English", "Bengali", "Kokborok", "Chakma", "Hindi", "Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla", "Urdu"},
         )
         for key, account in CATALOGUE["accounts"].items():
             for language in account["languages"]:
@@ -227,7 +227,7 @@ DATASET_KEYS = [
     "edge-cases",
 ]
 EDGE_MARKUP_CELL = ("edge-cases", 6, "text")
-DIALECTS = ["Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla", "Mymensingh", "Dhakaiya"]
+DIALECTS = ["Khas Bangla", "Sylheti", "Noakhali", "Chittagonian", "Cumilla"]
 BENGALI = re.compile("[ঀ-৿]")
 DEVANAGARI = re.compile("[ऀ-ॿ]")
 CHAKMA = re.compile("[\U00011100-\U0001114f]")
@@ -408,7 +408,7 @@ class SeedDatasets(unittest.TestCase):
     def test_dialects_covered(self):
         pairs = rows.rows_for("bn-dialect-pairs")
         self.assertEqual(len(pairs), 28)
-        self.assertEqual([r["output_language"] for r in pairs], [d for d in DIALECTS for _ in range(4)], "dialect by dialect, 4 rows each")
+        self.assertEqual([r["output_language"] for r in pairs], [DIALECTS[n // 4 % len(DIALECTS)] for n in range(28)], "4 rows a dialect, then round again")
         for row in pairs:
             self.assertEqual(row["input_language"], "Bengali")
             self.assertTrue(BENGALI.search(row["input_text"]))
