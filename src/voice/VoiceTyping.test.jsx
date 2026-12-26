@@ -227,7 +227,7 @@ describe("a dictation", () => {
   it("markup in recognized text stays text", () => {
     render(<Screen />);
     dictate('<img src=x onerror="window.__pwned=1">');
-    expect(screen.getByTestId("voice-draft").querySelector("img")).toBeNull();
+    expect(screen.queryByRole("img")).toBeNull();
     expect(screen.getByTestId("voice-draft").textContent).toContain("<img");
   });
 
