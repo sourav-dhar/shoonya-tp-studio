@@ -83,10 +83,43 @@ describe("findTarget", () => {
     expect(findTarget(root, { names: NAMES }).element).toBe(first);
   });
 
-  it("looks for committed lines only when the config has exactly one TextArea", () => {
+  it("finds nothing without a TextArea name", () => {
     root.innerHTML = SHAPE_B;
-    expect(findTarget(root, { names: ["corrected_question", "corrected_answer"] })).toBeNull();
     expect(findTarget(root, { names: [] })).toBeNull();
+  });
+
+  // Custom forms can have several text questions: the box the person was last in is the one to write into.
+  it("several boxes: the preferred one, else no target", () => {
+    root.innerHTML = '<textarea name="q_a"></textarea><textarea name="q_b"></textarea>';
+    const [a, b] = root.querySelectorAll("textarea");
+    const names = ["q_a", "q_b"];
+    expect(findTarget(root, { names })).toBeNull();
+    expect(findTarget(root, { names, preferred: b }).element).toBe(b);
+    expect(findTarget(root, { names, preferred: b }).name).toBe("q_b");
+    expect(findTarget(root, { names, preferred: a }).element).toBe(a);
+  });
+
+  it("several text questions but only one box on screen: that one", () => {
+    root.innerHTML = SHAPE_B;
+    const found = findTarget(root, { names: ["q_a", "q_b"] });
+    expect(found.element).toBe(root.querySelector("textarea"));
+  });
+
+  it("an input and a committed line of different questions: only the preferred one", () => {
+    root.innerHTML = '<textarea name="q_a"></textarea>' + SHAPE_B;
+    const line = root.querySelector('[data-testid="textarea-region"] textarea');
+    expect(findTarget(root, { names: ["q_a", "q_b"] })).toBeNull();
+    expect(findTarget(root, { names: ["q_a", "q_b"], preferred: line }).element).toBe(line);
+  });
+
+  it("ignores a preferred element that left the page or became read-only", () => {
+    root.innerHTML = SHAPE_A;
+    const old = root.querySelector("textarea");
+    root.innerHTML = SHAPE_A;
+    const now = root.querySelector("textarea");
+    expect(findTarget(root, { names: NAMES, preferred: old }).element).toBe(now);
+    now.readOnly = true;
+    expect(findTarget(root, { names: NAMES, preferred: now })).toBeNull();
   });
 
   it("never caches: a re-created field is found on the next call", () => {

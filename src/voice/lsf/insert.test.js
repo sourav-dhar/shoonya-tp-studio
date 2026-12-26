@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { act, render, screen } from "@testing-library/react";
-import { insertAt, setNativeValue } from "./insert";
+import { insertAt, insertDictation, setNativeValue } from "./insert";
 
 // Spec 3.3 and 2.5. Label Studio's fields are React-controlled (React 17 inside the package, React 18 here;
 // both listen for `input` at the root), so a plain `el.value = x` would be undone by React.
@@ -108,5 +108,46 @@ describe("setNativeValue", () => {
     });
     expect(line.value).toBe("x");
     expect(onChange).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("insertDictation", () => {
+  const box = (value) => {
+    const element = document.createElement("textarea");
+    element.value = value;
+    document.body.appendChild(element);
+    return element;
+  };
+  afterEach(() => document.body.replaceChildren());
+
+  it("appends at the end with a space when the person has no cursor in the box", () => {
+    const element = box("আমি");
+    element.setSelectionRange(0, 0);
+    insertDictation(element, "বাড়ি যাই", { useSelection: false });
+    expect(element.value).toBe("আমি বাড়ি যাই");
+    expect(element.selectionStart).toBe(element.value.length);
+  });
+
+  it("adds no space to an empty box or after a space or a new line", () => {
+    const empty = box("");
+    insertDictation(empty, "এক", { useSelection: false });
+    expect(empty.value).toBe("এক");
+    const line = box("এক\n");
+    insertDictation(line, "দুই", { useSelection: false });
+    expect(line.value).toBe("এক\nদুই");
+  });
+
+  it("goes where the cursor is, with a space on each side that needs one", () => {
+    const element = box("one three");
+    element.setSelectionRange(3, 3);
+    insertDictation(element, "two", { useSelection: true });
+    expect(element.value).toBe("one two three");
+  });
+
+  it("replaces the selected words, and adds no space before punctuation", () => {
+    const element = box("আমি যাই।");
+    element.setSelectionRange(4, 7);
+    insertDictation(element, "আসি", { useSelection: true });
+    expect(element.value).toBe("আমি আসি।");
   });
 });
