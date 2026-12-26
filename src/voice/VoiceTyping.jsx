@@ -1,9 +1,10 @@
-// Voice typing on a task screen: a microphone button above Label Studio. The browser turns speech into text (Chrome
+// Voice typing on a task screen: a microphone button under the text box. The browser turns speech into text (Chrome
 // sends the voice to Google for that); the text waits as a draft outside the form until the person presses Insert,
 // which writes it into the box the way typing would, so that it is saved with the annotation.
 // Nothing is recorded or uploaded by this app. Mounted only in builds with REACT_APP_VOICE_LAB=1.
 import PropTypes from "prop-types";
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Box, Button, IconButton, TextField, Typography } from "@mui/material";
 import MicIcon from "@mui/icons-material/Mic";
 import MicOffIcon from "@mui/icons-material/MicOff";
@@ -13,10 +14,10 @@ import { COPY } from "./copy";
 import { createWebSpeechEngine } from "./engine/webSpeech";
 import { languageName, recognizerFor } from "./language";
 import { insertDictation } from "./lsf/insert";
-import { controlNamesFromConfig, findTarget } from "./lsf/target";
+import { controlNamesFromConfig } from "./lsf/target";
+import { useHomeBox } from "./useHomeBox";
 
 const TIME_LIMIT_MS = 5 * 60 * 1000;
-const MODIFIERS = ["Tab", "Shift", "Control", "Alt", "Meta", "Escape"];
 
 const offeredFor = (projectType) =>
   typeof projectType === "string" && (projectType.includes("Translation") || projectType === "CustomAnnotation");
@@ -25,30 +26,7 @@ const hasRecognition = () => Boolean(window.SpeechRecognition || window.webkitSp
 
 const join = (...parts) => parts.filter(Boolean).join(" ");
 
-/** The box the person was last in, and the boxes where they put the cursor themselves. */
-function useOwnCursor(rootRef) {
-  const last = useRef(null);
-  const placed = useRef(new WeakSet());
-  useEffect(() => {
-    // Listened on the document: the Label Studio element may be drawn after this one.
-    const remember = (event) => {
-      const element = event.target;
-      if (!element.matches?.("textarea, input") || !rootRef.current?.contains(element)) return;
-      // Tab only passes through: the cursor is then wherever the box had it.
-      if (event.type === "keyup" && MODIFIERS.includes(event.key)) return;
-      // A script that only moves the cursor is not the person selecting words.
-      if (event.type === "select" && element.selectionStart === element.selectionEnd) return;
-      last.current = element;
-      placed.current.add(element);
-    };
-    const events = ["pointerdown", "keyup", "select"];
-    events.forEach((name) => document.addEventListener(name, remember, true));
-    return () => events.forEach((name) => document.removeEventListener(name, remember, true));
-  }, [rootRef]);
-  return { last, placed };
-}
-
-const VoicePanel = ({ rootRef, names, language }) => {
+const VoicePanel = ({ host, target, wasPlaced, language }) => {
   const lang = recognizerFor(language);
   const name = languageName(language);
   const supported = hasRecognition();
@@ -68,7 +46,6 @@ const VoicePanel = ({ rootRef, names, language }) => {
   const micRef = useRef(null);
   const titleId = useId();
   const statusId = useId();
-  const { last, placed } = useOwnCursor(rootRef);
 
   const say = (text, problem = false) => setStatus({ text, problem });
 
@@ -178,12 +155,9 @@ const VoicePanel = ({ rootRef, names, language }) => {
   const insert = () => {
     const text = (editing ?? draft).trim();
     if (!text) return;
-    const target = findTarget(rootRef.current, { names, preferred: last.current });
-    if (!target) {
-      say(COPY.chooseBox, true);
-      return;
-    }
-    insertDictation(target.element, text, { useSelection: placed.current.has(target.element) });
+    const box = target();
+    if (!box) return;
+    insertDictation(box.element, text, { useSelection: wasPlaced(box.element) });
     setDraft("");
     setEditing(null);
     say(COPY.inserted);
@@ -206,14 +180,24 @@ const VoicePanel = ({ rootRef, names, language }) => {
   const spoken = join(heard, interim);
   const visible = unavailable ?? (status.text || COPY.idle(name));
 
-  return (
+  return createPortal(
     <Box
       role="region"
       aria-label={COPY.region}
       data-testid="voice-bar"
       onKeyDown={onKeyDown}
-      // Positioned, with a background: on a phone the screen's own buttons can overflow into the space below them.
-      sx={{ position: "relative", zIndex: 1, bgcolor: tokens.color.paper, color: tokens.color.ink, px: 1, py: 1 }}
+      // Under the text box, inside Label Studio's block for the question, whose own styles are not wanted here.
+      sx={{
+        position: "relative",
+        zIndex: 1,
+        mt: 1,
+        p: 1,
+        fontSize: "1rem",
+        lineHeight: 1.4,
+        borderRadius: tokens.radius.sm,
+        bgcolor: tokens.color.paper,
+        color: tokens.color.ink,
+      }}
     >
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
         <IconButton
@@ -240,11 +224,11 @@ const VoicePanel = ({ rootRef, names, language }) => {
           <Icon />
         </IconButton>
         <Box sx={{ minWidth: 0 }}>
-          <Typography id={statusId} role="status" variant="body1" sx={{ color: status.problem ? tokens.field.error : "inherit" }}>
+          <Typography id={statusId} role="status" variant="body2" sx={{ color: status.problem ? tokens.field.error : "inherit" }}>
             {visible}
           </Typography>
           {!unavailable && (
-            <Typography variant="body2" sx={{ color: tokens.field.placeholder }}>
+            <Typography variant="caption" component="p" sx={{ color: tokens.field.placeholder }}>
               {COPY.privacy}
             </Typography>
           )}
@@ -304,11 +288,29 @@ const VoicePanel = ({ rootRef, names, language }) => {
           </Typography>
         </Box>
       )}
-    </Box>
+    </Box>,
+    host
   );
 };
 
 VoicePanel.propTypes = {
+  /** The element the panel is drawn in: useHomeBox keeps it under the box. */
+  host: PropTypes.object.isRequired,
+  /** The box Insert writes into, as findTarget returns it, or null. */
+  target: PropTypes.func.isRequired,
+  /** Whether the person put the cursor in that box themselves. */
+  wasPlaced: PropTypes.func.isRequired,
+  language: PropTypes.string,
+};
+
+const Placed = ({ rootRef, names, language }) => {
+  const { host, shown, target, wasPlaced } = useHomeBox(rootRef, names);
+  // Kept mounted while there is no box, so that a draft survives Label Studio drawing the form again.
+  if (!shown.current) return null;
+  return <VoicePanel host={host} target={target} wasPlaced={wasPlaced} language={language} />;
+};
+
+Placed.propTypes = {
   rootRef: PropTypes.shape({ current: PropTypes.any }).isRequired,
   names: PropTypes.arrayOf(PropTypes.string).isRequired,
   language: PropTypes.string,
@@ -317,7 +319,7 @@ VoicePanel.propTypes = {
 const VoiceTyping = ({ rootRef, labelConfig, projectType, language, disabled }) => {
   const names = useMemo(() => controlNamesFromConfig(labelConfig), [labelConfig]);
   if (disabled || !offeredFor(projectType) || names.length === 0) return null;
-  return <VoicePanel rootRef={rootRef} names={names} language={language} />;
+  return <Placed rootRef={rootRef} names={names} language={language} />;
 };
 
 VoiceTyping.propTypes = {

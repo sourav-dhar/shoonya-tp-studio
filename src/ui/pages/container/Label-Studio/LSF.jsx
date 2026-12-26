@@ -64,6 +64,7 @@ import { OCRConfigJS } from "../../../../utils/LabelConfig/OCRTranscriptionEditi
 import { observeOcrRtlDirection } from "./ocrRtlDirection";
 import { cannotShow, draftRefusal, editableRow, entriesToSave } from "./annotationSave";
 import RetiredLanguageOptions from "./RetiredLanguageOptions";
+import VoiceTyping from "../../../../voice/VoiceTyping";
 import { refusalMessage, saveFailure } from "../../../../utils/annotationRefusal";
 import Guidelines from "../../component/guidelines/Guidelines";
 import { customProjectId } from "../../../../utils/guidelines";
@@ -1687,6 +1688,17 @@ useEffect(() => {
       <Box sx={{ border: "1px solid rgb(224 224 224)" }}>
         <Suggestions taskId={suggestedTask} rootRef={rootRef} />
         <PhoneticBar language={ProjectDetails?.tgt_language} sx={{ px: 1 }} />
+        {/* A trial (docs/voice/README.md). The literal comparison lets the bundler drop it from normal builds. */}
+        {process.env.REACT_APP_VOICE_LAB === "1" && (
+          <VoiceTyping
+            key={taskData?.id}
+            rootRef={rootRef}
+            labelConfig={labelConfig}
+            projectType={ProjectDetails?.project_type}
+            language={taskData?.data?.output_language || ProjectDetails?.tgt_language}
+            disabled={disableBtns}
+          />
+        )}
         <PhoneticScope language={ProjectDetails?.tgt_language} fields="labelStudio">
           <div
             className={`label-studio-root ${

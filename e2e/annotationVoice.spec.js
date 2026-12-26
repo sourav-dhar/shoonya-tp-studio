@@ -45,6 +45,10 @@ async function dictate(page, text) {
 
 test("a fresh task: the draft stays outside the box until Insert, and Submit posts it", async ({ page }) => {
   const { writes } = await open(page);
+  // Under the text box, in the same column.
+  const [field, panel] = [await box(page).boundingBox(), await voice(page).boundingBox()];
+  expect(panel.y).toBeGreaterThan(field.y);
+  expect(Math.abs(panel.x - field.x)).toBeLessThan(20);
   await expect(voice(page).getByText("Chrome sends your voice to Google to turn it into text.")).toBeVisible();
   await mic(page).click();
   await expect(mic(page)).toHaveAccessibleName("Stop listening");
@@ -78,9 +82,8 @@ test("a saved line: the words go to the end of it, and Update sends them", async
 test("selected words are replaced, and auto-save sends the line once it was left", async ({ page }) => {
   const { writes } = await open(page, { rows: [mine("আমি স্কুলে যাই")] });
   await box(page).click();
-  await page.keyboard.press("End");
-  for (let i = 0; i < " যাই".length; i += 1) await page.keyboard.press("ArrowLeft");
-  for (let i = 0; i < "স্কুলে".length; i += 1) await page.keyboard.press("Shift+ArrowLeft");
+  // Arrow keys move by Bengali letter groups, so the word is selected by its place in the text.
+  await box(page).evaluate((el) => el.setSelectionRange(el.value.indexOf("স্কুলে"), el.value.indexOf(" যাই")));
   await dictate(page, "বাড়ি");
   await insert(page).click();
   await expect(box(page)).toHaveValue("আমি বাড়ি যাই");
@@ -119,8 +122,10 @@ test("by keyboard: start, stop and insert, with no Label Studio shortcut firing"
   await page.keyboard.press("Enter");
   await expect(mic(page)).toHaveAccessibleName("Stop listening");
   await say(page, "নমস্কার");
-  await page.keyboard.press("Alt+Enter");
+  // Label Studio's shortcuts for submit and skip: pressed on our button, they reach nothing.
   await page.keyboard.press("Control+Enter");
+  await page.keyboard.press("Control+Space");
+  await page.keyboard.press("Enter");
   await expect(draft(page)).toHaveText("নমস্কার");
   await insert(page).focus();
   await page.keyboard.press("Enter");
@@ -145,20 +150,44 @@ const FORM = `<View>
   <TextArea name="q_note" toName="f_text" rows="2" maxSubmissions="1" editable="true" transcription="true"/>
 </View>`;
 
-test("a custom form: the words go into the text question the person clicked", async ({ page }) => {
+// Whether the voice panel is in the same block of the form as this box.
+const beside = (page, name) =>
+  page.evaluate((n) => {
+    const block = document.querySelector(`textarea[name="${n}"]`).closest("form").parentElement;
+    return block.contains(document.querySelector('[data-testid="voice-bar"]'));
+  }, name);
+
+test("a custom form: the microphone moves to the text question the person clicked, and writes there", async ({ page }) => {
   const { writes } = await open(page, {
     type: "CustomAnnotation",
     config: FORM,
     data: { f_text: "A short story.", output_language: "Bengali" },
   });
+  expect(await beside(page, "q_summary")).toBe(true);
   await dictate(page, "ছোট টীকা");
-  await insert(page).click();
-  await expect(voice(page).getByText("Click in the box you want to fill, then press Insert.")).toBeVisible();
   await page.locator('textarea[name="q_note"]').click();
+  await expect.poll(() => beside(page, "q_note")).toBe(true);
   await insert(page).click();
   await expect(page.locator('textarea[name="q_note"]')).toHaveValue("ছোট টীকা");
   await expect(page.locator('textarea[name="q_summary"]')).toHaveValue("");
   await button(page, "Submit").click();
   await expect.poll(() => writes().length).toBeGreaterThan(0);
   expect(answers(writes()[0])).toEqual({ q_note: ["ছোট টীকা"] });
+});
+
+// Label Studio draws the box anew after Add: the microphone and a waiting draft stay with it.
+test("after Add the panel is under the new line, with the draft still waiting", async ({ page }) => {
+  const { writes } = await open(page);
+  await box(page).click();
+  await page.keyboard.type("ok", { delay: 15 });
+  await dictate(page, "বাড়ি");
+  await button(page, "Add").click();
+  await expect(page.locator('[data-testid="textarea-region"]')).toBeVisible();
+  await expect(draft(page)).toHaveText("বাড়ি");
+  const below = async () => (await voice(page).boundingBox()).y > (await box(page).boundingBox()).y;
+  await expect.poll(below).toBe(true);
+  await insert(page).click();
+  await button(page, "Submit").click();
+  await expect.poll(() => writes().length).toBeGreaterThan(0);
+  expect(textOf(writes()[0])[0]).toContain("বাড়ি");
 });

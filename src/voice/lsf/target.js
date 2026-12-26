@@ -23,39 +23,57 @@ export function controlNamesFromConfig(xml) {
 
 const isEditable = (element) => !element.disabled && !element.readOnly;
 
-// Every box of the form that is on screen, can be typed in and takes text for one of `names`.
-function answerFields(root, names) {
+// Label Studio keeps a question hidden by a condition on the page, with display: none.
+const isHidden = (element) => {
+  for (let node = element; node; node = node.parentElement) if (node.style?.display === "none") return true;
+  return false;
+};
+
+/**
+ * Every box under `root` that is on screen, can be typed in and takes text for one of `names`: the inputs, then the
+ * committed lines.
+ */
+export function answerFields(root, names) {
+  if (!root || names.length === 0) return [];
   const fields = [];
   // Shape A: by the tag's name. CSS.escape keeps names with quotes or brackets from breaking the selector.
-  for (const name of names) {
+  const inputs = names.map((name) => {
     const escaped = CSS.escape(name);
-    root.querySelectorAll(`textarea[name="${escaped}"], input[name="${escaped}"]`).forEach((element) => {
-      fields.push({ element, kind: "input", name });
-    });
-  }
+    return `textarea[name="${escaped}"], input[name="${escaped}"]`;
+  });
+  root.querySelectorAll(inputs.join(", ")).forEach((element) => {
+    fields.push({ element, kind: "input", name: element.getAttribute("name") });
+  });
   // Shape B: the committed line has no name, so its question is known only when the form has one TextArea.
   root.querySelectorAll(REGION_FIELD).forEach((element) => {
     fields.push({ element, kind: "region", name: names.length === 1 ? names[0] : null });
   });
-  return fields.filter(({ element }) => isEditable(element));
+  return fields.filter(({ element }) => isEditable(element) && !isHidden(element));
+}
+
+/** The block Label Studio draws for one TextArea: its input and its committed lines. */
+export function fieldContainer(element) {
+  return (
+    element.closest("form")?.parentElement ??
+    element.closest('[data-testid="textarea-region"]')?.parentElement?.parentElement ??
+    element.parentElement
+  );
 }
 
 /**
- * Finds the box to write into under `root` (the element Label Studio was created in).
+ * Finds the box to write into under `root` (the element Label Studio was created in, or one question's block).
  * `names` are the config's TextArea names (controlNamesFromConfig), `preferred` the box the person was last in.
  *
  * @returns {{ element: HTMLTextAreaElement|HTMLInputElement, kind: "input"|"region", name: string|null } | null}
- *   the preferred box while it is still there; else the input of a form with one question, or the only box, or the one
- *   that has the focus; null when there is no box that can be typed in, or there are several and none is chosen.
+ *   the preferred box while it is still there; else the first input (where new text goes); else the last committed
+ *   line; null when there is no box that can be typed in.
  */
 export function findTarget(root, { names = [], preferred = null } = {}) {
-  if (!root || names.length === 0) return null;
   const fields = answerFields(root, names);
-  const chosen = fields.find(({ element }) => element === preferred);
-  if (chosen) return chosen;
-  // One question that takes several lines: new words belong in its input, not in a line already added.
-  const input = names.length === 1 && fields.find((field) => field.kind === "input");
-  if (input) return input;
-  if (fields.length === 1) return fields[0];
-  return fields.find(({ element }) => element === element.ownerDocument.activeElement) ?? null;
+  return (
+    fields.find(({ element }) => element === preferred) ??
+    fields.find(({ kind }) => kind === "input") ??
+    fields[fields.length - 1] ??
+    null
+  );
 }
