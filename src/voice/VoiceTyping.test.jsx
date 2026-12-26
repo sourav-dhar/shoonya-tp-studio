@@ -231,6 +231,24 @@ describe("a dictation", () => {
     expect(screen.getByTestId("voice-draft").textContent).toContain("<img");
   });
 
+  it("a correction made in the draft is kept when more is dictated", () => {
+    render(<Screen />);
+    dictate("ভুল");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Dictated text" }), { target: { value: "ঠিক" } });
+    dictate("দুই");
+    expect(screen.getByTestId("voice-draft").textContent).toBe("ঠিক দুই");
+  });
+
+  it("stops listening when the box leaves the screen", async () => {
+    render(<Screen />);
+    press();
+    await act(async () => {
+      screen.getByTestId("question-output_text").style.display = "none";
+    });
+    expect(recognizer().stopCalls).toBe(1);
+  });
+
   it("Escape stops listening and keeps the words", () => {
     render(<Screen />);
     press();
@@ -325,6 +343,17 @@ describe("errors", () => {
     expect(recognizer().stopCalls).toBe(1);
     end();
     expect(screen.getByRole("status").textContent).toMatch(/No speech heard/);
+  });
+
+  it("two silences with speech between them do not stop it", () => {
+    render(<Screen />);
+    press();
+    fail("no-speech");
+    hear([["এক", true]]);
+    fail("no-speech");
+    hear([["দুই", false]]);
+    fail("no-speech");
+    expect(recognizer().stopCalls).toBe(0);
   });
 
   it("stopping with nothing heard says so", () => {

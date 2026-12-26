@@ -8,6 +8,8 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
+const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36";
+
 function setup(options = {}) {
   const engine = createWebSpeechEngine({ SpeechRecognition: FakeSpeechRecognition, ...options });
   const events = [];
@@ -53,7 +55,7 @@ describe("results", () => {
   });
 
   it("Android-style repeated final is de-duplicated", () => {
-    const { engine, of, recognizer } = setup();
+    const { engine, of, recognizer } = setup({ userAgent: ANDROID });
     engine.start({ lang: "bn-IN" });
     recognizer().emitResults([["আমি বাংলায়", true]], 0);
     // Chrome on Android sends a new final that repeats the previous one and adds the tail.
@@ -63,11 +65,29 @@ describe("results", () => {
   });
 
   it("a final identical to the previous one adds nothing", () => {
-    const { engine, of, recognizer } = setup();
+    const { engine, of, recognizer } = setup({ userAgent: ANDROID });
     engine.start({ lang: "bn-IN" });
     recognizer().emitResults([["হ্যাঁ", true]], 0);
     recognizer().emitResults([["হ্যাঁ", true], ["হ্যাঁ", true]], 1);
     expect(of("final").map((f) => f.text)).toEqual(["হ্যাঁ"]);
+  });
+
+  // Only the Android recognizer repeats itself. On a computer every final is a phrase of its own.
+  it("on a computer a phrase that starts with the last one's words is kept whole", () => {
+    const { engine, of, recognizer } = setup();
+    engine.start({ lang: "bn-IN" });
+    recognizer().emitResults([["আমি", true]], 0);
+    recognizer().emitResults([["আমি", true], ["আমি যাব", true]], 1);
+    recognizer().emitResults([["আমি", true], ["আমি যাব", true], ["আমি যাব", true]], 2);
+    expect(of("final").map((f) => f.text)).toEqual(["আমি", "আমি যাব", "আমি যাব"]);
+  });
+
+  it("on Android only whole words are taken as repeated, never part of a word", () => {
+    const { engine, of, recognizer } = setup({ userAgent: ANDROID });
+    engine.start({ lang: "bn-IN" });
+    recognizer().emitResults([["আমি", true]], 0);
+    recognizer().emitResults([["আমি", true], ["আমিও যাব", true]], 1);
+    expect(of("final").map((f) => f.text)).toEqual(["আমি", "আমিও যাব"]);
   });
 
   it("interim text covers every unfinished result", () => {
