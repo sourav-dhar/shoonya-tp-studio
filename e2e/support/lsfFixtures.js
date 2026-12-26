@@ -73,4 +73,54 @@ const reviewChain = [
   annotationOf(13, { completed_by: 1, annotation_type: 3, annotation_status: "unvalidated", parent_annotation: 12 }),
 ];
 
-module.exports = { PAYLOAD, ME, projectOf, taskOf, conversationData, annotationOf, reviewChain };
+// ---- Translation projects (voice typing) -------------------------------------------------------------------
+// The three label configs below are copies of backend/projects/label_studio_jsx_files/translation/*.jsx
+// (the ones with a TextArea). They are what the backend serves as `project.label_config` for these types.
+const TRANSLATION_CONFIGS = {
+  MonolingualTranslation: `<View>
+  <Style>.ant-input { font-size: large; }</Style>
+  <View style="font-size: large; display: grid; grid-template: auto/1fr 1fr; column-gap: 1em">
+    <Header size="3" value="Source sentence"/>
+    <Header size="3" value="$output_language translation"/>
+    <Text name="input_text" value="$input_text"/>
+    <TextArea name="output_text" toName="input_text" rows="5" transcription="true" showSubmitButton="true" maxSubmissions="1" editable="false" required="true"/>
+  </View>
+</View>`,
+  TranslationEditing: `<View>
+  <Style>.ant-input { font-size: large; }</Style>
+  <View style="font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em">
+    <Header size="3" value="Source sentence"/>
+    <Header size="3" value="$output_language translation"/>
+    <Header size="3" value="Machine translation"/>
+    <Text name="input_text" value="$input_text"/>
+    <TextArea name="output_text" toName="input_text" value="$machine_translation" rows="5" transcription="true" showSubmitButton="true" maxSubmissions="1" editable="false" required="true"/>
+    <Text name="machine_translation" value="$machine_translation"/>
+  </View>
+</View>`,
+  ContextualTranslationEditing: `<View>
+  <Style>.ant-input { font-size: large; }</Style>
+  <View style="font-size: large; display: grid; grid-template: auto/1fr 1fr 1fr; column-gap: 1em">
+    <Header size="3" value="Source sentence"/>
+    <Header size="3" value="$output_language translation"/>
+    <Header size="3" value="Machine translation"/>
+    <Text name="input_text" value="$input_text"/>
+    <TextArea name="output_text" toName="input_text" value="$machine_translation" rows="5" transcription="true" showSubmitButton="true" maxSubmissions="1" editable="false" required="true"/>
+    <Text name="machine_translation" value="$machine_translation"/>
+  </View>
+  <View style="font-size: large; display: grid; grid-template: auto; column-gap: 1em">
+    <Header size="3" value="Context"/>
+    <Text name="context" value="$context"/>
+  </View>
+</View>`,
+};
+
+module.exports = {
+  PAYLOAD,
+  ME,
+  TRANSLATION_CONFIGS,
+  projectOf,
+  taskOf,
+  conversationData,
+  annotationOf,
+  reviewChain,
+};
