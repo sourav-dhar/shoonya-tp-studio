@@ -139,6 +139,9 @@ jobs:
           NODE_OPTIONS: --max_old_space_size=4096
       - uses: actions/upload-artifact@v4
         with: { name: preview-bundle, path: build, retention-days: 14 }
+      # Voice typing is a trial behind REACT_APP_VOICE_LAB: the normal build must have none of it.
+      - name: No voice typing in the production build
+        run: node scripts/check-voice-lab.js build --absent
       - name: Base commit of this pull request
         id: base
         if: github.event_name == 'pull_request'
@@ -176,6 +179,9 @@ jobs:
           restore-keys: cra-e2e-${{ hashFiles('package-lock.json', 'scripts/patch-label-studio.js') }}-
       - run: npm run build:e2e
         env: { CI: false, DISABLE_ESLINT_PLUGIN: true, NODE_OPTIONS: --max_old_space_size=4096 }
+      # The e2e build has the flag on: seeing the code here shows that the check above is able to see it.
+      - name: Voice typing is in the e2e build
+        run: node scripts/check-voice-lab.js build --present
       - uses: actions/upload-artifact@v4
         with: { name: e2e-bundle, path: build, retention-days: 3 }
 
