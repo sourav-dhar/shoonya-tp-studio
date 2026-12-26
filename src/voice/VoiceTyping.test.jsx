@@ -16,13 +16,14 @@ function Screen({ config = ONE_BOX, initial = "", names = ["output_text"], ...pr
       <VoiceTyping rootRef={rootRef} labelConfig={config} projectType="TranslationEditing" language="Bengali" {...props} />
       <div ref={rootRef}>
         {names.map((name) => (
-          <textarea
-            key={name}
-            name={name}
-            aria-label={name}
-            value={values[name]}
-            onChange={(event) => setValues((v) => ({ ...v, [name]: event.target.value }))}
-          />
+          <div key={name} data-testid={`question-${name}`}>
+            <textarea
+              name={name}
+              aria-label={name}
+              value={values[name]}
+              onChange={(event) => setValues((v) => ({ ...v, [name]: event.target.value }))}
+            />
+          </div>
         ))}
       </div>
       {names.map((name) => (
@@ -164,6 +165,18 @@ describe("a dictation", () => {
     expect(screen.getByRole("status").textContent).toMatch(/inserted/i);
   });
 
+  it("typing in the box of the draft does not count the draft's own editor as the box", () => {
+    render(<Screen initial="আগে" />);
+    dictate("ভুল");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByRole("textbox", { name: "Dictated text" });
+    fireEvent.pointerDown(editor);
+    fireEvent.click(editor);
+    fireEvent.change(editor, { target: { value: "পরে" } });
+    fireEvent.click(screen.getByRole("button", { name: "Insert" }));
+    expect(saved()).toBe("আগে পরে");
+  });
+
   it("Insert goes where the cursor was, replacing the selected words", () => {
     render(<Screen initial="one two three" />);
     const box = screen.getByLabelText("output_text");
@@ -269,13 +282,18 @@ describe("a dictation", () => {
     expect(heard).not.toHaveBeenCalled();
   });
 
-  it("with several boxes it asks which one, and keeps the draft until one is chosen", () => {
+  it("the microphone sits under the text box it writes into", () => {
+    render(<Screen />);
+    expect(screen.getByTestId("question-output_text").contains(screen.getByRole("region", { name: "Voice typing" }))).toBe(true);
+  });
+
+  it("with several boxes it sits under the first, and moves to the one the person clicks", () => {
     render(<Screen config={TWO_BOXES} names={["q_a", "q_b"]} projectType="CustomAnnotation" />);
+    const bar = () => screen.getByRole("region", { name: "Voice typing" });
+    expect(screen.getByTestId("question-q_a").contains(bar())).toBe(true);
     dictate("এক");
-    fireEvent.click(screen.getByRole("button", { name: "Insert" }));
-    expect(screen.getByRole("status").textContent).toMatch(/click in the box/i);
-    expect(screen.getByTestId("voice-draft")).toBeTruthy();
-    fireEvent.pointerDown(screen.getByLabelText("q_b"));
+    fireEvent.click(screen.getByLabelText("q_b"));
+    expect(screen.getByTestId("question-q_b").contains(bar())).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     expect(saved("q_b")).toBe("এক");
     expect(saved("q_a")).toBe("");

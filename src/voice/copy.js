@@ -21,7 +21,6 @@ export const COPY = {
   cancel: "Cancel",
   discard: "Discard",
   inserted: "Inserted into the box. It is saved with your answer (Draft, Update or Submit).",
-  chooseBox: "Click in the box you want to fill, then press Insert.",
   noSpeech: "No speech heard. Try again closer to the microphone.",
   offline: "You are offline. Voice typing needs the internet.",
   timeLimit: "Stopped at the 5-minute limit.",

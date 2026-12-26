@@ -1,4 +1,4 @@
-import { controlNamesFromConfig, findTarget } from "./target";
+import { controlNamesFromConfig, fieldContainer, findTarget } from "./target";
 import { TRANSLATION_CONFIGS } from "../../../e2e/support/lsfFixtures";
 
 // Spec 3.2. The markup below is what Label Studio 1.4.0 renders (checked on the real screen by
@@ -73,14 +73,11 @@ describe("findTarget", () => {
     expect(findTarget(root, { names: NAMES })).toBeNull();
   });
 
-  it("several committed lines: the focused one, else no target", () => {
+  it("several committed lines: the preferred one, else the last", () => {
     root.innerHTML = SHAPE_B + SHAPE_B;
     const [first, second] = root.querySelectorAll("textarea");
-    expect(findTarget(root, { names: NAMES })).toBeNull();
-    second.focus();
     expect(findTarget(root, { names: NAMES }).element).toBe(second);
-    first.focus();
-    expect(findTarget(root, { names: NAMES }).element).toBe(first);
+    expect(findTarget(root, { names: NAMES, preferred: first }).element).toBe(first);
   });
 
   it("finds nothing without a TextArea name", () => {
@@ -89,27 +86,26 @@ describe("findTarget", () => {
   });
 
   // Custom forms can have several text questions: the box the person was last in is the one to write into.
-  it("several boxes: the preferred one, else no target", () => {
+  it("several boxes: the preferred one, else the first", () => {
     root.innerHTML = '<textarea name="q_a"></textarea><textarea name="q_b"></textarea>';
     const [a, b] = root.querySelectorAll("textarea");
     const names = ["q_a", "q_b"];
-    expect(findTarget(root, { names })).toBeNull();
+    expect(findTarget(root, { names }).element).toBe(a);
     expect(findTarget(root, { names, preferred: b }).element).toBe(b);
     expect(findTarget(root, { names, preferred: b }).name).toBe("q_b");
-    expect(findTarget(root, { names, preferred: a }).element).toBe(a);
   });
 
-  it("several text questions but only one box on screen: that one", () => {
-    root.innerHTML = SHAPE_B;
-    const found = findTarget(root, { names: ["q_a", "q_b"] });
-    expect(found.element).toBe(root.querySelector("textarea"));
+  // Label Studio keeps a question hidden by a condition on the page, with display: none.
+  it("skips a box that is not on screen", () => {
+    root.innerHTML = '<div style="display: none;"><textarea name="q_a"></textarea></div><textarea name="q_b"></textarea>';
+    const [hidden, shown] = root.querySelectorAll("textarea");
+    expect(findTarget(root, { names: ["q_a", "q_b"], preferred: hidden }).element).toBe(shown);
   });
 
-  it("an input and a committed line of different questions: only the preferred one", () => {
-    root.innerHTML = '<textarea name="q_a"></textarea>' + SHAPE_B;
-    const line = root.querySelector('[data-testid="textarea-region"] textarea');
-    expect(findTarget(root, { names: ["q_a", "q_b"] })).toBeNull();
-    expect(findTarget(root, { names: ["q_a", "q_b"], preferred: line }).element).toBe(line);
+  it("finds the question's own block, whichever shape its box has", () => {
+    root.innerHTML = `<div id="a"><form><textarea name="q"></textarea></form></div><div id="b"><div>${SHAPE_B}</div></div>`;
+    expect(fieldContainer(root.querySelector("#a textarea")).id).toBe("a");
+    expect(fieldContainer(root.querySelector("#b textarea")).id).toBe("b");
   });
 
   it("ignores a preferred element that left the page or became read-only", () => {
