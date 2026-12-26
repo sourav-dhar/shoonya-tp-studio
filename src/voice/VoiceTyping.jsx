@@ -26,7 +26,7 @@ const hasRecognition = () => Boolean(window.SpeechRecognition || window.webkitSp
 
 const join = (...parts) => parts.filter(Boolean).join(" ");
 
-const VoicePanel = ({ host, target, wasPlaced, language }) => {
+const VoicePanel = ({ host, found, target, wasPlaced, language }) => {
   const lang = recognizerFor(language);
   const name = languageName(language);
   const supported = hasRecognition();
@@ -91,10 +91,12 @@ const VoicePanel = ({ host, target, wasPlaced, language }) => {
       }
     });
     engine.on("interim", ({ text }) => {
+      current.silences = 0; // only silences with nothing heard between them end the session
       current.interim = text;
       setInterim(text);
     });
     engine.on("final", ({ text }) => {
+      current.silences = 0;
       current.words.push(text);
       current.interim = "";
       setHeard(join(...current.words));
@@ -112,6 +114,8 @@ const VoicePanel = ({ host, target, wasPlaced, language }) => {
       const message = COPY.errors[code] ?? COPY.errors.unknown;
       current.problem = typeof message === "function" ? message(name) : message;
     });
+    // A correction made in the draft is kept: the new words are added after it.
+    if (editing !== null) setDraft(editing.trim());
     setEditing(null);
     setPhase("starting");
     say(COPY.starting);
@@ -137,6 +141,11 @@ const VoicePanel = ({ host, target, wasPlaced, language }) => {
       current.engine.abort();
     };
   }, []);
+
+  // With no box on screen the panel, and its Stop button, are gone: the microphone must not stay on.
+  useEffect(() => {
+    if (!found) stopRef.current();
+  }, [found]);
 
   const busy = phase !== "idle";
 
@@ -296,6 +305,8 @@ const VoicePanel = ({ host, target, wasPlaced, language }) => {
 VoicePanel.propTypes = {
   /** The element the panel is drawn in: useHomeBox keeps it under the box. */
   host: PropTypes.object.isRequired,
+  /** Whether there is a box on screen to sit under. */
+  found: PropTypes.bool.isRequired,
   /** The box Insert writes into, as findTarget returns it, or null. */
   target: PropTypes.func.isRequired,
   /** Whether the person put the cursor in that box themselves. */
@@ -304,10 +315,10 @@ VoicePanel.propTypes = {
 };
 
 const Placed = ({ rootRef, names, language }) => {
-  const { host, shown, target, wasPlaced } = useHomeBox(rootRef, names);
+  const { host, found, shown, target, wasPlaced } = useHomeBox(rootRef, names);
   // Kept mounted while there is no box, so that a draft survives Label Studio drawing the form again.
   if (!shown.current) return null;
-  return <VoicePanel host={host} target={target} wasPlaced={wasPlaced} language={language} />;
+  return <VoicePanel host={host} found={found} target={target} wasPlaced={wasPlaced} language={language} />;
 };
 
 Placed.propTypes = {

@@ -6,9 +6,10 @@
 //   engine.on("error", ({ code, raw }) => ...); engine.on("state", ({ state }) => ...); engine.on("end", () => ...);
 //   engine.start({ lang: "bn-IN" });  await engine.stop();  engine.abort();
 //
-// "final" carries only the NEW text of a final result: a recognizer that repeats an earlier final as a prefix of the
-// next one (seen on Chrome for Android) does not make the same words arrive twice.
+// "final" carries only the NEW text of a final result. Chrome for Android can repeat an earlier final as the start of
+// the next one; there, and only there, those words are not passed on twice.
 
+const ANDROID = /Android/;
 const WEBVIEW = /; wv\)|FBAN|FBAV|Instagram/;
 // Errors after which starting again cannot help.
 const FATAL = new Set(["permission", "audio-capture", "language", "network"]);
@@ -97,7 +98,9 @@ export function createWebSpeechEngine(options = {}) {
       if (!result.isFinal || i <= lastFinalIndex) continue;
       lastFinalIndex = i;
       const text = String(result[0].transcript).trim();
-      const tail = lastFinalText && text.startsWith(lastFinalText) ? text.slice(lastFinalText.length).trim() : text;
+      // Whole words only: "the" is not a repeat at the start of "then".
+      const repeats = ANDROID.test(userAgent) && lastFinalText && `${text} `.startsWith(`${lastFinalText} `);
+      const tail = repeats ? text.slice(lastFinalText.length).trim() : text;
       lastFinalText = text;
       if (tail) emit("final", { text: tail, confidence: result[0].confidence });
     }

@@ -351,7 +351,7 @@ describe("errors", () => {
     fail("no-speech");
     hear([["এক", true]]);
     fail("no-speech");
-    hear([["দুই", false]]);
+    hear([["এক", true], ["দুই", false]], 1);
     fail("no-speech");
     expect(recognizer().stopCalls).toBe(0);
   });
