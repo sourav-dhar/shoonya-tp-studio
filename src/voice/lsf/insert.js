@@ -37,3 +37,21 @@ export function insertAt(element, text, { start, end, focus = true } = {}) {
   element.setSelectionRange(caret, caret);
   return { before, after, caret, start: from, end: to };
 }
+
+// Punctuation that stays against the word before it.
+const CLOSING = /[\s।॥,.?!;:)\]}]/;
+
+/**
+ * Writes dictated text into `element`: over the selection (or at the cursor) when the person has put one there, else
+ * at the end; with a space on each side that needs one. Returns what insertAt returns.
+ */
+export function insertDictation(element, text, { useSelection }) {
+  const { value } = element;
+  const start = useSelection ? element.selectionStart : value.length;
+  const end = useSelection ? element.selectionEnd : value.length;
+  const before = value.slice(0, start);
+  const after = value.slice(end);
+  const lead = before && !/\s$/.test(before) ? " " : "";
+  const trail = after && !CLOSING.test(after[0]) ? " " : "";
+  return insertAt(element, lead + text + trail, { start, end });
+}

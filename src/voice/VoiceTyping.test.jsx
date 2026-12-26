@@ -26,9 +26,9 @@ function Screen({ config = ONE_BOX, initial = "", names = ["output_text"], ...pr
         ))}
       </div>
       {names.map((name) => (
-        <output key={name} data-testid={`saved-${name}`}>
+        <span key={name} data-testid={`saved-${name}`}>
           {values[name]}
-        </output>
+        </span>
       ))}
     </>
   );
@@ -168,10 +168,22 @@ describe("a dictation", () => {
     render(<Screen initial="one two three" />);
     const box = screen.getByLabelText("output_text");
     act(() => box.focus());
+    fireEvent.pointerDown(box);
     box.setSelectionRange(4, 7);
     dictate("2");
     fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     expect(saved()).toBe("one 2 three");
+  });
+
+  // Label Studio puts the focus in a saved line by itself, with the cursor at the very start.
+  it("a focus the person did not place does not move the text to the start of the box", () => {
+    render(<Screen initial="আগে" />);
+    const box = screen.getByLabelText("output_text");
+    act(() => box.focus());
+    box.setSelectionRange(0, 0);
+    dictate("পরে");
+    fireEvent.click(screen.getByRole("button", { name: "Insert" }));
+    expect(saved()).toBe("আগে পরে");
   });
 
   it("Edit changes the draft before it is inserted", () => {
@@ -263,7 +275,7 @@ describe("a dictation", () => {
     fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     expect(screen.getByRole("status").textContent).toMatch(/click in the box/i);
     expect(screen.getByTestId("voice-draft")).toBeTruthy();
-    act(() => screen.getByLabelText("q_b").focus());
+    fireEvent.pointerDown(screen.getByLabelText("q_b"));
     fireEvent.click(screen.getByRole("button", { name: "Insert" }));
     expect(saved("q_b")).toBe("এক");
     expect(saved("q_a")).toBe("");
